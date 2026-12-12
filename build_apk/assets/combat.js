@@ -1,0 +1,2286 @@
+/* Ultimo Turno. All timings, ranges, and effects below are arcade game rules. */
+(function () {
+  'use strict';
+  const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60];
+  // Base guns keep an endless reserve. Purchased guns (price>0) carry a finite
+  // reserve; pen = how many zombies one round can pass through and still hurt.
+  const kit = {
+    pistol: {capacity: 12, wait: .28, reload: 1.05, power: 34, color: 0xffdfa0},
+    ak: {name:'AK-47',capacity: 25, wait: .115, reload: 1.35, power: 24, reserve: 25, maxReserve: 100, color: 0xffb686},
+    launcher: {capacity: 3, wait: .75, reload: 1.8, power: 122, color: 0x7cead4},
+    shotgun: {capacity:6, wait:.66, power:210, color:0xffe6a3},
+    mp5: {name:'MP5-SD',capacity:30,wait:60/800,reload:1.65,power:22,spread:.015,pen:1,auto:true,reserve:120,maxReserve:240,price:1200,wall:'ak'},
+    m870: {name:'Remington M870',capacity:8,wait:60/72,reload:2.6,power:14,pellets:8,spread:.075,pen:1,reserve:32,maxReserve:64,price:1800,heavy:true,wall:'shotgun'},
+    python: {name:'Colt Python .44',capacity:6,wait:60/140,reload:2.2,power:110,pen:2,reserve:24,maxReserve:60,price:2400,heavy:true,wall:'pistol'},
+    scar: {name:'FN SCAR-H',capacity:20,wait:60/580,reload:2.0,power:62,pen:2,auto:true,reserve:80,maxReserve:180,price:3200,wall:'pistol'},
+    barrett: {name:'Barrett M82 .50',capacity:5,wait:60/48,reload:3.1,power:285,pen:3,reserve:15,maxReserve:40,price:4500,heavy:true,obliterate:true,wall:'pistol'},
+    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:36,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,wall:'ak'}
+  };
+  const SHOP_WEAPONS=['mp5','m870','python','scar','barrett','m249'];
+  // Gore: how much a weapon tears (droplets, splatter size, zone damage) and the wound tier it leaves.
+  const GORE={pistol:1,mp5:1.15,ak:1.55,m870:2.4,python:2.1,scar:1.85,barrett:3.8,m249:1.75,launcher:6,shotgun:2.4};
+  const WOUND_TIER={pistol:1,mp5:1,ak:2,m870:2,scar:2,m249:2,shotgun:2,python:3,barrett:3,launcher:3};
+  // Accumulated (gore-weighted) damage at which a zone gives way.
+  const ZONE_LIMIT={head:95,arm:70,thigh:85,torso:260};
+  function zoneGroup(zone){
+    if(zone==='head')return 'head';
+    const m=/^(arm|fore|hand|thigh|shin|foot)([LR])$/.exec(zone||'');
+    return m?(/^(arm|fore|hand)$/.test(m[1])?'arm':'thigh')+m[2]:'torso';
+  }
+  const pistolBaseDamage=kit.pistol.power;
+  const BOSS_SCALE=2,BOSS_SPEED_FACTOR=.90;
+  const ORDER=['pistol','ak','launcher','shotgun',...SHOP_WEAPONS];
+  const finiteGun=id=>id==='ak'||!!kit[id]?.price;
+  // Accessories. scope: 'match' lasts the current game, 'level' the current
+  // level, 'perm' forever, 'stack' is a stored consumable.
+  const ACCESSORIES={
+    kevlar:{name:'Giubbotto Kevlar',price:1000,scope:'match',text:'+100 armatura. Assorbe l\'80% dei danni degli artigli. Vale per la partita in corso.'},
+    speed:{name:'Super Velocità',price:1500,scope:'perm',text:'Movimento +30% e ricarica più rapida del 25%. Permanente.'},
+    laser:{name:'Mira Laser',price:1600,scope:'perm',text:'Laser rosso visibile, dispersione dimezzata e bonus colpo alla testa. Permanente.'},
+    belt:{name:'Cinturone Sciacallo',price:1400,scope:'perm',text:'+20% probabilità di munizioni dagli zombie e riserva massima +50%. Permanente.'},
+    hollow:{name:'Munizioni Hollow-Point',price:900,scope:'level',text:'+35% spinta e +40% danni da smembramento. Solo per il livello in corso.'},
+    adrenaline:{name:'Iniettore Adrenalina',price:800,scope:'stack',max:2,text:'Consumabile (max 2). Rallenta i nemici per 8 s, senza curare le ferite.'}
+  };
+  // Monetary fields (including the legacy public name "points") are integer Lek.
+  // Arcade score and records are separate and do not purchase items.
+  const LEK=1000,lekDigits=new Intl.NumberFormat('it-IT',{maximumFractionDigits:0});
+  const amount=n=>Number.isFinite(+n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(+n))):0;
+  for(const id of SHOP_WEAPONS)kit[id].price*=LEK;
+  for(const accessory of Object.values(ACCESSORIES))accessory.price*=LEK;
+  const economy=(()=>{
+    const load=(k,f)=>{try{const raw=localStorage.getItem('turno.'+k);return raw?JSON.parse(raw):f}catch(e){return f}};
+    const save=(k,v)=>{try{localStorage.setItem('turno.'+k,JSON.stringify(v))}catch(e){}};
+    const ownedRaw=load('owned',[]),upRaw=load('upgrades',[]);
+    try{localStorage.removeItem('turno.akUnlocked');localStorage.removeItem('turno.pistolKills')}catch(e){}
+    // A separate storage key avoids ever multiplying a migrated balance twice.
+    const savedLek=load('lek',null);
+    const data={
+      points:amount(savedLek??(amount(load('points',0))*LEK)),
+      owned:Array.isArray(ownedRaw)?ownedRaw.filter(id=>SHOP_WEAPONS.includes(id)):[],
+      upgrades:Array.isArray(upRaw)?upRaw.filter(id=>ACCESSORIES[id]?.scope==='perm'):[],
+      adrenaline:Math.max(0,Math.min(2,Math.floor(Number(load('adrenaline',0))||0)))
+    };
+    if(savedLek===null)save('lek',data.points);
+    const setBalance=n=>{data.points=amount(n);save('lek',data.points);return data.points};
+    return {
+      format:n=>lekDigits.format(amount(n))+' Lek',
+      get points(){return data.points},get owned(){return data.owned.slice()},get adrenaline(){return data.adrenaline},
+      get akUnlocked(){return false},get pistolKills(){return 0},
+      owns:id=>data.owned.includes(id),has:id=>data.upgrades.includes(id),
+      addPoints(n){return setBalance(data.points+amount(n))},
+      setPoints:setBalance,
+      spend(n){if(!Number.isSafeInteger(n)||n<=0||data.points<n)return false;setBalance(data.points-n);return true},
+      grantWeapon(id){if(SHOP_WEAPONS.includes(id)&&!data.owned.includes(id)){data.owned.push(id);save('owned',data.owned)}},
+      grantUpgrade(id){if(ACCESSORIES[id]?.scope==='perm'&&!data.upgrades.includes(id)){data.upgrades.push(id);save('upgrades',data.upgrades)}},
+      setAdrenaline(n){data.adrenaline=Math.max(0,Math.min(2,n|0));save('adrenaline',data.adrenaline)},
+      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills'])try{localStorage.removeItem('turno.'+k)}catch(e){}
+        Object.assign(data,{points:0,owned:[],upgrades:[],adrenaline:0})}
+    };
+  })();
+  // Catalogue for the store UI. Prices and texts are read-only copies.
+  const catalog={
+    weapons:SHOP_WEAPONS.map(id=>({id,name:kit[id].name,price:kit[id].price,
+      stats:{damage:kit[id].power*(kit[id].pellets||1),rpm:Math.round(60/kit[id].wait),clip:kit[id].capacity,reserve:kit[id].reserve,pen:kit[id].pen||1}})),
+    accessories:Object.entries(ACCESSORIES).map(([id,a])=>({id,...a}))
+  };
+  // The menu shares the saved inventory. Round-only items need a live match.
+  function storeStatus(match){
+    const pts=economy.points,list=Object.create(null);
+    for(const id of SHOP_WEAPONS){
+      const owned=economy.owns(id),price=kit[id].price;
+      list[id]={price,state:owned?'owned':'buy',can:!owned&&pts>=price&&!match?.finished};
+    }
+    for(const [id,a] of Object.entries(ACCESSORIES)){
+      let state='buy';
+      if(!match&&(a.scope==='match'||a.scope==='level'))state='match';
+      else if(a.scope==='perm'&&economy.has(id))state='owned';
+      else if(id==='kevlar'&&match?.armor>=100)state='active';
+      else if(id==='hollow'&&match?.hollow)state='active';
+      else if(id==='adrenaline'&&economy.adrenaline>=a.max)state='max';
+      list[id]={price:a.price,state,can:state==='buy'&&pts>=a.price&&!match?.finished,count:id==='adrenaline'?economy.adrenaline:undefined};
+    }
+    return list;
+  }
+  function purchase(id,match){
+    const status=storeStatus(match)[id];
+    if(!status)return {ok:false,msg:'Articolo sconosciuto'};
+    if(match?.finished)return {ok:false,msg:'Partita terminata'};
+    if(status.state==='match')return {ok:false,msg:'Disponibile in partita'};
+    if(status.state!=='buy')return {ok:false,msg:status.state==='owned'?'Già posseduto':status.state==='max'?'Hai già il massimo':'Già attivo'};
+    if(!economy.spend(status.price))return {ok:false,msg:'Lek insufficienti'};
+    if(kit[id])economy.grantWeapon(id);
+    else if(id==='adrenaline')economy.setAdrenaline(economy.adrenaline+1);
+    else if(ACCESSORIES[id].scope==='perm')economy.grantUpgrade(id);
+    return {ok:true};
+  }
+  const library=window.ARCADE_BODIES.zombies;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const flat = (a, b) => Math.hypot(a.x-b.x, a.z-b.z);
+  const validPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+
+  // Capsule endpoints are provided by the animated skeleton. Tests without a skinned model
+  // use the same body envelope in a standing pose.
+  // Keep the winning fallback capsule valid throughout a ray query, even
+  // when every actor lacks a rig (60 enemies + boss, 30 bodies, 9 props).
+  const standingPool=Array.from({length:128},()=>[
+    {zone:'torso',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.24},
+    {zone:'head',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.15}]);
+  let standingIndex=0;
+  function standingBody({x,y,z}) {
+    const body=standingPool[standingIndex];
+    standingIndex=(standingIndex+1)%standingPool.length;
+    body[0].a.set(x,y+.16,z);body[0].b.set(x,y+1.33,z);
+    body[1].a.set(x,y+1.45,z);body[1].b.set(x,y+1.64,z);
+    return body;
+  }
+  const d1=new THREE.Vector3(),d2=new THREE.Vector3(),r=new THREE.Vector3();
+  function bodyTouches(A,B) {
+    for(const a of A)for(const b of B){
+      d1.subVectors(a.b,a.a);d2.subVectors(b.b,b.a);r.subVectors(a.a,b.a);
+      const u=d1.lengthSq(),v=d2.lengthSq(),w=d1.dot(d2),p=d1.dot(r),q=d2.dot(r);
+      let s=0,t=0;
+      if(u<1e-8)t=v>1e-8?clamp(q/v,0,1):0;
+      else if(v<1e-8)s=clamp(-p/u,0,1);
+      else {
+        const det=u*v-w*w;
+        s=det>1e-9?clamp((w*q-p*v)/det,0,1):0;
+        t=(w*s+q)/v;
+        if(t<0){t=0;s=clamp(-p/u,0,1)}
+        else if(t>1){t=1;s=clamp((w-p)/u,0,1)}
+      }
+      r.addScaledVector(d1,s).addScaledVector(d2,-t);
+      const distSq=r.lengthSq(),reach=a.r+b.r+.035;
+      if(distSq<=reach*reach)return true;
+    }
+    return false;
+  }
+  const rayAxis=new THREE.Vector3(),rayOffset=new THREE.Vector3();
+  function capsuleEntry(origin,dir,shape,margin=.018) {
+    rayAxis.subVectors(shape.b,shape.a);rayOffset.subVectors(origin,shape.a);
+    const lengthSq=rayAxis.lengthSq(),rd=rayAxis.dot(dir),od=rayAxis.dot(rayOffset);
+    const along=dir.dot(rayOffset),oo=rayOffset.lengthSq(),radius=shape.r+margin;
+    const projected=lengthSq?clamp(od/lengthSq,0,1):0;
+    if(oo-2*projected*od+projected*projected*lengthSq<=radius*radius)return 0;
+    const a=lengthSq-rd*rd,b=lengthSq*along-od*rd,c=lengthSq*(oo-radius*radius)-od*od;
+    let best=Infinity,disc=b*b-a*c;
+    if(a>1e-8&&disc>=0){
+      const t=(-b-Math.sqrt(disc))/a,h=od+t*rd;
+      if(t>=0&&h>=0&&h<=lengthSq)best=t;
+    }
+    for(const end of [shape.a,shape.b]){
+      rayOffset.subVectors(origin,end);const d=rayOffset.dot(dir);
+      disc=d*d-rayOffset.lengthSq()+radius*radius;
+      if(disc>=0){const t=-d-Math.sqrt(disc);if(t>=0)best=Math.min(best,t)}
+    }
+    return best;
+  }
+
+  // Project a hit onto the visible side of the animated capsule. Rays with the
+  // forgiving silhouette tolerance still leave their mark on the actor surface.
+  const makeContact=()=>({at:new THREE.Vector3(),normal:new THREE.Vector3(),direction:new THREE.Vector3(),zone:'torso',capsuleT:0});
+  function copyContact(out,src){
+    out.at.copy(src.at);out.direction.copy(src.direction);
+    if(src.normal)out.normal.copy(src.normal);else out.normal.copy(src.direction).negate();
+    out.zone=src.zone;out.capsuleT=src.capsuleT;
+    return out;
+  }
+  const jointAxis=new THREE.Vector3(),jointOffset=new THREE.Vector3(),singleHit=makeContact();
+  function surfaceContact(shape,point,direction,out=singleHit) {
+    jointAxis.subVectors(shape.b,shape.a);jointOffset.subVectors(point,shape.a);
+    const len=jointAxis.lengthSq(),t=len>1e-9?clamp(jointOffset.dot(jointAxis)/len,0,1):0;
+    const axis=out.at.lerpVectors(shape.a,shape.b,t),normal=out.normal.subVectors(point,axis);
+    if(normal.lengthSq()<1e-9)normal.copy(direction).negate();
+    normal.normalize();
+    axis.addScaledVector(normal,shape.r);out.direction.copy(direction);
+    out.zone=shape.zone||'torso';out.capsuleT=t;return out;
+  }
+  const boneForZone={torso:'spine',shoulders:'spine',pelvis:'hips'};
+  function npcBody(e){return e.model.contactBody?.()||standingBody(e.p)}
+
+  const foods=[
+    {id:'sarma',label:'Pezzetto di Sarma',tierPct:.010},
+    {id:'djathe',label:'Cubetto di formaggio bianco di capra',tierPct:.020},
+    {id:'qengji',label:'Pezzetto di carne d’agnello',tierPct:.025},
+    {id:'byrek',label:'Boccone di Byrek',tierPct:.035}
+  ];
+  // Bake one bite per type and one bound stack of banknotes at level load.
+  // The atlas has a neutral texel for folds, bands and other unpainted detail.
+  function foodGeometry(tile){
+    const positions=[],normals=[],colors=[],uv=[],indices=[];
+    function part(g,x,y,z,color,paint=false){
+      const {position:p,normal:n,uv:t}=g.attributes,base=positions.length/3,c=new THREE.Color(color);
+      for(let i=0;i<p.count;i++){
+        positions.push(x+p.getX(i),y+p.getY(i),z+p.getZ(i));
+        normals.push(n.getX(i),n.getY(i),n.getZ(i));colors.push(c.r,c.g,c.b);
+        if(paint)uv.push((tile%2+.07+.86*t.getX(i))*.5,1-((tile>>1)+.93-.86*t.getY(i))*.5);
+        else uv.push(8/512,1-8/512);
+      }
+      for(const index of g.index.array)indices.push(base+index);
+      g.dispose();
+    }
+    const disc=(r,h,n=16)=>new THREE.CylinderGeometry(r,r,h,n);
+    const oval=(a,b,c)=>new THREE.SphereGeometry(1,12,7).scale(a,b,c);
+    if(tile===0){
+      part(disc(.069,.247,12).rotateZ(Math.PI/2),0,0,0,0xffffff,true);
+      for(const s of [-1,1]){
+        part(disc(.052,.01,10).rotateZ(Math.PI/2),s*.123,0,0,0xe9d7a0);
+        part(disc(.071,.018,12).rotateZ(Math.PI/2),s*.086,0,0,0x526024);
+        part(oval(.009,.013,.012),s*.128,.008,.016,0xfff4ce);
+      }
+    }else if(tile===1){
+      part(new THREE.BoxGeometry(.16,.138,.17).rotateY(.12),0,0,0,0xfff9ee,true);
+      for(let j=0;j<3;j++)part(oval(.012,.006,.009),-.042+j*.04,.068,.015*(j-1),0xfff4d6);
+    }else if(tile===2){
+      part(disc(.019,.12,9).rotateZ(-1.08),.08,0,0,0xe8ca97);
+      for(const z of [-.015,.015])part(oval(.024,.022,.018),.132,.025,z,0xffedbd);
+      part(oval(.108,.047,.09),-.024,0,0,0xf1b171);
+      part(oval(.103,.043,.084),-.024,.012,0,0xffffff,true);
+      for(let i=0;i<3;i++)part(oval(.025,.003,.006).rotateY(i*.53),-.052+i*.023,.054,.008,0x647537);
+    }else if(tile===3){
+      for(let i=0;i<4;i++){
+        part(disc(.149-i*.002,.016,3),0,-.035+i*.023,0,0xffffff,true);
+        if(i<3)part(disc(.145,.009,3),0,-.023+i*.023,0,i===1?0x9a692f:0xffdf91);
+      }
+      for(let i=-2;i<=2;i++)part(oval(.006,.003,.011),i*.027,.044,Math.cos(i*2)*.035,0xffe6a9);
+    }else{
+      for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.295,.014,.143).rotateY((i-2)*.024),
+        0,-.022+i*.016,0,i===3?0x588775:i%2?0xcbd1ae:0xf2e5b3);
+      part(new THREE.BoxGeometry(.273,.002,.121),0,.034,0,0xdeddb2);
+      part(new THREE.BoxGeometry(.252,.002,.101),0,.036,0,0x698376);
+      part(disc(.036,.004,12),-.072,.039,0,0xe7d28d);
+      part(new THREE.BoxGeometry(.054,.084,.162),.012,.003,0,0xf2bc4d);
+      part(new THREE.BoxGeometry(.026,.086,.164),.012,.003,0,0xe98e35);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);
+    return g;
+  }
+  function createPickups(world,group,start,level,collect,siteRandom,lootRandom,groundFoot) {
+    const geometries={box:new THREE.BoxGeometry(1,1,1),ring:new THREE.RingGeometry(.24,.29,32)};
+    const materials={},items=[];
+    const atlas=typeof document==='undefined'?null:new THREE.TextureLoader().load('world-media/food.webp');
+    if(atlas){atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4}
+    materials.food=new THREE.MeshStandardMaterial({map:atlas,vertexColors:true,roughness:.76});
+    materials.food.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.32,.28,.22);');
+    };
+    const from=new THREE.Vector3(),to=new THREE.Vector3();
+    const accessible=(p,player)=>world.clearLine(from.set(player.x,player.y+.72,player.z),to.set(p.x,p.y+.28,p.z));
+    const cap=64,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
+    const batches=foods.concat({id:'lek',label:'Mazzette di Lek'}).map((type,i)=>{
+      const geo=geometries[type.id]=foodGeometry(i);
+      const batch=new THREE.InstancedMesh(geo,materials.food,cap);
+      batch.name=type.label;batch.count=0;batch.frustumCulled=false;
+      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(batch);return batch;
+    });
+    let cursor=0;
+    function drop(enemy,value){
+      // One slot per defeated foe, including both items. A normal stage never
+      // wraps (at most 60 regular enemies plus a boss).
+      const slot=slots[cursor],p=enemy.p;
+      if(slot.value)economy.addPoints(slot.value);
+      cursor=(cursor+1)%cap;
+      const floor=groundFoot(p.x,p.z,p.y),roll=lootRandom(),kind=Math.floor(lootRandom()*foods.length);
+      slot.x=p.x;slot.z=p.z;slot.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;
+      slot.value=value;slot.food=enemy.isElite||roll<.38?foods[kind]:null;
+      slot.phase=lootRandom()*Math.PI*2;
+    }
+    function present(batch,slot,age,medical){
+      const a=age*2.7+slot.phase,offset=medical?.18:-.14;
+      stamp.position.set(slot.x+Math.cos(slot.phase)*offset,slot.y+(medical?.31:.18)+.035*Math.sin(a),slot.z+Math.sin(slot.phase)*offset);
+      stamp.rotation.set(.22,age*.81+slot.phase,medical?.12:.35);stamp.updateMatrix();
+      batch.setMatrixAt(batch.count++,stamp.matrix);
+    }
+    function sweep(){
+      let n=0;for(const slot of slots){n+=slot.value;slot.value=0}
+      if(n)economy.addPoints(n);
+    }
+    function updateDrops(age,player){
+      for(const batch of batches)batch.count=0;
+      for(const slot of slots){
+        if(!slot.value&&!slot.food)continue;
+        if(player.hp>0&&Math.abs(player.y-slot.y)<=.85&&flat(slot,player)<=1.36&&accessible(slot,player)){
+          if(slot.value&&collect('lek',slot,null,slot.value))slot.value=0;
+          if(slot.food&&collect('health',slot,slot.food))slot.food=null;
+        }
+        if(slot.value)present(batches[foods.length],slot,age,false);
+        if(slot.food)present(batches[foods.indexOf(slot.food)],slot,age,true);
+      }
+      for(const batch of batches)if(batch.count)batch.instanceMatrix.needsUpdate=true;
+    }
+    const mat=(color)=>{
+      if(!materials[color])materials[color]=new THREE.MeshStandardMaterial({color,roughness:.65,emissive:color,emissiveIntensity:.31,side:THREE.DoubleSide});
+      return materials[color];
+    };
+    function block(parent,x,y,z,w,h,d,color){
+      const mesh=new THREE.Mesh(geometries.box,mat(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);
+    }
+    function add(p,kind,food=null){
+      const root=new THREE.Group(),icon=new THREE.Group(),tint=food?0xffb450:kind==='akAmmo'?0x98cae4:0xf7ba4e;
+      root.name=food?food.label:kind==='akAmmo'?'Munizioni AK-47':'Shotgun bonus';root.position.set(p.x,p.y,p.z);
+      const ring=new THREE.Mesh(geometries.ring,mat(tint));ring.rotation.x=-Math.PI*.5;ring.position.y=.045;
+      root.add(ring,icon);group.add(root);
+      if(food){
+        ring.scale.setScalar(.68);
+        icon.add(new THREE.Mesh(geometries[food.id],materials.food));
+        icon.position.y=.14;
+      } else if(kind==='akAmmo'){
+        block(icon,0,0,0,.38,.22,.24,0x355266);
+        block(icon,0,.04,0,.40,.06,.26,0x98cae4);
+        block(icon,0,.14,0,.22,.05,.12,0xd8c36c);
+      } else {
+        const display=window.ArcFX?.createWeapon?.('shotgun');
+        if(display){display.rotation.y=Math.PI/2;display.scale.setScalar(1.05);icon.add(display)}
+        else {
+          block(icon,0,0,0,.66,.095,.13,0xecc56d);
+          block(icon,-.18,-.07,0,.14,.12,.10,0x544842);
+        }
+        block(icon,0,-.19,0,.65,.035,.18,0xed9b33);
+      }
+      items.push({kind,food,p,root,icon,phase:siteRandom()*Math.PI*2});
+    }
+    const candidates=(world.spawns||[]).filter(p=>validPoint(p)&&flat(p,start)>3.4)
+      .map(p=>({p,rank:siteRandom()})).sort((a,b)=>a.rank-b.rank).map(o=>o.p);
+    const akCandidates=(world.akAmmoSpawns||[]).filter(p=>validPoint(p)&&flat(p,start)>2.8);
+    function place(kind,count,pool,menu=null){
+      for(let i=0;i<count&&pool.length;i++){
+        let best=-1,highest=-Infinity;
+        for(let j=0;j<pool.length;j++){
+          const p=pool[j];
+          const spacing=items.length?Math.min(...items.map(x=>Math.hypot(x.p.x-p.x,(x.p.y-p.y)*2,x.p.z-p.z))):30;
+          if(spacing<1.8)continue;
+          const distance=Math.hypot(start.x-p.x,(start.y-p.y)*2,start.z-p.z);
+          // Keep the pickups distributed across rooms and floors.
+          const rank=Math.min(spacing,13)*.32+(kind==='shotgun'?Math.min(distance,25)*.24:0)+siteRandom()*3;
+          if(rank>highest){best=j;highest=rank}
+        }
+        if(best<0)break;
+        const p=pool.splice(best,1)[0];add(p,kind,menu?foods[menu[i]]:null);
+      }
+    }
+    place('shotgun',level>=6?3:2,candidates);
+    place('akAmmo',level>=5?3:2,akCandidates.length?akCandidates:candidates);
+    // Keep the same ten portions, distributed across the playable stages.
+    const menus=world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
+    for(const [sector,bank] of (world.foodSites||[]).entries()){
+      if(!menus[sector])continue;
+      const sites=bank.filter(p=>flat(p,start)>3.4&&world.canSpawnAt(p));
+      place('health',menus[sector].length,sites,menus[sector]);
+    }
+    return {
+      drop,sweep,
+      update(dt,age,player){
+        updateDrops(age,player);
+        for(let i=items.length-1;i>=0;i--){
+          const item=items[i];
+          item.icon.position.y=(item.food?.14:.55)+Math.sin(age*2.7+item.phase)*(item.food?.023:.055);
+          item.icon.rotation.y=age*(item.food?.44:.78)+item.phase;
+          const p=item.p;
+          if(Math.abs(p.y-player.y)>.75||flat(p,player)>.84)continue;
+          if(!accessible(p,player))continue;
+          if(collect(item.kind,p,item.food)){group.remove(item.root);items.splice(i,1)}
+        }
+      },
+      list(){
+        const out=items.map(i=>({kind:i.kind,...i.p,foodId:i.food?.id,tierPct:i.food?.tierPct}));
+        for(const {x,y,z,value,food} of slots){
+          if(value)out.push({kind:'lek',x,y,z,value});
+          if(food)out.push({kind:'health',x,y,z,foodId:food.id,tierPct:food.tierPct});
+        }
+        return out;
+      },
+      count(kind){
+        let n=0;
+        for(const item of items)if(item.kind===kind)n++;
+        if(kind==='health'||kind==='lek')for(const s of slots)if(kind==='lek'?s.value:s.food)n++;
+        return n;
+      },
+      dispose(){for(const i of items)group.remove(i.root);items.length=0;
+        for(const mesh of batches){group.remove(mesh);mesh.dispose()}
+        atlas?.dispose();
+        Object.values(geometries).forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose())}
+    };
+  }
+
+  // Ammo boxes dropped by the fallen: two instanced batches (case + band), a
+  // hard cap of 12 and a 35 s lifetime. Emissive only: no scene lights.
+  function createAmmoDrops(group,groundFoot,random) {
+    const CAP=12,TTL=35,REACH=1.75;
+    const caseGeo=new THREE.BoxGeometry(.34,.19,.22),bandGeo=new THREE.BoxGeometry(.355,.05,.235);
+    const caseMat=new THREE.MeshStandardMaterial({color:0x355266,emissive:0x539dbe,emissiveIntensity:.34,roughness:.55,metalness:.1});
+    const bandMat=new THREE.MeshStandardMaterial({color:0x8a7a32,emissive:0xffd85a,emissiveIntensity:.22,roughness:.45,metalness:.3});
+    const meshes=[new THREE.InstancedMesh(caseGeo,caseMat,CAP),new THREE.InstancedMesh(bandGeo,bandMat,CAP)];
+    let ready=false;
+    for(const m of meshes){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.name='Munizioni';group.add(m)}
+    // Compile the instanced program on the first frame (zero instances drawn).
+    meshes[0].onAfterRender=()=>{ready=true};
+    const items=[],spare=[],obj=new THREE.Object3D();
+    for(let i=0;i<CAP;i++)spare.push({x:0,y:0,z:0,t:0,phase:0});
+    function add(p){
+      const item=items.length>=CAP?items.shift():spare.pop();
+      const floor=groundFoot(p.x,p.z,p.y);
+      item.x=p.x;item.z=p.z;item.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;item.t=0;item.phase=random()*Math.PI*2;
+      items.push(item);return item;
+    }
+    function update(dt,age,player,collect){
+      for(let i=items.length-1;i>=0;i--){
+        const it=items[i];it.t+=dt;
+        let gone=it.t>=TTL;
+        if(!gone&&Math.abs(it.y-player.y)<1.2&&Math.hypot(it.x-player.x,it.z-player.z)<REACH)gone=collect(it);
+        if(gone){spare.push(it);items.splice(i,1)}
+      }
+      let n=0;
+      for(const it of items){
+        // Blink during the last five seconds before the box expires.
+        const fading=it.t>TTL-5&&Math.sin(it.t*14)>.3;
+        obj.position.set(it.x,it.y+.3+Math.sin(age*2.9+it.phase)*.07,it.z);
+        obj.rotation.set(0,age*1.4+it.phase,0);obj.scale.setScalar(fading?.001:1);obj.updateMatrix();
+        meshes[0].setMatrixAt(n,obj.matrix);
+        meshes[1].setMatrixAt(n,obj.matrix);n++;
+      }
+      for(const m of meshes){m.count=n;m.visible=n>0||!ready;if(n)m.instanceMatrix.needsUpdate=true}
+    }
+    return {add,update,get count(){return items.length},list:()=>items.map(i=>({x:i.x,y:i.y,z:i.z,t:i.t})),
+      clear(){spare.push(...items);items.length=0},
+      dispose(){for(const m of meshes){group.remove(m);m.dispose()}caseGeo.dispose();bandGeo.dispose();caseMat.dispose();bandMat.dispose()}};
+  }
+
+  function create({scene, world, player, getPlayerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish}) {
+    level = clamp(Math.floor(level) || 1, 1, levels.length);
+    const training = mode === 'training';
+    const cosmetic=seeded(level*1867+41),dispersion=seeded(level*983+313);
+    let ak47UnlockedInStage=false,stagePistolKills=0;
+    const available = ['pistol'];
+    for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
+    const runnerRng=seeded((training?313:level*4217)+String(world.kind||'').length*97+(world.rooms?.length||1)*53);
+    const runnerBag=(()=>{
+      let bag=[],idx=0,cycle=0;
+      function refill(){
+        const len=4+(cycle++%2);
+        bag.length=len;bag[0]=true;for(let i=1;i<len;i++)bag[i]=false;
+        for(let i=len-1;i>0;i--){const j=Math.floor(runnerRng()*(i+1));const t=bag[i];bag[i]=bag[j];bag[j]=t}
+        idx=0;
+      }
+      refill();
+      return {next(){if(idx>=bag.length)refill();return bag[idx++]}};
+    })();
+    // The appearance stream never consumes a Runner or level-layout draw.
+    const appearanceRng=seeded(7919*level+(training?101:0)+String(world.kind).length*137);
+    const bag=library.map(look=>look.archetypeId);
+    let remaining=0;
+    function nextArchetype(){
+      if(!remaining){
+        for(let i=bag.length-1;i>0;i--){
+          const j=Math.floor(appearanceRng()*(i+1)),tmp=bag[i];bag[i]=bag[j];bag[j]=tmp;
+        }
+        remaining=bag.length;
+      }
+      return bag[--remaining];
+    }
+    const capacity = training ? 6 : Math.min(7, 3 + Math.floor(level/2));
+    // Level 1 keeps the original pace. Every further level compounds: +9% pursuit
+    // speed, +12% claw damage and a quicker swing, so level 9 is roughly twice as
+    // fast and two and a half times as lethal as level 1.
+    const tier = training ? 0 : level-1;
+    const pursuit = training ? 1.49 : 1.332*Math.pow(1.09,tier);
+    const clawDamage = training ? 10 : Math.round(10*Math.pow(1.12,tier));
+    const swingTime = .62/Math.pow(1.035,tier), swingRest = .78/Math.pow(1.04,tier), STRIKE = .55, CLAW_REACH = 1.22;
+    const maxCorpses = 30;
+    const waveSize = training ? 5 : Math.ceil(levels[level-1] / (level < 3 ? 2 : level < 6 ? 3 : 4));
+    let total = training ? 0 : levels[level-1], waveEnd = Math.min(total, waveSize);
+    const lift=world.lift;
+    const quotas=training?[Infinity]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
+    const sectors=['A','B','C'];
+    let stage=0;
+    if(training)world.openSectorGate?.(true);
+    if(!Number.isFinite(player.maxHp)||player.maxHp<=0)player.maxHp=100;
+    player.hp=player.maxHp;
+    let score=0, spawned=0, kills=0, tauntKills=0, tauntBatch=0, wave=1, waveStart=0, nextSpawn=.38;
+    let previousAnchors=null,sites=[],squads=[],recentSites=[];
+    let activeWeapon='pistol', age=0, shotWait=0, grace=0, finished=false, cleared=false, lastNotify=-1;
+    const magazine=id=>({rounds:kit[id].capacity,until:0,duration:0,reserve:finiteGun(id)?kit[id].reserve:Infinity});
+    const magazines = Object.fromEntries(available.map(id=>[id,magazine(id)]));
+    magazines.launcher=magazine('launcher');
+    // Store effects. Armour and hollow points last for this game/level only.
+    let armor=0,hollow=false,overdrive=0,odClock=0,odPrev='pistol',bulletTime=0,lastFinite=available.find(finiteGun)||null,lastInfinite='pistol',pointsGain=0;
+    const OVERDRIVE_EVERY=60,OVERDRIVE_TIME=15,pierced=[];
+    // Arterial spurts from fresh stumps: a capped list, each pumps for 2.4 s.
+    const spurts=[],spurtAt=new THREE.Vector3(),spurtFrom=new THREE.Vector3(),spurtDir=new THREE.Vector3(),gibCenter=new THREE.Vector3();
+    let goreTime=0;
+    const banner=text=>emit('banner',{text});
+    // Stage caps are cumulative and independent of wave size. Nothing from
+    // the next stage can enter the current one before the actual crossing.
+    function spawnLimit(){
+      if(training)return waveEnd;
+      if(lift&&(lift.riding||world.sectorAt(player)!==sectors[stage]))return spawned;
+      return Math.min(waveEnd,quotas[stage]);
+    }
+    function objective(){
+      if(lift)return "Prendi l'Ascensore -> Piano "+(stage+2);
+      if(world.kind==='house')return 'Esci in Giardino!';
+      if(world.kind==='ship')return 'Sali sul Ponte Scoperto!';
+      return 'Attraversa il passaggio';
+    }
+    function openPassage(){
+      if(lift)world.unlockLift(stage+1);else world.openSectorGate();
+      squads=[];recentSites=[];previousAnchors=null;nextSpawn=.1;
+      banner(lift?objective():'Obiettivo: '+objective());
+      notify();
+    }
+    const reloadTime=id=>kit[id].reload*(economy.has('speed')?.75:1);
+    function reloadProgress(){
+      const m=magazines[activeWeapon];
+      return m&&m.duration>0&&m.until>age?clamp(1-(m.until-age)/m.duration,0,1):-1;
+    }
+    const maxReserve=id=>Math.round((kit[id].maxReserve||0)*(economy.has('belt')?1.5:1));
+    const spreadFactor=()=>economy.has('laser')?.5:1;
+    const overdriving=()=>overdrive>0&&activeWeapon==='launcher';
+    const npcs=[], targets=[], marker=new THREE.Group(), pools=new Map(), corpses=[];
+    let targetHits=0,specialAmmo=0,lastStandard='pistol',pickupSerial=0,lastPickup=null,pickupFood=null,pickupGain=0,lastFallUntil=0;
+    const group=new THREE.Group();
+    group.name='Arcade';scene.add(group);
+    const fx=window.ArcFX?.createWorldFX(scene,world);
+    const flightEnd=.75,closeEnd=flightEnd+.45,returnEnd=closeEnd+.25;
+    const bulletCam={active:false,elapsed:0,phase:'off',simTimeScale:1,interval:total<50?10:15,
+      start:new THREE.Vector3(),end:new THREE.Vector3(),direction:new THREE.Vector3(),position:new THREE.Vector3(),
+      flight:0,back:0,targetId:null,impacted:false};
+    // A single shot can hit several actors. Keep their original hit order
+    // across the cut, including any impacts following the milestone kill.
+    // Queued data outlives the ray, the pellet batch and the projectile slot.
+    // Each enemy can only be pending once, plus one final boss.
+    const pendingHits=Array.from({length:total+1},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
+    const pendingBurst={active:false,at:new THREE.Vector3(),flight:new THREE.Vector3(),hasFlight:false};
+    let pendingCount=0,advancingCam=false;
+    player.invulnerable=false;
+    // Per-session motion. Return one reusable velocity pair; world.move is the
+    // sole collision resolver for walking, sprinting and the rolling arc.
+    const STAMINA_MAX=6,SPRINT_FACTOR=1.42,ROLL_DURATION=.42,ROLL_DISTANCE=3.3,
+      ROLL_GUARD=.34,ROLL_COOLDOWN=1.15;
+    const motion={vx:0,vz:0,stamina:STAMINA_MAX,sprinting:false,exhausted:false,
+      rolling:false,rollProgress:0,rollYaw:0,rollCooldown:0,iframe:false};
+    let rollTime=0,rollX=0,rollZ=0,regenDelay=0;
+    // Integral of the velocity curve. Difference of endpoints keeps the
+    // distance exact even when the last step spans just part of the roll.
+    function rollTravel(t){return ROLL_DISTANCE*t*t*(3-2*t)}
+    function movePlayer(dt,input,yaw){
+      const m=motion;
+      if(!(dt>0)||finished){m.vx=m.vz=0;return m}
+      const ix=input.x||0,iy=input.y||0,len=Math.hypot(ix,iy);
+      const directed=len>.06,canMove=!bulletCam.active&&!lift?.riding;
+      const sprint=canMove&&!!(input.sprint||(input.joystickEdge??(len>=.90)));
+      const magnitude=directed?Math.min(1,len):sprint?1:0;
+      const side=directed?ix/len:0,forward=directed?iy/len:1;
+      const sy=Math.sin(yaw),cy=Math.cos(yaw);
+      const dx=sy*forward-cy*side,dz=cy*forward+sy*side;
+      // Edge-triggered: a tap during cooldown never queues a later roll.
+      if(input.roll){
+        input.roll=false;
+        if(canMove&&!m.rolling&&m.rollCooldown<=1e-8&&!player.vy){
+          rollX=dx;rollZ=dz;rollTime=0;m.rollYaw=Math.atan2(dx,dz);
+          m.rolling=true;m.rollCooldown=ROLL_COOLDOWN;
+        }
+      }
+      m.rollCooldown=Math.max(0,m.rollCooldown-dt);
+      if(m.rollCooldown<1e-8)m.rollCooldown=0;
+      m.sprinting=false;
+      if(m.rolling){
+        const prev=rollTime/ROLL_DURATION;
+        rollTime=Math.min(ROLL_DURATION,rollTime+dt);
+        const t=rollTime/ROLL_DURATION;
+        const velocity=(rollTravel(t)-rollTravel(prev))/dt;
+        m.vx=rollX*velocity;m.vz=rollZ*velocity;
+        m.iframe=rollTime+1e-9<ROLL_GUARD;
+        m.rolling=rollTime+1e-9<ROLL_DURATION;
+        m.rollProgress=m.rolling?t:0;
+      }else{
+        m.iframe=false;
+        if(sprint&&!m.exhausted&&m.stamina>0){
+          m.sprinting=true;m.stamina=Math.max(0,m.stamina-dt);regenDelay=.45;
+          if(m.stamina<1e-8){m.stamina=0;m.exhausted=true}
+        }else{
+          const rest=Math.max(0,dt-regenDelay);
+          regenDelay=Math.max(0,regenDelay-dt);
+          m.stamina=Math.min(STAMINA_MAX,m.stamina+rest);
+          if(m.stamina>=1.5)m.exhausted=false;
+        }
+        const maxSpeed=(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
+          (economy.has('speed')?1.3:1)*(m.sprinting?SPRINT_FACTOR:1);
+        const speed=!canMove||magnitude<=.06?0:maxSpeed*Math.pow((magnitude-.06)/.94,1.28);
+        const dvx=dx*speed-player.vx,dvz=dz*speed-player.vz;
+        const change=Math.min(1,dt*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
+        m.vx=player.vx+dvx*change;m.vz=player.vz+dvz*change;
+      }
+      player.invulnerable=bulletCam.active||m.iframe;
+      return m;
+    }
+    const bodyPieces=window.ArcLooseHands?.create(scene,world,p=>fx?.pool?.(p.x,p.y,p.z,.26+cosmetic()*.12,4));
+    // The fallen are ragdolls: they drop with the blow, and later shots or blasts move them again.
+    const rags=window.ArcRagdoll?.createSystem(world,(x,z,y)=>groundFoot(x,z,y));
+    const RAG_FORCE=window.ArcRagdoll?.IMPULSE||{};
+    const geometry = {
+      orb:new THREE.IcosahedronGeometry(1,1),
+      ring:new THREE.RingGeometry(.87,1,32), beacon:new THREE.ConeGeometry(.19,.42,5),
+      board:new THREE.CircleGeometry(.49,32),post:new THREE.CylinderGeometry(.035,.045,1.08,8)
+    };
+    const effectMaterial = (color) => new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide});
+    const markerMat=effectMaterial(0x61eed0);
+    // At most six game projectiles can coexist at 45 / 16 s of travel and a
+    // 0.55 s cooldown. Keep two additional slots and all vectors across reloads.
+    const boltMat=effectMaterial(kit.launcher.color);
+    const bolts=Array.from({length:8},()=>{
+      const mesh=new THREE.Mesh(geometry.orb,boltMat);
+      mesh.scale.setScalar(.095);mesh.visible=false;group.add(mesh);
+      return {mesh,dir:new THREE.Vector3(),start:new THREE.Vector3(),end:new THREE.Vector3(),
+        impact:new THREE.Vector3(),distance:0,power:kit.launcher.power};
+    });
+    let nextBolt=0;
+    const shotOrigin=new THREE.Vector3(),shotRay=new THREE.Vector3(),shotChest=new THREE.Vector3(),
+      shotEnd=new THREE.Vector3(),shotInto=new THREE.Vector3(),shotBlock=new THREE.Vector3(),
+      blastProbe=new THREE.Vector3(),blastCenter=new THREE.Vector3();
+    const exitPoint=validPoint(world.exit) ? world.exit : null;
+    if (exitPoint) {
+      marker.position.set(exitPoint.x,exitPoint.y+.055,exitPoint.z);
+      const ring=new THREE.Mesh(geometry.ring,markerMat);
+      ring.rotation.x=-Math.PI*.5;ring.scale.setScalar(.87);
+      const arrow=new THREE.Mesh(geometry.beacon,markerMat);arrow.rotation.z=Math.PI;arrow.position.y=1.65;
+      marker.add(ring,arrow);marker.visible=false;group.add(marker);
+    }
+    const finalLevel=!training&&level%3===0;
+    const finishAtExit=finalLevel&&!!exitPoint;
+    const groundFoot=(x,z,y)=>typeof world.footHeight==='function' ? world.footHeight(x,z,y) : world.support(x,z,y);
+    const canSee=(a,b)=>world.clearLine(a,b);
+    const liveCount=()=>npcs.reduce((n,e)=>n+(e.hp>0?1:0),0);
+    const emit=(type,payload={})=>{ if(effect)effect(type,payload) };
+    const enemyVoices=seeded(level*31103+37),entryDraw=seeded(level*13591+(training?11:53));
+    const propOrigin=new THREE.Vector3(),propDir=new THREE.Vector3(),propEdge=new THREE.Vector3();
+    const healthBars=window.UTEncounters.eliteBars(group,capacity+1);
+    const scratchA=new THREE.Vector3(),scratchB=new THREE.Vector3();
+    const clawContact={direction:new THREE.Vector3(),normal:new THREE.Vector3(),at:new THREE.Vector3(),zone:'shoulders',capsuleT:.5};
+    const boss=training?null:prepareBoss();
+    function flushTaunt() {
+      if(tauntBatch>0)return;
+      const prev=tauntKills,next=kills;tauntKills=next;
+      for(let n=prev-prev%3+3;n<=next;n+=3)emit('taunt',{kills:n});
+    }
+    const lootSeed=level*29389+(training?401:0)+String(world.kind||'').length*213+19*(world.rooms?.length||1);
+    const ammoRandom=seeded(lootSeed+239),collectRandom=seeded(lootSeed+1429);
+    const drops=createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
+    const loot=createPickups(world,group,player,level,(kind,p,food,value)=>{
+      if(kind==='lek'){
+        economy.addPoints(value);pickupGain=value;
+      }else if(kind==='health'){
+        if(player.hp>=player.maxHp||player.hp<=0)return false;
+        const before=player.hp;
+        player.hp=Math.min(player.maxHp,player.hp+player.maxHp*food.tierPct);
+        pickupGain=player.hp-before;
+      }else if(kind==='akAmmo'){
+        if(!ak47UnlockedInStage)return false;
+        const m=magazines.ak;if(!m||m.reserve>=maxReserve('ak'))return false;
+        pickupGain=Math.min(25,maxReserve('ak')-m.reserve);
+        if(pickupGain<=0)return false;
+        m.reserve+=pickupGain;
+      }else{
+        if(specialAmmo>=6)return false;
+        pickupGain=Math.min(3,6-specialAmmo);specialAmmo+=pickupGain;
+        if(overdrive>0)odPrev='shotgun';
+        else{if(activeWeapon!=='shotgun')lastStandard=activeWeapon;activeWeapon='shotgun'}
+      }
+      pickupSerial++;lastPickup=kind;pickupFood=food;
+      emit('pickup',{kind,food,gain:pickupGain,hp:player.hp,at:{x:p.x,y:p.y,z:p.z}});notify();return true;
+    },seeded(lootSeed+107),seeded(lootSeed+589),groundFoot);
+    function finiteTotal() {
+      let n=0;for(const id of available)if(finiteGun(id)){const m=magazines[id];n+=m.rounds+m.reserve}return n;
+    }
+    function state() {
+      const sector=world.sectorAt(player),floor=sectors.indexOf(sector);
+      const bossActive=!!boss?.entered&&boss.hp>0;
+      const next=stage<quotas.length-1,unlocked=next&&kills>=quotas[stage];
+      const bossHere=bossActive&&(boss.falling?boss.plan.targetFloor===floor:world.sectorAt(boss.p)===sector);
+      const recall=!!lift&&!training&&floor<stage&&!bossHere;
+      const crossing=unlocked||recall||!!lift?.riding;
+      const target=!crossing||lift?.riding?null:lift?world.liftTarget(player):world.sectorGate.targets[0];
+      const hint=lift?.riding?'In salita · Piano '+(lift.to+1):
+       recall?(lift.floor===floor&&lift.phase==='open'?"Prendi l'Ascensore -> Piano "+(lift.top+1):
+        lift.phase==='open'||lift.phase==='locked'?'Richiama l’ascensore':'Ascensore in arrivo'):crossing?objective():'';
+      const zoneName=lift?'Piano '+(floor+1):world.kind==='ship'?(sector==='A'?'Stiva':sector==='B'?'Ponte scoperto':'Scala'):
+       world.kind==='house'?(sector==='A'?'Villa':'Giardino'):sector==='B'?'Zona 2':'Zona 1';
+      const mag=magazines[activeWeapon],od=overdriving(),endless=od||!finiteGun(activeWeapon);
+      const ammoTable={};for(const id of available){const m=magazines[id];ammoTable[id]=[m.rounds,m.reserve]}
+      return {hp:player.hp,maxHp:player.maxHp,pickupFood,ammo:activeWeapon==='shotgun'?specialAmmo:mag?mag.rounds:0,
+        reserve:activeWeapon==='shotgun'?0:endless?Infinity:mag.reserve,ammoTable,
+        armor,points:economy.points,pointsGain,akUnlocked:ak47UnlockedInStage,akKills:stagePistolKills,
+        overdrive,overdriveIn:Math.max(0,OVERDRIVE_EVERY-odClock),adrenaline:economy.adrenaline,bulletTime,
+        laser:economy.has('laser'),hollow,finiteAmmo:finiteTotal(),ammoBoxes:drops.count,
+        reloading:!!mag&&mag.until>age,reloadProgress:reloadProgress(),reloadDuration:mag?.duration||0,
+        capacity:kit[activeWeapon].capacity,specialAmmo,pickupSerial,lastPickup,pickupGain,hpPacks:loot.count('health'),shotgunPacks:loot.count('shotgun'),
+        level,score,kills,alive:liveCount(),remaining:bossActive?1:Math.max(0,total-kills),total,wave,crossing,
+        bulletCam:bulletCam.phase,simTimeScale:bulletCam.simTimeScale,
+        stamina:motion.stamina,sprinting:motion.sprinting,rolling:motion.rolling,
+        rollCooldown:motion.rollCooldown,rollProgress:motion.rollProgress,
+        bossHp:bossActive?boss.hp:0,bossMaxHp:bossActive?boss.maxHp:0,bossFalling:bossActive&&boss.falling,
+        bossCharging:bossActive&&boss.charge>0,bossPosition:bossActive?boss.p:null,
+        bossName:bossActive?boss.bossName:'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        sectorHalf:next?quotas[stage]:null,sector,zoneName,objective:hint,
+        waves:training?1:Math.ceil(total/waveSize),weapon:activeWeapon,
+        weapons:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
+        exitRequired:cleared&&!crossing, exitDistance:cleared ? Math.round(Math.hypot(player.x-exitPoint.x,player.y-exitPoint.y,player.z-exitPoint.z)) : 0,
+        targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:null};
+    }
+    // A listener that ignores the snapshot (main.js) is not handed a fresh one on every shot.
+    function notify() { if(onChange)onChange(onChange.length?state():undefined);lastNotify=age; }
+    function finish(won) {
+      if(finished)return;
+      if(won)loot.sweep();
+      finished=true;notify();if(onFinish)onFinish(won,state());
+    }
+    function checkEnd() {
+      if(training || finished || bulletCam.active || kills<total || stage<quotas.length-1)return;
+      if(boss&&boss.hp>0){
+        if(!boss.entered&&!lift?.riding&&!player.vy&&age>=boss.retryAt)enterBoss();
+        return;
+      }
+      if(finishAtExit) {
+        if(!cleared){cleared=true;marker.visible=true;notify();emit('exit',exitPoint)}
+        if(flat(player,exitPoint)>1.65 || Math.abs(player.y-exitPoint.y)>.75)return;
+      }
+      if(!finishAtExit&&age<lastFallUntil)return;
+      finish(true);
+    }
+    function equip(id) {
+      if(id==='launcher'||finished||!(available.includes(id)||id==='shotgun'&&specialAmmo>0))return false;
+      // The free launcher is forced for the whole overdrive.
+      if(overdrive>0)return false;
+      if(finiteGun(id)){
+        const m=magazines[id];
+        if(m.rounds<=0&&m.reserve<=0){banner('MUNIZIONI ESAURITE!');return false}
+        lastFinite=id;
+      }else if(id!=='shotgun')lastInfinite=id;
+      if(id!=='shotgun')lastStandard=id;activeWeapon=id;notify();return true;
+    }
+    function addWeapon(id) {
+      if(!SHOP_WEAPONS.includes(id)||available.includes(id))return;
+      available.push(id);magazines[id]=magazine(id);if(finiteGun(id)&&!lastFinite)lastFinite=id;
+    }
+    function startReload(id) {
+      const m=magazines[id];
+      if(!m||m.until>age||m.rounds>=kit[id].capacity)return false;
+      if(id==='launcher'&&!overdriving())return false;
+      if(finiteGun(id)&&m.reserve<=0)return false;
+      m.duration=reloadTime(id);m.until=age+m.duration;
+      emit('reload',{weapon:id,duration:m.duration});notify();return true;
+    }
+    function outOfAmmo(id) {
+      banner('MUNIZIONI ESAURITE!');
+      if(activeWeapon===id&&overdrive<=0){activeWeapon=available.includes(lastInfinite)?lastInfinite:'pistol';lastStandard=activeWeapon}
+      notify();
+    }
+    function reload() {
+      if(motion.rolling||bulletCam.active)return false;
+      if(finished||activeWeapon==='shotgun')return false;
+      const m=magazines[activeWeapon];if(!m)return false;
+      if(finiteGun(activeWeapon)&&m.reserve<=0&&m.rounds<kit[activeWeapon].capacity){banner('MUNIZIONI ESAURITE!');return false}
+      return startReload(activeWeapon);
+    }
+    function startOverdrive() {
+      const m=magazines.launcher;m.rounds=kit.launcher.capacity;m.until=0;m.duration=0;
+      odPrev=activeWeapon==='launcher'?lastStandard:activeWeapon;
+      overdrive=OVERDRIVE_TIME-odClock;activeWeapon='launcher';shotWait=0;
+      banner('LANCIAGRANATE · 15 s');emit('overdrive',{on:true});notify();
+    }
+    function endOverdrive() {
+      overdrive=0;magazines.launcher.until=0;shotWait=0;
+      let back=odPrev;
+      if(back==='launcher')back=lastStandard;
+      if(back==='shotgun'&&specialAmmo<=0)back=lastStandard;
+      if(!(back==='shotgun'||available.includes(back)))back='pistol';
+      if(finiteGun(back)&&magazines[back].rounds<=0&&magazines[back].reserve<=0)back=available.includes(lastInfinite)?lastInfinite:'pistol';
+      if(back==='launcher')back='pistol';
+      activeWeapon=back;banner('Lanciagranate disattivato');emit('overdrive',{on:false});notify();
+    }
+    function useAdrenaline() {
+      if(motion.rolling)return false;
+      if(finished||bulletCam.active||economy.adrenaline<=0)return false;
+      economy.setAdrenaline(economy.adrenaline-1);bulletTime=8;
+      banner('ADRENALINA · 8 s');emit('adrenaline',{hp:player.hp});notify();return true;
+    }
+    function shopStatus(){return storeStatus({armor,hollow,finished})}
+    function buy(id) {
+      const result=purchase(id,{armor,hollow,finished});
+      if(!result.ok)return result;
+      if(kit[id]){
+        addWeapon(id);
+        if(overdrive>0)odPrev=id;else{activeWeapon=id;lastFinite=id;lastStandard=id}
+        banner(kit[id].name+' acquistato!');
+      }else{
+        const a=ACCESSORIES[id];
+        if(id==='kevlar')armor=100;
+        else if(id==='hollow')hollow=true;
+        banner(a.name+(a.scope==='stack'?' aggiunto':' attivato'));
+      }
+      emit('purchase',{id});notify();return {ok:true};
+    }
+    function collectAmmo() {
+      const finite=available.filter(finiteGun);if(!finite.length)return false;
+      let id=finiteGun(activeWeapon)?activeWeapon:(lastFinite&&available.includes(lastFinite)?lastFinite:finite[0]);
+      if(magazines[id].reserve>=maxReserve(id))id=finite.find(w=>magazines[w].reserve<maxReserve(w));
+      if(!id)return false;
+      const m=magazines[id],gain=Math.min(maxReserve(id)-m.reserve,Math.round(kit[id].capacity*(.85+collectRandom()*.85)));
+      if(gain<=0)return false;
+      m.reserve+=gain;pickupSerial++;lastPickup='ammo';pickupGain=gain;pickupFood=null;
+      banner('+'+gain+' MUNIZIONI ('+kit[id].name+')');emit('pickup',{kind:'ammo',gain,weapon:id,hp:player.hp,at:{...player}});notify();return true;
+    }
+    function maybeDropAmmo(e) {
+      if(!available.some(finiteGun))return false;
+      let chance=finiteTotal()<=10?.75:.4;
+      if(economy.has('belt'))chance+=.2;
+      if(ammoRandom()>=Math.min(.92,chance))return false;
+      drops.add(e.p);return true;
+    }
+    function unlockAk() {
+      if(ak47UnlockedInStage)return;
+      ak47UnlockedInStage=true;
+      if(!available.includes('ak')){available.splice(1,0,'ak');magazines.ak=magazine('ak')}
+      if(!lastFinite)lastFinite='ak';
+      banner('AK-47 SBLOCCATO! (50 colpi)');emit('unlock',{weapon:'ak'});
+    }
+    function recycle(e) {
+      if(e.rag){rags?.remove(e.rag);e.rag=null}
+      bodyPieces?.clearActor(e.model);
+      e.model.root.visible=false;group.remove(e.model.root);
+      if(e.isBoss){e.model.dispose();return}
+      e.model.setElite?.(false);
+      for(let i=spurts.length-1;i>=0;i--)if(spurts[i].e===e)spurts.splice(i,1);
+      if(!pools.has(e.lookIndex))pools.set(e.lookIndex,[]);
+      pools.get(e.lookIndex).push(e.model);
+    }
+    // The fallen stay where they drop, frozen in their last pose, with a pool
+    // spreading from the torso (and the neck when the head is gone).
+    function lay(e) {
+      e.corpse=true;
+      corpses.push(e);
+      while(corpses.length>maxCorpses){
+        recycle(corpses.shift());
+      }
+      // A ragdoll still sliding lays its pool where it comes to rest.
+      if(e.rag&&!e.rag.sleeping)e.poolPending=true;else layPools(e);
+    }
+    function layPools(e) {
+      e.poolPending=false;
+      const body=e.model.contactBody?.()||standingBody(e.p);
+      const torso=body.find(s=>s.zone==='torso'),head=body.find(s=>s.zone==='head'||s.zone==='neck');
+      const floor=y=>{const h=groundFoot(e.p.x,e.p.z,e.p.y);return Number.isFinite(h)?h:y};
+      if(torso){
+        const x=(torso.a.x+torso.b.x)/2,z=(torso.a.z+torso.b.z)/2;
+        fx?.pool?.(x,floor(e.p.y),z,.78+cosmetic()*.32,7.5);
+      }else fx?.pool?.(e.p.x,floor(e.p.y),e.p.z,.8,7.5);
+      if(head||e.model.damageLook?.missing?.('head')){
+        const s=head||torso;if(s)fx?.pool?.(s.b.x,floor(e.p.y),s.b.z,.42+cosmetic()*.18,5);
+      }
+    }
+    // Death: the animated rig hands over to the ragdoll from its current pose. The round's
+    // impulse strikes the nodes nearest the wound; the knees give way.
+    function startRagdoll(e,source,contact,opts) {
+      if(!rags||e.rag||e.gibbed)return null;
+      const rag=rags.add(e.model,{floor:e.p.y,where:e.p,owner:e,onSleep:settled});
+      if(!rag)return null;
+      e.rag=rag;e.impulse=0;
+      const force=(RAG_FORCE[source]||30)*(hollow?1.35:1);
+      const dir=contact.direction;
+      if(source==='launcher'){
+        const centre=opts?.at||spurtAt.copy(contact.at).addScaledVector(dir,-1.2);
+        rag.blast(centre,force,Math.max(2.2,(opts?.blast||0)+1.6));
+      }
+      rag.impulseAt(contact.at,dir,force);
+      // A slight buckle forward at the knees, so the legs fold instead of locking.
+      const s=Math.sin(e.yaw),c=Math.cos(e.yaw);
+      spurtDir.set(s*.9,-.2,c*.9);
+      for(const i of [9,11]){const k=i*3;rag.prev[k]-=spurtDir.x/60;rag.prev[k+1]-=spurtDir.y/60;rag.prev[k+2]-=spurtDir.z/60}
+      return rag;
+    }
+    function settled(rag) {
+      const e=rag.owner;
+      if(e&&e.corpse&&e.poolPending&&!e.gibbed)layPools(e);
+    }
+    // Every lying or falling body (not burst) that a shot or blast can still move.
+    function ragBodies(out) {
+      out.length=0;
+      for(const e of npcs)if(e.hp<=0&&e.rag&&!e.gibbed)out.push(e);
+      for(const e of corpses)if(e.rag&&!e.gibbed)out.push(e);
+      for(const e of props)if(e.rag&&!e.gibbed)out.push(e);
+      return out;
+    }
+    const bodyList=[],corpseEnd=new THREE.Vector3(),burstDir=new THREE.Vector3();
+    // The nearest corpse capsule along a ray, within max metres.
+    // `skip` lists bodies the same round has already struck (a penetrating
+    // round must not hit the zombie it just killed a second time).
+    function corpseOnRay(origin,direction,max,skip) {
+      let best=max,hit=null,shape=null;
+      for(const e of ragBodies(bodyList)){
+        if(skip&&skip.includes(e))continue;
+        coarse.set(e.p.x,e.p.y+.35,e.p.z).sub(origin);
+        const along=coarse.dot(direction);
+        if(along< -1.9||along>best+1.9||coarse.lengthSq()-along*along>3.6)continue;
+        for(const cap of npcBody(e)){
+          const t=capsuleEntry(origin,direction,cap,0);
+          if(t<best){best=t;hit=e;shape=cap}
+        }
+      }
+      if(!hit)return null;
+      const end=corpseEnd.copy(origin).addScaledVector(direction,best);
+      if(!canSee(origin,end))return null;
+      return {e:hit,capsule:shape,distance:best,end};
+    }
+    // A round into a dead body: it jerks, bleeds, may lose a limb, and a trunk
+    // torn often enough bursts.
+    function hitCorpse(e,power,source,contact,muzzle) {
+      if(!e.rag||e.gibbed)return;
+      if(e.ambush&&wake(e,true)){damage(e,power,source,contact,null,muzzle);return}
+      e.rag.impulseAt(contact.at,contact.direction,(RAG_FORCE[source]||30)*.8*(hollow?1.35:1));
+      const gore=GORE[source]||1,key=zoneGroup(contact.zone);
+      const zones=e.zones||(e.zones={}),after=(zones[key]||0)+power*gore*(hollow?1.4:1);zones[key]=after;
+      const kind=key==='head'||key==='torso'?key:key.slice(0,-1);
+      if(kind==='torso'&&after>=ZONE_LIMIT.torso*1.4&&source!=='launcher'){burstBody(e,contact.direction);return}
+      const extra={gore,tier:WOUND_TIER[source]||1,heavy:false,corpse:true,sever:kind!=='torso'&&after>=(ZONE_LIMIT[kind]||999)};
+      bodyImpact(e,source,contact,power,null,extra);
+      emit('corpseHit',{at:{x:contact.at.x,y:contact.at.y,z:contact.at.z},zone:contact.zone,source});
+    }
+    // Blow a lying body apart (shared by blasts and repeated shots).
+    function burstBody(c,dir) {
+      const torso=npcBody(c).find(s=>s.zone==='torso');
+      if(torso)gibCenter.lerpVectors(torso.a,torso.b,.5);else gibCenter.set(c.p.x,c.p.y+.3,c.p.z);
+      c.gibbed=true;c.model.root.visible=false;c.ambush=false;
+      const i=corpses.indexOf(c);if(i>=0)corpses.splice(i,1);
+      const j=props.indexOf(c);if(j>=0){props.splice(j,1);hideRebar(c)}
+      for(let j=spurts.length-1;j>=0;j--)if(spurts[j].e===c)spurts.splice(j,1);
+      const floor=groundFoot(c.p.x,c.p.z,c.p.y);
+      tearEffect(gibCenter,dir,Number.isFinite(floor)?floor:c.p.y,22);
+      emit('gore',{at:{x:gibCenter.x,y:gibCenter.y,z:gibCenter.z},corpse:true});
+      if(i>=0||j>=0)recycle(c);
+    }
+    // Shock wave on every body still lying within reach.
+    function kickBodies(at,force,radius) {
+      for(const e of ragBodies(bodyList)){
+        if(e.rag.age<.02)continue;
+        const d=Math.hypot(e.p.x-at.x,e.p.y+.3-at.y,e.p.z-at.z);
+        if(d>radius+1)continue;
+        if(!canSee(at,spurtAt.set(e.p.x,e.p.y+.4,e.p.z)))continue;
+        e.rag.blast(at,force,radius);
+      }
+    }
+    // Horror props: a body impaled on a wall. `at` is the wall point, `normal` points
+    // out of the wall. pins: 'chest' (default), 'arms' (crucified) or 'both'.
+    function pinCorpse(at,normal,opts={}) {
+      if(!rags||!validPoint(at)||!validPoint(normal))return null;
+      let nx=normal.x,nz=normal.z,nl=Math.hypot(nx,nz);if(nl<1e-4){nx=0;nz=1;nl=1}nx/=nl;nz/=nl;
+      const i=Number.isInteger(opts.look)?Math.abs(opts.look)%library.length:Math.floor(cosmetic()*library.length);
+      const saved=pools.get(i)?.pop(),model=saved||ArcActors.create(library[i],true);
+      if(saved){model.damageLook?.reset();model.setElite?.(false)}
+      const floor=groundFoot(at.x,at.z,at.y-1.3),standY=at.y-1.34;
+      const yaw=Math.atan2(nx,nz);
+      // Stand the figure against the wall with its chest on the anchor, then hand over.
+      model.update(0,{x:at.x+nx*.16,y:standY,z:at.z+nz*.16,yaw,speed:0,footHeight:()=>standY});
+      model.root.visible=true;group.add(model.root);
+      const p={x:at.x+nx*.2,y:Number.isFinite(floor)?floor:at.y-1.4,z:at.z+nz*.2};
+      if(opts.wounds)oldWounds(model,{x:at.x+nx*.16,y:standY,z:at.z+nz*.16},yaw,opts.wounds);
+      const e={p,model,lookIndex:i,archetypeId:model.archetypeId,hp:0,deadTime:1,corpse:true,pinned:true,prop:!!opts.prop,anchor:{x:at.x,y:at.y,z:at.z,nx,nz},yaw,id:-1-corpses.length,zones:{},impactDir:{x:-nx,z:-nz},impactHeight:.7};
+      const rag=rags.add(model,{floor:p.y,where:null,owner:e,onSleep:settled});
+      if(!rag){model.dispose();return null}
+      e.rag=rag;
+      const pins=opts.pins||'chest';
+      const lx=nz,lz=-nx; // the body's left, seen from the wall
+      if(pins!=='arms')rag.pin(1,{x:at.x+nx*.2,y:at.y,z:at.z+nz*.2});
+      if(pins==='arms'||pins==='both'){
+        rag.pin(5,{x:at.x+lx*.78+nx*.07,y:at.y+.32,z:at.z+lz*.78+nz*.07});
+        rag.pin(8,{x:at.x-lx*.78+nx*.07,y:at.y+.32,z:at.z-lz*.78+nz*.07});
+      }
+      // The head drops onto the chest, the knees give a little.
+      rag.prev[6]-=nx*1.6/60;rag.prev[8]-=nz*1.6/60;
+      for(const k of [27,33]){rag.prev[k]-=nx*.5/60;rag.prev[k+2]-=nz*.5/60}
+      if(opts.prop)props.push(e);
+      else{
+        corpses.push(e);
+        while(corpses.length>maxCorpses)recycle(corpses.shift());
+      }
+      if(opts.blood!==false){
+        spurtDir.set(-nx,0,-nz);fx?.splatter?.(spurtAt.set(at.x+nx*.4,at.y,at.z+nz*.4),spurtDir,1.25,1.5);
+        if(Number.isFinite(floor))fx?.pool?.(at.x+nx*.35,floor,at.z+nz*.35,.6,6);
+      }
+      e.poolPending=false;
+      emit('pinned',{at:{x:at.x,y:at.y,z:at.z}});
+      return e;
+    }
+    // ---------------------------------------------------------------------------
+    // Horror props, placed once per level from a seed (the same level always looks
+    // the same): bodies lying in rooms with their pools, bodies impaled on walls with
+    // a rusty rebar and a run of blood below, and blood runs on a few walls. About
+    // 15% of the lying bodies are sleeping zombies: they rise when the player comes
+    // within 3.4 m (or shoots them) and only then join the level as extra enemies.
+    // Props have their own cap and never count toward the corpse cap.
+    const props=[],MAX_PROPS=9,AMBUSH_RANGE=3.4,RISE=1.05;
+    let rebar=null,rebarCount=0,propClock=0,ambushSerial=0,ambushWoken=0;
+    const REBARS=12,rebarObj=new THREE.Object3D(),rebarAxis=new THREE.Vector3(0,1,0),rebarDir=new THREE.Vector3(),zeroMatrix=new THREE.Matrix4().makeScale(0,0,0);
+    function seeded(seed){let x=(Math.abs(Math.floor(seed))%2147483646)+1;return ()=>{x=x*16807%2147483647;return (x-1)/2147483646}}
+    // Old wounds on a prop body: torn chest, sometimes the head or an arm.
+    function oldWounds(model,p,yaw,rng){
+      const look=model.damageLook;if(!look)return;
+      model.root.updateWorldMatrix(true,true);
+      const fx=Math.sin(yaw),fz=Math.cos(yaw);
+      const hits=[[1.22,'torso','spine',.16],[1.02,'torso','spine',.15],[1.58,'head','head',.1]];
+      for(let n=0;n<hits.length;n++){
+        if(n===2&&rng()<.5)continue;
+        const [h,zone,bone,d]=hits[n],side=(rng()-.5)*.2;
+        const at={x:p.x+fx*d+fz*side,y:p.y+h,z:p.z+fz*d-fx*side},normal={x:fx,y:0,z:fz};
+        look.hit({at,normal,direction:{x:-fx,y:0,z:-fz},zone,bone,tier:2+(rng()<.4?1:0),heavy:true,lethal:true});
+      }
+    }
+    function hideRebar(e){
+      if(!rebar||!e.rebars)return;
+      for(const i of e.rebars)rebar.setMatrixAt(i,zeroMatrix);
+      rebar.instanceMatrix.needsUpdate=true;e.rebars=null;
+    }
+    // A rusty bar from inside the wall out through the body, tipped slightly down.
+    function addRebar(e,x,y,z,nx,nz,len=.68){
+      if(!rebar){
+        rebar=new THREE.InstancedMesh(new THREE.CylinderGeometry(.017,.019,1,6),new THREE.MeshStandardMaterial({color:0x5b2f19,roughness:.86,metalness:.38}),REBARS);
+        rebar.count=0;rebar.name='Tondini';rebar.frustumCulled=false;group.add(rebar);
+      }
+      if(rebarCount>=REBARS)return;
+      rebarDir.set(nx,-.12,nz).normalize();
+      rebarObj.position.set(x+rebarDir.x*(len/2-.1),y+rebarDir.y*(len/2-.1),z+rebarDir.z*(len/2-.1));
+      rebarObj.quaternion.setFromUnitVectors(rebarAxis,rebarDir);rebarObj.scale.set(1,len,1);rebarObj.updateMatrix();
+      rebar.setMatrixAt(rebarCount,rebarObj.matrix);(e.rebars||(e.rebars=[])).push(rebarCount);
+      rebarCount++;rebar.count=rebarCount;rebar.instanceMatrix.needsUpdate=true;
+    }
+    function lyingProp(p,yaw,look,rng,sleeper){
+      const i=Math.abs(look)%library.length,saved=pools.get(i)?.pop(),model=saved||ArcActors.create(library[i],true);
+      if(saved){model.damageLook?.reset();model.setElite?.(false)}
+      model.update(0,{x:p.x,y:p.y,z:p.z,yaw,speed:0,vx:0,vz:0,moving:false,dead:0,footHeight:()=>p.y});
+      model.root.visible=true;group.add(model.root);
+      if(!sleeper){
+        oldWounds(model,p,yaw,rng);
+        // Some of the dead are missing a part.
+        const cut=rng();if(cut<.22)model.damageLook?.removePart('armL');else if(cut<.36)model.damageLook?.removePart('head');
+      }
+      const e={p:{x:p.x,y:p.y,z:p.z},model,lookIndex:i,archetypeId:model.archetypeId,hp:0,deadTime:1,corpse:true,prop:true,ambush:!!sleeper,place:{x:p.x,y:p.y,z:p.z},
+        yaw,id:-200-props.length,zones:{},impactDir:{x:Math.sin(yaw),z:Math.cos(yaw)},impactHeight:.5};
+      const rag=rags.add(model,{floor:p.y,where:e.p,owner:e,onSleep:settled});
+      if(!rag){model.root.removeFromParent();model.dispose();return null}
+      e.rag=rag;
+      // Topple forwards or backwards along the facing, knees giving way.
+      const sign=rng()<.5?1:-1;spurtDir.set(Math.sin(yaw)*sign,0,Math.cos(yaw)*sign);
+      spurtAt.set(p.x,p.y+1.25,p.z);rag.impulseAt(spurtAt,spurtDir,34+rng()*14);
+      for(const k of [27,33]){rag.prev[k]-=spurtDir.x*.8/60;rag.prev[k+2]-=spurtDir.z*.8/60}
+      rags.settle(rag);
+      props.push(e);layPools(e);
+      return e;
+    }
+    // Placed as a job, one body per frame, so a level start never freezes on them all at once.
+    function* placePropsJob(){
+      if(!rags||!Array.isArray(world.rooms)||!world.rooms.length||typeof world.probe!=='function')return;
+      const H=world.storeyHeight||3.6,rng=seeded((training?977:level*7919)+String(world.kind||'').length*131+world.rooms.length*17);
+      const rooms=world.rooms.filter(z=>z.sector!=='corridor'&&z.x2-z.x1>=3&&z.z2-z.z1>=3),doors=world.doors||[],pads=[],taken=[];
+      if(!rooms.length)return;
+      if(world.spawnSites)for(const site of world.spawnSites())for(const q of site.pads)pads.push(q);
+      const start=world.spawn,exit=world.exit;
+      // Never on the start, the exit, a doorway, a spawn pad or another prop.
+      function clearOf(p,gap){
+        if(start&&Math.abs(start.y-p.y)<1.5&&flat(start,p)<5.2)return false;
+        if(exit&&Math.abs(exit.y-p.y)<1.5&&flat(exit,p)<2.8)return false;
+        for(const d of doors)if(Math.abs(d.y-p.y)<1&&Math.hypot(d.x-p.x,d.z-p.z)<2)return false;
+        for(const q of pads)if(Math.abs(q.y-p.y)<1&&flat(q,p)<1.35)return false;
+        for(const q of taken)if(Math.abs(q.y-p.y)<1&&flat(q,p)<gap)return false;
+        return true;
+      }
+      const onFloor=(x,z,y)=>{const f=groundFoot(x,z,y);return Number.isFinite(f)&&Math.abs(f-y)<.03};
+      const lying=3+Math.floor(rng()*3);
+      for(let n=0,tries=0;n<lying&&tries<90&&props.length<MAX_PROPS;tries++){
+        const z=rooms[Math.floor(rng()*rooms.length)],y=z.k*H;
+        const p={x:z.x1+1.1+rng()*(z.x2-z.x1-2.2),y,z:z.z1+1.1+rng()*(z.z2-z.z1-2.2)};
+        const yaw=rng()*Math.PI*2,ax=Math.sin(yaw)*.9,az=Math.cos(yaw)*.9,sleeper=rng()<.15,look=Math.floor(rng()*97);
+        if(!onFloor(p.x,p.z,y)||!clearOf(p,2.2))continue;
+        if(!world.canSpawnAt(p)||!world.canSpawnAt({x:p.x+ax,y,z:p.z+az})||!world.canSpawnAt({x:p.x-ax,y,z:p.z-az}))continue;
+        if(!onFloor(p.x+ax,p.z+az,y)||!onFloor(p.x-ax,p.z-az,y))continue;
+        if(sleeper&&start&&flat(start,p)<AMBUSH_RANGE+3)continue;
+        const e=lyingProp(p,yaw,look,rng,sleeper);
+        if(e){taken.push(p);n++;yield}
+      }
+      // Impaled bodies: a wall panel at chest height, clear floor below, away from doors.
+      const impaled=2+Math.floor(rng()*3);
+      for(let n=0,tries=0;n<impaled&&tries<140&&props.length<MAX_PROPS;tries++){
+        const z=rooms[Math.floor(rng()*rooms.length)],y=z.k*H;
+        const o=propOrigin.set(z.x1+1+rng()*(z.x2-z.x1-2),y+1.78,z.z1+1+rng()*(z.z2-z.z1-2));
+        const a=Math.floor(rng()*4)*Math.PI/2,dir=propDir.set(Math.round(Math.sin(a)),0,Math.round(Math.cos(a)));
+        const pins=['chest','chest','both','arms'][Math.floor(rng()*4)],look=Math.floor(rng()*97);
+        const hit=world.probe(o,dir,9);
+        if(!hit||hit.kind!=='panel'||hit.distance<.9||Math.abs(hit.normal.y)>.1)continue;
+        const P=hit.solid?.panel;if(P&&P.y0+P.h<o.y+.4)continue;
+        const nx=hit.normal.x,nz=hit.normal.z,at={x:hit.point.x,y:o.y,z:hit.point.z};
+        const feet={x:at.x+nx*.5,y,z:at.z+nz*.5};
+        if(!onFloor(feet.x,feet.z,y)||!world.canSpawnAt(feet)||!clearOf(feet,2.4))continue;
+        // The wall must continue on both sides (arms spread to 0.8 m), not open into a doorway.
+        let solid=true;
+        for(const side of [-.85,.85]){
+          const q=propEdge.set(o.x+nz*side,o.y+.3,o.z-nx*side),h=world.probe(q,dir,hit.distance+.3);
+          if(!h||h.kind!=='panel'||Math.abs(h.distance-hit.distance)>.05){solid=false;break}
+        }
+        if(!solid)continue;
+        const e=pinCorpse(at,{x:nx,y:0,z:nz},{pins,look,prop:true,wounds:rng});
+        if(!e)continue;
+        rags.settle(e.rag);
+        const lx=nz,lz=-nx;
+        if(pins!=='arms')addRebar(e,at.x,at.y-.07,at.z,nx,nz);
+        if(pins==='arms'||pins==='both')for(const s of [.78,-.78])addRebar(e,at.x+lx*s,at.y+.32,at.z+lz*s,nx,nz,.42);
+        world.bloodStreak?.({...hit,point:{x:at.x,y:at.y-.12,z:at.z}},.52,Math.max(.6,at.y-.12-y));
+        taken.push(feet);n++;yield;
+      }
+      // A few more old runs of blood on the walls.
+      for(let n=0,tries=0;n<5&&tries<40;tries++){
+        const z=rooms[Math.floor(rng()*rooms.length)],y=z.k*H;
+        const o=propOrigin.set(z.x1+1+rng()*(z.x2-z.x1-2),y+1.5+rng()*.7,z.z1+1+rng()*(z.z2-z.z1-2));
+        const a=Math.floor(rng()*4)*Math.PI/2,dir=propDir.set(Math.round(Math.sin(a)),0,Math.round(Math.cos(a)));
+        const hit=world.probe(o,dir,9);
+        if(!hit||hit.kind!=='panel'||Math.abs(hit.normal.y)>.1)continue;
+        if(world.bloodStreak?.(hit,.3+rng()*.25,Math.min(o.y-y-.05,.9+rng()*.9)))n++;
+      }
+    }
+    // A sleeping zombie gets up: the ragdoll hands back to the rig, lying where the body
+    // is (feet at the ankles, head toward the ragdoll's head), then rises before it hunts.
+    function wake(e,shot){
+      if(!e.ambush||finished||(!training&&cleared))return false;
+      if(!training&&(spawned>=spawnLimit()||world.sectorAt(e.place)!==sectors[stage]))return false;
+      const r=e.rag,pos=r?.pos;e.ambush=false;
+      const i=props.indexOf(e);if(i>=0)props.splice(i,1);
+      let fx=e.p.x,fz=e.p.z,dx=Math.sin(e.yaw),dz=Math.cos(e.yaw);
+      if(pos){fx=(pos[30]+pos[36])/2;fz=(pos[32]+pos[38])/2;dx=pos[6]-fx;dz=pos[8]-fz;const l=Math.hypot(dx,dz);if(l>.05){dx/=l;dz/=l}else{dx=0;dz=1}}
+      if(r){rags.remove(r);e.rag=null}
+      const y=e.place.y;let p={x:fx,y,z:fz};
+      if(!world.canSpawnAt||!world.canSpawnAt(p)){const pl={x:pos?pos[0]:e.p.x,y,z:pos?pos[2]:e.p.z};p=world.canSpawnAt&&world.canSpawnAt(pl)?pl:{...e.place}}
+      Object.assign(e,{p,hp:training?45:44+(level-1)*7,corpse:false,prop:false,path:[],goal:{...player},navTimer:.2,attackTimer:1.1,swing:0,swingSide:0,
+        hitTime:0,deadTime:.69,rising:RISE,nextTouch:0,contactUntil:0,impulse:0,impactDir:{x:dx,z:dz},impactHeight:.6,stuck:0,attempts:0,
+        lastProgress:{...p},progressClock:0,id:9000+(ambushSerial++),zones:{},limp:null,woke:age,vy:0});
+      enemyTraits(e);
+      e.yaw=Math.atan2(player.x-p.x,player.z-p.z);
+      e.model.root.visible=true;
+      npcs.push(e);
+      // Arcade ambushers consume a scheduled slot, never change the quota.
+      if(training){total++;waveEnd++}
+      spawned++;ambushWoken++;
+      animate(e,0,0,0,0);
+      emit('ambush',{at:{...p},shot:!!shot,runner:e.isRunner,elite:e.isElite});notify();
+      return true;
+    }
+    function stepProps(dt){
+      propClock-=dt;const check=propClock<=0;if(check)propClock=.25;
+      if(!props.length)return;
+      const H=world.storeyHeight||3.6;
+      for(let i=props.length-1;i>=0;i--){
+        const e=props[i];
+        if(e.ambush&&!finished&&(training||!cleared)&&Math.abs(e.place.y-player.y)<1.2&&flat(e.p,player)<AMBUSH_RANGE){wake(e,false);continue}
+        if(!check)continue;
+        // Only bodies on the player's storey and inside the fog's reach are drawn.
+        const show=!e.gibbed&&Math.abs(e.p.y-player.y)<H*.8&&flat(e.p,player)<15;
+        if(e.model.root.visible!==show)e.model.root.visible=show;
+        // A pinned body whose wall has been blown away drops to the floor.
+        if(e.pinned&&e.anchor&&e.rag&&e.rag.pins.length){
+          const A=e.anchor;spurtAt.set(A.x+A.nx*.35,A.y,A.z+A.nz*.35);spurtDir.set(-A.nx,0,-A.nz);
+          const h=world.probe(spurtAt,spurtDir,.6);
+          if(!h||h.distance>.5){for(const pin of e.rag.pins.slice())e.rag.unpin(pin.i);hideRebar(e)}
+        }
+      }
+    }
+    function pathBetween(a,b) {
+      if(flat(a,b)<.5 && Math.abs(a.y-b.y)<.45)return [b];
+      return world.route(a,b)||[];
+    }
+    function pickSpawn(forRelocation) {
+      if(previousAnchors!==world.spawns){
+        previousAnchors=world.spawns;
+        const anchors=(previousAnchors||[]).filter(validPoint);
+        sites=world.spawnSites?world.spawnSites(anchors.length===previousAnchors?.length?previousAnchors:anchors):
+          anchors.map((anchor,i)=>({anchor,pads:[anchor],floor:Math.round(anchor.y/3.5),label:'Ingresso '+(i+1)}));
+        squads=[];recentSites=[];
+      }
+      const high=scratchA.set(player.x,player.y+1.35,player.z),ranked=[];
+      // Establish three separated approaches before sending the rest of each
+      // group. Further waves can reuse rooms after the party has moved on.
+      const newGroup=squads.length<Math.min(3,sites.length),vertical=newGroup&&squads.length===2;
+      const groupSize=level>=3?3:2;
+      const occupied=squads.map(s=>s.site);
+      const preferLanding=vertical&&entryDraw()<.54;
+      for(const site of sites){
+        const a=site.anchor,dx=a.x-player.x,dz=a.z-player.z;
+        const planar=Math.max(.01,Math.hypot(dx,dz)),dy=Math.abs(a.y-player.y);
+        const group=squads.find(s=>s.site===site);
+        let score=entryDraw()*12-Math.min(32,Math.abs(planar-11))*.22;
+        if(newGroup){
+          if(group)score-=90;
+          if(vertical){
+            // Start the third group on another level when there is one. An
+            // upstairs room and the stair landing lead to different journeys.
+            if(dy>1.8)score+=50-Math.max(0,dy-4)*1.6;
+            if(preferLanding===!!site.landing)score+=12;
+          }else{
+            if(dy>1.8)score-=35;
+            if(site.landing)score-=10;
+          }
+          if(squads.length){
+            let alignment=-1;
+            for(const other of occupied){
+              const x=other.anchor.x-player.x,z=other.anchor.z-player.z;
+              alignment=Math.max(alignment,(x*dx+z*dz)/(Math.max(.01,Math.hypot(x,z))*planar));
+            }
+            score+=14*(1-alignment);
+          }
+          const last=recentSites.lastIndexOf(site);
+          if(last>=0)score-=Math.max(0,8-(recentSites.length-1-last));
+        }else if(group&&group.count<groupSize){
+          score+=48-12*group.count;
+        }else if(group)score-=30;
+        const pads=[];
+        for(const p of site.pads){
+          const d=flat(p,player),otherFloor=Math.abs(player.y-p.y)>1.8;
+          if(!otherFloor&&d<3.4)continue;
+          if(npcs.some(e=>e.hp>0 && Math.abs(e.p.y-p.y)<1.70 && flat(e.p,p)<1.03))continue;
+          const visible=canSee(high,scratchB.set(p.x,p.y+1.12,p.z));
+          const inFront=(p.x-player.x)*Math.sin(player.yaw)+(p.z-player.z)*Math.cos(player.yaw)>d*.25;
+          // A visible reinforcement needs room to approach. In the indoor
+          // maps this usually means entering behind a real door or corner.
+          if(world.spawnSites && visible&&d<(inFront?12:6.5))continue;
+          if(forRelocation&&visible&&(inFront||d<12))continue;
+          pads.push({p,visible,order:entryDraw()+(visible?0:.45)});
+        }
+        if(pads.length){
+          pads.sort((a,b)=>b.order-a.order);
+          ranked.push({site,pads,score:score+(pads[0].visible?0:3)});
+        }
+      }
+      ranked.sort((a,b)=>b.score-a.score);
+      for(const entry of ranked)for(const {p} of entry.pads) {
+        // A swinging door may now occupy a pad which was clear at map load.
+        if(world.canSpawnAt&&!world.canSpawnAt(p))continue;
+        const path=pathBetween(p,player);
+        if(!path.length)continue;
+        if(!forRelocation){
+          const group=squads.find(s=>s.site===entry.site);
+          if(group)group.count++;else squads.push({site:entry.site,count:1});
+          recentSites.push(entry.site);if(recentSites.length>9)recentSites.shift();
+          if(squads.reduce((n,s)=>n+s.count,0)>=groupSize*Math.min(3,sites.length))squads=[];
+        }
+        return {p,path,site:entry.site};
+      }
+      return null;
+    }
+    // Both the regular entrance and a waking ambusher consume exactly one
+    // scheduled slot. The runner bag and every tenth slot are independent.
+    function enemyTraits(e){
+      e.isRunner=runnerBag.next();
+      e.speedFactor=e.isRunner?1.55:1;e.animRate=e.isRunner?1.43:1;
+      e.elite=e.isElite=(spawned+1)%10===0;
+      e.hp=e.maxHp=e.isElite?e.hp*2.8:e.hp;
+      e.meleeDamage=clawDamage*(e.isElite?1.3:1);
+      e.nextVoiceAt=age+.25+enemyVoices()*.8;
+      e.model.setElite?.(e.isElite);
+    }
+    function spawn() {
+      const entry=pickSpawn(false);if(!entry)return false;
+      const archetypeId=nextArchetype(),i=archetypeId-1;
+      const pool=pools.get(i);
+      if(!pool?.length){
+        // Reuse a matching old body if earlier gibs left the pool unbalanced.
+        const old=corpses.findIndex(c=>c.lookIndex===i&&!c.isBoss);
+        if(old<0){remaining++;return false}
+        recycle(corpses.splice(old,1)[0]);
+      }
+      const model=pool.pop();
+      model.damageLook?.reset();
+      const p={x:entry.p.x,y:entry.p.y,z:entry.p.z};
+      const vitality=training?45:44+(level-1)*7;
+      const e=enemyRecord(model,i,p,entry.path,vitality,spawned);
+      enemyTraits(e);
+      model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
+      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.isElite,archetypeId});notify();return true;
+    }
+    function enemyRecord(model,i,p,path,hp,id){
+      return {p,model,lookIndex:i,archetypeId:library[i].archetypeId,hp,maxHp:hp,id,
+        yaw:Math.atan2(player.x-p.x,player.z-p.z),path,goal:{...player},navTimer:.7+(id%3)*.10,
+        attackTimer:.9,swing:0,swingSide:id%2,hitTime:0,deadTime:0,nextTouch:0,contactUntil:0,impulse:0,
+        impactDir:{x:0,z:1},impactHeight:.6,stuck:0,attempts:0,lastProgress:{...p},progressClock:0,
+        speedFactor:1,isRunner:false,animRate:1,vy:0};
+    }
+    function animate(e,dt,vx,vz,speed) {
+      e.model.update(dt,{...e.p,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
+        firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
+        hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,footHeight:e.falling?null:groundFoot,
+        airborne:e.falling,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
+        isElite:e.isElite,bossPhase:e.phase||0});
+    }
+    // The global stage selects the encounter.
+    function prepareBoss(){
+      const recipe=window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level);
+      if(!recipe)throw new Error('Boss non configurato per il livello '+level);
+      const base=recipe.visualRecipe.baseArchetype;
+      const i=base?library.findIndex(s=>'z'+s.archetypeId===base):(level-1)%library.length;
+      const settings={...library[i],sex:'Uomo',build:1,archetypeId:library[i].archetypeId};
+      const model=ArcActors.create(settings,true,BOSS_SCALE,{boss:recipe});
+      model.damageLook?.prepare?.();
+      const bossMaxHp=pistolBaseDamage*(level%3===0?110:65);
+      const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total);
+      model.root.name=recipe.displayName;model.root.visible=false;group.add(model.root);
+      Object.assign(e,{isBoss:true,recipe,bossName:recipe.displayName,phase:1,scale:BOSS_SCALE,
+        speedFactor:BOSS_SPEED_FACTOR,animRate:BOSS_SPEED_FACTOR,entered:false,falling:false,
+        retryAt:0,charge:0,nextVoiceAt:Infinity,meleeDamage:clawDamage,
+        radius:.27*BOSS_SCALE,height:1.66*BOSS_SCALE,eyeHeight:model.eyeHeight,
+        target:new THREE.Vector3(),origin:new THREE.Vector3(),eyes:new THREE.Vector3(),sightTarget:new THREE.Vector3()});
+      e.encounter=window.UTEncounters.create(e,{world,player,group,fx,emit,notify,capsuleEntry,
+        speed:BOSS_SPEED_FACTOR,hit(contact,amount,at){
+          if(!finished&&!lift?.riding&&e.hp>0)hurtPlayer(e,contact,amount,at,false);
+        }});
+      e.ring=e.encounter.ring;
+      return e;
+    }
+    function enterBoss(){
+      const e=boss,plan=world.planBossDrop(player,e.radius,e.height);
+      if(!plan){e.retryAt=age+.35;return}
+      e.plan=plan;e.entered=e.falling=true;e.fallTime=0;
+      e.nextFloor=world.storeys-1;
+      e.p.x=plan.x;e.p.y=plan.roofTopY+14;e.p.z=plan.z;
+      e.yaw=Math.atan2(player.x-plan.x,player.z-plan.z);
+      e.ring.position.set(plan.x,plan.targetY+.04,plan.z);e.ring.visible=true;
+      e.target.set(plan.x,plan.targetY,plan.z);
+      e.model.root.visible=true;npcs.push(e);animate(e,0,0,0,0);
+      emit('bossEnter',{at:e.target,targetFloor:plan.targetFloor,maxHp:e.maxHp});notify();
+    }
+    function stepBossFall(e,dt){
+      const plan=e.plan;
+      e.fallTime+=dt;
+      const y=Math.max(plan.targetY,plan.roofTopY+14-12*e.fallTime*e.fallTime);
+      // A long frame can cross several floors. Break each exactly once,
+      // from the roof down, without passing the landing to the blast system.
+      while(e.nextFloor>plan.targetFloor&&y<=e.nextFloor*world.storeyHeight){
+        const k=e.nextFloor--,out=world.breachBossFloor(plan,k);
+        if(!out?.count)continue;
+        const at=e.origin.set(plan.x,k*world.storeyHeight,plan.z);
+        applyWorldBreakFX(out,at);
+        fx?.debris?.(out,at,1.55);fx?.dust?.(at,12);
+        emit('crumble',{at,count:out.count,blast:true,floor:k});
+      }
+      e.p.y=y;
+      e.ring.scale.setScalar(1.03+.22*Math.sin(e.fallTime*15));
+      e.ring.material.opacity=.68+.27*Math.sin(e.fallTime*15);
+      animate(e,dt,0,0,0);
+      if(y>plan.targetY)return;
+      e.falling=false;e.landedAt=age;
+      e.navTimer=0;Object.assign(e.lastProgress,e.p);
+      fx?.dust?.(e.target,14);
+      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor});e.encounter.land();notify();
+    }
+    function stepBoss(e,dt){
+      if(e.falling){stepBossFall(e,dt);return}
+      if(e.ring.visible){
+        const t=clamp((age-e.landedAt)/.6,0,1);
+        e.ring.scale.setScalar(.85+5.5*t);e.ring.material.opacity=1-t;e.ring.visible=t<1;
+      }
+      if(!finished)e.encounter.update(dt);
+    }
+    function addEnemies() {
+      if(!training||finished || total-kills>=capacity*2)return false;
+      const n=Math.min(3,capacity*2-(total-kills));
+      total+=n;waveEnd=total;nextSpawn=Math.min(nextSpawn,.12);notify();return true;
+    }
+    function endTrainingEnemies() {
+      if(!training || finished)return;
+      for(const e of npcs)recycle(e);
+      npcs.length=0;total=0;kills=tauntKills=0;score=targetHits*25;spawned=0;waveEnd=0;squads=[];nextSpawn=.1;notify();
+    }
+    function removeTargets() {
+      for(const t of targets){group.remove(t.root);for(const mat of t.materials)mat.dispose()}
+      targets.length=0;
+    }
+    function toggleTargets() {
+      if(!training||finished)return false;
+      if(targets.length){removeTargets();notify();return false}
+      const selected=[], options=[];
+      for(const angle of [0,-.55,.55,-1,1,-1.7,1.7,Math.PI])
+        for(const distance of [4.1,6.1,2.7,8.0]){
+          const a=player.yaw+angle,x=player.x+Math.sin(a)*distance,z=player.z+Math.cos(a)*distance;
+          const y=world.support(x,z,player.y);if(Number.isFinite(y)&&Math.abs(y-player.y)<.8)options.push({x,y,z});
+        }
+      options.push(...(world.spawns||[]).filter(validPoint).sort((a,b)=>flat(a,player)-flat(b,player)));
+      const eye=targetEye.set(player.x,player.y+1.3,player.z);
+      // First try visible spots on the current floor. Use a reachable entrance
+      // if the artist enabled practice while facing a small enclosed room.
+      for(const mustSee of [true,false]){
+        for(const p of options){
+          if(selected.length>=3)break;
+          if(flat(p,player)<2.1||selected.some(q=>flat(q,p)<1.9))continue;
+          if(mustSee&&!canSee(eye,targetCenter.set(p.x,p.y+1.28,p.z)))continue;
+          const path=pathBetween(player,p);
+          if(!path.length||flat(path[path.length-1],p)>.48||Math.abs(path[path.length-1].y-p.y)>.45)continue;
+          selected.push(p);
+        }
+      }
+      for(const p of selected){
+        const root=new THREE.Group(),panel=new THREE.Group();
+        root.position.set(p.x,p.y,p.z);panel.position.y=1.28;root.add(panel);
+        const board=effectMaterial(0x243e46),rim=effectMaterial(0xf4c969),core=effectMaterial(0x88e9ce);
+        const face=new THREE.Mesh(geometry.board,board),circle=new THREE.Mesh(geometry.ring,rim),bullseye=new THREE.Mesh(geometry.board,core);
+        circle.scale.setScalar(.43);circle.position.z=.006;bullseye.scale.setScalar(.30);bullseye.position.z=.01;
+        panel.add(face,circle,bullseye);
+        const post=new THREE.Mesh(geometry.post,board);post.position.y=.54;root.add(post);
+        root.rotation.y=Math.atan2(player.x-p.x,player.z-p.z);group.add(root);
+        targets.push({root,core,p:{...p},cooldown:0,materials:[board,rim,core]});
+      }
+      notify();return !!targets.length;
+    }
+    function markTarget(t) {
+      if(!t||t.cooldown>0)return;
+      t.cooldown=.42;targetHits++;score+=25;t.core.color.setHex(0xffc258);
+      emit('hit',{at:{...t.p}});notify();
+    }
+    function tearEffect(at,direction,floor,count,partial=false,cinematic=false){
+      // The cinematic mix has already started at the exact flight boundary.
+      if(!cinematic)emit('goreSplash',{at,cinematic:false});
+      fx?.burst?.(at,direction,floor,count,partial);
+    }
+    function bodyImpact(e,source,contact,amount,life,extra) {
+      const victim=e?'zombie':'player',lethal=life===0;
+      // Hollow points tear harder: bigger wounds and more severed limbs.
+      const torn=!!e&&hollow;
+      const data={...contact,source,victim,targetId:e?e.id:'player',actor:e?e.model:null,
+        bone:boneForZone[contact.zone]||contact.zone,damage:amount*(torn?1.4:1),hp:life,killed:lethal,lethal,
+        heavy:source==='launcher'||source==='shotgun'||!!kit[source]?.heavy||torn&&cosmetic()<.4,...extra};
+      if(e&&(!(e.isBoss||e.isElite)||lethal)){
+        if(!data.burst)e.model.damageLook?.hit(data);
+        data.detached=!!bodyPieces?.detach(e.model,data,e.p.y);
+        if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
+      }
+      // A full burst or cinematic knockout owns the entire effect, even
+      // when the same contact also detached one or more parts of the rig.
+      data.cinematic=!!(e&&lethal&&bulletCam.phase==='impact'&&bulletCam.targetId===e.id);
+      if(!data.burst&&!data.cinematic){
+        if(e&&(data.detached||data.detachedParts?.length||(!bodyPieces&&data.sever))){
+          tearEffect(data.at,data.direction,e.p.y,5,true);
+        }else{
+          fx?.blood?.(data.at,data.direction,data.normal,source,e?e.p.y:player.y,e?data.zone:undefined);
+          if(e)fx?.gore?.(data.at,data.direction,data.gore||1,e.p.y);
+        }
+      }
+      emit('bodyImpact',data);
+      return data;
+    }
+    // The body bursts: the actor is hidden at once and recycled on the next tick.
+    function gib(e,direction,cinematic) {
+      e.gibbed=true;
+      const torso=npcBody(e).find(s=>s.zone==='torso');
+      if(torso)gibCenter.lerpVectors(torso.a,torso.b,.45);else gibCenter.set(e.p.x,e.p.y+1,e.p.z);
+      e.model.root.visible=false;e.deadTime=Math.max(e.deadTime,.94);
+      for(let i=spurts.length-1;i>=0;i--)if(spurts[i].e===e)spurts.splice(i,1);
+      const floor=groundFoot(e.p.x,e.p.z,e.p.y);
+      tearEffect(cinematic?bulletCam.end:gibCenter,direction,Number.isFinite(floor)?floor:e.p.y,22,false,cinematic);
+      emit('gore',{at:{x:gibCenter.x,y:gibCenter.y,z:gibCenter.z},corpse:false});
+    }
+    // A blast that reaches a lying body blows it apart too (at most three per blast).
+    function burstCorpses(at) {
+      let n=0;
+      for(let i=corpses.length+props.length-1;i>=0&&n<3;i--){
+        const c=i<corpses.length?corpses[i]:props[i-corpses.length];if(!c||c.gibbed||!c.rag)continue;
+        const torso=npcBody(c).find(s=>s.zone==='torso');
+        if(torso)gibCenter.lerpVectors(torso.a,torso.b,.5);else gibCenter.set(c.p.x,c.p.y+.3,c.p.z);
+        if(gibCenter.distanceTo(at)>2.6||!canSee(at,gibCenter))continue;
+        n++;spurtDir.subVectors(gibCenter,at);spurtDir.y=0;if(spurtDir.lengthSq()<1e-4)spurtDir.set(0,0,1);
+        burstBody(c,burstDir.copy(spurtDir).normalize());
+      }
+      return n;
+    }
+    function addSpurt(e,part) {
+      const bone=e.model.root.getObjectByName('body')?.skeleton?.getBoneByName(part);
+      if(!bone||!bone.parent)return;
+      if(spurts.length>=10)spurts.shift();
+      spurts.push({e,bone,until:goreTime+2.4,next:goreTime});
+    }
+    function stepSpurts(dt) {
+      goreTime+=dt;
+      for(let i=spurts.length-1;i>=0;i--){
+        const s=spurts[i];
+        if(goreTime>=s.until||!s.e.model.root.visible||!s.e.model.root.parent){spurts.splice(i,1);continue}
+        if(goreTime<s.next)continue;
+        s.next=goreTime+.14;
+        // Pump outward from the joint, along the missing limb, weakening over time.
+        s.bone.getWorldPosition(spurtAt);s.bone.parent.getWorldPosition(spurtFrom);
+        spurtDir.subVectors(spurtAt,spurtFrom);if(spurtDir.lengthSq()<1e-6)spurtDir.set(0,1,0);
+        spurtDir.normalize();spurtDir.y+=.35;
+        const left=(s.until-goreTime)/2.4,floor=groundFoot(s.e.p.x,s.e.p.z,s.e.p.y);
+        fx?.spray?.(spurtAt,spurtDir,4+Math.round(6*left),1.4+2.2*left,.22,Number.isFinite(floor)?floor:s.e.p.y);
+      }
+    }
+    function queueImpact(e,power,source,contact,opts){
+      const item=pendingHits[pendingCount++];
+      item.e=e;item.power=power;item.source=source;copyContact(item.contact,contact);
+      item.hasOpts=!!opts;
+      if(opts){
+        item.opts.direct=opts.direct;item.opts.blast=opts.blast;
+        if(opts.at)item.opts.at.copy(opts.at);else item.opts.at.copy(contact.at).addScaledVector(contact.direction,-1.2);
+      }
+      e.pendingImpact=true;
+    }
+    function beginBulletCam(e,muzzle,contact){
+      const c=bulletCam;
+      c.start.copy(muzzle);c.end.copy(contact.at);
+      c.direction.subVectors(c.end,c.start).normalize();c.position.copy(c.start);
+      c.active=true;c.impacted=false;c.elapsed=c.flight=c.back=0;c.targetId=e.id;
+      c.phase='flight';c.simTimeScale=.10;player.invulnerable=true;
+      fx?.bulletCamPose(c.start,c.end,0);emit('bulletCamStart',c);
+    }
+    function resolveBulletCam(){
+      const c=bulletCam;
+      c.impacted=true;c.phase='impact';c.simTimeScale=.10;
+      c.position.copy(c.end);fx?.hideBulletCam();
+      emit('goreSplash',{at:c.end,cinematic:true});
+      tauntBatch++;
+      try{
+        if(pendingBurst.active){
+          pendingBurst.active=false;
+          blastEffects(pendingBurst.at,pendingBurst.hasFlight?pendingBurst.flight:null);
+        }
+        for(let i=0;i<pendingCount;i++){
+          const hit=pendingHits[i];hit.e.pendingImpact=false;
+          damage(hit.e,hit.power,hit.source,hit.contact,hit.hasOpts?hit.opts:null);
+          hit.e=null;
+        }
+      }finally{pendingCount=0;tauntBatch--;flushTaunt()}
+      notify();
+    }
+    function endBulletCam(){
+      const c=bulletCam;if(!c.active)return;
+      c.active=false;player.invulnerable=motion.iframe;c.phase='off';c.simTimeScale=1;
+      fx?.hideBulletCam();emit('bulletCamEnd',c);
+    }
+    // Only this clock consumes unscaled seconds. Split at the exact impact
+    // and return boundaries even on a dropped frame.
+    function advanceBulletCam(realDelta,simulate){
+      const c=bulletCam;
+      let remaining=realDelta,simulated=0;
+      advancingCam=true;
+      try{
+        while(c.active&&remaining>1e-9){
+          const bound=c.phase==='flight'?flightEnd:c.phase==='impact'?closeEnd:returnEnd;
+          const slice=Math.min(remaining,bound-c.elapsed,1/60);
+          remaining-=slice;c.elapsed+=slice;
+          if(c.elapsed+1e-9>=bound)c.elapsed=bound;
+          if(c.phase==='return'){
+            const u=clamp((c.elapsed-closeEnd)/(returnEnd-closeEnd),0,1);
+            c.back=u*u*(3-2*u);
+          }
+          const dt=slice*c.simTimeScale;
+          if(dt>0){simulate(dt);simulated+=dt}
+          if(c.phase==='flight'){
+            c.flight=c.elapsed/flightEnd;c.position.lerpVectors(c.start,c.end,c.flight);
+            if(c.elapsed>=flightEnd)resolveBulletCam();
+          }else if(c.phase==='impact'&&c.elapsed>=closeEnd)c.phase='return';
+          else if(c.elapsed>=returnEnd)endBulletCam();
+        }
+        if(c.phase==='flight')fx?.bulletCamPose(c.start,c.end,c.flight);
+      }finally{advancingCam=false}
+      if(!c.active){checkEnd();notify()}
+      return simulated;
+    }
+    function damage(e,power,source,contact,opts,muzzle) {
+      if(e.hp<=0||e.falling||e.pendingImpact)return;
+      if(bulletCam.active&&!bulletCam.impacted){
+        queueImpact(e,power,source,contact,opts);return;
+      }
+      // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
+      // A limb that crosses its threshold comes off; the trunk bursts.
+      const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
+      const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow?1.4:1);
+      const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
+      const protectedBody=e.isBoss||e.isElite;
+      const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&power>=e.hp);
+      const sever=canFinish&&(key==='head'||limb&&after>=ZONE_LIMIT[kind]);
+      const torsoBurst=canFinish&&kind==='torso'&&after>=ZONE_LIMIT.torso&&source!=='launcher';
+      // These arcade finishers end the enemy's pursuit on the same tick that
+      // its head or a severed leg is removed from the animated rig.
+      const knockout=!protectedBody&&(key==='head'||kind==='thigh'&&sever||torsoBurst);
+      const lost=knockout?e.hp:Math.min(e.hp-phaseGate,power);
+      if(lost===e.hp&&muzzle&&!training&&!finished&&!bulletCam.active&&!boss?.falling&&
+         (e.isBoss||(kills+1)%bulletCam.interval===0)){
+        queueImpact(e,power,source,contact,opts);beginBulletCam(e,muzzle,contact);return;
+      }
+      zones[key]=after;
+      e.hp-=lost;e.hitTime=e.isBoss?.22:1;if(!e.isBoss&&e.swing<STRIKE)e.swing=0;
+      if(phaseGate&&e.hp<=phaseGate){
+        e.encounter.transform();
+        // A change of deck before the transformation can leave a low slab above
+        // the boss. Reuse the same selective breach as the entrance.
+        const k=(world.floorIndexAt?.(e.p.y)??e.plan.targetFloor)+1;
+        if(k<world.storeys&&e.p.y+e.height>k*world.storeyHeight){
+          const out=world.breachBossFloor({x:e.p.x,z:e.p.z,targetFloor:k-1},k);
+          if(out?.count){
+            const at=e.origin.set(e.p.x,k*world.storeyHeight,e.p.z);
+            applyWorldBreakFX(out,at);fx?.debris?.(out,at,1.15);fx?.dust?.(at,8);
+            emit('crumble',{at,count:out.count,blast:true,floor:k});
+          }
+        }
+      }
+      const {at,direction}=contact,killed=e.hp===0;
+      // A .50 round through the trunk leaves nothing standing.
+      const obliterate=killed&&!!kit[source]?.obliterate&&['torso','pelvis','shoulders'].includes(contact.zone);
+      if(obliterate)e.obliterate=true;
+      const cinematicKill=bulletCam.phase==='impact'&&bulletCam.targetId===e.id;
+      const burst=killed&&(cinematicKill||obliterate||torsoBurst||source==='launcher'&&(!!opts?.direct||opts?.blast<2.2));
+      // A badly hurt leg that holds makes the zombie limp.
+      if(!e.isBoss&&kind==='thigh'&&!sever&&!killed&&after>=ZONE_LIMIT.thigh*.5)e.limp=key.slice(-1);
+      const extra={gore,tier:WOUND_TIER[source]||1,burst};
+      if(limb||key==='head')extra.sever=sever;
+      if(obliterate)extra.obliterate=true;
+      const detail=bodyImpact(e,source,contact,lost,e.hp,extra);
+      // Shooting a zombie at close range spatters the lens.
+      if(Math.abs(e.p.y-player.y)<2&&flat(e.p,player)<3.4)emit('lens',{amount:Math.min(.78,.38*gore)});
+      let dx=direction.x,dz=direction.z,len=Math.hypot(dx,dz);
+      if(len<.015){dx=e.p.x-player.x;dz=e.p.z-player.z;len=Math.hypot(dx,dz)||1}
+      e.impactDir={x:dx/len,z:dz/len};e.impactHeight=clamp((at.y-e.p.y)/1.68,0,1);
+      e.impulse=(e.hp===0?3.5:e.isBoss?0:1.55)*(hollow?1.35:1)*(obliterate?1.6:1);
+      if(e.hp===0){
+        e.deadTime=.001;
+        lastFallUntil=Math.max(lastFallUntil,age+(detail.detached?1.12:.72));
+        if(e.isBoss)e.encounter.stop();else kills++;
+        score+=100+level*5;
+        if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
+        // A banknote bundle is counted once, at pickup or when the level is won.
+        const head=contact.zone==='head';
+        pointsGain=((head?150:100)+(head&&economy.has('laser')?50:0))*LEK;
+        loot.drop(e,pointsGain);
+        if(source==='pistol'&&!ak47UnlockedInStage){
+          stagePistolKills++;
+          if(stagePistolKills===5)unlockAk();
+        }
+        maybeDropAmmo(e);
+        emit('kill',{...detail,at:{...e.p},impactAt:at,points:pointsGain,headshot:head,ragdoll:!burst&&!!rags,boss:!!e.isBoss});
+        flushTaunt();
+        if(burst)gib(e,direction,detail.cinematic);
+        else{
+          startRagdoll(e,source,contact,opts);
+          if(detail.cinematic)tearEffect(at,direction,e.p.y,12,false,true);
+        }
+      }
+      else {score+=12;emit('hit',{...detail,at:{...e.p},impactAt:at})}
+    }
+    // Bodies pressing together stop the walk. Damage only comes from a landed claw.
+    function touch(e) {
+      const near=Math.abs(e.p.y-player.y)<1.9&&flat(e.p,player)<(e.isBoss?3.1:2.05);
+      if(!near||!visibleAt(e.p,player,1.10))return false;
+      if(!bodyTouches(npcBody(e),getPlayerBody?.()||standingBody(player)))return false;
+      e.contactUntil=age+.18;return true;
+    }
+    // The raised arm comes down from above the shoulder: the wound opens high on
+    // the chest and the push carries down and through.
+    function visibleAt(a,b,h){
+      return canSee(scratchA.set(a.x,a.y+h,a.z),scratchB.set(b.x,b.y+h,b.z));
+    }
+    function strike(e) {
+      let dx=player.x-e.p.x,dz=player.z-e.p.z,len=Math.hypot(dx,dz);
+      if(len<1e-4){dx=Math.sin(e.yaw);dz=Math.cos(e.yaw);len=1}
+      dx/=len;dz/=len;
+      const across=e.swingSide?-1:1,sx=-dz*across*.35,sz=dx*across*.35;
+      clawContact.direction.set(dx+sx,-.62,dz+sz).normalize();
+      clawContact.at.set(player.x-dx*.19+sx*.3,player.y+1.30,player.z-dz*.19+sz*.3);
+      clawContact.normal.set(-dx,.3,-dz).normalize();
+      clawContact.attackerZone=e.swingSide?'handR':'handL';clawContact.attackerId=e.id;
+      hurtPlayer(e,clawContact,e.meleeDamage??clawDamage,e.p,true);
+    }
+    function hurtPlayer(e,contact,raw,origin,claw){
+      if(player.invulnerable||age+1e-8<grace||finished)return;
+      if(armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
+      const lost=Math.min(raw,player.hp);player.hp-=lost;grace=age+(e.isBoss?.5:.32);
+      const detail=bodyImpact(null,claw?'touch':'bossOrb',contact,lost,player.hp);
+      emit('hurt',{...detail,at:{...origin},impactAt:detail.at,amount:lost,claw});emit('lens',{amount:.78,claw});notify();if(player.hp===0)finish(false);
+    }
+    function track(e,dt) {
+      const radius=e.radius||.27;
+      if(e.impulse>.035&&!e.rag){
+        const moved=world.move(e.p,e.impactDir.x*e.impulse*dt,e.impactDir.z*e.impulse*dt,radius,false,e.height);
+        if(validPoint(moved))e.p=moved;
+        e.impulse*=Math.exp(-dt*6.6);
+      }
+      if(e.hp<=0){e.deadTime+=dt;if(!e.rag)animate(e,dt,0,0,0);return}
+      if(e.charge>0){animate(e,dt,0,0,0);return}
+      if(!e.isBoss&&playZombieVoice&&age>=e.nextVoiceAt){
+        const dx=e.p.x-player.x,dy=e.p.y-player.y,dz=e.p.z-player.z;
+        const audible=dx*dx+dy*dy+dz*dz<14*14;
+        e.nextVoiceAt=age+(audible&&playZombieVoice(e)?8+enemyVoices()*6:.35);
+      }
+      if(e.rising>0){
+        // Rising from the floor: the fall played backwards, turning to face the player.
+        e.rising=Math.max(0,e.rising-dt);e.deadTime=e.rising>0?.69*e.rising/RISE:0;
+        const a=Math.atan2(player.x-e.p.x,player.z-e.p.z)-e.yaw;e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*2);
+        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
+      }
+      e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
+      const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
+      const reach=CLAW_REACH*(e.scale||1);
+      const inRange=distance<reach+.22&&sameFloor;
+      const visible=inRange&&(e.isBoss?
+        canSee(e.model.eyePosition(e.eyes),e.sightTarget.set(player.x,player.y+1.1,player.z)):
+        visibleAt(e.p,player,1.1));
+      const reaching=visible&&distance<reach;
+      // Commit to a full overhead swing: raise, slash on STRIKE, recover. Backing
+      // away during the raise makes it miss.
+      if(e.swing>0){
+        const before=e.swing;e.swing=Math.min(1,e.swing+dt/swingTime);
+        if(before<STRIKE&&e.swing>=STRIKE){
+          if(visible&&age+1e-8>=grace&&!finished)strike(e);
+          else emit('miss',{at:{...e.p}});
+        }
+        if(e.swing>=1){e.swing=0;e.attackTimer=swingRest}
+      }else if(reaching&&e.attackTimer<=0){e.swing=.001;e.swingSide=1-e.swingSide;emit('swing',{at:{...e.p}})}
+      if(touch(e)||reaching&&distance<(e.isBoss?1.25:.28)){
+        e.stuck=0;e.progressClock=0;e.lastProgress={...e.p};
+        e.yaw=Math.atan2(player.x-e.p.x,player.z-e.p.z);
+        animate(e,dt,0,0,0);return;
+      }
+      const close=flat(e.p,player)<1.50 && Math.abs(e.p.y-player.y)<.17 && visibleAt(e.p,player,.72);
+      e.navTimer-=dt;
+      // A route has approach waypoints at doors and switchbacks. Keep them
+      // while pursuing a stationary target, or a mid-door replan cuts corners.
+      const targetMoved=flat(player,e.goal)>1.15 || Math.abs(player.y-e.goal.y)>.48;
+      if(!close && e.navTimer<=0 && (targetMoved || !e.path.length)) {
+        e.path=e.isBoss?world.route(e.p,player,radius):pathBetween(e.p,player);e.goal={...player};e.navTimer=.70+(e.id%4)*.1;
+      }
+      while(e.path.length && flat(e.p,e.path[0])<.095 && Math.abs(e.p.y-e.path[0].y)<.44)e.path.shift();
+      const to=close?player:e.path[0];
+      // Shuffle while the arm goes up, lunge into the slash, then stagger.
+      const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
+      // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
+      const pace=pursuit*e.speedFactor,speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge;
+      const old=e.p;
+      if(to) {
+        let dx=to.x-old.x,dz=to.z-old.z,dist=Math.hypot(dx,dz);
+        if(dist>.01) {
+          dx/=dist;dz/=dist;
+          let sx=0,sz=0;
+          for(const other of npcs) {
+            if(other===e||other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
+            const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
+            if(d<.58 && d>.001){sx+=x/d*(.58-d);sz+=z/d*(.58-d)}
+          }
+          dx+=clamp(sx*2,-.48,.48);dz+=clamp(sz*2,-.48,.48);
+          const advance=Math.min(dist,dt*speed)/Math.max(1,Math.hypot(dx,dz));
+          const moved=world.move(old,dx*advance,dz*advance,radius,true,e.height);
+          if(validPoint(moved))e.p={x:moved.x,y:moved.y,z:moved.z};
+        }
+      }
+      if(e.vy<0||e.p.y>=.5){
+        const floorY=world.support(e.p.x,e.p.z,e.p.y);
+        if(Number.isFinite(floorY)&&(e.vy<0||e.p.y>floorY+.32)){
+          e.vy=(e.vy||0)-18*dt;e.p.y+=e.vy*dt;
+          if(e.p.y<=floorY){e.p.y=floorY;e.vy=0;e.path=[];e.navTimer=0}
+        }else e.vy=0;
+      }else e.vy=0;
+      const vx=(e.p.x-old.x)/dt,vz=(e.p.z-old.z)/dt,v=Math.hypot(vx,vz);
+      if(e.swing>0&&e.swing<.66){
+        const a=Math.atan2(player.x-e.p.x,player.z-e.p.z)-e.yaw;
+        e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*10);
+      }else if(v>.025) {
+        const target=Math.atan2(vx,vz),a=target-e.yaw;
+        e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7);
+      }
+      e.progressClock+=dt;
+      if(e.progressClock>=1) {
+        const displaced=flat(e.lastProgress,e.p)+Math.abs(e.lastProgress.y-e.p.y);
+        e.stuck=displaced>.24?0:e.stuck+e.progressClock;
+        e.progressClock=0;e.lastProgress={...e.p};
+        if(e.stuck>3.5 && e.progressClock===0){e.path=[];e.navTimer=0;}
+        const stranded=lift&&!training&&world.sectorAt(e.p)!==sectors[stage]&&world.sectorAt(player)===sectors[stage];
+        if(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
+          scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13)) {
+          const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height):null;
+          const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):pickSpawn(!stranded);
+          if(alt){e.p={x:alt.p.x,y:alt.p.y,z:alt.p.z};e.path=alt.path;e.stuck=0;e.lastProgress={...e.p}}
+        }
+      }
+      animate(e,dt,vx,vz,v);
+    }
+
+    const coverEnd=new THREE.Vector3(),coverDir=new THREE.Vector3(),blockedEnd=new THREE.Vector3();
+    function coverDistance(start,dir,range) {
+      if(typeof world.rayDistance==='function')return clamp(world.rayDistance(start,dir,range),0,range);
+      const end=coverEnd.copy(start).addScaledVector(dir,range);
+      if(canSee(start,end))return range;
+      let low=0,high=range;
+      for(let i=0;i<11;i++){
+        const mid=(low+high)*.5;end.copy(start).addScaledVector(dir,mid);
+        if(canSee(start,end))low=mid;else high=mid;
+      }
+      return low;
+    }
+    function lastClear(start,end){
+      const d=coverDir.subVectors(end,start),len=d.length();
+      blockedEnd.copy(start);
+      return len>1e-8?blockedEnd.addScaledVector(d.multiplyScalar(1/len),coverDistance(start,d,len)):blockedEnd;
+    }
+    const coarse=new THREE.Vector3(),probe=new THREE.Vector3(),sightDir=new THREE.Vector3(),
+      targetEye=new THREE.Vector3(),targetCenter=new THREE.Vector3(),targetDelta=new THREE.Vector3();
+    function actorsOnRay(origin,direction,max,skip) {
+      let npc=null,target=null,best=max,capsule=null;
+      let nearNpc=null,nearShape=null,nearDistance=max;
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||skip&&skip.includes(e))continue;
+        const scale=e.scale||1;
+        coarse.set(e.p.x,e.p.y+.91*scale,e.p.z).sub(origin);
+        const along=coarse.dot(direction);
+        // This enclosing sphere skips distant, unrelated skeletons on every reticle update.
+        if(along < -1.35*scale || along > best+1.35*scale || coarse.lengthSq()-along*along>1.82*scale*scale)continue;
+        const shapes=npcBody(e);
+        for(const shape of shapes){
+          const outer=capsuleEntry(origin,direction,shape);
+          if(outer>=best)continue;
+          const exact=capsuleEntry(origin,direction,shape,0);
+          if(exact<best){
+            best=exact;npc=e;capsule=shape;
+          }else if(!Number.isFinite(exact)&&outer<nearDistance){
+            nearDistance=outer;nearNpc=e;nearShape=shape;
+          }
+        }
+      }
+      for(const t of targets){
+        if(t.cooldown>0)continue;
+        coarse.set(t.p.x,t.p.y+1.28,t.p.z).sub(origin);
+        const normalX=Math.sin(t.root.rotation.y),normalZ=Math.cos(t.root.rotation.y);
+        const denom=direction.x*normalX+direction.z*normalZ;
+        if(Math.abs(denom)<.00001)continue;
+        const hit=(coarse.x*normalX+coarse.z*normalZ)/denom;
+        if(hit<0||hit>=best)continue;
+        probe.copy(coarse).addScaledVector(direction,-hit);
+        if(probe.lengthSq()<=.49*.49){best=hit;npc=null;target=t;capsule=null}
+      }
+      // The touch-friendly silhouette can catch a near miss, but an adjacent
+      // sleeve's tolerance must never claim a shot that really intersects the head.
+      if(!npc&&!target&&nearNpc)return {npc:nearNpc,target:null,distance:nearDistance,capsule:nearShape};
+      return {npc,target,distance:best,capsule};
+    }
+    function aimDistance(origin,direction,max=45) {
+      if(!validPoint(origin)||!validPoint(direction)||!(max>0))return null;
+      sightDir.copy(direction);if(sightDir.lengthSq()<1e-8)return null;
+      sightDir.normalize();const hit=actorsOnRay(origin,sightDir,max);
+      if(!(hit.npc||hit.target))return null;
+      // The public query is also safe when called independently of the camera's world hit.
+      probe.copy(origin).addScaledVector(sightDir,hit.distance);
+      return canSee(origin,probe)?hit.distance:null;
+    }
+    function findAim(start,ray,range,out) {
+      const wall=coverDistance(start,ray,range),h=actorsOnRay(start,ray,wall);
+      h.end=out.copy(start).addScaledVector(ray,h.distance);h.surface=wall<range-.0005;return h;
+    }
+    const sample=new THREE.Vector3(),directionToSample=new THREE.Vector3(),axisSpan=new THREE.Vector3();
+    const areaCandidate=makeContact(),areaBest=makeContact();
+    function areaContact(e,origin,range,cone) {
+      // Prefer the projected center of the cone, or the nearest exposed body
+      // surface for a radial effect. Endpoints also cover partial concealment.
+      let best=Infinity,contact=null;
+      for(const shape of npcBody(e)){
+        axisSpan.subVectors(shape.b,shape.a);
+        directionToSample.subVectors(origin,shape.a);
+        const length=axisSpan.lengthSq();
+        const nearest=length>1e-8?clamp(directionToSample.dot(axisSpan)/length,0,1):0;
+        for(const t of [nearest,.5,0,1]){
+          sample.lerpVectors(shape.a,shape.b,t);
+          directionToSample.subVectors(sample,origin);
+          const centerDist=directionToSample.length();
+          if(centerDist<1e-7)directionToSample.set(0,1,0);else directionToSample.multiplyScalar(1/centerDist);
+          const alignment=cone?directionToSample.dot(cone):1;
+          if(cone&&alignment<Math.cos(.52))continue;
+          const entry=capsuleEntry(origin,directionToSample,shape,0);
+          if(entry>range)continue;
+          const score=cone?1-alignment+entry*.0005:entry;
+          if(score>=best)continue;
+          const point=sample.copy(origin).addScaledVector(directionToSample,entry);
+          const hit=surfaceContact(shape,point,directionToSample,areaCandidate);
+          if(!canSee(origin,hit.at))continue;
+          best=score;contact=copyContact(areaBest,hit);
+        }
+      }
+      return contact;
+    }
+    // Surfaces react to every round: marks, worn cells, open holes and rubble.
+    const pale=new THREE.Color(1,1,1),dustColor=new THREE.Color(),debrisPush=new THREE.Vector3();
+    function applyWorldBreakFX(out,origin){
+      if(!out)return;
+      if(out.propBreaks?.length)for(const b of out.propBreaks)fx?.propDebris?.(b.center,b.materialType,b.count,b.origin||origin);
+      if(out.floorBroken?.length){
+        for(const b of out.floorBroken){
+          for(const rBody of ragBodies(bodyList)){
+            if(!rBody.rag)continue;
+            if(Math.hypot(rBody.rag.pos[0]-b.x,rBody.rag.pos[2]-b.z)<2.8&&Math.abs(rBody.rag.floor[0]-b.y)<1.4){
+              rBody.rag.fx.fill(1e9);rBody.rag.fz.fill(1e9);rBody.rag.wake();
+            }
+          }
+        }
+      }
+    }
+    function wreck(from,dir,weapon,range) {
+      if(!world.probe||!world.shoot)return null;
+      const hit=world.probe(from,dir,range+.06);if(!hit)return null;
+      const out=world.shoot(hit,weapon,hit.distance);
+      applyWorldBreakFX(out,hit.point);
+      if(out.count){
+        const push=hit.point?debrisPush.copy(hit.point).addScaledVector(dir,-.55):from;
+        fx?.debris?.(out,push,weapon==='shotgun'?1.35:.75);
+        fx?.dust?.(hit.point,2+out.count/5,out.color?dustColor.copy(out.color).lerp(pale,.45):undefined);
+        emit('crumble',{at:{...hit.point},count:out.count,doors:out.doors,wood:!!out.wood});
+      }
+      return hit;
+    }
+    function blastEffects(at,flight) {
+      let surface=null;
+      if(world.probe&&flight){
+        const back=blastProbe.copy(at).addScaledVector(flight,-.35);surface=world.probe(back,flight,.7);
+      }
+      fx?.explode(at,surface?.normal);emit('burst',{at:{x:at.x,y:at.y,z:at.z}});
+      const broken=world.blast?.(at,1);
+      applyWorldBreakFX(broken,at);
+      if(broken?.count){fx?.debris?.(broken,at,1.75);fx?.dust?.(at,4+broken.count/12);emit('crumble',{at:{x:at.x,y:at.y,z:at.z},count:broken.count,doors:broken.doors,blast:true})}
+      // Soot only where a surface still stands after the breach.
+      const still=surface&&world.probe(blastProbe.copy(at).addScaledVector(flight,-.35),flight,.7);
+      if(still&&still.distance<.6)world.scorch?.(still.point,still.normal,2.7+cosmetic()*.6);
+      else{const floor=groundFoot(at.x,at.z,at.y-1);if(Number.isFinite(floor)&&at.y-floor<1.4)world.scorch?.({x:at.x,y:floor,z:at.z},{x:0,y:1,z:0},2.2)}
+      burstCorpses(at);
+      kickBodies(at,RAG_FORCE.launcher||165,6);
+      for(const t of targets){
+        const center=blastCenter.set(t.p.x,t.p.y+1.28,t.p.z);
+        if(center.distanceTo(at)<2.8&&canSee(at,center))markTarget(t);
+      }
+    }
+    function explosion(at,power,direct,flight,muzzle) {
+      tauntBatch++;
+      try {
+        for(const e of npcs) {
+          if(e.hp<=0)continue;
+          const center=blastCenter.set(e.p.x,e.p.y+.96*(e.scale||1),e.p.z),dist=center.distanceTo(at);
+          if(dist>4.1)continue;
+          const directHit=direct?.npc===e;
+          const contact=directHit?surfaceContact(direct.capsule,direct.end,flight):areaContact(e,at,2.8,null);
+          if(contact)damage(e,power*(1-.45*clamp(dist/2.8,0,1)),'launcher',contact,{direct:directHit,blast:dist,at},muzzle);
+        }
+      } finally { tauntBatch--; flushTaunt(); }
+      if(bulletCam.phase==='flight'){
+        pendingBurst.active=true;pendingBurst.at.copy(at);pendingBurst.hasFlight=!!flight;
+        if(flight)pendingBurst.flight.copy(flight);
+      }
+      else blastEffects(at,flight);
+      checkEnd();notify();
+    }
+    function canFire() {
+      if(motion.rolling)return false;
+      if(finished||bulletCam.active||shotWait>0)return false;
+      if(activeWeapon==='launcher'&&!overdriving())return false;
+      if(activeWeapon==='shotgun')return specialAmmo>0;
+      const mag=magazines[activeWeapon];if(!mag)return false;
+      return mag.rounds>0&&mag.until<=age;
+    }
+    // Random cone around the sight line (radians), reusing two basis vectors.
+    const spreadU=new THREE.Vector3(),spreadV=new THREE.Vector3();
+    function scatter(ray,amount) {
+      if(!(amount>0))return ray;
+      spreadU.set(0,1,0);if(Math.abs(ray.y)>.96)spreadU.set(1,0,0);
+      spreadV.crossVectors(spreadU,ray).normalize();spreadU.crossVectors(ray,spreadV).normalize();
+      const r=amount*Math.sqrt(dispersion()),a=dispersion()*Math.PI*2;
+      return ray.addScaledVector(spreadV,Math.cos(a)*r).addScaledVector(spreadU,Math.sin(a)*r).normalize();
+    }
+    // One slot per ray keeps endpoints distinct until traces and the shot
+    // callback finish. The first pellet per body owns its contact until damage.
+    const pelletCount=Math.max(...Object.values(kit).map(w=>w.pellets||0));
+    const pelletSlots=Array.from({length:pelletCount},()=>({end:new THREE.Vector3(),contact:makeContact(),power:0}));
+    const pelletHits=new Map(),pelletDead=new Map(),pelletEnds=[],spreadRay=new THREE.Vector3();
+    // Buckshot: every pellet is its own ray; one body sums the pellets it caught.
+    function pellets(start,ray,id,weapon) {
+      const reach=16,hits=pelletHits,ends=pelletEnds,spread=weapon.spread*spreadFactor(),dead=pelletDead;
+      hits.clear();dead.clear();ends.length=0;
+      let wrecked=0;
+      for(let i=0;i<weapon.pellets;i++){
+        const slot=pelletSlots[i],dir=scatter(spreadRay.copy(ray),i===0?spread*.3:spread);
+        const aim=findAim(start,dir,reach,slot.end);
+        const body=!aim.npc&&!aim.target?corpseOnRay(start,dir,aim.distance):null;
+        if(body)slot.end.copy(body.end);
+        ends.push(slot.end);
+        if(body||aim.npc){
+          const batch=body?dead:hits,actor=body?body.e:aim.npc,rec=batch.get(actor);
+          if(rec)rec.power+=weapon.power;
+          else{
+            slot.power=weapon.power;
+            surfaceContact((body||aim).capsule,slot.end,dir,slot.contact);
+            batch.set(actor,slot);
+          }
+        }else if(aim.target)markTarget(aim.target);
+        else if(aim.surface){fx?.impact(aim.end,dir,'surface');if(wrecked<2)wreck(start,dir,wrecked++?'ak':weapon.wall||'shotgun',reach)}
+      }
+      tauntBatch++;
+      try {
+        for(const [e,rec] of hits)damage(e,rec.power,id,rec.contact,null,start);
+      } finally { tauntBatch--; flushTaunt(); }
+      for(const [e,rec] of dead)hitCorpse(e,rec.power,id,rec.contact,start);
+      hits.clear();dead.clear();
+      if(!bulletCam.active)for(const end of ends)fx?.trace(start,end,id);
+      return ends;
+    }
+    const fan=[[-.43,.08],[-.26,-.12],[-.11,.20],[.10,-.18],[.28,.15],[.45,-.04],[0,0]];
+    const fanSlots=Array.from({length:fan.length+Math.max(total+1,capacity*2+MAX_PROPS)},()=>new THREE.Vector3());
+    const fanUp=new THREE.Vector3(),fanRight=new THREE.Vector3(),fanEnds=[],fanBodies=[];
+    function shotgun(start,ray) {
+      const reach=10,cos=Math.cos(.52);
+      const ends=fanEnds,lying=ragBodies(fanBodies);ends.length=0;
+      // A single arcade pulse can affect a whole visible group. Walls shield each figure separately.
+      // Bodies are listed before the pulse, so a zombie it kills is not struck again as a corpse.
+      tauntBatch++;
+      try {
+        for(const e of npcs){
+          if(e.hp<=0)continue;
+          if(flat(start,e.p)>reach+1.35*(e.scale||1))continue;
+          const contact=areaContact(e,start,reach,ray);
+          if(contact){
+            if(ends.length<fanSlots.length-fan.length)ends.push(fanSlots[ends.length].copy(contact.at));
+            damage(e,kit.shotgun.power,'shotgun',contact,null,start);
+          }
+        }
+      } finally { tauntBatch--; flushTaunt(); }
+      for(const e of lying){
+        if(flat(start,e.p)>reach)continue;
+        const contact=areaContact(e,start,reach,ray);
+        if(contact)hitCorpse(e,kit.shotgun.power*.5,'shotgun',contact,start);
+      }
+      for(const t of targets){
+        const center=targetCenter.set(t.p.x,t.p.y+1.28,t.p.z),delta=targetDelta.subVectors(center,start),distance=delta.length();
+        if(distance<reach&&delta.dot(ray)>=cos*distance&&canSee(start,center))markTarget(t);
+      }
+      lying.length=0;
+      const up=fanUp.set(0,1,0);if(Math.abs(ray.y)>.96)up.set(1,0,0);
+      const right=fanRight.crossVectors(up,ray).normalize();up.crossVectors(ray,right).normalize();
+      for(const [x,y] of fan){
+        const dir=spreadRay.copy(ray).addScaledVector(right,x).addScaledVector(up,y).normalize();
+        const aim=findAim(start,dir,reach,fanSlots[ends.length]);
+        ends.push(aim.end);
+        if(aim.surface&&!aim.npc&&!aim.target){fx?.impact(aim.end,dir,'surface');wreck(start,dir,'shotgun',reach)}
+      }
+      if(!bulletCam.active)for(const end of ends)fx?.trace(start,end,'shotgun');
+      return ends;
+    }
+    // A penetrating round keeps flying through up to `pen` bodies, losing a
+    // quarter of its power at each one, then marks the wall behind them.
+    function pierce(start,ray,id,weapon,first) {
+      const wall=coverDistance(start,ray,45),pen=weapon.pen||1;
+      let h=first,power=weapon.power,n=0,end=first.end;pierced.length=0;
+      tauntBatch++;
+      try {
+        while(h.npc&&n<pen){
+          end=shotEnd.copy(start).addScaledVector(ray,h.distance);
+          damage(h.npc,power,id,surfaceContact(h.capsule,end,ray),null,start);
+          pierced.push(h.npc);n++;power*=.75;
+          if(n>=pen)break;
+          h=actorsOnRay(start,ray,wall,pierced);
+        }
+      } finally { tauntBatch--; flushTaunt(); }
+      if(n<pen){
+        const body=corpseOnRay(start,ray,h.target?h.distance:wall,pierced);
+        if(body)hitCorpse(body.e,power,id,surfaceContact(body.capsule,body.end,ray),start);
+        end=shotEnd.copy(start).addScaledVector(ray,h.target?h.distance:wall);
+        if(h.target)markTarget(h.target);
+        if(h.target||wall<45-.0005)fx?.impact(end,ray,h.target?'target':'surface');
+        if(!h.target&&wall<45-.0005)wreck(start,ray,weapon.wall||id,45);
+      }
+      pierced.length=0;if(!bulletCam.active)fx?.trace(start,end,id);return end;
+    }
+    function fire(origin,direction) {
+      if(!canFire() || !validPoint(origin)||!validPoint(direction))return false;
+      const id=activeWeapon,weapon=kit[id],ray=shotRay.copy(direction);
+      if(ray.lengthSq()<.0001)return false;
+      ray.normalize();
+      const freeBlast=overdriving();
+      if(id==='launcher'&&!freeBlast)return false;
+      shotWait=freeBlast?.55:weapon.wait;
+      if(!weapon.pellets)scatter(ray,(weapon.spread||0)*spreadFactor());
+      if(id==='shotgun')specialAmmo--;
+      else{
+        const mag=magazines[id];
+        if(finiteGun(id))lastFinite=id;
+        if(--mag.rounds===0){if(!startReload(id)&&finiteGun(id)&&mag.reserve<=0)outOfAmmo(id)}
+      }
+      const wallClass=weapon.wall||id;
+      const start=shotOrigin.copy(origin),chest=shotChest.set(player.x,player.y+1.24,player.z);
+      let end=start,rays,body=null;
+      // A muzzle overlapping scenery must not shoot through the other side.
+      if(!canSee(chest,start)){
+        end=lastClear(chest,start);fx?.impact(end,ray,'surface');
+        // Point-blank against a wall: the muzzle is already inside the surface.
+        const into=shotInto.subVectors(start,chest),reachIn=into.length();
+        if(reachIn>1e-4&&id!=='launcher')wreck(chest,into.multiplyScalar(1/reachIn),wallClass,reachIn+.2);
+        else if(id==='launcher')explosion(shotBlock.copy(end).addScaledVector(ray,-.05),weapon.power,null,ray,start);
+      }else{
+        fx?.shot(id,start,ray);
+        const hit=findAim(start,ray,id==='shotgun'?10:45,shotEnd);end=hit.end;
+        if(id==='launcher'){
+          const bolt=bolts[nextBolt];nextBolt=(nextBolt+1)%bolts.length;
+          bolt.dir.copy(ray);bolt.start.copy(start);bolt.distance=45;
+          bolt.mesh.position.copy(start);bolt.mesh.visible=true;
+        }else if(id==='shotgun')rays=shotgun(start,ray);
+        else if(weapon.pellets)rays=pellets(start,ray,id,weapon);
+        else if((weapon.pen||1)>1&&hit.npc)end=pierce(start,ray,id,weapon,hit);
+        else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
+          end=body.end;hitCorpse(body.e,weapon.power,id,surfaceContact(body.capsule,end,ray),start);
+          if(!bulletCam.active)fx?.trace(start,end,id);
+        }
+        else{
+          if(hit.npc)damage(hit.npc,weapon.power,id,surfaceContact(hit.capsule,end,ray),null,start);
+          if(!bulletCam.active)fx?.trace(start,end,id);
+          if(hit.target)markTarget(hit.target);
+          if(!hit.npc&&(hit.target||hit.surface))fx?.impact(end,ray,hit.target?'target':'surface');
+          if(!hit.npc&&!hit.target&&hit.surface)wreck(start,ray,wallClass,45);
+        }
+      }
+      emit('shot',{weapon:id,at:start,end,direction:ray,rays});
+      if(id==='shotgun'&&specialAmmo===0)activeWeapon=lastStandard;
+      checkEnd();notify();return true;
+    }
+    function tickEffects(dt,worldDt=dt) {
+      for(let i=bolts.length-1;i>=0&&!bulletCam.active;i--) {
+        const b=bolts[i];if(!b.mesh.visible)continue;
+        const pos=b.mesh.position,step=Math.min(b.distance,16*dt);
+        const hit=findAim(pos,b.dir,step,b.end);
+        if(hit.npc||hit.target||hit.surface||b.distance<=step+.001){
+          const impact=b.impact.copy(hit.end);
+          if(hit.surface&&!hit.npc&&!hit.target)impact.addScaledVector(b.dir,-.012);
+          b.mesh.visible=false;explosion(impact,b.power,hit,b.dir,b.start);
+        }else{pos.addScaledVector(b.dir,step);b.distance-=step}
+      }
+      fx?.update(worldDt);
+    }
+    function update(rawDelta) {
+      if(bulletCam.active&&!advancingCam){advanceBulletCam(rawDelta,update);return}
+      const dt=clamp(Number(rawDelta)||0,0,.12);if(!dt)return;
+      if(!prepared)prepareStage();
+      // Adrenaline bullet time slows zombies and effects, never the player.
+      const wdt=bulletTime>0&&!bulletCam.active?dt*.75:dt;
+      bodyPieces?.update(wdt);
+      if(finished){rags?.update(wdt);fx?.update(wdt);return}
+      if(stage<quotas.length-1&&kills>=quotas[stage]&&(lift?world.activeStage>stage:world.sectorAt(player)==='B')){
+        stage++;nextSpawn=Math.min(nextSpawn,.1);notify();
+      }
+      age+=dt;shotWait=Math.max(0,shotWait-dt);loot.update(dt,age,player);
+      if(bulletTime>0){bulletTime=Math.max(0,bulletTime-dt);if(bulletTime===0)notify()}
+      // Start to start is 60 s, not 60 s of waiting after the 15 s window.
+      odClock+=dt;
+      if(odClock+1e-8>=OVERDRIVE_EVERY){
+        odClock=Math.max(0,odClock-OVERDRIVE_EVERY)%OVERDRIVE_EVERY;
+        if(odClock<OVERDRIVE_TIME)startOverdrive();
+      }else if(overdrive>0){
+        overdrive-=dt;if(overdrive<=1e-8)endOverdrive();
+      }
+      drops.update(dt,age,player,collectAmmo);
+      for(const id in magazines) {
+        const m=magazines[id];
+        if(m.until && m.until<=age){
+          m.until=0;
+          if(finiteGun(id)){const take=Math.min(kit[id].capacity-m.rounds,m.reserve);m.rounds+=take;m.reserve-=take}
+          else m.rounds=kit[id].capacity;
+          notify();
+        }
+      }
+      // An empty magazine refills itself from the reserve (e.g. after a pickup).
+      if(finiteGun(activeWeapon)&&overdrive<=0){const m=magazines[activeWeapon];if(m.rounds===0&&!m.until&&m.reserve>0)startReload(activeWeapon)}
+      for(const t of targets){
+        t.root.rotation.y=Math.atan2(player.x-t.p.x,player.z-t.p.z);
+        if(t.cooldown>0){t.cooldown=Math.max(0,t.cooldown-dt);if(t.cooldown===0)t.core.color.setHex(0x88e9ce)}
+      }
+      stepSpurts(wdt);tickEffects(dt,wdt);stepProps(wdt);
+      if(!training && spawned===waveEnd && waveEnd<total && liveCount()===0) {
+        wave++;waveStart=spawned;waveEnd=Math.min(total,waveEnd+waveSize);squads=[];nextSpawn=1.10;notify();
+      }
+      nextSpawn-=wdt;
+      if(nextSpawn<=0 && spawned<spawnLimit() && liveCount()<capacity) {
+        const ok=spawn();nextSpawn=ok?(spawned-waveStart<3?.32:training?.48:Math.max(.7,1.48-level*.07)):.55;
+      }
+      if(boss?.entered&&boss.hp>0&&!boss.pendingImpact)stepBoss(boss,wdt);
+      for(let i=npcs.length-1;i>=0;i--) {
+        if(finished)break;
+        const e=npcs[i];if(e.pendingImpact||e.falling||e.isBoss&&e.landedAt===age)continue;
+        track(e,wdt);
+        if(e.deadTime>.93){if(e.gibbed)recycle(e);else lay(e);npcs.splice(i,1)}
+      }
+      healthBars.update(npcs,age);
+      rags?.update(wdt);
+      if(cleared) {
+        marker.children[1].position.y=1.65+.14*Math.sin(age*3);marker.rotation.y=age*.8;
+        if(age-lastNotify>.45)notify();
+      }
+      checkEnd();
+    }
+    function dispose() {
+      endBulletCam();
+      player.invulnerable=motion.iframe=motion.rolling=motion.sprinting=false;
+      finished=true;propJob=null;removeTargets();loot.dispose();drops.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
+      for(const e of npcs)e.model.dispose();
+      for(const e of corpses)e.model.dispose();corpses.length=0;
+      for(const e of props)e.model.dispose();props.length=0;
+      if(rebar){rebar.geometry.dispose();rebar.material.dispose();rebar.dispose();rebar=null}
+      if(boss){
+        if(!boss.entered)boss.model.dispose();
+        boss.encounter.dispose();
+      }
+      healthBars.dispose();
+      for(const list of pools.values())for(const model of list)model.dispose();
+      boltMat.dispose();
+      pools.clear();bolts.length=0;npcs.length=0;
+      for(const geometryItem of Object.values(geometry))geometryItem.dispose();
+      markerMat.dispose();scene.remove(group);group.clear();
+    }
+    // Budget all skeleton construction and damage materials to the loading screen.
+    let propJob=null,prepared=false,poolCursor=0;
+    const poolLimit=library.length*Math.ceil((training?maxCorpses+2*capacity:total)/library.length);
+    function prepareStage(budget=Infinity){
+      if(prepared)return true;
+      const sliced=Number.isFinite(budget),deadline=sliced?performance.now()+budget:0;
+      do{
+        if(propJob)stepPropJob();
+        else if(poolCursor<poolLimit){
+          // Reserve a complete shuffled bag even on a short final wave.
+          const i=poolCursor++%library.length;
+          if(!pools.has(i))pools.set(i,[]);
+          const pool=pools.get(i),model=ArcActors.create(library[i],true);
+          model.root.visible=false;model.damageLook?.prepare?.();
+          if(!pool.length)group.add(model.root);
+          pool.push(model);
+        }else return prepared=true;
+      }while(!sliced||performance.now()<deadline);
+      return false;
+    }
+    function stepPropJob(){
+      if(!propJob)return;
+      try{if(propJob.next().done)propJob=null}catch(err){propJob=null;console.warn('Oggetti di scena non piazzati',err)}
+    }
+    try{propJob=placePropsJob()}catch(err){console.warn('Oggetti di scena non piazzati',err)}
+    const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
+    return {prepareStage,_npcs:npcs,_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
+      _ragdolls:()=>rags?rags.stats():null,_propsList:props,
+      _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned&&!e.ambush).length,pinned:props.filter(e=>e.pinned).length,
+        ambush:props.filter(e=>e.ambush).length,woken:ambushWoken,rebars:rebarCount,
+        list:props.map(e=>({kind:e.pinned?'pinned':e.ambush?'ambush':'lying',x:+e.p.x.toFixed(2),y:+e.p.y.toFixed(2),z:+e.p.z.toFixed(2),
+          sleeping:!!e.rag?.sleeping,pins:e.rag?.pins.length||0,visible:e.model.root.visible}))}),
+      _makeAmbusher(i){const e=props.filter(q=>!q.pinned&&!q.model.damageLook?.missing?.('head'))[i];if(e){e.ambush=true;return true}return false},
+      _wake(i){const e=props.filter(q=>q.ambush)[i];return e?wake(e,false):false},_rags:rags,pinCorpse,_hitCorpse:(e,power,c,src)=>hitCorpse(e,power,src||'ak',c),
+      _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
+      _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot.list,equip,addEnemies,endTrainingEnemies,toggleTargets,state,
+      buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,
+      get reloadProgress(){return reloadProgress()},
+      movePlayer,motion,
+      // Test hooks: overdrive clock, points, forced drops and live magazines.
+      _setPlayTime(t){odClock=Math.max(0,Number(t)||0)},_setOverdrive(t){if(overdrive>0)overdrive=Math.max(.001,Number(t)||0)},_points(n){return n===undefined?economy.points:economy.setPoints(n)},
+      _dropAmmo(p){return drops.add(p||player)},_ammoDrops:()=>drops.list(),_magazines:magazines,_setArmor(n){armor=n},
+      actors:()=>npcs.filter(e=>e.hp>0).map(e=>e.p),
+      targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
+  }
+  window.ArcEconomy=economy;
+  window.ArcCombat={create,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
+    menuStore:{status:()=>storeStatus(),buy:id=>purchase(id)}};
+})();

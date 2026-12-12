@@ -1,0 +1,67 @@
+name: APK Android Cloud
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Controlla il progetto
+        run: python3 tools/check_project.py
+
+      - name: Prepara Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+
+      - name: Compila, firma e verifica la variante Cloud
+        shell: bash
+        env:
+          STORE_B64: ${{ secrets.CLOUD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keys="$(mktemp -d "$RUNNER_TEMP/turno.XXXXXXXX")"
+          trap 'rm -f -- "$keys/cloud.p12" "$keys/pass"; rmdir -- "$keys"' EXIT
+          if [[ -z "$STORE_B64" && -z "$STORE_PASSWORD" ]]; then
+            echo "::warning::Chiave temporanea. La prossima build Cloud richiederà una nuova installazione."
+            openssl rand -hex 24 > "$keys/pass"
+            keytool -genkeypair -storetype PKCS12 -alias turno -keyalg RSA -keysize 2048 \
+              -keystore "$keys/cloud.p12" -storepass:file "$keys/pass" \
+              -dname "CN=Ultimo Turno Cloud" -validity 365 -noprompt
+          elif [[ -n "$STORE_B64" && -n "$STORE_PASSWORD" ]]; then
+            printf '%s' "$STORE_B64" | base64 --decode > "$keys/cloud.p12"
+            printf '%s\n' "$STORE_PASSWORD" > "$keys/pass"
+          else
+            echo "::error::Imposta entrambi i segreti Cloud oppure nessuno."
+            exit 1
+          fi
+          unset STORE_B64 STORE_PASSWORD
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          python3 build/android.py --variant cloud \
+            --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" \
+            --aapt2 "$sdk/aapt2" --d8 "$sdk/d8" --apksigner "$sdk/apksigner" \
+            --keystore "$keys/cloud.p12" --password-file "$keys/pass" \
+            --output dist/Ultimo-Turno-Cloud.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimo-Turno-Cloud
+          path: dist/Ultimo-Turno-Cloud.apk
+          if-no-files-found: error
+          retention-days: 7

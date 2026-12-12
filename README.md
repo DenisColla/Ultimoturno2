@@ -1,1 +1,44 @@
-# Ultimo-Turno1
+# Ultimo Turno
+
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.3.1** (codice 6). La copia pubblica include 307 file di gioco, fra cui 192 WebP, 73 WAV e il video di apertura. Gli stessi contenuti sono usati dalle varianti standard e Test.
+
+## Riprendere il lavoro da telefono
+
+Apri il progetto in una sessione cloud collegata al repository privato. Indica il ramo e la modifica desiderata. Le [regole operative](AGENTS.md), la [mappa dei moduli](ARCHITECTURE_MAP.md) e le [specifiche recuperate](SPEC_MASTER.md) raccolgono il contesto di sviluppo.
+
+Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run workflow** e segui la [guida per Android](build/COMPILAZIONE.md). L'app Cloud è separata dalle installazioni precedenti. In assenza di una chiave dedicata stabile, le build Cloud successive richiedono reinstallazione e perdono i salvataggi Cloud. Le chiavi del PC restano esterne.
+
+## Come orientarsi
+
+| Percorso | Contenuto |
+| --- | --- |
+| [build_apk/assets](build_apk/assets) | Gioco completo, modelli, texture, voci, musica, licenze e crediti |
+| [native](native) | Manifest Android, Activity, origine locale della WebView e risorse XML |
+| [tools](tools) | Generazione, inventario e controlli offline |
+| [politician_roster.json](politician_roster.json) | Dati originali di protagonisti, nemici e boss |
+| [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 142 risorse generate incluse |
+| [tests](tests) | Test recuperati dalla 1.3.0, compresi quelli per Playwright |
+| [docs](docs) | Mappa storica, provenienza e controlli della migrazione |
+
+## Controlli rapidi
+
+Servono Python 3.11 o successivo, Node.js 20 o successivo e JDK 17 o 21. Esegui i comandi dalla radice.
+
+```sh
+python3 tools/check_project.py
+node tests/worlds.cjs
+```
+
+Per aggiornare la mappa o verificare texture e audio nel dettaglio, usa un ambiente Python con le dipendenze aggiuntive.
+
+```sh
+python3 -m pip install -r requirements-assets.txt
+python3 tools/generate_missing_assets.py --check-only
+python3 tools/inventory_assets.py
+```
+
+Per una prova web su una macchina di sviluppo, esegui `python3 -m http.server 8000 --bind 127.0.0.1 --directory build_apk/assets` e apri il server sulla porta 8000. L'integrazione con Android richiede una prova nell'app.
+
+Le voci sono già incluse. Per rifarle, il generatore usa Windows SAPI oppure il motore opzionale edge-tts con FFmpeg. Il pacchetto di test Python per browser richiede Playwright e Chromium.
+
+L’indice di produzione delle voci dei boss è rimasto nella copia di origine. I 30 WAV dei dialoghi sono disponibili e vengono verificati tramite le impronte del manifesto. Il gioco carica i WAV direttamente.

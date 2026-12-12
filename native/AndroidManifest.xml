@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="it.atelier.ultimoturno" android:versionCode="6" android:versionName="1.3.1">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application android:label="Ultimo Turno" android:icon="@drawable/icon"
+        android:theme="@style/GameTheme" android:appCategory="game"
+        android:hardwareAccelerated="true" android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false">
+        <activity android:name=".GameActivity" android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:screenOrientation="sensorLandscape" android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

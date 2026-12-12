@@ -1,0 +1,5 @@
+* text=auto eol=lf
+build_apk/assets/** -text
+politician_roster.json -text
+ASSET_MANIFEST.json -text
+docs/ARCHITECTURE_MAP-V4-Fix.md -text

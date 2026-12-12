@@ -1,0 +1,1480 @@
+{
+  "apk": "Ultimo-Turno-V4-Fix.apk",
+  "root": "build_apk/assets/",
+  "counts": {
+    ".webp": 95,
+    ".wav": 47,
+    ".json": 0
+  },
+  "original_files": 168,
+  "files": [
+    {
+      "file": "ui-media/albanian_eagle.webp",
+      "bytes": 82582,
+      "sha256": "a241283861f8fb4987279ed6cc7917d16da442d13853c340b20d6880408fe335",
+      "status": "new",
+      "pixels": [
+        2048,
+        2048
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "ui-media/flag_albania_pbr.webp",
+      "bytes": 873660,
+      "sha256": "0b5054a9f39dd7dffea35b265a16095222918ba5ec83015910fd959e4f98dc81",
+      "status": "new",
+      "pixels": [
+        2048,
+        1463
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "ui-media/flag_albania_pbr-normal.webp",
+      "bytes": 1272000,
+      "sha256": "9310a103e40caaa26b16e99b916a48f04aa904e794cfe33556e67492b8996659",
+      "status": "new",
+      "pixels": [
+        2048,
+        1463
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "ui-media/flag_albania_pbr-ao.webp",
+      "bytes": 665902,
+      "sha256": "f5fcfe3f1eb10751e2de4c21a81fdb439f71055fcdcf6215fe8be6b92d655a15",
+      "status": "new",
+      "pixels": [
+        2048,
+        1463
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "ui-media/flag_albania_pbr-roughness.webp",
+      "bytes": 972444,
+      "sha256": "2656f5a0dc8b2b9872d6ae0ec416d460ee4259151c74220ab6dae328895141b7",
+      "status": "new",
+      "pixels": [
+        2048,
+        1463
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z1.webp",
+      "bytes": 68038,
+      "sha256": "e9173d618e3317b5b72e5ab71cd7e30c33d2eef2c60bc0fcf1084aac4099d981",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z1.webp",
+      "bytes": 65458,
+      "sha256": "ca9c895c63fea4e82e6229a3100441f6bea0eb54ae42d8d8e988b12d81a14182",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z1-normal.webp",
+      "bytes": 47086,
+      "sha256": "9f8e6b925c938bfb3223c36c24b1161dd6e1ada452959d0202f6cad3dabd6695",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z1-roughness.webp",
+      "bytes": 28914,
+      "sha256": "e459ee3ca2c086f52f4bb5e09416869a200aa9ce6ee7530f519294fc534ce82f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z1-ao.webp",
+      "bytes": 9024,
+      "sha256": "5c1426a954d4fb0f1a2063c0030fa4fbc61129fa10618e3cca619d69d1d6420c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z2.webp",
+      "bytes": 88648,
+      "sha256": "a8da3f26f89f5f74a6d4f9f5a205d9fb010acdc952cd827785e2fa662e3bab1f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z2.webp",
+      "bytes": 67732,
+      "sha256": "15954d724c33c01b68f1dac1727d5973df9df5ddfc761dbba0b6fd85d6a2a77e",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z2-normal.webp",
+      "bytes": 49016,
+      "sha256": "40a8d58096169e6c7a134d731225743280bd2ef0f37e413e127b0db909602b84",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z2-roughness.webp",
+      "bytes": 31034,
+      "sha256": "e75791e3b5132ba1dd306957ff7d7d3502fcb46db9d0f1a6847e5cc2127b6e86",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z2-ao.webp",
+      "bytes": 9598,
+      "sha256": "33b8f754cdb8d225d611d3cd61dd82fc7d6401b3fa683c74e56fdcdbda103093",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z3.webp",
+      "bytes": 76432,
+      "sha256": "1f8e5904a9dd1f3be913f966912521695872a83e894b79c517be598d5872c7a9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z3.webp",
+      "bytes": 65692,
+      "sha256": "a1d91209150f0e84ecd3e359395dfb33f673f1b7c23691c1c19896f2303e10db",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z3-normal.webp",
+      "bytes": 47028,
+      "sha256": "fdc18d455f35e048b710ed52aff8760193f2a778be574c01ad09c78860940ee8",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z3-roughness.webp",
+      "bytes": 28792,
+      "sha256": "85f38002f54da77254a52ba909a32bd71ebbb6c2142544bad1d2adf9a3cdcbb9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z3-ao.webp",
+      "bytes": 9020,
+      "sha256": "376548fa4ecb5d35baf7118cdfc38d43a27ccc648a119470a8fa639925b848e2",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z4.webp",
+      "bytes": 96746,
+      "sha256": "dee279196c5093c7f6971a0ae66606534557c49d842b867708966f77fec21498",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z4.webp",
+      "bytes": 60726,
+      "sha256": "159256a4770ad69084e620fe8c32f08396ec20dfcb4d2b6b4d0666f2852c76fd",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z4-normal.webp",
+      "bytes": 45420,
+      "sha256": "6cad39ab943fdcf41f94e69519aefb0fab738428b7731d8d26622b73e1c2e265",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z4-roughness.webp",
+      "bytes": 27294,
+      "sha256": "fbcf669e2c68ec76da81e96b2805e2b2bf67687442d3e0c386fc7459af57b632",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z4-ao.webp",
+      "bytes": 9480,
+      "sha256": "8d5e8b53a75dec2296ee0a954c691e83ba89e473ae1a5f63b1a333ed55f0348f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z5.webp",
+      "bytes": 78592,
+      "sha256": "f35b97b45a3bdacb0db3e2fdfdf44726f9581c5f6315f8802057d08c2387a765",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z5.webp",
+      "bytes": 65940,
+      "sha256": "d8a19bd2b674f4e5052c73d6cddd15007728200b2fcb51e80bf6f92fc7ec33df",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z5-normal.webp",
+      "bytes": 47638,
+      "sha256": "16c480ecdc421d5cfdace0dc7362415e65eb282e7e2be481bbce8536cfc20b62",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z5-roughness.webp",
+      "bytes": 29146,
+      "sha256": "2736a77f6d7c7d5b36cd981c7a4b6ccaa951ffa3900b2dc684df7b698ad9de42",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z5-ao.webp",
+      "bytes": 9004,
+      "sha256": "fee49c5994b3a1b2e01b5340a08d6dc6f8cfbcd6e2dc70383772a8b742f1a557",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z6.webp",
+      "bytes": 74000,
+      "sha256": "dfd4dd3933c76a397c2fac7d97b97a8dd5e83aaed890a29b6492b31c241589c5",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z6.webp",
+      "bytes": 72396,
+      "sha256": "146d36392bde85696a64331fa3a35fb0df381255df39fadb5b7afb25bb74ec5b",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z6-normal.webp",
+      "bytes": 50030,
+      "sha256": "98ceccc36377d76f720d7d457d37167fa8bdddd181f15e0a1ebd490845c5b68e",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z6-roughness.webp",
+      "bytes": 29250,
+      "sha256": "5e41d1533d6893560e212b853a2ea0809fea8a3bec9a841ed5fecc1424cc068f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z6-ao.webp",
+      "bytes": 10448,
+      "sha256": "c7e37a4159a9712b9af062cd0394da12d06b03f554bfec0eb9d78ed33eb6e0f6",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z7.webp",
+      "bytes": 76738,
+      "sha256": "618c6709776fcfdc168ed7d13b4d89b87c10b0a25175e689dd86014ffbe18632",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z7.webp",
+      "bytes": 65398,
+      "sha256": "f8121ec186f9c3dbbb5f4a2081fa9937a4e971faf4e9ce6efb07a9b41d4b366f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z7-normal.webp",
+      "bytes": 46894,
+      "sha256": "ba534ff2d2b0838788d9e1bcdff262828c8756605eecfad9bd9f2c80e93030ca",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z7-roughness.webp",
+      "bytes": 29136,
+      "sha256": "90fc8cce84042f4ce4a42732b52ccfda5b6f2da94789851156354351cfaa865c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z7-ao.webp",
+      "bytes": 9006,
+      "sha256": "d7043f9afd0b8fab5088b890906509716d17c3bcc2e066c7841d5f8c96a70c83",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_z8.webp",
+      "bytes": 108396,
+      "sha256": "ee78c060f36b1fa84de65d7aaaac98823ee468f4d5bca4b81bc8df4a4699a310",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_z8.webp",
+      "bytes": 66042,
+      "sha256": "e18e52ce24b1d2a4372dbcd6399595810314bff3306d01e53c15976bdec591da",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z8-normal.webp",
+      "bytes": 46972,
+      "sha256": "a477d6979e24bed8d85946692ca4ade40d35403beb6d89c15a610115942bcc40",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z8-roughness.webp",
+      "bytes": 28698,
+      "sha256": "fa37c38dee8fb3cf837936321d356225272a5ef9d6ca61abde289504ed5566c1",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_z8-ao.webp",
+      "bytes": 9006,
+      "sha256": "21d67a98ccf7b160bf55a94332d2d59e11c607176f31778e3a8e94003b9de9dd",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_corrupt_cash_boss.webp",
+      "bytes": 78018,
+      "sha256": "bd3a518cb57254e0a0b602219f2811862a1e2a2f94dd9fe02c84051dc21fa475",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_corrupt_cash_boss.webp",
+      "bytes": 67612,
+      "sha256": "024daaaa13e070072f251609f1d03ce5d250245ba25ee266d70b5004636aea6c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_corrupt_cash_boss-normal.webp",
+      "bytes": 47764,
+      "sha256": "c865e5d6ef2cc43c3650c5665f80918e6e0e490b477c59431d43770c5122ddf9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_corrupt_cash_boss-roughness.webp",
+      "bytes": 28976,
+      "sha256": "3ba83ae62c38f1cbefabe161a5f73cbeae88c554c3a533ef7a39ac73ef3b8599",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_corrupt_cash_boss-ao.webp",
+      "bytes": 9418,
+      "sha256": "c0cc39c82ef12e32f5da42b76279858490344fb930f74ed208002173348c09f1",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_knife_assassin_boss.webp",
+      "bytes": 96926,
+      "sha256": "86a30556489f662ddbdf41050fbf4d6bb2c735fb2fd19bc11bd2ef8fe98ca62e",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_knife_assassin_boss.webp",
+      "bytes": 67198,
+      "sha256": "39dc9579997a1bf11743f061f04885cffff7d237ab545900c42d5e53a9273fef",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_knife_assassin_boss-normal.webp",
+      "bytes": 48900,
+      "sha256": "31abf7c17989d0489a0e79afa274a68cccfad49719123b7c4358f49212d530ff",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_knife_assassin_boss-roughness.webp",
+      "bytes": 30698,
+      "sha256": "df64265d3314a34c038e1a6a9658660d1de4a40b5bc26c936eb748d7c9647bd1",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_knife_assassin_boss-ao.webp",
+      "bytes": 9326,
+      "sha256": "bcc9e115fc39d4dac77e6ce1c5251c2609ac02c90c33dd4661f43e94bbfc252c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_trump.webp",
+      "bytes": 99754,
+      "sha256": "3009da339fd0769e9e5eadd432ecb729c425842983beae2f59b3d00d08435800",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_trump.webp",
+      "bytes": 66542,
+      "sha256": "240b8247847b6bc64657ce7590651d1919009b677fd686843bb6bb556cb8cc7a",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_trump-normal.webp",
+      "bytes": 46940,
+      "sha256": "9f1ce927d6f5ed2807c7f85fcbea64a0076ff95600d871d26113ee3cd7939848",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_trump-roughness.webp",
+      "bytes": 28602,
+      "sha256": "5872b74384f5fda4c8b11d57f3c156569d4d99981d40b9956107b355aa4e279f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_trump-ao.webp",
+      "bytes": 9100,
+      "sha256": "e2083ead46592baf76f06099951aae27d6c29ee5197964ab444efc60d12daec6",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_incinerator_boss.webp",
+      "bytes": 75370,
+      "sha256": "d806799b6f277d4175f1842400a88ef6c158a67df0bbab414872c6986d0cc848",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_incinerator_boss.webp",
+      "bytes": 65160,
+      "sha256": "f77f4d4a19c2bf58593c53fafa4d54185d57c8d9b3140846b9ddcdb89e6f3703",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_incinerator_boss-normal.webp",
+      "bytes": 50578,
+      "sha256": "a9e825a2d7c3848494e316b0145a1b7539e3802fab4096d8333a1e7df8c33655",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_incinerator_boss-roughness.webp",
+      "bytes": 28606,
+      "sha256": "900787c6360160da7508631b795373bafcedc23105f4c7b885e7dc140de301eb",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_incinerator_boss-ao.webp",
+      "bytes": 9478,
+      "sha256": "dad7c78daf57a57d2bf4aa45040dcca2fce84224e00eb5ff979adab860fbfae4",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_desert_insurgent_boss.webp",
+      "bytes": 85560,
+      "sha256": "82817c2e3e4fd876fb98cfa732cb8b09c68b887e3dda2d01ec08a7030639c55c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_desert_insurgent_boss.webp",
+      "bytes": 69596,
+      "sha256": "2992dbc2a447af57fed45dc6f94cde529685cb5c65139f60de200753ce579111",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_desert_insurgent_boss-normal.webp",
+      "bytes": 48796,
+      "sha256": "2383cc11cbb54ebaad307b16738c9380472dc141beb40baa705c75f4c08caa20",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_desert_insurgent_boss-roughness.webp",
+      "bytes": 28968,
+      "sha256": "4094a94382947dab9efd80df65a6608187d77a5b316c075acf9a3b34c9d1333e",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_desert_insurgent_boss-ao.webp",
+      "bytes": 10958,
+      "sha256": "545566311677af91e6cc20cc0c5e6cc59680d2432ef13a94e125b8b787d7dbbd",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_candelabrum_boss.webp",
+      "bytes": 83528,
+      "sha256": "9c1e09cf489875e20a6ec10dde99b173eae45df90fd4564ecc146401ac60e3f0",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_candelabrum_boss.webp",
+      "bytes": 66744,
+      "sha256": "1930f7ae3b3bf56a6ca117dd72c44d2d91fee5217ac20019cc30f1ad9464876d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_candelabrum_boss-normal.webp",
+      "bytes": 50434,
+      "sha256": "57d34f0ea5ba466ea5ab5711b69b0dd50fb2749dc860bb8a7c9aef991f3f1899",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_candelabrum_boss-roughness.webp",
+      "bytes": 29750,
+      "sha256": "c4c032f0fea46ae649568c7232d56b23ae3d0d206500944e3e3d994d22960373",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_candelabrum_boss-ao.webp",
+      "bytes": 9476,
+      "sha256": "77e81c62965b23208835a67db16a936068ce3c333e6f2c9781eac6feaa5a5241",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_bunker_commander_boss.webp",
+      "bytes": 73652,
+      "sha256": "36fc4868bcd3c2870e06d1206427f6faa28bec7b4c2f7de0af5c4e02436eefc8",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_bunker_commander_boss.webp",
+      "bytes": 61570,
+      "sha256": "e6e526f90e0bd20a4628ee79c35c5a80c3e59e56af7f9428cb8659dcb7481c9f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_bunker_commander_boss-normal.webp",
+      "bytes": 44006,
+      "sha256": "3bfec5c6c2e7bc9649e16cdaa06212b8b4801f616367f6c36cb62269a195f3f8",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_bunker_commander_boss-roughness.webp",
+      "bytes": 25946,
+      "sha256": "da43c248e8291df8a420bcfca888495f012b331c6167c4ce41aa9078be160f5d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_bunker_commander_boss-ao.webp",
+      "bytes": 8908,
+      "sha256": "73ba0e339f71a5491d08df7041f07835a012c43bc53d566de61cf16ee72a68f1",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_blade_syndicate_boss.webp",
+      "bytes": 89200,
+      "sha256": "6d2ca159ebdc4b39775158aa0d387290a1739f8cd4325616b2896827d9359231",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_blade_syndicate_boss.webp",
+      "bytes": 60188,
+      "sha256": "d2ad3a452b0288cf3d129c4952d3af97000cb71f2a2ec14fd309f8ca56149d4c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_blade_syndicate_boss-normal.webp",
+      "bytes": 46554,
+      "sha256": "e3c3a7cc9dbe221d2669e131e9c619ba655d2b187469e3df41b30cc6ba21bc6d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_blade_syndicate_boss-roughness.webp",
+      "bytes": 28004,
+      "sha256": "f75fa64840243dd21b6dbefa66694cf3c66f87915a259e59f7c11371311eaa77",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_blade_syndicate_boss-ao.webp",
+      "bytes": 9598,
+      "sha256": "90ce7ff4b92786ef679cab0e5e024378dee64da9be1b61969d9570fa6f6091fc",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_final_boss_z8.webp",
+      "bytes": 108144,
+      "sha256": "270c4a9eb9165dd93685d7014c7d98e925ae99ad9cc29af0f44bce411b11e782",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_final_boss_z8.webp",
+      "bytes": 65782,
+      "sha256": "759891aea1c69d2a00b41bcb9f972007c052d1df5e569d6bc88551a1a920687a",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_final_boss_z8-normal.webp",
+      "bytes": 47614,
+      "sha256": "a9d422543fdccbd429b32a4ae1f6be9a5c9cc4f563f527c3e16dd0a276845b10",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_final_boss_z8-roughness.webp",
+      "bytes": 28910,
+      "sha256": "9078131522a67e62458ddb7dfb6f8c79a269f46c9ad2ee1bcb05e9eb6134a406",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_final_boss_z8-ao.webp",
+      "bytes": 9078,
+      "sha256": "aa194406f69e3ca6c026754ac141ceb2927e68deeb4dbf2776025425c776fce9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_baal.webp",
+      "bytes": 84088,
+      "sha256": "644cd8d94ca6d8dad2ac68241bc6879638fe3c3703938aacde698d5c18fcebd9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_baal.webp",
+      "bytes": 70768,
+      "sha256": "05bd87f129384591d3285fd3976d46ac4eaf73515109d2a5e91afef6242ab658",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_baal-normal.webp",
+      "bytes": 52270,
+      "sha256": "e1edfe6b1cbe798f3d4d89ebfa1ef09dab5a8929151ce9bbeeebd7727d6399e5",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_baal-roughness.webp",
+      "bytes": 32162,
+      "sha256": "eb39d7a871f1244a5f228c8dd0315d432153e10af068c96e4b7f8e19d3d5d76f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_baal-ao.webp",
+      "bytes": 13300,
+      "sha256": "26a4fc10755d112664c799669536558e75ea5f037c0d967b4c0ad679c9ce070d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "audio-player/taunt_1.wav",
+      "bytes": 90488,
+      "sha256": "791aa3457ca2c0a6e4e421b32ffe9e775c4f404474117b6ffff99fb9c2799a54",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.025442
+    },
+    {
+      "file": "audio-player/taunt_2.wav",
+      "bytes": 80994,
+      "sha256": "3fed3ca96755d29f21fd7df6ce33da364cc577137e96ab47494a7993d3283ae8",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.9178
+    },
+    {
+      "file": "audio-player/taunt_3.wav",
+      "bytes": 95916,
+      "sha256": "69b8f105b5a99f044b4cdd485996bcd399112161a946c40e8854c5f1627c7545",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.086984
+    },
+    {
+      "file": "audio-player/taunt_4.wav",
+      "bytes": 83226,
+      "sha256": "c8b50d9b08ebad78848cc1a73fd2738c842b90369f5af94b72741e759740ffd4",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.943107
+    },
+    {
+      "file": "audio-player/taunt_5.wav",
+      "bytes": 73296,
+      "sha256": "ea2f3eeb83a462d7ad89ef3ae5100b9930053461831e7daa953cbf869b5b7536",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.830522
+    },
+    {
+      "file": "audio-player/taunt_6.wav",
+      "bytes": 90084,
+      "sha256": "3c4cf0ad1744fe5531facdb79fa19f578961b5439ca9689a09c3bf66ce4cef5a",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.020862
+    },
+    {
+      "file": "audio-player/taunt_7.wav",
+      "bytes": 85844,
+      "sha256": "4e84a09f1425ae49796766961233dd74278016becd52122f1edd5f8e272f1e66",
+      "status": "regenerated",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.972789
+    },
+    {
+      "file": "audio-boss/corrupt_cash_boss_1.wav",
+      "bytes": 139992,
+      "sha256": "ca8d1d9b7a3e79372d0703365dea7562ce3537a558f76322ba961b8e93180c52",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.586712
+    },
+    {
+      "file": "audio-boss/corrupt_cash_boss_2.wav",
+      "bytes": 103910,
+      "sha256": "8ca684f669fd8427ee04950d738de6ddcb84628e4c18b33d2483eca07fec7773",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.177619
+    },
+    {
+      "file": "audio-boss/knife_assassin_boss_1.wav",
+      "bytes": 104200,
+      "sha256": "5208821116f6d35cac2ddf730e556710b6c3639eed84d8fa49e6237a79fd9ac0",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.180907
+    },
+    {
+      "file": "audio-boss/knife_assassin_boss_2.wav",
+      "bytes": 107762,
+      "sha256": "1c0ffd981c5a3d1f3984598a4716f37b38c03405046267df8a815b65dc248ac4",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.221293
+    },
+    {
+      "file": "audio-boss/knife_assassin_boss_3.wav",
+      "bytes": 91746,
+      "sha256": "0414836ec02f92bf76a572e136af20222c9cd7f19a2de18af2bc36d94c786dc2",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.039705
+    },
+    {
+      "file": "audio-boss/trump_1.wav",
+      "bytes": 80508,
+      "sha256": "a4a00d334976407cf0097f2f76221d23dc24550cd57037dd8e732b1df9767c2c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.91229
+    },
+    {
+      "file": "audio-boss/trump_2.wav",
+      "bytes": 81934,
+      "sha256": "2ffee2b2df70581e9084c85c7a4e8400ab3fafcd9f3f0cfd931ddb5bfa785615",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.928458
+    },
+    {
+      "file": "audio-boss/trump_3.wav",
+      "bytes": 114686,
+      "sha256": "5105f8f820634ab4d1c1f7698382ade193896e65f592be3123eab334ddddb456",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.299796
+    },
+    {
+      "file": "audio-boss/incinerator_boss_1.wav",
+      "bytes": 101188,
+      "sha256": "48f51c35e1e63842b320ec0f20b03ae24e07d76d99f9d6d4a7fcf47bff11a4cd",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.146757
+    },
+    {
+      "file": "audio-boss/incinerator_boss_2.wav",
+      "bytes": 145518,
+      "sha256": "708a532cba60416a0e88d009a2bf19cd77f5d0be9daee0d1f8132215c4f5d76f",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.649365
+    },
+    {
+      "file": "audio-boss/desert_insurgent_boss_1.wav",
+      "bytes": 145172,
+      "sha256": "9c4cf2b5de12efe508d0d805bc678c6fe258948a08f469be877e02489bf21905",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.645442
+    },
+    {
+      "file": "audio-boss/desert_insurgent_boss_2.wav",
+      "bytes": 140356,
+      "sha256": "c496ceb85f6557088989aed6031fe08879d41423cd33a1e6abf8d374933b861c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.590839
+    },
+    {
+      "file": "audio-boss/candelabrum_boss_1.wav",
+      "bytes": 104790,
+      "sha256": "1dc5aaca738d8ee212aec8574e8438d177237db7a76921a4d052e415d1cf6ccb",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.187596
+    },
+    {
+      "file": "audio-boss/candelabrum_boss_2.wav",
+      "bytes": 118348,
+      "sha256": "f9b65d94984ef4962233950e14a86173d79bb0690f06030d167ecb65436a0f1b",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.341315
+    },
+    {
+      "file": "audio-boss/baal_1.wav",
+      "bytes": 333558,
+      "sha256": "7627d7f638cb08d63b8dece5585e523095eb94235602f5558eb7dbec9dd508df",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 3.781338
+    },
+    {
+      "file": "audio-boss/baal_2.wav",
+      "bytes": 149374,
+      "sha256": "ea82b30a899df2b4aa82add19cbd7c999ad9d751b72d916f79e4637f9b807887",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.693084
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_1.wav",
+      "bytes": 155586,
+      "sha256": "93bbf8070475c7638e7a03fb9aac42da1676582f24d94a184f07965b3bf2281a",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.763515
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_2.wav",
+      "bytes": 112760,
+      "sha256": "d07d433fcc81c8cd2db8312a9f1bbea12a8717ff8044dec84a5aa37eea4de50c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.277959
+    },
+    {
+      "file": "audio-boss/blade_syndicate_boss_1.wav",
+      "bytes": 142470,
+      "sha256": "d8122cbd1a6878f7c04f31d19448ad1aabaea0f32a50ca85deabfed80e226805",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.614807
+    },
+    {
+      "file": "audio-boss/blade_syndicate_boss_2.wav",
+      "bytes": 129362,
+      "sha256": "3a10b9afc691747669af846058b0c19a95b6fcf7233c8545911fc849359dca0c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.46619
+    },
+    {
+      "file": "audio-boss/final_boss_z8_1.wav",
+      "bytes": 164648,
+      "sha256": "d35bb53f3555424c7f756a994372a28005d3228386226fe8c512e6f3c353b04a",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.866259
+    },
+    {
+      "file": "audio-boss/final_boss_z8_2.wav",
+      "bytes": 143578,
+      "sha256": "af1786826ffafa324596b1f02973dab655749a24f1e0b9c06a6f5d2c1da39e58",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.62737
+    },
+    {
+      "file": "audio-boss/final_boss_z8_3.wav",
+      "bytes": 151916,
+      "sha256": "bdf8669aee06ba2e321a2ce5bab2c9450d370130a5b4ad13e0e12082834d8187",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.721905
+    },
+    {
+      "file": "audio-zombie/corridor_dark_1.wav",
+      "bytes": 654484,
+      "sha256": "ec1336e811d24b5195a23be7325974c29ee3883fa5ab68cbc17568e18ca7a326",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 7.419955
+    },
+    {
+      "file": "audio-zombie/corridor_dark_2.wav",
+      "bytes": 676532,
+      "sha256": "864c4b261f52b74059408b5fef2ad16e27d9afb82ae939c8fd16be767fbc5423",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 7.669932
+    },
+    {
+      "file": "audio-zombie/corridor_dark_3.wav",
+      "bytes": 620084,
+      "sha256": "c45e28e58d4e3f61f3cd1cff9590c116429e478a5caaabdcdd771930ec31fb46",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 7.029932
+    },
+    {
+      "file": "audio-zombie/corridor_dark_4.wav",
+      "bytes": 702112,
+      "sha256": "87c18be98702b7d8d29f3fa09fc3580a5408376a7b4173c1a9e0501dd7d13037",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 7.959955
+    },
+    {
+      "file": "audio-zombie/corridor_dark_5.wav",
+      "bytes": 665948,
+      "sha256": "e445a71423b2c97a8e05472beb56ba2c670c0a5b645e36d6e0801468199a6840",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 7.549932
+    },
+    {
+      "file": "audio-zombie/breath_1.wav",
+      "bytes": 71928,
+      "sha256": "60fefb565f04e49fb62bebc77c06a53dbaecb5a28d57cdfee4004f90d70a96e3",
+      "status": "new",
+      "hz": 22050,
+      "channels": 1,
+      "seconds": 1.630023
+    },
+    {
+      "file": "audio-zombie/breath_2.wav",
+      "bytes": 88684,
+      "sha256": "43bde57bd0d9e979069ed273c102a76e61f01bd31184c260a2a0c03bc86262fa",
+      "status": "new",
+      "hz": 22050,
+      "channels": 1,
+      "seconds": 2.009977
+    },
+    {
+      "file": "audio-zombie/breath_3.wav",
+      "bytes": 105002,
+      "sha256": "2210313c643d8d85eddc76db4bd2e5c1de6d910243618d53cc575118017fd171",
+      "status": "new",
+      "hz": 22050,
+      "channels": 1,
+      "seconds": 2.38
+    },
+    {
+      "file": "audio-zombie/breath_4.wav",
+      "bytes": 82070,
+      "sha256": "ab01d5ef1608aad1d9e2b770123215cfba18f151bbcd44156b87812290979326",
+      "status": "new",
+      "hz": 22050,
+      "channels": 1,
+      "seconds": 1.86
+    },
+    {
+      "file": "audio-sfx/gore_tear_1.wav",
+      "bytes": 60902,
+      "sha256": "fbb80f095f5fc6190e3922881716e03af8936c941f9922e42509149ddd3b01af",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.69
+    },
+    {
+      "file": "audio-sfx/gore_tear_2.wav",
+      "bytes": 71486,
+      "sha256": "deea41e788b4784a167c2ea54c0682c0c2d3eeeccbc6c01de1c8340f8166a3f0",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.81
+    },
+    {
+      "file": "audio-sfx/gore_tear_3.wav",
+      "bytes": 67958,
+      "sha256": "38a95fcb92034eedebd9a9f9a284bfd2c778acb57bb5c8c9b9402c10ae40a839",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.77
+    },
+    {
+      "file": "audio-sfx/gore_tear_4.wav",
+      "bytes": 81188,
+      "sha256": "0a89b83e12f6a365d7f89da43a6ccf2f111e469a93e2cce402cf0104ab0c4d4e",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.92
+    },
+    {
+      "file": "audio-sfx/reload_1.wav",
+      "bytes": 98828,
+      "sha256": "e5457da11db3fa66ae5cc8f98ebeb547676a4f35105a797cea807ab95157294a",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.12
+    },
+    {
+      "file": "audio-sfx/reload_2.wav",
+      "bytes": 82714,
+      "sha256": "d541c41ac4794b1f447a5e132fe1d028dae539a93a6fcea0fff8eb451bc4313e",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 0.937302
+    },
+    {
+      "file": "audio-sfx/reload_3.wav",
+      "bytes": 113408,
+      "sha256": "29d7014f2dd2d4dd92400a9523fb03fa3c5f71452775b5dd71d9dc39b28a22f8",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 1.285306
+    },
+    {
+      "file": "audio-music/dark_minor_pad.wav",
+      "bytes": 5644844,
+      "sha256": "19a79e7c5c2802ee40110ea1397aafd1cedb34ac3692e6d8d47802935c7680a3",
+      "status": "new",
+      "hz": 22050,
+      "channels": 2,
+      "seconds": 64.0
+    }
+  ]
+}

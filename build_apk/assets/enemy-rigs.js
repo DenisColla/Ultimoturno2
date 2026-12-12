@@ -1,0 +1,245 @@
+/* Bind-pose accessories. Geometry and PBR materials are shared by all copies of a look. */
+(function(host){
+ 'use strict';
+ function create({T,geo,mat,plain,bones,boss,mouth}){
+  const level=boss?.levelGlobalIndex||0;
+  const skin=(key,color,roughness,metalness=0,light=0)=>mat('enemy/'+key,()=>
+   new T.MeshStandardMaterial({color,roughness,metalness,emissive:light,emissiveIntensity:light?1.45:0}));
+  const brass=skin('brass',0xf3b24e,.28,.74),bronze=skin('bronze',0x945127,.36,.63),
+   dark=skin('obsidian',0x221f2c,.24,.46),steel=skin('silver',0xc7d1d6,.22,.71),
+   bone=skin('bone',0xe8c898,.46),red=skin('clot',0x791625,.22),
+   flame=skin('flame',0xff9421,.38,.16,0xff5609),black=plain('#131316',.43);
+  const ball=geo('rig/oval',()=>new T.SphereGeometry(1,12,8)),
+   cone=geo('rig/tip',()=>new T.ConeGeometry(1,1,9)),
+   pipe=geo('rig/tube',()=>new T.CylinderGeometry(1,1,1,12)),
+   loop=geo('rig/hoop',()=>new T.TorusGeometry(1,.095,6,24)),
+   slab=geo('rig/case',()=>new T.BoxGeometry(1,1,1)),
+   plate=geo('rig/facet',()=>new T.IcosahedronGeometry(1,0));
+  const parts=[],veins=[],flames=[];
+  let elite=false,second=false,voice=null,audio=null,start=0;
+  function group(parent,name,phase=1){
+   const g=new T.Group();g.name=name;bones[parent].add(g);
+   g.visible=level?phase===1:false;
+   parts.push({g,parent,phase});return g;
+  }
+  function put(g,shape,m,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+   const a=new T.Mesh(shape,m);a.position.set(x,y,z);a.scale.set(w,h,d);
+   a.rotation.set(rx,ry,rz);g.add(a);return a;
+  }
+  function rod(g,m,a,b,r){
+   const axis=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+   const p=put(g,pipe,m,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,axis.length(),r);
+   p.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize());
+  }
+  // Merge repeated rigid parts into one draw per bone/material. Keep pulsing parts separate.
+  function batch(g){
+   const buckets=new Map();
+   for(const a of g.children){
+    if(veins.includes(a)||flames.includes(a))continue;
+    let list=buckets.get(a.material);
+    if(!list){list=[];buckets.set(a.material,list)}
+    list.push(a);
+   }
+   let n=0;
+   for(const [m,list] of buckets){
+    if(list.length<2)continue;
+    const merged=geo('bundle/'+level+'/'+g.name+'/'+n++,()=>{
+     const pos=[],normal=[],idx=[],v=new T.Vector3(),nm=new T.Matrix3();
+     for(const a of list){
+      a.updateMatrix();nm.getNormalMatrix(a.matrix);
+      const {position:p,normal:q}=a.geometry.attributes,base=pos.length/3,ix=a.geometry.index;
+      for(let j=0;j<p.count;j++){
+       v.fromBufferAttribute(p,j).applyMatrix4(a.matrix);pos.push(v.x,v.y,v.z);
+       v.fromBufferAttribute(q,j).applyNormalMatrix(nm);normal.push(v.x,v.y,v.z);
+      }
+      for(let j=0;j<(ix?ix.count:p.count);j++)idx.push(base+(ix?ix.getX(j):j));
+     }
+     const out=new T.BufferGeometry();
+     out.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+     out.setAttribute('normal',new T.Float32BufferAttribute(normal,3));out.setIndex(idx);return out;
+    });
+    g.remove(...list);g.add(new T.Mesh(merged,m));
+   }
+  }
+  if(!level){
+   const hide=skin('mutation',0x76343d,.37,.06),pulse=skin('vein',0xb92133,.22,0,0x621022);
+   const upper=group('armR','elite-deltoid'),fore=group('foreR','elite-forearm');
+   const claws=group('handR','elite-claws'),spine=group('spine','elite-spines');
+   put(upper,ball,hide,-.019,-.017,0,.135,.14,.132);
+   put(upper,ball,hide,-.02,-.158,.006,.097,.149,.095);
+   put(fore,ball,hide,-.008,-.103,0,.088,.155,.091);
+   for(let i=0;i<3;i++){
+    put(upper,cone,bone,-.08-i*.031,.083-i*.036,-.032,.04,.16,.036,-.4,0,.48+.4*i);
+    put(fore,cone,bone,-.077,-.055-i*.052,-.014,.024,.104,.026,-.3,0,1.04);
+   }
+   for(let i=-1;i<=1;i++)put(claws,cone,bone,i*.032,-.122,.05,.023,.20,.021,2.7,0,i*.16);
+   for(let i=0;i<5;i++)put(spine,cone,bone,0,.145+i*.062,-.148,.044,.19+.022*i,.04,-1.03);
+   for(const [g,r,y] of [[upper,.132,-.013],[upper,.096,-.157],[fore,.089,-.098]]){
+    const a=put(g,loop,pulse,-.017,y,.003,r,r,r,1.18,.27,.11);
+    a.userData.radius=r;veins.push(a);
+   }
+  }
+  function mask(m,glow){
+   const g=group('head','ceremonial-mask');
+   for(const side of [-1,1]){
+    put(g,plate,m,side*.042,.055,.077,.055,.061,.041,0,-side*.22,side*.12);
+    put(g,plate,glow,side*.035,.039,.114,.031,.009,.009,0,-side*.22,side*.2);
+    put(g,plate,m,side*.065,-.002,.073,.028,.056,.025,0,0,-side*.29);
+   }
+   put(g,plate,m,0,.073,.09,.024,.061,.035);
+  }
+  function blade(side,bloody){
+   const g=group('hand'+side,'blade-'+side);
+   put(g,pipe,black,0,-.045,.012,.02,.168,.02);
+   put(g,slab,brass,0,.035,.012,.092,.019,.03);
+   put(g,cone,steel,0,.18,.012,.037,.295,.014);
+   if(bloody)put(g,cone,red,0,.26,.012,.019,.152,.016);
+   else put(g,ball,black,0,-.047,.015,.056,.091,.052);
+  }
+  if(level===1){
+   const watch=group('foreL','watch'),cash=group('spine','cash-pockets');
+   put(watch,pipe,brass,0,-.234,0,.049,.043,.049);
+   put(watch,pipe,dark,.047,-.234,0,.026,.014,.026,0,0,Math.PI/2);
+   for(const side of [-1,1]){
+    put(cash,slab,plain('#819c72'),.124*side,.155,.132,.093,.132,.045,0,side*.35,side*.18);
+    put(cash,slab,bone,.124*side,.155,.132,.097,.026,.051,0,side*.35,side*.18);
+   }
+  }
+  if(level===2){
+   blade('R',true);
+   const g=group('head','scar');
+   put(g,ball,red,.048,.014,.086,.004,.035,.004,0,.22,.47);
+  }
+  if(level===3){
+   mask(bronze,brass);
+   const g=group('spine','crimson-tie'),silk=plain('#b61021',.49);
+   put(g,plate,silk,0,.392,.153,.037,.044,.025);
+   put(g,plate,silk,0,.171,.172,.051,.23,.019,.04);
+  }
+  if(level===4){
+   const g=group('handL','briefcase');
+   put(g,slab,dark,0,-.23,0,.115,.264,.39);
+   for(const z of [-.145,.145])put(g,slab,steel,0,-.23,z,.123,.27,.029);
+   put(g,loop,steel,0,-.089,0,.071,.064,.066,0,Math.PI/2);
+   const glasses=group('head','rimless');
+   for(const side of [-1,1])put(glasses,loop,steel,.036*side,.04,.105,.032,.024,.018,0,side*.24);
+   put(glasses,slab,steel,0,.043,.108,.019,.004,.004);
+  }
+  if(level===5){
+   mask(dark,flame);
+   const g=group('head','dune-wrap'),linen=plain('#eeeadc',.91);
+   for(let i=0;i<4;i++)put(g,ball,linen,0,.102+i*.023,-.01,.119-i*.003,.043,.135-i*.004,0,0,i%2?.17:-.13);
+   for(let i=-2;i<=2;i++)put(g,cone,linen,.02*i,-.118,.074,.035,.17-.018*Math.abs(i),.031,Math.PI-.09,0,i*.15);
+   const vest=group('spine','dune-coat');
+   put(vest,ball,linen,0,.182,.129,.094,.27,.024);
+   for(const k of [-1,1])put(vest,ball,plain('#515d37'),.124*k,.211,.093,.057,.225,.065,0,0,-k*.12);
+  }
+  if(level===6){
+   mask(bronze,flame);
+   const cap=group('head','skullcap');
+   put(cap,ball,black,0,.144,-.045,.081,.033,.084,-.22);
+   const med=group('spine','hexagram');
+   for(const side of [-1,1]){
+    rod(med,brass,[side*.097,.445,.064],[0,.275,.178],.006);
+    const a=[0,.247+side*.046,.181],b=[.04,.247-side*.023,.181],c=[-.04,.247-side*.023,.181];
+    rod(med,brass,a,b,.005);rod(med,brass,b,c,.005);rod(med,brass,c,a,.005);
+   }
+   const lamp=group('handR','seven-branches');
+   put(lamp,pipe,brass,0,.109,.012,.021,.675,.021);
+   for(let i=-3;i<=3;i++){
+    const x=i*.078;
+    if(i){
+     rod(lamp,brass,[0,.314-.051*Math.abs(i),.012],[x,.346,.012],.012);
+     rod(lamp,brass,[x,.335,.012],[x,.452,.012],.012);
+    }
+    put(lamp,pipe,brass,x,.448,.012,.026,.034,.026);
+    put(lamp,cone,flame,x,.49,.012,.015,.064,.015);
+   }
+   const crown=group('head','baal-horns',2),chest=group('spine','baal-obsidian',2);
+   for(const sign of [-1,1]){
+    put(crown,cone,bronze,.135*sign,.126,-.035,.068,.247,.067,-.25,0,-sign*1.04);
+    put(crown,cone,dark,.215*sign,.239,-.064,.04,.219,.039,.16,0,sign*.15);
+    put(crown,plate,flame,.033*sign,.043,.095,.023,.008,.01,0,0,sign*.2);
+    const shoulder=group('arm'+(sign>0?'L':'R'),'baal-pauldron-'+sign,2);
+    put(shoulder,plate,dark,0,0,0,.156,.118,.145);
+    for(let i=-1;i<=1;i++)put(shoulder,cone,bronze,.055*i,.102,.008,.034,.152,.04,0,0,-.3*i);
+    for(let i=0;i<3;i++)put(chest,plate,bronze,sign*.083,.187+i*.068,.135,.104,.044,.037,0,0,.36*sign);
+    const fire=put(shoulder,cone,flame,0,.156,0,.022,.15,.021);
+    flames.push(fire);
+   }
+   put(chest,plate,flame,0,.291,.179,.033,.067,.031);
+  }
+  if(level===7){
+   mask(dark,steel);
+   const helm=group('head','sentinel-helm');
+   put(helm,plate,bronze,0,.121,-.015,.134,.093,.144);
+   const band=group('armL','tricolor-band');
+   for(const [i,m] of [red,plain('#e8ddcb'),black].entries())put(band,pipe,m,0,-.097-.027*i,0,.082,.026,.079);
+   for(const side of ['L','R']){
+    const boot=group('shin'+side,'boot-'+side);
+    put(boot,pipe,black,0,-.275,0,.073,.308,.077);
+    put(boot,pipe,dark,0,-.124,0,.079,.04,.085);
+   }
+   const prop=group('handR','signal-prop');
+   put(prop,slab,dark,0,-.023,.074,.061,.062,.197);
+   put(prop,slab,bronze,0,-.076,.025,.048,.109,.041);
+  }
+  if(level===8){blade('L',false);blade('R',false)}
+  if(boss?.footwear==='white_adidas_3stripes'){
+   // Three diagonal stripes on both side panels of each standard shoe.
+   const stripes=geo('white_adidas_3stripes',()=>{
+    const p=[],ix=[];
+    for(const sign of [-1,1])for(let n=0;n<3;n++){
+     const base=p.length/3,z=.049+n*.029;
+     for(let j=0;j<=4;j++){
+      const u=j/4,at=z-.038*u,high=.052-.47*Math.max(0,at-.024);
+      const x=sign*(.0565+.014*at-.015*u),y=-.05+(high+.05)*u;
+      p.push(x,y,at-.008,x,y,at+.008);
+      if(j){const k=base+2*j;ix.push(k-2,k-1,k,k,k-1,k+1)}
+     }
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setIndex(ix);g.computeVertexNormals();return g;
+   });
+   const trim=mat('sneaker-stripes',()=>new T.MeshStandardMaterial({color:0x09090a,side:T.DoubleSide,roughness:.65}));
+   for(const side of ['L','R']){
+    const g=group('foot'+side,'white_adidas_3stripes_'+side);
+    g.add(new T.Mesh(stripes,trim));
+   }
+  }
+  for(const entry of parts)batch(entry.g);
+  // The head's local lip surface reaches z=.11744. Match the portrait mouth
+  // at v=.30, leaving the top edge fixed while the jaw opens below it.
+  if(mouth){mouth.position.z=.119;mouth.position.y=-.029;mouth.scale.x=1.22}
+  function setElite(on){
+   if(level)return;
+   elite=!!on;
+   for(const part of parts)part.g.visible=elite;
+  }
+  function stopSpeaking(){voice=null;audio=null;if(mouth)mouth.visible=false}
+  function speak(clip,ctx){
+   if(!mouth)return;
+   voice=clip;audio=ctx;start=ctx?ctx.currentTime:performance.now()/1000;
+  }
+  function transform(){
+   stopSpeaking();second=true;
+   for(const p of parts)p.g.visible=p.phase===2;
+  }
+  function update(t,damage){
+   if(!level&&!elite)return;
+   if(damage?.cutCount)for(const p of parts)p.g.visible=(second?p.phase===2:p.phase===1)&&!damage.missing(p.parent);
+   if(elite){
+    for(let i=0;i<veins.length;i++)veins[i].scale.setScalar(veins[i].userData.radius*(1.015+.044*Math.sin(t*7-i*.78)));
+   }
+   if(second)for(let i=0;i<flames.length;i++)flames[i].scale.y=.155+.047*Math.sin(16*t+3*i)+.018*Math.cos(23*t);
+   if(!voice)return;
+   const s=(audio?audio.currentTime:performance.now()/1000)-start;
+   if(s>=voice.duration||damage?.missing('head')){stopSpeaking();return}
+   const value=voice.envelope?voice.envelope[Math.floor(s*50)]||0:Math.pow(Math.sin(s*14),2);
+   mouth.visible=value>.065;
+   mouth.scale.y=.12+1.53*value;
+  }
+  return {setElite,update,transform,speak,stopSpeaking};
+ }
+ host.UTEnemyRigs={create};
+})(window);

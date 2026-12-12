@@ -1,0 +1,37 @@
+# Ultimo Turno · Specifiche recuperate per V4 Gameplay
+
+**Copia parziale ricostruita il 12 dicembre 2026.** Il documento originale `SPEC_MASTER.md.txt` era nella cartella GAME del PC. Questa sintesi conserva i requisiti disponibili nelle richieste e nelle letture precedenti. Il testo completo e le parti successive non sono stati recuperati. Il riferimento a `SPEC_COOP.md` proviene dalle regole di progetto, senza una copia del documento.
+
+## Sezione 0 · Preparazione
+
+La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il progetto usa Apktool 3.0.3 e Uber APK Signer 1.3.0, con verifica SHA-256 in `tools/bootstrap_project.py`. Conservare le texture PBR esistenti, inventariare gli asset e i moduli con lettura limitata alle parti applicative. Lavorare sulla versione già estratta in `build_apk/assets/`. Non sovrascrivere la versione corrente con una vecchia estrazione.
+
+## Sezione 2 · Risorse e audio
+
+- Aquila nera bicipite ad alta risoluzione e bandiera rossa con mappe PBR.
+- Sette esclamazioni del protagonista in `audio-player/taunt_1.wav` fino a `taunt_7.wav`. Usare i testi e le lingue di `politician_roster.json`. Le registrazioni incluse sono sintetiche. L'indice `audio-boss/voices.json` registra le voci e la pronuncia utilizzate.
+- Ritratti caricaturali nitidi 512 × 512 e atlanti dei costumi. Includere il boss finale z8 con scarpe bianche e tre strisce nere.
+- Battute dei nove boss e seconda fase di Baal, suoni horror, squarto, ricarica e brano Dark Minor Pad con limite di 850 Hz.
+- Gli script e il manifesto permettono di verificare le 143 risorse generate. Conservare i file validi.
+
+## Sezione 3 · Protagonisti
+
+Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La versione 1.3.1 imposta gli sblocchi ai livelli 1, 4 e 7. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe standard. Ogni tre eliminazioni, rotazione della testa e tre o quattro aperture della bocca con audio.
+
+## Sezione 4 · Progressione e controlli
+
+- Valuta Lek con moltiplicatore 1000. Piccoli bocconi di cibo albanese recuperano dall'1% al 3,5% dei punti vita massimi.
+- All'inizio del livello si azzera la progressione dell'AK-47. Cinque eliminazioni con la pistola assegnano 50 colpi. Disponibilità del lanciagranate per 15 secondi ogni 60.
+- Corsa e comando ROTOLA con invulnerabilità temporanea. Bullet-Cam al rallentatore.
+- Animazioni di ricarica differenziate per pistola, fucile di precisione, pompa, AK e armi pesanti. Mantenere fluido il ciclo di gioco.
+
+## Sezione 5 · Nemici e boss
+
+- Effetti organici PBR e audio gore_splash. Evitare cubi. Escludere porte e scale dalle 600 decal di sangue con verifiche a costo costante.
+- Un runner ogni quattro o cinque nemici. Un mutato élite ogni dieci, mantenendo il volto intatto.
+- Nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Boss finale z8 al livello 9.
+- Il roster sorgente e la versione caricata dal gioco sono distinti. Verificare anche `roster.js`, che contiene i nomi di fantasia mostrati nella versione distribuita.
+
+## Altri frammenti disponibili
+
+Le indicazioni lette sul PC menzionavano la proiezione delle texture in coordinate mondo per ridurre le ripetizioni, una dissolvenza iniziale di 0,9 secondi e una scena di 3,8 secondi con aquila e bandiera oppure il video introduttivo. Nessuna nuova modifica al gioco è inclusa nella migrazione.

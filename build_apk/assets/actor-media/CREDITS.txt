@@ -1,0 +1,5 @@
+Characters, garments and rig adapted from Atelier Posa Scene 8.9.
+The anatomical mesh, UVs, skin photographs, brows and hair geometry originate from MakeHuman HM08 and the September 2020 CC0 system-asset distribution.
+Original contributors include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -1,0 +1,95 @@
+# Ultimo Turno · Mappa dei moduli e degli asset
+
+Inventario di 307 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+
+## JavaScript · 28 file
+
+Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
+
+| Modulo | KiB | Ruolo | Simboli individuati |
+|---|---:|---|---|
+| `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
+| `actors.js` | 73.7 | Modelli e animazioni | 71 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry` |
+| `arcade-fx.js` | 97.6 | Effetti arcade | 82 · `OrganicGibsPool`, `createWorldFX`, `createAtmosphere`, `setHorror`, `audioBank` |
+| `boss-encounters.js` | 19.2 | Fasi e ingressi dei boss | 30 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
+| `combat.js` | 128.3 | Combattimento | 148 · `nextArchetype`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
+| `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
+| `enemy-rigs.js` | 11.1 | Scheletri dei nemici | 13 · `create`, `skin`, `group`, `put`, `rod` |
+| `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
+| `main.js` | 73.1 | Avvio, ciclo di gioco, audio | 98 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry` |
+| `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
+| `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
+| `roster.js` | 11.2 | Roster usato dal gioco | Dati o proprietà |
+| `three.js` | 654.2 | Libreria | Solo metadati |
+| `ui.js` | 34.2 | Menu e HUD | 65 · `fadeBoot`, `revealMenu`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
+| `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
+| `worlds.js` | 132.4 | Ambienti | 178 · `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
+| `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
+
+## Texture PBR · 128 mappe in 46 gruppi
+
+Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni sono in pixel. Un trattino indica un suffisso assente. Nella colonna Albedo compaiono anche i file colore senza suffisso, indicati con un asterisco.
+
+| Percorso di base | Albedo | AO | Normal | Roughness | Altre mappe |
+|---|---:|---:|---:|---:|---|
+| `actor-media/anatomical-femaledark` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/anatomical-femalelight` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/anatomical-maledark` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/anatomical-malelight` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/cloth` | — | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/hair-flow` | — | — | 2048×2048 | 2048×2048 | — |
+| `actor-media/outfit_baal` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_blade_syndicate_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_bunker_commander_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_candelabrum_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_corrupt_cash_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_desert_insurgent_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_final_boss_z8` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_incinerator_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_knife_assassin_boss` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_trump` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z1` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z2` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z3` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z4` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z5` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z6` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z7` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/outfit_z8` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
+| `actor-media/sculptedHair` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `actor-media/zombie_face_1` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_2` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_3` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_4` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_5` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_6` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_7` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_face_8` | 512×512\* | — | 512×512 | 512×512 | — |
+| `actor-media/zombie_skin_1` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_2` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_3` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_4` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_5` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_6` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_7` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `actor-media/zombie_skin_8` | 1024×1024\* | — | 1024×1024 | 1024×1024 | — |
+| `ui-media/flag_albania_pbr` | 2048×1463\* | 2048×1463 | 2048×1463 | 2048×1463 | — |
+| `world-media/metal` | — | — | 2048×2048 | 2048×2048 | — |
+| `world-media/plaster` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `world-media/teak` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+| `world-media/walnut` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
+
+## Altre risorse
+
+- `actor-media/` · 1 PNG, 1 TXT, 60 WEBP
+- `audio-boss/` · 23 WAV
+- `audio-music/` · 2 WAV
+- `audio-player/` · 7 WAV
+- `audio-sfx/` · 11 WAV
+- `audio-zombie/` · 1 JSON, 30 WAV
+- `ui-fonts/` · 1 TTF, 1 TXT
+- `ui-media/` · 1 MP4, 3 WEBP
+- `world-media/` · 3 JPG, 2 TXT, 1 WEBP
+
+Entry point e stili · `index.html`, `ui.css`.

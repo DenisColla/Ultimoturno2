@@ -1,0 +1,96 @@
+"""Inventario originale APK. Si leggono solo i moduli applicativi e gli header immagine."""
+from collections import defaultdict, Counter
+import re
+from zipfile import ZipFile
+from PIL import Image
+from asset_common import ROOT, ASSETS, apk_path
+
+ROLES = {
+    "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli e animazioni",
+    "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
+    "damage-look.js": "Aspetto dei danni", "loose-hand.js": "Mano separata",
+    "combat.js": "Combattimento", "ragdoll.js": "Cadute e articolazioni",
+    "boss-encounters.js": "Fasi e ingressi dei boss", "enemy-rigs.js": "Scheletri dei nemici",
+    "reload-rig.js": "Animazioni di ricarica", "roster.js": "Roster usato dal gioco",
+    "ui.js": "Menu e HUD", "worlds.js": "Ambienti",
+}
+SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
+FOCUS = {
+    'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry',
+    'main.js': 'makeWorld decodeTaunt playTauntCue warmAmbience playDistantCry',
+    'ui.js': 'fadeBoot revealMenu showLoading renderHeroGrid updateHUD',
+    'worlds.js': 'loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
+    'combat.js': 'nextArchetype prepareBoss enterBoss stepBoss startReload',
+    'arcade-fx.js': 'OrganicGibsPool createWorldFX createAtmosphere setHorror audioBank',
+    'ragdoll.js': 'createSystem impulseAt sampleFloor separate',
+    'damage-look.js': 'surfaceGrid prepareInfluences pigmentMaterial setHealth removePart',
+    'loose-hand.js': 'topology capGeometry shellMaterial shardMeshes clearActor'
+}
+MESH = re.compile(r'm\d{3}\.js$',re.I)
+PBR = re.compile(r'(.+?)[-_](albedo|ao|normal|roughness|metalness|metallic|height|displacement|orm|arm|bump|emissive)\.(?:png|webp|jpe?g)$',re.I)
+SYMBOLS = re.compile(r'(?:\b(?:async\s+)?function\s+|\bclass\s+)([A-Za-z_$][\w$]*)\b|\b(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]{0,180}\)|\w+)\s*=>')
+def inventory(legacy=False):
+    if legacy:
+        with ZipFile(apk_path()) as z:
+            names = {p.filename[7:] for p in z.infolist() if p.filename.startswith('assets/') and not p.is_dir()}
+    else:
+        names = {p.relative_to(ASSETS).as_posix() for p in ASSETS.rglob('*') if p.is_file()}
+    files = {f.relative_to(ASSETS).as_posix(): f for f in ASSETS.rglob('*') if f.is_file() and f.relative_to(ASSETS).as_posix() in names}
+    if names-set(files):
+        raise ValueError(f'File non estratti: {sorted(names-set(files))[:5]}')
+    js = sorted(n for n in files if n.endswith('.js'))
+    meshes = [n for n in js if MESH.fullmatch(files[n].name)]
+    out = ['# Ultimo Turno · Mappa dei moduli e degli asset', '',
+           f'Inventario di {len(files)} file. I percorsi partono da §build_apk/assets/§. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).',
+           '', f'## JavaScript · {len(js)} file', '',
+           'Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.', '',
+           '| Modulo | KiB | Ruolo | Simboli individuati |', '|---|---:|---|---|']
+    for n in js:
+        p = files[n]
+        if n in meshes: continue
+        info = 'Solo metadati'
+        if n == 'actor-data.js':
+            info = 'Dati incorporati, solo metadati'
+        elif p.name not in SKIP and n in ROLES:
+            symbols = []
+            with p.open(encoding='utf-8-sig',errors='replace') as f:
+                for line in f:
+                    symbols.extend(m[0] or m[1] for m in SYMBOLS.findall(line))
+            unique = list(dict.fromkeys(symbols))
+            preferred = [s for s in FOCUS.get(n,'').split() if s in unique]
+            info = f'{len(unique)} · ' + ', '.join(f'§{s}§' for s in (preferred or unique[:5])) if unique else 'Dati o proprietà'
+        out.append(f'| §{n}§ | {p.stat().st_size/1024:.1f} | {ROLES.get(n,"Libreria")} | {info} |')
+    if meshes:
+        numbers=[int(files[n].stem[1:]) for n in meshes]
+        groups=[]
+        for i in sorted(numbers):
+            if not groups or groups[-1][-1]+1!=i: groups.append([])
+            groups[-1].append(i)
+        span=', '.join(f'm{g[0]:03}–m{g[-1]:03}' if len(g)>1 else f'm{g[0]:03}' for g in groups)
+        out.append(f'| §world-media/§ · {span} (§.js§) | {sum(files[n].stat().st_size for n in meshes)/1024:.1f} | {len(meshes)} mesh | Solo metadati |')
+    sets = defaultdict(dict)
+    for name,p in sorted(files.items()):
+        m = PBR.fullmatch(name)
+        if m:
+            with Image.open(p) as im: sets[m[1]][m[2]] = (im.width,im.height)
+    out.extend(['', f'## Texture PBR · {sum(map(len,sets.values()))} mappe in {len(sets)} gruppi', '',
+                'Il suffisso segue il nome di base, per esempio §-normal.webp§. Le dimensioni sono in pixel. Un trattino indica un suffisso assente. Nella colonna Albedo compaiono anche i file colore senza suffisso, indicati con un asterisco.', '',
+                '| Percorso di base | Albedo | AO | Normal | Roughness | Altre mappe |','|---|---:|---:|---:|---:|---|'])
+    channels = ['albedo','ao','normal','roughness']
+    for base,maps in sets.items():
+        dims=['%d×%d'%maps[k] if k in maps else '—' for k in channels]
+        if 'albedo' not in maps and base+'.webp' in files:
+            with Image.open(files[base+'.webp']) as im:
+                dims[0]=f'{im.width}×{im.height}\\*'
+        out.append(f'| §{base}§ | ' + ' | '.join(dims) + ' | ' + (', '.join(sorted(set(maps)-set(channels))) or '—') + ' |')
+    out.extend(['','## Altre risorse',''])
+    for folder in sorted({s.split('/')[0] for s in files if '/' in s}):
+        section=[n for n in files if n.startswith(folder+'/') and not PBR.fullmatch(n) and not n.endswith('.js')]
+        if section:
+            suffix=Counter(files[n].suffix[1:] for n in section)
+            out.append(f'- §{folder}/§ · '+', '.join(f'{v} {k.upper()}' for k,v in sorted(suffix.items())))
+    out+=['','Entry point e stili · '+', '.join(f'§{s}§' for s in sorted(files) if s.endswith(('.html','.css')))+'.']
+    (ROOT/('ARCHITECTURE_MAP-APK.md' if legacy else 'ARCHITECTURE_MAP.md')).write_text('\n'.join(out).replace('§',chr(96))+'\n',encoding='utf-8')
+    print(f'{len(files)} files, {len(js)} JS including {len(meshes)} mesh modules, {len(sets)} PBR groups.')
+if __name__ == '__main__':
+    inventory()

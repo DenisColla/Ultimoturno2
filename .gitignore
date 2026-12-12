@@ -1,0 +1,38 @@
+# Dati di firma o configurazione privata
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+*.key
+*password*.txt
+.env
+.env.*
+local.properties
+key.properties
+secrets/
+.android/
+
+# Output ricostruibili
+*.apk
+*.aab
+*.idsig
+*.zip
+*.bundle
+*.jar
+*.class
+*.dex
+dist/
+out/
+build_apk/*
+!build_apk/assets/
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Indice locale di produzione audio
+build_apk/assets/audio-boss/voices.json
