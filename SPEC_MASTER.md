@@ -1,6 +1,6 @@
 # Ultimo Turno · Specifiche recuperate per V4 Gameplay
 
-**Copia parziale ricostruita il 12 dicembre 2026.** Il documento originale `SPEC_MASTER.md.txt` era nella cartella GAME del PC. Questa sintesi conserva i requisiti disponibili nelle richieste e nelle letture precedenti. Il testo completo e le parti successive non sono stati recuperati. Il riferimento a `SPEC_COOP.md` proviene dalle regole di progetto, senza una copia del documento.
+**Copia parziale ricostruita il 12 dicembre 2026.** Il documento originale `SPEC_MASTER.md.txt` era nella cartella GAME del PC. Questa sintesi conserva i requisiti disponibili nelle richieste e nelle letture precedenti. Il testo completo e le parti successive non sono stati recuperati. La [proposta co-op](SPEC_COOP.md) è stata scritta il 13 dicembre 2026 per la prima prova in due giocatori.
 
 ## Sezione 0 · Preparazione
 
@@ -24,6 +24,8 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 - All'inizio del livello si azzera la progressione dell'AK-47. Cinque eliminazioni con la pistola assegnano 50 colpi. Disponibilità del lanciagranate per 15 secondi ogni 60.
 - Corsa e comando ROTOLA con invulnerabilità temporanea. Bullet-Cam al rallentatore.
 - Animazioni di ricarica differenziate per pistola, fucile di precisione, pompa, AK e armi pesanti. Mantenere fluido il ciclo di gioco.
+- Qualità grafica persistente dal menu o dalla pausa. Alta conserva la grafica originale. Bassa riduce il carico della scena 3D mantenendo i controlli, la simulazione e le regole del gioco.
+- Solo al passaggio al livello successivo dopo una vittoria, mostrare in rosso su nero «Bravo scipe», «Bravo scipe», «Bravo Shqiptar» per 2,6 secondi complessivi.
 
 ## Sezione 5 · Nemici e boss
 
@@ -34,7 +36,8 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 - Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
 - All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
 - Nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Boss finale z8 al livello 9.
-- Il roster sorgente e la versione caricata dal gioco sono distinti. Verificare anche `roster.js`, che contiene i nomi di fantasia mostrati nella versione distribuita.
+- Ogni impatto su un nemico vivo aggiunge una nube rossa alla ferita. Durata massima di 0,32 s, quattro particelle in Alta e due in Bassa. Riutilizzare il gruppo di effetti esistente.
+- Il nome sulla barra della vita segue la testa del boss quando è visibile e c’è spazio. Il campo testuale `hudName` in entrambi i roster indica Donald Trump al livello 3, Benjamin Netanyahu al 6 ed Edi Rama al 9. Gli altri sei conservano il nome di `roster.js`. In fase due prevale il nome di Baal. I modelli, gli identificatori e le voci restano invariati.
 
 ## Altri frammenti disponibili
 

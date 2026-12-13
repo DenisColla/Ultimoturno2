@@ -130,6 +130,50 @@ function create(kind,scene){
   return false;
  }
  const img=typeof document!=='undefined',solidMat={},currentFloor={value:0};let disposed=false,propPropId=0;
+ // The low preset shares diffuse, occlusion and decal maps with the originals.
+ // Keep both material identities stable so changing quality never reloads a texture
+ // or modifies a GLTF template shared by the next level.
+ let lowQuality=false,nightSky=null,serverVapor=null,seaMesh=null,seaHigh=null,seaLow=null;
+ const simpleByFull=new WeakMap(),fullBySimple=new WeakMap();
+ function qualityMaterial(full){
+  if(!lowQuality)return fullBySimple.get(full)||full;
+  if(!full.isMeshStandardMaterial||full.isMeshPhysicalMaterial)return full;
+  let simple=simpleByFull.get(full);
+  if(!simple){
+   simple=new T.MeshLambertMaterial({
+    color:full.color,map:full.map,aoMap:full.aoMap,aoMapIntensity:full.aoMapIntensity,
+    emissive:full.emissive,emissiveIntensity:full.emissiveIntensity,emissiveMap:full.emissiveMap,
+    alphaMap:full.alphaMap,lightMap:full.lightMap,lightMapIntensity:full.lightMapIntensity,
+    flatShading:full.flatShading,fog:full.fog
+   });
+   // Copy side, vertex colours, alpha/depth and polygon offset, leaving the
+   // expensive wet-surface hooks, reflections, normal and roughness maps behind.
+   T.Material.prototype.copy.call(simple,full);
+   const key=full.customProgramCacheKey();
+   if(key==='wet-pbr-v2')simple.color.multiplyScalar(.78);
+   if(key==='wet-wall-v2')simple.color.multiplyScalar(.92);
+   simpleByFull.set(full,simple);fullBySimple.set(simple,full);resources.push(simple);
+  }
+  return simple;
+ }
+ function applyQuality(o){
+  if(o.isMesh&&!Array.isArray(o.material))o.material=qualityMaterial(o.material);
+ }
+ function setLowQuality(on){
+  if(disposed||lowQuality===!!on)return;
+  lowQuality=!!on;
+  root.traverse(applyQuality);
+  if(serverVapor)serverVapor.visible=!lowQuality;
+  // Drawing the opaque sky last lets the depth test reject covered pixels.
+  if(nightSky)nightSky.renderOrder=lowQuality?10:-2;
+  if(seaMesh){
+   if(!seaLow){
+    seaLow=new T.PlaneGeometry(174,174,40,40).rotateX(-Math.PI/2);
+    resources.push(seaLow);
+   }
+   seaMesh.geometry=lowQuality?seaLow:seaHigh;
+  }
+ }
  const refU=host.__arcReflectionUniforms||(host.__arcReflectionUniforms={
   uReflectionMap:{value:null},
   uReflectionMatrix:{value:new T.Matrix4()},
@@ -393,7 +437,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   getModel(id).then(source=>{
    if(disposed||prop?.destroyed)return;
    const m=source.clone(true);m.position.set(x,y,z);m.rotation.y=yaw;m.scale.setScalar(scale);
-   m.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true}});
+   m.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;if(lowQuality)applyQuality(c)}});
    layers[k].add(m);nearbyModels.push({m,k,x,z});
    if(prop)prop.meshRoot=m;
   }).catch(()=>{});
@@ -1171,7 +1215,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      alpha=.13*sin(q*3.14159);gl_PointSize=clamp((150.+q*240.)/max(1.,-v.z),2.,98.);
      gl_Position=projectionMatrix*v;}`,
    fragmentShader:`varying float alpha;void main(){gl_FragColor=vec4(.71,.9,1.,alpha*(1.-smoothstep(.07,.5,length(gl_PointCoord-.5))));}`});
-  layers[1].add(new T.Points(geo,vapor));resources.push(geo,vapor,ledMat);
+  serverVapor=new T.Points(geo,vapor);layers[1].add(serverVapor);resources.push(geo,vapor,ledMat);
  }
  function tower(){
   for(let k=0;k<3;k++){
@@ -1254,7 +1298,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      gl_FragColor=vec4(sky,1.);
     }`});
   const sphere=new T.SphereGeometry(96,32,18),sky=new T.Mesh(sphere,skyMat);
-  sky.name='Cielo notturno';sky.renderOrder=-2;layers[count].add(sky);resources.push(sphere,skyMat);
+  nightSky=sky;sky.name='Cielo notturno';sky.renderOrder=-2;layers[count].add(sky);resources.push(sphere,skyMat);
   if(!ship)return;
   const seaGeo=new T.PlaneGeometry(174,174,104,104);seaGeo.rotateX(-Math.PI/2);
   const seaMat=new T.ShaderMaterial({uniforms:{time:clock},
@@ -1266,7 +1310,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      float glint=smoothstep(1.15,1.5,crest)*smoothstep(-1.74,-1.33,p.y);
      vec3 water=vec3(.018,.066,.105)+vec3(.29,.47,.59)*glint;
      gl_FragColor=vec4(mix(water,vec3(.143,.19,.25),smoothstep(9.,66.,distance(cameraPosition,p))),1.);}`});
-  const sea=new T.Mesh(seaGeo,seaMat);sea.name='Mare';layers[count].add(sea);resources.push(seaGeo,seaMat);
+  const sea=new T.Mesh(seaGeo,seaMat);seaMesh=sea;seaHigh=seaGeo;sea.name='Mare';layers[count].add(sea);resources.push(seaGeo,seaMat);
  }
  function build(){
   if(house)villa();
@@ -1980,7 +2024,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  // A ring buffer of flat decals. Each stamp may belong to one cell of a grid
  // and disappears with it, so marks never float over a hole.
  function decalSet(kind,cap,parent){
-  const mesh=new T.InstancedMesh(markPlane,markMaterial(kind),cap);mesh.count=0;mesh.frustumCulled=false;mesh.renderOrder=2;
+  const mesh=new T.InstancedMesh(markPlane,qualityMaterial(markMaterial(kind)),cap);mesh.count=0;mesh.frustumCulled=false;mesh.renderOrder=2;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.setColorAt(0,white);parent.add(mesh);
   const set={mesh,cap,serial:0};
   set.owner=Array.from({length:cap},(_,i)=>({set,i,grid:null,slot:-1,cell:-1,left:-1,top:0,right:0,bottom:0}));
@@ -2292,7 +2336,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    }
    finish=solidMat[key];
   }
-  const m=new T.Mesh(g,finish);m.receiveShadow=true;
+  const m=new T.Mesh(g,qualityMaterial(finish));m.receiveShadow=true;
   if(P.along)m.position.set(P.a,P.y0,P.fix);else{m.position.set(P.fix,P.y0,P.a);m.rotation.y=-Math.PI/2}
   layers[P.k].add(m);P.mesh=m;
  }
@@ -2312,7 +2356,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(handle.visible&&lost(W-.28,W-.08,.98,1.1)>.14)handle.visible=false;
   if(!img||!rects.length)return;
   if(!leaf.material){
-   const base=slab.material;
+   const base=fullBySimple.get(slab.material)||slab.material;
    leaf.material=new T.MeshStandardMaterial({map:base.map,normalMap:base.normalMap,normalScale:base.normalScale,
     roughnessMap:base.roughnessMap,aoMap:base.aoMap,aoMapIntensity:base.aoMapIntensity||.5,
     vertexColors:true,roughness:base.roughness,metalness:base.metalness});
@@ -2320,7 +2364,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   }
   const g=slabGeometry(leaf,rects,{x0:leaf.x0,y0:leaf.y0,depth:()=>.0415,face:()=>leaf.tone,edge:leaf.wood?splinter:metalEdge,
    uv:(p)=>[p[0]/W,p[1]/2.34]});
-  const m=new T.Mesh(g,leaf.material);leaf.pivot.add(m);leaf.mesh=m;
+  const m=new T.Mesh(g,qualityMaterial(leaf.material));leaf.pivot.add(m);leaf.mesh=m;
  }
  function panelCell(P,i){
   const c=i%P.cols,r=(i-c)/P.cols,u=P.a+(c+.5)*P.cw,y=P.y0+(r+.5)*P.ch;
@@ -2529,7 +2573,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return floorRevision},
   walkableTileMask,tile,hasCeiling,isPerimeterSafe,safeZones,lift,unlockLift,liftTarget,recoverLanding,get activeStage(){return activeStage},
-  akAmmoSpawns,spawnSites,canSpawnAt,stairs,doors,landmarks,exit,rooms:zones,lightSites,kind,storeys:count,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt,update,route,prepareRoutes:makeGraph,clearLine,rayDistance,cameraCast,room,probe,shoot,blast,scorch,bloodMark,bloodStain,storeyHeight:H,R_PLAYER,
+  akAmmoSpawns,spawnSites,canSpawnAt,stairs,doors,landmarks,exit,rooms:zones,lightSites,kind,storeys:count,setLowQuality,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt,update,route,prepareRoutes:makeGraph,clearLine,rayDistance,cameraCast,room,probe,shoot,blast,scorch,bloodMark,bloodStain,storeyHeight:H,R_PLAYER,
   _props:destructibleProps,_floorCells:floorCells,_stairZones:stairZones,_doorZones:doorZones,dispose};
 }
 host.ArcWorld={create,receiveAsset:(id,bytes)=>encoded.set(id,bytes)};

@@ -18,13 +18,13 @@ ROLES = {
 SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry risePose',
-    'main.js': 'makeWorld decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
+    'main.js': 'makeWorld applyQuality placeBossTag nextLevel decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
     'voice-space.js': 'locate distanceMix impulse openRoom priority',
-    'ui.js': 'fadeBoot revealMenu showLoading renderHeroGrid updateHUD',
-    'worlds.js': 'loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
-    'combat.js': 'nextArchetype placePropsJob wake mutationEntrance mutate prepareBoss enterBoss stepBoss startReload',
+    'ui.js': 'fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
+    'worlds.js': 'setLowQuality loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
+    'combat.js': 'nextArchetype placePropsJob wake mutationEntrance mutate bodyImpact bossCaption prepareBoss enterBoss stepBoss startReload',
     'enemy-rigs.js': 'create muscle vessel setEliteProgress transform speak',
-    'arcade-fx.js': 'OrganicGibsPool createWorldFX createAtmosphere setHorror audioBank',
+    'arcade-fx.js': 'OrganicGibsPool createWorldFX createImpactMist createAtmosphere setLowQuality setHorror audioBank',
     'ragdoll.js': 'createSystem impulseAt sampleFloor separate',
     'damage-look.js': 'surfaceGrid prepareInfluences pigmentMaterial setHealth removePart',
     'loose-hand.js': 'topology capGeometry shellMaterial shardMeshes clearActor'

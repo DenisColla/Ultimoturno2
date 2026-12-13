@@ -10,22 +10,22 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 |---|---:|---|---|
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
 | `actors.js` | 78.6 | Modelli e animazioni | 74 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
-| `arcade-fx.js` | 97.6 | Effetti arcade | 82 · `OrganicGibsPool`, `createWorldFX`, `createAtmosphere`, `setHorror`, `audioBank` |
+| `arcade-fx.js` | 102.2 | Effetti arcade | 87 · `OrganicGibsPool`, `createWorldFX`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 19.6 | Fasi e ingressi dei boss | 30 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
-| `combat.js` | 132.3 | Combattimento | 154 · `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
+| `combat.js` | 133.4 | Combattimento | 156 · `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `bodyImpact`, `bossCaption`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
 | `enemy-rigs.js` | 13.9 | Scheletri dei nemici | 15 · `create`, `muscle`, `vessel`, `setEliteProgress`, `transform`, `speak` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 80.4 | Avvio, ciclo di gioco, audio | 105 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 85.1 | Avvio, ciclo di gioco, audio | 110 · `makeWorld`, `applyQuality`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
-| `roster.js` | 11.9 | Roster usato dal gioco | Dati o proprietà |
+| `roster.js` | 12.0 | Roster usato dal gioco | Dati o proprietà |
 | `three.js` | 654.2 | Libreria | Solo metadati |
-| `ui.js` | 34.2 | Menu e HUD | 65 · `fadeBoot`, `revealMenu`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 35.6 | Menu e HUD | 67 · `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
-| `worlds.js` | 132.4 | Ambienti | 178 · `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
+| `worlds.js` | 134.6 | Ambienti | 181 · `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
 | `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
 
 ## Texture PBR · 128 mappe in 46 gruppi

@@ -230,7 +230,29 @@
       mv.xy+=vec2(c*axis.x-s*axis.y,s*axis.x+c*axis.y);
       gl_Position=projectionMatrix*mv;
     }`;
+  // One reusable alpha mask for an impact. Bake the irregular edges, wisps
+  // and flecks once during level preparation, not in every fragment.
+  function impactMask(){
+    const n=128,bytes=new Uint8Array(n*n*4),random=fxRandom(24813);
+    for(let i=0;i<200;i++){
+      const fine=i>22,theta=i*2.39996,dist=i===0?0:Math.sqrt(random())*(fine?.83:.44);
+      const cx=(.5+.5*dist*Math.cos(theta))*n,cy=(.5+.5*dist*Math.sin(theta))*n;
+      const r=n*(i===0?.34:fine?.009+.017*random():.076+.135*random());
+      const strength=i===0?.75:fine?.48+.52*random():.26+.32*random();
+      for(let y=Math.max(0,Math.floor(cy-r));y<Math.min(n,cy+r);y++){
+        for(let x=Math.max(0,Math.floor(cx-r));x<Math.min(n,cx+r);x++){
+          const a=Math.max(0,1-((x-cx)**2+(y-cy)**2)/(r*r)),k=(x+n*y)*4;
+          bytes[k]+=(255-bytes[k])*a*a*strength;
+        }
+      }
+    }
+    for(let i=0;i<bytes.length;i+=4)bytes[i]*=.62+.38*random();
+    const tex=repeatMap(bytes,n);tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;return tex;
+  }
   const billboardFS=`
+    #ifdef HIT_SPRAY
+      uniform sampler2D hitMask;
+    #endif
     varying vec2 uv0; varying vec3 color0; varying float alpha0; varying float type0; varying float seed0;
     void main(){
       float r=length(uv0), coverage;
@@ -247,6 +269,10 @@
         coverage=1.-smoothstep(.25,1.,r);
       }else if(type0<3.5){
         coverage=(1.-smoothstep(.07,.24,abs(r-.76)))*(1.-.40*abs(uv0.x));
+      #ifdef HIT_SPRAY
+      }else if(type0>4.5){
+        coverage=texture2D(hitMask,uv0*.5+.5).r;
+      #endif
       }else{
         // A short, perforated veil between the bigger drops. Keep its silhouette
         // ragged even when only a few pixels resolve it at the far end of a room.
@@ -270,7 +296,9 @@
       geometry.setAttribute(name,a);return a;
     };
     const position=attr('center',3),scale=attr('dimensions',4),tint=attr('tint',3),particle=attr('particle',2);
+    const mask=additive?null:impactMask();
     const material=new T.ShaderMaterial({vertexShader:billboardVS,fragmentShader:billboardFS,transparent:true,
+      defines:mask?{HIT_SPRAY:1}:{},uniforms:mask?{hitMask:{value:mask}}:{},
       depthWrite:false,toneMapped:false,blending:additive?T.AdditiveBlending:T.NormalBlending});
     const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=additive?5:3;
     geometry.instanceCount=0;
@@ -283,15 +311,23 @@
     function push(at,dir,life,w,h,grow,color,opacity,type,accel=0) {
       const o=pool.pop()||items.shift();
       o.p.copy(at);o.v.copy(dir);
-      Object.assign(o,{t:0,life,w,h,grow,opacity,type,accel,rotation:cosmetic()*6.28,seed:cosmetic()*38,spin:(cosmetic()-.5)*2.5});
+      o.t=0;o.life=life;o.w=w;o.h=h;o.grow=grow;o.opacity=opacity;o.type=type;o.accel=accel;
+      o.rotation=cosmetic()*6.28;o.seed=cosmetic()*38;o.spin=(cosmetic()-.5)*2.5;
       o.color.set(color);items.push(o);
     }
     function step(dt){
+      // Compact in place when several hits expire together. Preserve draw order.
+      if(dt>0){
+        let live=0;
+        for(let i=0;i<items.length;i++){
+          const p=items[i];p.t+=dt;
+          if(p.t>=p.life)pool.push(p);else items[live++]=p;
+        }
+        items.length=live;
+      }
       let count=0;
       for(let i=items.length-1;i>=0;i--){
-        const p=items[i];p.t+=dt;
-        if(p.t>=p.life){pool.push(p);items.splice(i,1);continue;}
-        const phase=p.t/p.life,factor=1+phase*p.grow;
+        const p=items[i],phase=p.t/p.life,factor=1+(p.type===5?phase*(2-phase):phase)*p.grow;
         p.v.y+=p.accel*dt;p.p.addScaledVector(p.v,dt);
         const opacity=p.opacity*(1-phase)*(p.type===1?Math.min(1,.30+phase*6):1);
         position.setXYZ(count,p.p.x,p.p.y,p.p.z);
@@ -302,8 +338,44 @@
       geometry.instanceCount=count;mesh.visible=count>0||!warm;
       if(count)position.needsUpdate=scale.needsUpdate=tint.needsUpdate=particle.needsUpdate=true;
     }
-    function dispose(){geometry.dispose();quad.dispose();material.dispose();}
+    function dispose(){geometry.dispose();quad.dispose();material.dispose();mask?.dispose()}
     return {push,step,dispose};
+  }
+  // A fast red fan for each live hit. Share the haze draw and its fixed pool,
+  // independent of dismemberment, mesh wounds and landing droplets.
+  function createImpactMist(haze,world){
+    const random=fxRandom(0x935dee),n=new T.Vector3(),v=new T.Vector3(),p=new T.Vector3();
+    const side=new T.Vector3(),up=new T.Vector3(),axis=new T.Vector3();
+    const colors=[0xe50920,0xb00619,0xf41829,0xbc0019];
+    const valid=q=>q&&Number.isFinite(q.x+q.y+q.z);
+    return function impactMist(at,incoming,normal){
+      if(!valid(at))return;
+      if(valid(normal))n.copy(normal);else n.set(0,0,0);
+      if(n.lengthSq()<1e-8&&valid(incoming))n.copy(incoming).negate();
+      if(n.lengthSq()<1e-8)n.set(0,0,1);
+      n.normalize();
+      if(valid(incoming)&&n.dot(incoming)>0)n.negate();
+      if(Math.abs(n.y)>.9)axis.set(1,0,0);else axis.set(0,1,0);
+      side.crossVectors(n,axis).normalize();up.crossVectors(side,n);
+      const count=host.UTQuality?.low?2:4,angle=random()*Math.PI*2;
+      for(let i=0;i<count;i++){
+        const core=i===0,life=core?.32:.22+random()*.085;
+        const a=angle+i*2.39996,spread=core?.14:.88+random()*.64;
+        v.copy(n).multiplyScalar(core?.67:.35+.44*random())
+         .addScaledVector(side,Math.cos(a)*spread).addScaledVector(up,Math.sin(a)*spread);
+        v.y+=.23;
+        // Test a short segment only at emission so the centre cannot drift
+        // through a nearby wall. No raycasting or new scene objects per frame.
+        const speed=v.length(),distance=speed*(life+.064);
+        axis.copy(v).divideScalar(speed);
+        const clear=world?.bloodDistance?.(at,axis,distance)??distance;
+        if(clear<distance)v.multiplyScalar(Math.max(0,clear-.01)/distance);
+        p.copy(at).addScaledVector(v,.064);
+        const w=core?.43:.23+random()*.105;
+        haze.push(p,v,life,w,w*(core?.86:.72),core?1.18:1.04,colors[i],core?.96:.81,5,-2.8);
+      }
+      haze.step(0);
+    };
   }
   function flameGeometry(){
     // Crossed ribbons share a small bright core and depart in different directions.
@@ -886,7 +958,7 @@
   function sharedMuzzlePool(scene){
     let pool=muzzlePools.get(scene);
     if(!pool){
-      pool={slots:[],cursor:0};
+      pool={slots:[],cursor:0,limit:MUZZLE_POOL_SIZE};
       for(let i=0;i<MUZZLE_POOL_SIZE;i++){
         const l=new T.PointLight(0xffa448,0,6.5,2);
         l.name='Vampa volata '+(i+1);
@@ -1023,6 +1095,7 @@
     const group=new T.Group();group.name='Effetti arcade';scene.add(group);
     const glints=billboardBatch(group,190,true),haze=billboardBatch(group,150,false),flames=muzzleFlames(group);
     const random=fxRandom(0x47e1bd),mist=arterialMist(group,random);
+    const impactMist=createImpactMist(haze,world);
     const liquid=liquidSplashes(group,world,haze,random);
     const drops=bloodDroplets(group,world,liquid.material,random);
     const gibs=OrganicGibsPool(group,world,random);
@@ -1110,15 +1183,15 @@
     }
     function muzzleLight(at,amount){
       let chosen=null;
-      for(let i=0;i<muzzlePool.slots.length;i++){
-        const s=muzzlePool.slots[(muzzlePool.cursor+i)%muzzlePool.slots.length];
+      for(let i=0;i<muzzlePool.limit;i++){
+        const s=muzzlePool.slots[(muzzlePool.cursor+i)%muzzlePool.limit];
         if(!s.active){chosen=s;break}
       }
       if(!chosen){
         chosen=muzzlePool.slots[0];
-        for(const s of muzzlePool.slots)if(s.age>chosen.age)chosen=s;
+        for(let i=1;i<muzzlePool.limit;i++)if(muzzlePool.slots[i].age>chosen.age)chosen=muzzlePool.slots[i];
       }
-      muzzlePool.cursor=(muzzlePool.slots.indexOf(chosen)+1)%muzzlePool.slots.length;
+      muzzlePool.cursor=(muzzlePool.slots.indexOf(chosen)+1)%muzzlePool.limit;
       chosen.light.position.copy(at);
       chosen.light.color.setHex(0xffa448);
       chosen.light.distance=6.5;
@@ -1385,18 +1458,20 @@
       group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,pool,light,update,dispose,
+    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,pool,light,update,dispose,
       get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
   // scene for the whole session: a warm flashlight and LAMPS ceiling lights that are
   // moved between the fixtures nearest the player. Only intensity, colour and position
-  // change at runtime, so the material programs never recompile. The fixture tubes of
+  // change during play. Only a preset switch changes the light count. The fixture tubes of
   // each level are one instanced mesh; blackouts throw pooled sparks.
   function createAtmosphere(scene,opts={}){
     const LAMPS=Math.max(1,Math.min(6,opts.lamps||4)),SPARKS=40,TUBES=72;
     const LAMP_POWER=opts.lampPower||7.5,SPOT_POWER=opts.spotPower||34;
-    sharedFlash(scene);sharedMuzzlePool(scene);
+    sharedFlash(scene);
+    const muzzle=sharedMuzzlePool(scene);
+    let low=false,activeLamps=LAMPS;
     const spot=new T.SpotLight(0xfff3dc,0,26,Math.PI/5.4,.48,1.45);spot.name='Torcia';
     const aimGoal=new T.Vector3(),aimNow=new T.Vector3(),holder=new T.Vector3();
     spot.castShadow=false;spot.shadow.mapSize.set(2048,2048);spot.shadow.camera.near=.22;spot.shadow.camera.far=26;
@@ -1426,6 +1501,7 @@
     let sparkSerial=0,sparksAlive=0,blackouts=0;
     const sparkVel=new T.Vector3(),sparkUp=new T.Vector3(0,0,1);
     function sparks(x,y,z,floor,n=5){
+      if(low)return;
       for(let j=0;j<n;j++){
         const i=sparkSerial++%SPARKS,k=i*3;
         sp[k]=x+(rnd()-.5)*.5;sp[k+1]=y-.03;sp[k+2]=z+(rnd()-.5)*.9;
@@ -1467,8 +1543,26 @@
       for(const l of lamps){l.site=l.next=null;l.fade=0;l.light.intensity=0;l.cone.visible=false}
       sl.fill(0);sparkMesh.count=0;clock=0;assignClock=0;
     }
+    function setLowQuality(on){
+      if(low===!!on)return;
+      low=!!on;activeLamps=low?Math.min(2,LAMPS):LAMPS;
+      spot.castShadow=horror&&!low;
+      if(low&&spot.shadow.map){spot.shadow.map.dispose();spot.shadow.map=null}
+      assignClock=0;
+      for(let i=0;i<LAMPS;i++){
+        const l=lamps[i];l.light.visible=i<activeLamps;
+        if(!l.light.visible){l.site=l.next=null;l.fade=l.light.intensity=0}
+        if(low)l.cone.visible=false;
+      }
+      muzzle.limit=low?1:MUZZLE_POOL_SIZE;muzzle.cursor=0;
+      for(let i=0;i<muzzle.slots.length;i++){
+        const m=muzzle.slots[i];m.light.visible=i<muzzle.limit;
+        if(!m.light.visible){m.active=false;m.light.intensity=0}
+      }
+      if(low){sl.fill(0);sparkMesh.count=sparksAlive=0}
+    }
     function setHorror(on){
-      horror=!!on;spot.castShadow=horror;
+      horror=!!on;spot.castShadow=horror&&!low;
       if(!horror){spot.intensity=0;for(const l of lamps){l.light.intensity=0;l.site=l.next=null;l.fade=0;l.cone.visible=false}sl.fill(0);sparkMesh.count=0;
         if(tubes){for(let i=0;i<sites.length;i++)tubes.setColorAt(i,warm);tubes.instanceColor.needsUpdate=true}}
     }
@@ -1485,9 +1579,9 @@
       const k=storeyOf(player.y);ranked.length=want.length=free.length=0;
       for(const s of sites){s.rank=(s.x-player.x)**2+(s.z-player.z)**2+(s.k===k?0:400);ranked.push(s)}
       ranked.sort(byRank);
-      for(let i=0;i<LAMPS&&i<ranked.length;i++)want.push(ranked[i]);
+      for(let i=0;i<activeLamps&&i<ranked.length;i++)want.push(ranked[i]);
       // Keep lamps whose fixture is still wanted; move the others to the missing ones.
-      for(const l of lamps){const target=l.next||l.site,i=target?want.indexOf(target):-1;if(i>=0)want.splice(i,1);else free.push(l)}
+      for(const l of lamps){if(!l.light.visible)continue;const target=l.next||l.site,i=target?want.indexOf(target):-1;if(i>=0)want.splice(i,1);else free.push(l)}
       for(const l of free){const s=want.length?want.shift():null;l.next=l.site!==s?s:null}
     }
     function update(dt,player,muzzle,aim){
@@ -1511,13 +1605,14 @@
       }
       if(tubes)tubes.instanceColor.needsUpdate=true;
       for(const l of lamps){
+        if(!l.light.visible)continue;
         if(l.next!==null){l.fade-=dt*7;if(l.fade<=0){l.fade=0;l.site=l.next;l.next=null}}
         else if(l.site)l.fade=Math.min(1,l.fade+dt*5);
         const s=l.site;
         if(!s){l.light.intensity=0;l.cone.visible=false;continue}
         l.light.position.set(s.x,s.y-.12,s.z);
         l.light.intensity=LAMP_POWER*s.level*l.fade;
-        if(s.level>.03&&l.fade>.03){
+        if(!low&&s.level>.03&&l.fade>.03){
           l.cone.position.set(s.x,s.y-1.54,s.z);
           l.cone.material.uniforms.uOpacity.value=.065*s.level*l.fade;
           l.cone.visible=true;
@@ -1532,7 +1627,7 @@
         spot.target.position.copy(aimNow);spot.target.updateMatrixWorld();
         spot.intensity=SPOT_POWER;
       }else spot.intensity=0;
-      stepSparks(dt);
+      if(!low)stepSparks(dt);
     }
     function dispose(){
       scene.remove(spot,spot.target,sparkMesh);for(const l of lamps){scene.remove(l.light,l.cone);l.cone.material.dispose()}
@@ -1540,7 +1635,7 @@
       if(tubes){scene.remove(tubes);tubes.dispose()}
       tubeGeo.dispose();tubeMat.dispose();sparkGeo.dispose();sparkMat.dispose();sparkMesh.dispose();
     }
-    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,update,dispose,sparks,
+    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,
       get stats(){return {lamps:lamps.map(l=>l.site?{room:l.site.room,k:l.site.k,i:+l.light.intensity.toFixed(2)}:null),sites:sites.length,
         blackouts,sparks:sparksAlive,out:sites.filter(s=>s.outUntil>clock).length,spot:+spot.intensity.toFixed(2)}},
       _sites:()=>sites,_force(i){const s=sites[i];if(s){s.next=clock;s.outUntil=0}}};

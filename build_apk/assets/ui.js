@@ -46,7 +46,8 @@
  function read(key,fallback){try{const raw=localStorage.getItem('turno.'+key);return raw?JSON.parse(raw):fallback}catch(e){return fallback}}
  function write(key,val){try{localStorage.setItem('turno.'+key,JSON.stringify(val));return true}catch(e){return false}}
  const rawSettings=read('settings',{})||{};
- let config={sensitivity:limit(Number(rawSettings.sensitivity)||1,.45,1.9),leftHanded:!!rawSettings.leftHanded};
+ const config={sensitivity:limit(Number(rawSettings.sensitivity)||1,.45,1.9),leftHanded:!!rawSettings.leftHanded,
+  quality:rawSettings.quality==='low'?'low':'high'};
  let cb={},screen='boot',setupMode='arcade',world='house',level=1,maxLevel=1,settingsFrom='home',noticeTimer=0;
  let game={mode:'training',level:1,room:'',hp:100,weapon:'pistol',weapons:['pistol'],ammo:Infinity};
  let shownHp=100,seenPickup=0,pickupTimer=0,weaponSignature='';
@@ -129,9 +130,10 @@
   }
   if(s!=='play'&&s!=='pause'&&s!=='store'){clearTimeout(bannerTimer);bannerTimer=0;bannerQueue.length=0;$('banner').hidden=true}
   screen=s;document.body.dataset.screen=s;
-  const hideMenu=s==='play'||s==='loading'||s==='boot';
+  const hideMenu=s==='play'||s==='loading'||s==='interlude'||s==='boot';
   $('homeView').hidden=s!=='home';$('menuRoot').hidden=hideMenu;$('panelView').hidden=s==='home'||hideMenu;$('hud').hidden=s!=='play';
   $('levelLoading').hidden=s!=='loading';
+  $('levelInterlude').hidden=s!=='interlude';
   if(s!=='play')closeArms();
   if(s==='play')$('notice').hidden=true
  }
@@ -195,8 +197,9 @@
   const note=el('div','stageCard sceneNote');
   note.append(el('strong','',datasets[world][0]),el('br'));
   const locked=setupMode==='arcade'&&level>maxLevel;
+  const boss=window.UTRoster.levelBosses[level-1];
   const fury=level>1?' Zombie più rapidi del '+Math.round((Math.pow(1.09,level-1)-1)*100)+'% e colpi da '+Math.round(10*Math.pow(1.12,level-1))+' danni.':' Colpi degli zombie da 10 danni.';
-  note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':setupMode==='arcade'?totals[level-1]+' zombie e un boss. '+window.UTRoster.levelBosses[level-1].displayName+'.'+fury+' '+datasets[world][1]:datasets[world][1]+' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.'));
+  note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':setupMode==='arcade'?totals[level-1]+' zombie e un boss. '+(boss.hudName||boss.displayName)+'.'+fury+' '+datasets[world][1]:datasets[world][1]+' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.'));
   body().append(note);
   const launch=footer(setupMode==='training'?'Entra nel Training':'Gioca il livello '+level,()=>{
    const p={mode:setupMode,world,level};game={...game,...p,weapon:'pistol',remaining:0,room:datasets[world][0],hp:100};
@@ -206,6 +209,20 @@
  function syncSettings(){document.body.classList.toggle('lefty',config.leftHanded);cb.settings?.(copy(config))}
  function settingsPanel(from){
   settingsFrom=from;panel('settings','Impostazioni');
+  const quality=section('Qualità grafica'),choices=el('div','choiceGrid qualityChoices');
+  choices.setAttribute('role','group');choices.setAttribute('aria-label','Qualità grafica');
+  quality.append(choices);
+  for(const [key,title,detail] of [['high','Alta','Tutti i dettagli'],['low','Bassa','Più fluidità']]){
+   const b=button('','choice',()=>{
+    if(config.quality===key)return;
+    config.quality=key;
+    for(const option of choices.children)selected(option,option===b);
+    write('settings',config);syncSettings()
+   },key==='high'?'qualityHigh':'qualityLow');
+   b.dataset.quality=key;
+   const text=el('span');text.append(el('strong','',title),el('small','',detail));
+   b.append(text,icon('check'));selected(b,config.quality===key);choices.append(b)
+  }
   const aim=section('Sensibilità della visuale'),ln=el('div','range-line'),slide=el('input'),out=el('output');
   slide.id='sensitivity';slide.setAttribute('aria-label','Sensibilità della visuale');slide.type='range';slide.min='.45';slide.max='1.9';slide.step='.05';slide.value=String(config.sensitivity);
   const pct=()=>Math.round(config.sensitivity*100)+'%';out.textContent=pct();
@@ -218,6 +235,22 @@
   help.append(el('p','hint','Raccogli le mazzette di Lek e spendile nell’Armeria. In ogni livello 5 eliminazioni con la pistola sbloccano l’AK-47 con 50 colpi. Il lanciagranate si attiva automaticamente per 15 s ogni minuto.'));
   if(window.matchMedia('(pointer:fine)').matches){help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per sparare, 1–0 per cambiare arma, R per ricaricare, B per l’Armeria e F per l’adrenalina.'))}
   footer('Fatto',back)
+ }
+ let interlude=null;
+ function showInterlude(){
+  if(interlude)return interlude;
+  setScreen('interlude');
+  const last=$('levelInterlude').lastElementChild;
+  interlude=new Promise(resolve=>{
+   // A disabled or interrupted CSS animation must never stall level loading.
+   const done=()=>{
+    clearTimeout(timer);last.removeEventListener('animationend',done);
+    interlude=null;resolve()
+   };
+   const timer=setTimeout(done,2900);
+   last.addEventListener('animationend',done)
+  });
+  return interlude
  }
  function showLoading(kind,number,duration){
   $('loadingLevel').textContent='Arcade  /  Livello '+String(number).padStart(2,'0');
@@ -324,12 +357,12 @@
   if(won&&completed>=9)body().append(el('p','sceneNote','Hai completato tutti e tre i mondi.'));
   if(won&&completed<9&&game.mode==='arcade'){
    body().append(optsRow('Rigioca il livello','retry',()=>cb.retry?.()));
-   footer('Livello successivo',()=>cb.next?.(),'nextBtn').append(icon('arrow'))
+   footer('Livello successivo',()=>{if(screen==='result')cb.next?.()},'nextBtn').append(icon('arrow'))
   }else{footer('Riprova',()=>cb.retry?.(),'retryBtn').append(icon('retry'))}
   body().append(optsRow('Menu principale','exit',exitToMenu))
  }
  function back(){
-  if(screen==='boot'||screen==='loading')return true;
+  if(screen==='boot'||screen==='loading'||screen==='interlude')return true;
   if(screen==='play'){
    if(armed)closeArms();else pause();return true
   }
@@ -564,6 +597,6 @@
   const n=Number(value);if(!Number.isFinite(n))return;
   maxLevel=limit(Math.floor(n),1,9);if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

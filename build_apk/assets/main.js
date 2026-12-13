@@ -59,6 +59,8 @@
     lockText: h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
   }));
 
+  // One preference for rendering only. Game rules, clocks and input use CSS coordinates.
+  const quality=window.UTQuality={low:false};
   let renderer;
   try {
     renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -162,7 +164,7 @@
   };
   function lightWorld(kind) {
     const [top,bottom,fog] = climates[kind];
-    sun.castShadow=!horror;
+    sun.castShadow=!horror&&!quality.low;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
       scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,NIGHT.density[kind]||.085);
@@ -908,6 +910,7 @@
     if(world){ world.dispose();world=null; }
     worldKind=kind;
     world=window.ArcWorld.create(kind,scene);
+    world.setLowQuality(quality.low);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
     lightWorld(kind);
   }
@@ -931,7 +934,7 @@
     hurtAge=HURT_TIME;hurtSide=hurtFront=shakeSide=shakeAngle=hitCount=0;defeat=lastImpact=null;blastAge=9;blastPower=0;
     reticleNode.style.translate='';reticleShifted=false;
   }
-  function cleanCombat(){stopZombieAudio();if(combat){combat.dispose();combat=null;}}
+  function cleanCombat(){stopZombieAudio();tagOwner=null;dockBossTag();if(combat){combat.dispose();combat=null;}}
   function resetInput(){
     pendingYaw=pendingPitch=0;
     if(!ui?.input)return;
@@ -1037,7 +1040,7 @@
   function finish(won,stats) {
     if(section!=='playing'||!session)return;
     stopTauntAudio();
-    section='result';resetInput();cue(won?'win':'lose');
+    session.won=won;section='result';resetInput();cue(won?'win':'lose');
     if(won&&session.mode==='arcade') {
       progress.best[session.level]=Math.max(progress.best[session.level]||0,Number(stats?.score)||0);
       progress.unlocked=Math.max(progress.unlocked,Math.min(9,session.level+1));if(session.level===9)progress.completed=true;
@@ -1047,6 +1050,13 @@
       ui.setProgress(progress.unlocked);
     }
     ui.finish(won,{...stats,level:session.level,mode:session.mode});
+  }
+  async function nextLevel(){
+    if(section!=='result'||!session?.won||session.mode!=='arcade'||session.level>=LEVELS.length)return;
+    const previous=session;
+    section='interlude';resetInput();
+    await ui.showInterlude();
+    if(section==='interlude'&&session===previous)await start({mode:'arcade',level:previous.level+1});
   }
   function pause() {if(section!=='playing')return;stopTauntAudio(true);stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
   function resume(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
@@ -1059,21 +1069,53 @@
     if(section==='result'){menu();return true;}
     return false;
   }
+  function scaleLimit(w,h){
+    const dpr=window.devicePixelRatio||1;
+    return quality.low?Math.min(dpr,1.3,Math.sqrt(850000/Math.max(1,w*h))):Math.min(dpr,2.25);
+  }
+  function applyQuality(low){
+    if(quality.low===low)return;
+    quality.low=low;
+    renderer.shadowMap.enabled=!low;
+    sun.castShadow=!horror&&!low;
+    atmosphere?.setLowQuality(low);
+    world?.setLowQuality(low);
+    combat?.refreshBodies();
+    if(low){
+      // Drop the big targets on the switch. Three allocates them again on first use in High.
+      reflectionUniforms.uHasReflection.value=0;
+      reflectionUniforms.uReflectionMap.value=reflectionDummyTex;
+      reflectionRT.dispose();bloomPass?.setSize(16,16);
+      if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+    }
+    frameStat={age:0,sum:0,count:0};
+    renderScale=scaleLimit(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight);
+    resize(true);
+    // Refresh the frozen backdrop while still paused. Never advance the simulation here.
+    if(section==='paused'&&combat&&!renderer.getContext().isContextLost())drawScene();
+  }
   function resize(force=false){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
     if(!force&&w===viewWidth&&h===viewHeight)return;
+    if(quality.low&&(viewWidth!==w||viewHeight!==h))renderScale=scaleLimit(w,h);
+    tagBoundsDirty=true;
     viewWidth=w;viewHeight=h;aimLayoutDirty=true;renderer.setPixelRatio(renderScale);
     renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();
     layoutFlag(w,h);
-    bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
+    if(!quality.low)bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
   }
   function adaptive(dt){
     if(section!=='playing'||dt<=0||dt>.85)return;
     frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;
-    if(frameStat.age<4)return;
-    const ms=frameStat.sum*1000/frameStat.count,min=.72,max=Math.min(devicePixelRatio||1,2.25);
+    if(frameStat.age<(quality.low?1.5:4))return;
+    const ms=frameStat.sum*1000/frameStat.count,max=scaleLimit(viewWidth,viewHeight);
     let next=renderScale;
-    if(ms>29)next=Math.max(min,renderScale-.12);else if(ms<17.3&&renderScale<max)next=Math.min(max,renderScale+.05);
+    if(quality.low){
+      // React quickly to sustained load, recover slowly to avoid resize oscillations.
+      if(ms>27)next=Math.max(Math.min(.68,max),renderScale-(ms>38?.18:.10));
+      else if(ms<20)next=Math.min(max,renderScale+.04);
+    }else if(ms>29)next=Math.max(.72,renderScale-.12);
+    else if(ms<17.3&&renderScale<max)next=Math.min(max,renderScale+.05);
     if(Math.abs(next-renderScale)>.015){renderScale=next;resize(true);}
     frameStat={age:0,sum:0,count:0};
   }
@@ -1346,6 +1388,59 @@
     reflectionUniforms.uReflectionMap.value=reflectionRT.texture;
     reflectionUniforms.uHasReflection.value=1;
   }
+  // One nameplate doubles as the fixed health bar when the head is off screen
+  // or behind cover. No new DOM nodes, vectors or layout measurements per frame.
+  const bossMeter=document.getElementById('bossMeter'),tagAnchor=new T.Vector3();
+  const hud=document.getElementById('hud');
+  const odPanel=document.getElementById('overdrive'),noticePanel=document.getElementById('banner');
+  let tagBoundsDirty=true,tagArea,tagWidth=0,tagHeight=0,tagVisible=false,tagNext=0,tagOwner=null;
+  let tagX=-1,tagY=-1,tagTip=-1;
+  if(window.ResizeObserver){
+    const watch=new ResizeObserver(()=>{tagBoundsDirty=true});
+    watch.observe(hud);watch.observe(bossMeter);
+  }
+  function dockBossTag(){
+    if(tagX<0)return;
+    tagX=tagY=tagTip=-1;
+    bossMeter.classList.remove('tracking');bossMeter.style.transform='';
+  }
+  function placeBossTag(){
+    const boss=combat?.liveBoss;
+    if(!boss||bossMeter.hidden||section!=='playing'||combat.bulletCam.active||defeat){
+      tagOwner=null;dockBossTag();return;
+    }
+    if(tagOwner!==boss){
+      tagOwner=boss;tagNext=0;tagBoundsDirty=true;
+    }
+    if(tagBoundsDirty){
+      tagArea=hud.getBoundingClientRect();
+      tagWidth=bossMeter.offsetWidth;tagHeight=bossMeter.offsetHeight;
+      tagBoundsDirty=false;
+    }
+    boss.model.eyePosition(tagAnchor);
+    if(wetTime>=tagNext){
+      tagNext=wetTime+.1;
+      tagVisible=world.clearLine(camera.position,tagAnchor);
+    }
+    if(!tagVisible||!odPanel.hidden||!noticePanel.hidden){dockBossTag();return}
+    tagAnchor.y+=.21*boss.scale;
+    tagAnchor.project(camera);
+    const x=(tagAnchor.x+1)*viewWidth*.5-tagArea.left;
+    const y=(1-tagAnchor.y)*viewHeight*.5-tagArea.top-tagHeight-9;
+    if(tagAnchor.z< -1||tagAnchor.z>1||x<0||x>tagArea.width||y<5||y+tagHeight>tagArea.height*.5-10||tagArea.height<=270){
+      dockBossTag();return;
+    }
+    const tx=Math.round(clamp(x-tagWidth*.5,2,tagArea.width-tagWidth-2)),ty=Math.round(y);
+    // Clear the pause button and objective when tracking near either upper corner.
+    const inset=viewWidth>=780?Math.max(202,viewWidth*.24):viewWidth;
+    if(ty<58&&(tx<inset||tx+tagWidth>tagArea.width-inset)){dockBossTag();return}
+    const tip=Math.round(clamp(x-tx,9,tagWidth-9));
+    if(tagX<0)bossMeter.classList.add('tracking');
+    if(tip!==tagTip){bossMeter.style.setProperty('--tip',tip+'px');tagTip=tip}
+    if(tx!==tagX||ty!==tagY){
+      bossMeter.style.transform='translate3d('+tx+'px,'+ty+'px,0)';tagX=tx;tagY=ty;
+    }
+  }
   // The lens reacts to each hit after aiming and physics have finished. The
   // sight follows its projected world point, so the shot stays on that point.
   function drawScene(){
@@ -1364,9 +1459,10 @@
       const x=(shakenReticle.x-screenAim.x)*viewWidth*.5,y=(screenAim.y-shakenReticle.y)*viewHeight*.5;
       reticleNode.style.translate=x.toFixed(2)+'px '+y.toFixed(2)+'px';reticleShifted=true;
     }else if(reticleShifted){reticleNode.style.translate='';reticleShifted=false;}
-    renderFloorReflection();
-    if(bloomPass)bloomPass.render(scene,camera,horror?.50:.20);
+    if(!quality.low)renderFloorReflection();
+    if(!quality.low&&bloomPass)bloomPass.render(scene,camera,horror?.50:.20);
     else renderer.render(scene,camera);
+    placeBossTag();
     if(active){camera.quaternion.copy(cleanRotation);camera.updateMatrixWorld();}
   }
   // One draw for the whole menu. The hoist stays fixed and the free edge
@@ -1432,7 +1528,6 @@
     flag.position.set(w*(portrait?.5:.707),h*(portrait?.76:.525),0);
     flagCamera.right=w;flagCamera.top=h;flagCamera.updateProjectionMatrix();
   }
-  const flagInterval=1000/60;
   let nextFlagFrame=0;
   function menuFrame(t){
     wind.value=t*.001;
@@ -1442,6 +1537,7 @@
     requestAnimationFrame(frame);
     if(document.hidden||devicePaused||renderer.getContext().isContextLost()){clock=0;return;}
     if(section==='menu'){
+      const flagInterval=1000/(quality.low?30:60);
       // Keep the cadence on high-refresh panels without accumulating drift.
       if(t+.5>=nextFlagFrame){
         if(t-nextFlagFrame>=flagInterval)nextFlagFrame=t;
@@ -1486,7 +1582,8 @@
     return {view:section,mode:session?.mode||'menu',world:worldKind,level:session?.level||0,player:{...player},yaw,pitch,
       feedback:{heroHP,heroStage:hero?.damageLook?.stage||0,heroCoverage:hero?.damageLook?.coverage||0,
         hurtAge,shakeAngle,hitCount,lastImpact},
-      combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,unlocked:progress.unlocked,
+      combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
+      quality:quality.low?'low':'high',renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
       resources:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
@@ -1512,8 +1609,11 @@
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
     pause,resume,menu,retry(){if(session)start({...session});},
-    next(){if(!session)return;if(session.level>=9)menu();else start({mode:'arcade',level:session.level+1});},
-    settings(options){const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);}});
+    next:nextLevel,
+    settings(options){
+      const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);
+      applyQuality(options.quality==='low');
+    }});
   ui.setHeroes?.(heroStates());
   ui.setProgress(progress.unlocked);resize(true);
   async function startVideo(){
@@ -1568,6 +1668,7 @@
     requestAnimationFrame(upload);
   }
   function compileStage(){
+    if(quality.low){renderer.compile(scene,camera);return}
     const target=renderer.getRenderTarget(),planes=renderer.clippingPlanes;
     // Three r160 updates global clipping on render, not compile. Empty passes
     // select the clipped mirror and linear bloom variants without drawing the map.

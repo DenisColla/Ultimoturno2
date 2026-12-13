@@ -1,0 +1,101 @@
+/* Run main.js with real Three.js scenes and FX, counting renderer calls without a device. */
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../build_apk/assets');
+global.window=globalThis;
+const T=global.THREE=require(path.join(root,'three.js'));
+for(const name of ['roster','arcade-fx'])require(path.join(root,name+'.js'));
+const noop=()=>{},canvas={clientWidth:900,clientHeight:420,addEventListener:noop};
+const tag={hidden:true,offsetWidth:280,offsetHeight:48,style:{setProperty(k,v){this[k]=v}},classList:new Set()};
+tag.classList.remove=tag.classList.delete;
+const hud={getBoundingClientRect:()=>({width:canvas.clientWidth-24,height:canvas.clientHeight,left:12,top:0})};
+let calls=0,compiles=0,settings,next,complete,started,shows=0;
+class Renderer{
+  constructor(){this.shadowMap={autoUpdate:true};this.capabilities={getMaxAnisotropy:()=>1};this.target=null}
+  getContext(){return {isContextLost:()=>false}}
+  setPixelRatio(d){this.d=d}
+  setSize(w,h){canvas.width=Math.floor(this.d*w);canvas.height=Math.floor(this.d*h)}
+  getRenderTarget(){return this.target}
+  setRenderTarget(t){this.target=t}
+  render(){calls++}
+  clear(){}
+  compile(){compiles++}
+}
+T.WebGLRenderer=Renderer;
+T.TextureLoader.prototype.load=()=>new T.Texture();
+Object.assign(global,{
+  ResizeObserver:class{observe(){}},addEventListener:noop,devicePixelRatio:3,matchMedia:()=>({matches:false}),
+  document:{getElementById:id=>({stage:canvas,bossMeter:tag,hud})[id]||{hidden:true},addEventListener:noop},
+  fetch:()=>new Promise(noop),ArcUI:{
+    init(cb){({settings,next}=cb);settings({quality:'low'})},setProgress:noop,
+    showInterlude(){shows++;return new Promise(resolve=>complete=resolve)}
+  }
+});
+const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
+const run=source.replace('  boot();',`
+  window.testLoop={renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
+    bind(map,sessionCombat){
+      world=map;combat=sessionCombat;horror=true;section='playing';
+      atmosphere.setWorld(world);atmosphere.setHorror(true);
+    },
+    clock(t){wetTime=t},phase(s){section=s},
+    result(won,level,mode='arcade'){section='result';session={won,level,mode}},
+    nextAction(fn){start=fn}
+  };`);
+new Function('setTimeout',run)(noop);
+const {renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
+  bind,phase,clock,result,nextAction}=testLoop;
+const map={lightSites:[1,2,3,4,5].map(x=>({x,y:2,z:0,k:0})),storeys:1,
+  setLowQuality(on){this.low=on},clearLine:()=>true};
+const enemy={scale:2,model:{eyePosition:v=>v.set(0,3,-10)}};
+const game={liveBoss:null,bulletCam:{active:false},refreshBodies:noop};
+const low=()=>settings({quality:'low'}),high=()=>settings({quality:'high'});
+const countLights=name=>scene.children.filter(n=>n.name.startsWith(name)&&n.visible).length;
+const frames=(n,dt)=>{for(let i=0;i<n;i++)adaptive(dt)};
+const frame=expected=>{calls=0;drawScene();assert.equal(calls,expected);assert.equal(renderer.target,null)};
+bind(map,game);camera.position.y=1.6;camera.updateMatrixWorld();
+const player={x:0,y:0,z:0},at=new T.Vector3(),aim=new T.Vector3(0,0,-10);
+function updateLights(){for(let i=0;i<18;i++)atmosphere.update(1/60,player,at,aim)}
+assert(UTQuality.low);assert.equal(renderer.d,1.3);
+compileStage();assert.equal(compiles,1);assert.equal(calls,0);
+updateLights();
+assert(!atmosphere.spot.castShadow&&atmosphere.spot.intensity>0);
+assert.equal(countLights('Plafoniera'),2);assert.equal(countLights('Cono luce'),0);
+assert.equal(countLights('Vampa volata'),1);
+frame(1);frames(40,.05);assert(renderer.d<1.3);
+frames(220,.05);assert.equal(renderer.d,.68);
+frames(200,.016);assert(renderer.d>.68&&renderer.d<=1.3);
+canvas.clientWidth=1280;canvas.clientHeight=720;resize();assert(canvas.width*canvas.height<=850000);
+high();
+assert(!map.low&&renderer.shadowMap.enabled&&atmosphere.spot.castShadow);
+assert.equal(renderer.d,2.25);updateLights();
+assert.equal(countLights('Plafoniera'),4);assert.equal(countLights('Cono luce'),4);
+assert.equal(countLights('Vampa volata'),4);
+frame(6);assert.equal(__arcReflectionUniforms.uHasReflection.value,1);
+compileStage();assert.equal(compiles,3);
+phase('paused');
+let disposed=false;atmosphere.spot.shadow.map={dispose(){disposed=true}};
+calls=0;low();assert(disposed&&map.low&&!renderer.shadowMap.enabled);
+assert.equal(calls,1);low();assert.equal(calls,1);assert.equal(__arcReflectionUniforms.uHasReflection.value,0);
+phase('playing');high();frame(6);low();frame(1);
+assert.deepEqual(UTRoster.levelBosses.filter(r=>r.hudName).map(r=>r.hudName),['Donald Trump','Benjamin Netanyahu','Edi Rama']);
+for(const [i,r] of UTRoster.levelBosses.entries()){
+  assert(r.hudName||r.displayName);
+  assert.equal(r.hudName,require('../politician_roster.json').levelBosses[i].hudName);
+}
+tag.hidden=false;game.liveBoss=enemy;placeBossTag();assert(tag.classList.has('tracking'));
+const center=tag.style.transform;assert(center.startsWith('translate3d(488px,'),center);
+enemy.model.eyePosition=v=>v.set(2,3,-9);placeBossTag();assert.notEqual(tag.style.transform,center);
+map.clearLine=()=>false;clock(.2);placeBossTag();assert(!tag.classList.has('tracking'));
+map.clearLine=()=>true;enemy.model.eyePosition=v=>v.set(0,3,10);clock(.4);placeBossTag();assert(!tag.classList.has('tracking'));
+enemy.model.eyePosition=v=>v.set(0,3,-9);placeBossTag();assert(tag.classList.has('tracking'));
+enemy.model.eyePosition=v=>v.set(0,.1,-9);placeBossTag();assert(!tag.classList.has('tracking'));
+game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
+(async()=>{
+  nextAction(req=>started=req);
+  result(false,1);await next();result(true,9);await next();result(true,1,'training');await next();
+  assert.equal(shows,0);assert(!started);
+  result(true,2);const done=next();await next();assert.equal(shows,1);assert(!started);
+  complete();await done;assert.deepEqual(started,{mode:'arcade',level:3});
+  console.log('OK · display presets, 6/1 render calls, adaptation, lighting, nameplate and level flow');
+})().catch(err=>{console.error(err);process.exitCode=1});

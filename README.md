@@ -17,7 +17,8 @@ Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run wor
 | [tools](tools) | Generazione, inventario e controlli offline |
 | [politician_roster.json](politician_roster.json) | Dati originali di protagonisti, nemici e boss |
 | [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 151 risorse incluse nel controllo |
-| [tests](tests) | Test recuperati dalla 1.3.0, compresi quelli per Playwright |
+| [tests](tests) | Controlli di gioco e test storici della 1.3.0 |
+| [SPEC_COOP.md](SPEC_COOP.md) | Proposta per la prima prova in due giocatori nella villa |
 | [docs](docs) | Mappa storica, provenienza e controlli della migrazione |
 
 ## Controlli rapidi
@@ -29,6 +30,11 @@ python3 tools/check_project.py
 node tests/worlds.cjs
 node tests/enemy_voices.cjs
 node tests/ambushes.cjs
+node tests/body_impacts.cjs
+node tests/impact_mist.cjs
+node tests/interlude_settings.cjs
+node tests/game_presets.cjs
+node tests/quality_worlds.cjs
 ```
 
 Per aggiornare la mappa o verificare texture e audio nel dettaglio, usa un ambiente Python con le dipendenze aggiuntive.
@@ -58,3 +64,11 @@ Ogni decimo zombie programmato nel livello entra con il suo aspetto normale. Il 
 All’avvio il gioco distribuisce otto corpi fra i settori. Possono essere a terra o appesi alle pareti. A ogni partita estrae a sorte metà dei corpi di ciascun settore. Entro 3,4 m sullo stesso piano, senza muri in mezzo, questi nemici si rialzano in 0,45 s da terra o si staccano in 0,36 s dalla parete. Un colpo diretto può anticipare il risveglio. Uno stridio metallico e un colpo sordo accompagnano il balzo. Il crepitio della mutazione segue la crescita del braccio. Entrambi gli effetti usano la posizione stereo e la distanza.
 
 Gli agguati assegnano punti e bottino. Restano esclusi dal conteggio delle eliminazioni, dalle soglie delle ondate, dagli sblocchi, dalle battute del protagonista e dalla Bullet Cam. Un nemico risvegliato ancora vivo lascia proseguire il livello. Per ripetere una disposizione nei test, passare un intero come `ambushSeed` ad `ArcCombat.create`.
+
+## Grafica e passaggio di livello
+
+In **Impostazioni → Qualità grafica**, dal menu o durante la pausa, scegliere **Alta** o **Bassa**. Il gioco salva la preferenza in `turno.settings`. Alta è il valore iniziale e ripristina materiali, riflessi e luci originali. Bassa conserva le texture a colori e l’occlusione ambientale, usa materiali più semplici nello scenario e riduce la risoluzione della scena 3D in base ai tempi dei fotogrammi. Testi e controlli mantengono la risoluzione dello schermo.
+
+In Bassa la scena viene disegnata una volta, senza passaggio per il riflesso del pavimento, ombre dinamiche o bagliore in postproduzione. Restano la torcia e le due plafoniere più vicine. Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della villa, poi una scena affollata sulla nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
+
+Ogni colpo che toglie vita a uno zombie emette una nube rossa nel punto d’impatto. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–8, **Livello successivo** avvia il saluto in tre battute prima del caricamento.

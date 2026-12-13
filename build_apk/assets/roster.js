@@ -171,6 +171,7 @@ window.UTRoster = {
       "worldVoice": "audio-boss/world_1.wav",
       "id": "trump",
       "displayName": "Il Magnate",
+      "hudName": "Donald Trump",
       "visualRecipe": {
         "skinHex": "#e89b68",
         "hairStyle": "bronze_mask",
@@ -251,6 +252,7 @@ window.UTRoster = {
       "worldVoice": "audio-boss/world_2.wav",
       "id": "candelabrum_boss",
       "displayName": "Il Cerimoniere",
+      "hudName": "Benjamin Netanyahu",
       "visualRecipe": {
         "skinHex": "#dfb092",
         "hairStyle": "ember_mask",
@@ -341,6 +343,7 @@ window.UTRoster = {
       "worldVoice": "audio-boss/world_3.wav",
       "id": "final_boss_z8",
       "displayName": "Il Boss Finale",
+      "hudName": "Edi Rama",
       "visualRecipe": {
         "baseArchetype": "z8",
         "skinHex": "#d4a281",

@@ -697,6 +697,9 @@
     function finiteTotal() {
       let n=0;for(const id of available)if(finiteGun(id)){const m=magazines[id];n+=m.rounds+m.reserve}return n;
     }
+    function bossCaption(){
+      return boss.phase===2?boss.bossName:(boss.recipe.hudName||boss.bossName);
+    }
     function state() {
       const sector=world.sectorAt(player),floor=sectors.indexOf(sector);
       const bossActive=!!boss?.entered&&boss.hp>0;
@@ -725,7 +728,7 @@
         rollCooldown:motion.rollCooldown,rollProgress:motion.rollProgress,
         bossHp:bossActive?boss.hp:0,bossMaxHp:bossActive?boss.maxHp:0,bossFalling:bossActive&&boss.falling,
         bossCharging:bossActive&&boss.charge>0,bossPosition:bossActive?boss.p:null,
-        bossName:bossActive?boss.bossName:'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        bossName:bossActive?bossCaption():'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
         sectorHalf:next?quotas[stage]:null,sector,zoneName,objective:hint,
         waves:training?1:Math.ceil(total/waveSize),weapon:activeWeapon,
         weapons:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
@@ -1210,8 +1213,25 @@
       emit('ambush',{at:{...p},shot:!!shot,wall,runner:false,elite:false});notify();
       return true;
     }
+    // A settled body beyond the dense part of the fog can cost several draw
+    // calls. Distance only affects drawing, never contact tests or recycling.
+    let culledBodies=false;
+    function refreshBodies(){
+      const low=!!window.UTQuality?.low;
+      if(!low&&!culledBodies)return;
+      const density=scene.fog?.density||0;
+      // Under 5% transmission, allowing for the camera boom and body length.
+      const range=low&&density>0?1.74/density+4:Infinity;
+      for(const e of corpses){
+        if(e.gibbed)continue;
+        const dx=e.p.x-player.x,dz=e.p.z-player.z;
+        e.model.root.visible=!e.rag?.sleeping||dx*dx+dz*dz<range*range;
+      }
+      culledBodies=low;
+    }
     function stepProps(dt){
-      propClock-=dt;const check=propClock<=0;if(check)propClock=.25;
+      propClock-=dt;const check=propClock<=0;
+      if(check){propClock=.25;refreshBodies()}
       if(!props.length)return;
       const H=world.storeyHeight||3.6;
       for(let i=props.length-1;i>=0;i--){
@@ -1560,7 +1580,9 @@
         data.detached=!!bodyPieces?.detach(e.model,data,e.p.y);
         if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
       }
-      // A full burst or cinematic knockout owns the entire effect, even
+      // Mist belongs to the contact, including the final hit of a cinematic.
+      if(e&&life!==null&&amount>0)fx?.impactMist?.(contact.at,contact.direction,contact.normal);
+      // A full burst or cinematic knockout owns the other effects, even
       // when the same contact also detached one or more parts of the rig.
       data.cinematic=!!(e&&lethal&&bulletCam.phase==='impact'&&bulletCam.targetId===e.id);
       if(!data.burst&&!data.cinematic){
@@ -2377,7 +2399,8 @@
       _wake(i){const e=props.filter(q=>q.ambush)[i];return e?wake(e,false):false},_rags:rags,pinCorpse,_hitCorpse:(e,power,c,src)=>hitCorpse(e,power,src||'ak',c),
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
       _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot.list,equip,addEnemies,endTrainingEnemies,toggleTargets,state,
-      buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,
+      buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,refreshBodies,
+      get liveBoss(){return boss?.entered&&boss.hp>0&&boss.model.root.visible?boss:null},
       get reloadProgress(){return reloadProgress()},
       movePlayer,motion,
       // Test hooks: overdrive clock, points, forced drops and live magazines.

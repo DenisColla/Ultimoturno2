@@ -173,6 +173,8 @@ assert.deepEqual([...kindsOfWake].sort(),['floor','wall']);
       }
     }
     assert(crossed&&sleeper.hp>0);
+    assert(game.liveBoss?.isBoss);
+    assert.equal(game.state().bossName,'Il Collettore di Mazzette');
     assert.equal(game.state().kills,10);
     assert.equal(events.filter(e=>e.type==='spawn').length,10);
     assert.equal(events.filter(e=>e.type==='bossEnter').length,1);

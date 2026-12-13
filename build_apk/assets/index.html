@@ -32,6 +32,11 @@
  <div class="crest" aria-hidden="true"></div>
  <video id="introVideo" src="ui-media/intro.mp4" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
 </div>
+<div id="levelInterlude" class="curtain" role="status" aria-label="Bravo scipe, bravo scipe, bravo Shqiptar" hidden>
+ <strong aria-hidden="true">Bravo scipe</strong>
+ <strong aria-hidden="true">Bravo scipe</strong>
+ <strong aria-hidden="true">Bravo Shqiptar</strong>
+</div>
 <div id="levelLoading" class="curtain" role="status" hidden>
  <div class="crest" aria-hidden="true"></div>
  <span id="loadingLevel"></span>
@@ -79,11 +84,11 @@
    </div>
   </div>
   <div id="akTracker" hidden></div>
+  <div id="bossMeter" role="progressbar" aria-label="Vita del boss" aria-valuemin="0" hidden>
+   <strong id="bossName">Boss</strong>
+   <div class="bossHeader"><span id="bossPhase"></span><span class="bossRail" aria-hidden="true"><b id="bossBar"></b></span><span id="bossValue"></span></div>
+  </div>
   <div id="topCenter">
-   <div id="bossMeter" role="progressbar" aria-label="Vita del boss" aria-valuemin="0" hidden>
-    <div class="bossHeader"><strong id="bossName">Boss</strong><span id="bossPhase"></span><span id="bossValue"></span></div>
-    <span class="bossRail" aria-hidden="true"><b id="bossBar"></b></span>
-   </div>
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>
   </div>

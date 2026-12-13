@@ -68,6 +68,7 @@
       "worldVoice": "audio-boss/world_1.wav",
       "id": "trump",
       "displayName": "Donald",
+      "hudName": "Donald Trump",
       "visualRecipe": {
         "skinHex": "#e89b68",
         "hairStyle": "swept_blonde_pompadour",
@@ -125,6 +126,7 @@
       "worldVoice": "audio-boss/world_2.wav",
       "id": "candelabrum_boss",
       "displayName": "Bibi",
+      "hudName": "Benjamin Netanyahu",
       "visualRecipe": {
         "skinHex": "#dfb092",
         "hairStyle": "silver_white_side_comb",
@@ -188,6 +190,7 @@
       "worldVoice": "audio-boss/world_3.wav",
       "id": "final_boss_z8",
       "displayName": "Il Boss Finale",
+      "hudName": "Edi Rama",
       "visualRecipe": {
         "baseArchetype": "z8",
         "skinHex": "#d4a281",
