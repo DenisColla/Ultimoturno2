@@ -2,9 +2,9 @@
 
 Con i sorgenti V4 già presenti eseguire
 python tools/generate_missing_assets.py. Con --check-only non scrive file.
-Dipendenze Python 3.11+ con Pillow, numpy, scipy. Le esclamazioni del
-protagonista sono registrazioni di sola lettura. Per sintetizzare le voci
-dei boss servono Windows e SAPI oppure edge-tts e FFmpeg.
+Dipendenze Python 3.11+ con Pillow, numpy, scipy. Le registrazioni del
+protagonista, degli zombie e dei boss di fine mondo sono di sola lettura.
+Le vecchie battute sintetiche usano Windows e SAPI oppure edge-tts e FFmpeg.
 Gli asset si preparano soltanto su disco, senza patch JS, build o firma.
 """
 import argparse
@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageColor
 
 from asset_common import ROOT, BUILD, ASSETS, ROSTER, apk_path
+from check_project import enemy_recordings
 import build_flag
 import build_portraits
 import build_outfits
@@ -101,6 +102,7 @@ def verify_images():
 def verify_legacy():
     """CRC delle sole risorse non JS, senza aprire librerie o moduli mesh."""
     allowed={f"assets/audio-player/taunt_{t['id']}.wav" for t in ROSTER['protagonistTaunts']}
+    allowed.add('assets/audio-zombie/voices.json')
     with ZipFile(apk_path()) as z:
         originals = [m for m in z.infolist() if m.filename.startswith('assets/') and not m.is_dir()]
     for m in originals:
@@ -116,6 +118,7 @@ def verify_legacy():
 
 def main(check_only=False, engine='auto'):
     require((ASSETS/'main.js').is_file(), 'Prima eseguire tools/bootstrap_project.py')
+    recordings=enemy_recordings(ROSTER)
     report=ROOT/'ASSET_MANIFEST.json'
     if report.is_file() and (ROOT/'native/AndroidManifest.xml').is_file():
         # Mantiene la provenienza delle risorse già presenti nell'APK iniziale.
@@ -141,7 +144,7 @@ def main(check_only=False, engine='auto'):
         expected=list(build_speech.jobs())
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
-    paths=[*image_paths(),*voices,*sounds]
+    paths=[*image_paths(),*voices,*sounds,*recordings]
     require(len(paths)==len(set(paths)), 'Percorsi duplicati')
     require(all(p.resolve().is_relative_to(ASSETS.resolve()) and p.stat().st_size for p in paths),
             'Asset mancante o esterno')

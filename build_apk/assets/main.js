@@ -277,14 +277,30 @@
   }
   const MAX_ACTIVE_ZOMBIE_VOICES=2;
   const voiceBanks=[],voiceFiles=new Map(),voiceSlots=[],distantCalls=[];
-  let voiceTick=0;
+  let voiceTick=0,voiceSpace=null,worldLine=null,pendingWorldSpeech=null;
+  const bossPoint=new T.Vector3();
+  function speechEnvelope(buffer){
+    // Sample one amplitude value per 20 ms while loading, never on a frame.
+    const pcm=buffer.getChannelData(0),hop=Math.round(buffer.sampleRate/50);
+    const env=new Float32Array(Math.ceil(pcm.length/hop));let peak=1e-6;
+    for(let i=0;i<env.length;i++){
+      const end=Math.min(pcm.length,(i+1)*hop);let power=0;
+      for(let j=i*hop;j<end;j++)power+=pcm[j]*pcm[j];
+      env[i]=Math.sqrt(power/hop);peak=Math.max(peak,env[i]);
+    }
+    for(let i=0;i<env.length;i++)env[i]=clamp((env[i]/peak-.042)*1.75,0,1);
+    return env;
+  }
   function decodePCM(file){
     if(!audio||!file.raw)return;
     file.buffer=decodeWavFallback(audio,file.raw);file.raw=null;
+    if(file.speech&&file.buffer){
+      file.duration=file.buffer.duration;file.envelope=speechEnvelope(file.buffer);
+    }
   }
   function loadVoice(name){
     if(!voiceFiles.has(name)){
-      const file={raw:null,buffer:null};voiceFiles.set(name,file);
+      const file={raw:null,buffer:null,speech:name.startsWith('zombie_')};voiceFiles.set(name,file);
       loadBinary('audio-zombie/'+name).then(data=>{file.raw=data;decodePCM(file)})
         .catch(()=>console.warn('Voce zombie non disponibile',name));
     }
@@ -409,7 +425,7 @@
     if(section!=='playing'||devicePaused||defeat)return;
     scheduleCry();
     const n=distantCalls.length;
-    if(!n||audio.state!=='running')return;
+    if(!n||bossSource||activeTauntSource||audio.state!=='running')return;
     const index=lastCry<0?Math.floor(ambienceRandom()*n):(lastCry+1+Math.floor(ambienceRandom()*(n-1)))%n;
     const buffer=distantCalls[index].buffer;if(!buffer)return;
     const src=audio.createBufferSource();
@@ -437,65 +453,90 @@
     if(!keepPosition)musicOffset=0;
   }
   function primeVoice(slot){
-    // AudioBufferSourceNode is single-use. Replenish on ended, outside the game tick.
     const source=audio.createBufferSource();
-    source.connect(slot.pan);slot.source=source;
+    source.connect(slot.channel.input);slot.source=source;
     source.onended=()=>{
-      source.disconnect();slot.owner=null;slot.source=null;
+      source.disconnect();
+      if(slot.source!==source)return;
+      slot.owner?.model.stopSpeaking?.();
+      slot.owner=null;slot.source=null;
       if(audio.state!=='closed')primeVoice(slot);
     };
   }
   function warmZombieVoices(){
     for(const file of voiceFiles.values())decodePCM(file);
-    const bus=audio.createGain();bus.gain.value=.22;bus.connect(audio.destination);
+    voiceSpace=window.UTVoiceSpace.create(audio);
+    if(worldLine)voiceSpace.openRoom();
     for(let i=0;i<MAX_ACTIVE_ZOMBIE_VOICES;i++){
-      const pan=audio.createPanner();
-      pan.panningModel='equalpower';pan.distanceModel='linear';
-      pan.refDistance=1;pan.maxDistance=15;pan.rolloffFactor=1;pan.connect(bus);
-      const slot={pan,point:new T.Vector3(),source:null,owner:null};
+      const slot={channel:voiceSpace.regular(),point:new T.Vector3(),source:null,owner:null,next:null};
       primeVoice(slot);voiceSlots.push(slot);
     }
   }
-  function positionVoice(slot){
-    const p=slot.owner.model.voicePosition(slot.point);
-    const dx=p.x-player.x,dz=p.z-player.z,s=Math.sin(yaw),c=Math.cos(yaw);
-    // The game faces +Z at yaw zero. Web Audio's default listener faces -Z.
-    slot.pan.setPosition(s*dz-c*dx,p.y-player.y-1.62,-s*dx-c*dz);
+  function positionVoice(slot,instant){
+    slot.channel.position(slot.owner.model.voicePosition(slot.point),player,yaw,instant);
+  }
+  function startVoice(slot,enemy,file){
+    slot.owner=enemy;
+    positionVoice(slot,true);
+    slot.source.buffer=file.buffer;
+    enemy.model.speak?.(file,audio);
+    slot.source.start();
+  }
+  function canSpeak(enemy){
+    return enemy.hp>0&&enemy.model.root.visible&&!enemy.model.damageLook?.missing?.('head');
   }
   function playZombieVoice(enemy){
-    if(!audio||audio.state!=='running'||section!=='playing'||defeat)return false;
-    const bank=voiceBanks[enemy.archetypeId];if(!bank?.length)return false;
-    let slot=null;
+    if(audio?.state!=='running'||section!=='playing'||devicePaused||defeat||!canSpeak(enemy))return false;
+    const file=voiceBanks[enemy.archetypeId]?.[0];
+    if(!file?.buffer)return false;
+    let slot=null,furthest=null,duplicate=null;
     for(const v of voiceSlots){
-      if(v.owner===enemy)return false;
-      if(!v.owner&&v.source)slot=v;
+      if(v.next?.archetypeId===enemy.archetypeId||v.owner===enemy)return false;
+      if(!v.owner){if(v.source)slot=v;continue}
+      if(v.owner.archetypeId===enemy.archetypeId)duplicate=v;
+      if(!furthest||v.channel.mix.distance>furthest.channel.mix.distance)furthest=v;
     }
-    if(!slot)return false;
-    const start=bank.next??(enemy.id%bank.length);
-    let buffer=null;
-    for(let i=0;i<bank.length&&!buffer;i++)buffer=bank[(start+i)%bank.length].buffer;
-    if(!buffer)return false;
-    bank.next=(start+1)%bank.length;
-    slot.owner=enemy;positionVoice(slot);
-    slot.source.buffer=buffer;
-    slot.source.playbackRate.value=(enemy.isRunner?1.01:.92)+((enemy.id+start)%5)*.021;
-    slot.source.start();return true
+    if(slot&&!duplicate){startVoice(slot,enemy,file);return true}
+    // Reserve the fading channel for this close arrival, even in a crowded frame.
+    const replace=duplicate||furthest;
+    if(!replace||replace.channel.mix.distance<=12||
+       Math.hypot(enemy.p.x-player.x,enemy.p.y-player.y,enemy.p.z-player.z)>=5)return false;
+    releaseVoice(replace,enemy);
+    return true;
   }
-  function releaseVoice(slot){
+  function releaseVoice(slot,next=null){
+    slot.next=next;
     if(!slot.owner)return;
-    const source=slot.source;slot.owner=null;slot.source=null;source.stop();
+    slot.owner.model.stopSpeaking?.();
+    const source=slot.source;
+    slot.owner=null;slot.source=null;
+    slot.channel.fade();
+    source.onended=()=>{
+      source.disconnect();
+      const waiting=slot.next;slot.next=null;
+      if(audio.state==='closed')return;
+      primeVoice(slot);
+      if(waiting)playZombieVoice(waiting);
+    };
+    source.stop(audio.currentTime+.019);
   }
   function stopZombieAudio(){
     for(const slot of voiceSlots)releaseVoice(slot);
     for(const slot of splashSlots)stopSplash(slot);
+    silenceBoss();voiceSpace?.closeRoom();
   }
   function updateZombieVoices(dt){
-    voiceTick-=dt;if(voiceTick>0)return;voiceTick=.05;
+    voiceTick-=dt;if(voiceTick>1e-6)return;voiceTick=Math.max(0,voiceTick+.05);
     for(const slot of splashSlots)if(slot.active&&!slot.cinematic)positionSplash(slot,audio.currentTime,false);
     for(const slot of voiceSlots){
       const e=slot.owner;if(!e)continue;
-      if(e.hp<=0||!e.model.root.visible)releaseVoice(slot);
-      else positionVoice(slot);
+      if(!canSpeak(e))releaseVoice(slot);
+      else positionVoice(slot,false);
+    }
+    if(pendingWorldSpeech)startWorldSpeech();
+    if(bossSource&&bossActor&&worldLine){
+      if(!bossActor.root.visible)silenceBoss();
+      else voiceSpace.boss.position(bossActor.voicePosition(bossPoint),player,yaw,false);
     }
   }
   for(let i=0;i<TAUNT_URLS.length;i++){
@@ -518,16 +559,8 @@
       if(!buffer)return;
       entry.buffer=buffer;
       if(!entry.speech)return;
-      // 50 Hz RMS envelope computed once during loading, never on a frame.
-      const pcm=buffer.getChannelData(0),hop=Math.round(buffer.sampleRate/50);
-      const env=new Float32Array(Math.ceil(pcm.length/hop));let peak=1e-6;
-      for(let i=0;i<env.length;i++){
-        const end=Math.min(pcm.length,(i+1)*hop);let power=0;
-        for(let j=i*hop;j<end;j++)power+=pcm[j]*pcm[j];
-        env[i]=Math.sqrt(power/hop);peak=Math.max(peak,env[i]);
-      }
-      for(let i=0;i<env.length;i++)env[i]=clamp((env[i]/peak-.042)*1.75,0,1);
-      entry.envelope=env;
+      entry.duration=buffer.duration;entry.envelope=speechEnvelope(buffer);
+      if(pendingWorldSpeech&&clips.get(worldLine)===entry)startWorldSpeech();
     }
     const fail=()=>done(decodeWavFallback(audio,raw));
     try{audio.decodeAudioData(raw.slice(0),done,fail)?.catch(()=>{});}catch(_){fail()}
@@ -536,12 +569,17 @@
     if(clips.has(url))return;
     const entry={speech,raw:null,buffer:null,envelope:null,pending:false};
     clips.set(url,entry);
-    loadBinary(url).then(raw=>{entry.raw=raw;decodeClip(entry)}).catch(()=>clips.delete(url));
+    loadBinary(url).then(raw=>{
+      if(clips.get(url)!==entry)return;
+      entry.raw=raw;decodeClip(entry);
+    }).catch(()=>{if(clips.get(url)===entry)clips.delete(url)});
   }
   for(let n=1;n<=3;n++)queueClip('audio-sfx/reload_'+n+'.wav',false);
   function warmLines(boss){
     for(const url of clips.keys())if(clips.get(url).speech)clips.delete(url);
+    worldLine=boss?.worldVoice||null;
     if(!boss)return;
+    if(worldLine){voiceSpace?.openRoom();queueClip(worldLine,true);return}
     const add=(id,lines)=>lines.forEach((_,i)=>queueClip('audio-boss/'+id+'_'+(i+1)+'.wav',true));
     add(boss.id,boss.catchphrases);
     if(boss.phase2)add('baal',boss.phase2.catchphrases);
@@ -559,17 +597,58 @@
     src.start(audio.currentTime+Math.max(0,seconds-buffer.duration/src.playbackRate.value)*.62);
     return true;
   }
-  function duck(){if(musicSource)musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN)}
+  function duck(){
+    if(musicSource)musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN);
+    voiceSpace?.priority(!!bossSource,!!activeTauntSource);
+    if(distantBus)distantBus.gain.setTargetAtTime((bossSource||activeTauntSource) ? .038 : .16,audio.currentTime,.065);
+  }
   function silenceBoss(){
+    pendingWorldSpeech=null;
     clearTimeout(bossTimer);bossTimer=0;
     bossActor?.stopSpeaking();bossActor=null;subtitle.hidden=true;
     if(bossSource){
-      bossSource.onended=null;try{bossSource.stop()}catch(_){}
-      bossSource.disconnect();bossSource=null;
+      const old=bossSource;bossSource=null;
+      old.onended=null;
+      if(worldLine&&voiceSpace){
+        voiceSpace.boss.fade();old.onended=()=>old.disconnect();
+        old.stop(audio.currentTime+.02);
+      }else{
+        try{old.stop()}catch(_){}
+        old.disconnect();
+      }
     }
     duck();
   }
-  function speakBoss({actor,voiceId,line,text}){
+  function startWorldSpeech(){
+    const actor=pendingWorldSpeech;
+    if(!actor||!worldLine||!actor.root.visible||section!=='playing'||defeat||devicePaused){
+      pendingWorldSpeech=null;return;
+    }
+    const clip=clips.get(worldLine);
+    if(!clip?.buffer||audio?.state!=='running'||!voiceSpace)return;
+    pendingWorldSpeech=null;
+    voiceSpace.openRoom();
+    const src=audio.createBufferSource();
+    bossSource=src;bossActor=actor;
+    src.buffer=clip.buffer;src.connect(voiceSpace.boss.input);
+    voiceSpace.boss.position(actor.voicePosition(bossPoint),player,yaw,true);
+    src.onended=()=>{
+      src.disconnect();
+      if(bossSource!==src)return;
+      bossSource=null;bossActor=null;actor.stopSpeaking();duck();
+    };
+    actor.speak(clip,audio);
+    src.start();duck();
+  }
+  function speakBoss({actor,voiceId,line,text,worldVoice}){
+    if(worldVoice){
+      subtitle.hidden=true;
+      if(worldVoice!==worldLine||section!=='playing'||defeat)return;
+      // The same actor transforms into Baal. Never restart a line in progress.
+      if(bossActor===actor&&bossSource)return;
+      pendingWorldSpeech=actor;
+      startWorldSpeech();return;
+    }
     silenceBoss();
     if(section!=='playing'||defeat)return;
     const url='audio-boss/'+voiceId+'_'+line+'.wav',clip=clips.get(url);
@@ -865,7 +944,6 @@
     }
     cleanCombat();
     splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
-    for(const bank of voiceBanks)if(bank)bank.next=0;
     warmLines(arcade?window.UTRoster.levelBosses[level-1]:null);
     session={mode,world:kind,level};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
     horror=true;
@@ -1003,7 +1081,6 @@
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
-    updateZombieVoices(dt);
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
   }
@@ -1329,6 +1406,7 @@
         if(cine.active){acc=0;break}
       }
     }
+    if(section==='playing'&&!defeat)updateZombieVoices(realDelta);
     wetTime+=dt;
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;

@@ -12,7 +12,7 @@ La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il 
 - Otto esclamazioni registrate del protagonista in `audio-player/taunt_1.wav` fino a `taunt_8.wav`. Usare i file in ordine, senza annunci numerati. Al cambio di livello proseguire dalla battuta successiva. Dopo l’ottava tornare alla prima. I file sono sorgenti PCM mono 44,1 kHz a 16 bit e restano esclusi dalla sintesi vocale.
 - Ritratti caricaturali nitidi 512 × 512 e atlanti dei costumi. Includere il boss finale z8 con scarpe bianche e tre strisce nere.
 - Battute dei nove boss e seconda fase di Baal, suoni horror, squarto, ricarica e brano Dark Minor Pad con limite di 850 Hz.
-- Gli script e il manifesto permettono di verificare le 143 risorse censite. Conservare i file validi.
+- Gli script e il manifesto permettono di verificare le 151 risorse censite. Conservare i file validi.
 
 ## Sezione 3 · Protagonisti
 
@@ -29,6 +29,8 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 
 - Effetti organici PBR e audio gore_splash. Evitare cubi. Escludere porte e scale dalle 600 decal di sangue con verifiche a costo costante.
 - Un runner ogni quattro o cinque nemici. Un mutato élite ogni dieci, mantenendo il volto intatto.
+- Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
+- All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
 - Nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Boss finale z8 al livello 9.
 - Il roster sorgente e la versione caricata dal gioco sono distinti. Verificare anche `roster.js`, che contiene i nomi di fantasia mostrati nella versione distribuita.
 

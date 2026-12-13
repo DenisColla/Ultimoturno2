@@ -222,12 +222,13 @@
    voice=clip;audio=ctx;start=ctx?ctx.currentTime:performance.now()/1000;
   }
   function transform(){
-   stopSpeaking();second=true;
+   if(!boss?.worldVoice)stopSpeaking();
+   second=true;
    for(const p of parts)p.g.visible=p.phase===2;
   }
   function update(t,damage){
-   if(!level&&!elite)return;
-   if(damage?.cutCount)for(const p of parts)p.g.visible=(second?p.phase===2:p.phase===1)&&!damage.missing(p.parent);
+   if(!level&&!elite&&!voice)return;
+   if((level||elite)&&damage?.cutCount)for(const p of parts)p.g.visible=(second?p.phase===2:p.phase===1)&&!damage.missing(p.parent);
    if(elite){
     for(let i=0;i<veins.length;i++)veins[i].scale.setScalar(veins[i].userData.radius*(1.015+.044*Math.sin(t*7-i*.78)));
    }

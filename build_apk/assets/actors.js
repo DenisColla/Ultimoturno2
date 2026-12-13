@@ -546,7 +546,7 @@
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(shoeGeometry(variant,side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,
-   mouth:boss?attachMouth(bones.head,d,1,1,0):null}):null;
+   mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
   const hipRest=bones.hips.position.clone(),hipQInv=new T.Quaternion();
   const arms={},legs={};

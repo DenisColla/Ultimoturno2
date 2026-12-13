@@ -1,36 +1,22 @@
 {
   "1": [
-    "rasp_1_1.wav",
-    "rasp_1_2.wav"
+    "zombie_1.wav"
   ],
   "2": [
-    "rasp_2_1.wav",
-    "rasp_2_2.wav"
+    "zombie_2.wav"
   ],
   "3": [
-    "rasp_3_1.wav",
-    "rasp_3_2.wav"
+    "zombie_3.wav"
   ],
   "4": [
-    "rasp_4_1.wav",
-    "rasp_4_2.wav"
+    "zombie_4.wav"
   ],
   "5": [
-    "rasp_5_1.wav",
-    "rasp_5_2.wav"
+    "zombie_5.wav"
   ],
-  "6": [
-    "rasp_6_1.wav",
-    "rasp_6_2.wav"
-  ],
-  "7": [
-    "rasp_7_1.wav",
-    "rasp_7_2.wav"
-  ],
-  "8": [
-    "rasp_8_1.wav",
-    "rasp_8_2.wav"
-  ],
+  "6": [],
+  "7": [],
+  "8": [],
   "distant": [
     "corridor_1.wav",
     "corridor_2.wav",

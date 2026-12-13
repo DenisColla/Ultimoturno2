@@ -3,7 +3,7 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 95,
-    ".wav": 48,
+    ".wav": 56,
     ".json": 0
   },
   "original_files": 168,
@@ -1484,6 +1484,78 @@
       "hz": 22050,
       "channels": 2,
       "seconds": 64.0
+    },
+    {
+      "file": "audio-zombie/zombie_1.wav",
+      "bytes": 484176,
+      "sha256": "ce6859e2054ebb0d57870be773dcdb317c0323bcf993b1b34a0ed7dc8102eeb7",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 5.489025
+    },
+    {
+      "file": "audio-zombie/zombie_2.wav",
+      "bytes": 572006,
+      "sha256": "fdfc053fbad89d1fe66580b6a554df0b3abd5acc3eea64e887550219d0cab67c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 6.48483
+    },
+    {
+      "file": "audio-zombie/zombie_3.wav",
+      "bytes": 397218,
+      "sha256": "a08bbd8b43b74256961bd09c9ce16e45e8faebce8cec7a2d0abb92ca18d0cfb3",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 4.503107
+    },
+    {
+      "file": "audio-zombie/zombie_4.wav",
+      "bytes": 544552,
+      "sha256": "352ed2f64a9d001ef4482972594cf99f9418e8db47b1fced13092bf66d930a6c",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 6.17356
+    },
+    {
+      "file": "audio-zombie/zombie_5.wav",
+      "bytes": 596428,
+      "sha256": "a926ee880665df68516c156e2cb54d8b262f46f81190bfa935b5fa15f40f8c0e",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 6.761723
+    },
+    {
+      "file": "audio-boss/world_1.wav",
+      "bytes": 630458,
+      "sha256": "c9ac29847875a00fffec3bd2474573b777b4e892920528619b7afa6beff95ec2",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 7.147551
+    },
+    {
+      "file": "audio-boss/world_2.wav",
+      "bytes": 608986,
+      "sha256": "b5ecbf41a63f148602383127a60b88533e8e6be874ef96c791749afa3390a144",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 6.904104
+    },
+    {
+      "file": "audio-boss/world_3.wav",
+      "bytes": 828500,
+      "sha256": "930063df33124f97ba2f2fef9a493afcb0bd556a4abc5ddd8ca1e3d24a06d6ac",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 9.392925
     }
   ]
 }

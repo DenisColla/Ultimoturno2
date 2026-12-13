@@ -31,6 +31,42 @@ def asset(name):
     return p
 
 
+def enemy_recordings(roster):
+    """Convalida gli abbinamenti e restituisce le registrazioni in ordine di manifesto."""
+    banks = json.loads(asset("audio-zombie/voices.json").read_bytes())
+    paths = []
+    for i in range(1, 9):
+        names = [f"zombie_{i}.wav"] if i <= 5 else []
+        if banks.get(str(i)) != names:
+            raise ValueError(f"Abbinamento vocale errato per z{i}")
+        paths.extend(asset("audio-zombie/" + name) for name in names)
+    if not banks.get("distant"):
+        raise ValueError("Mancano i richiami ambientali")
+    for name in banks["distant"]:
+        asset("audio-zombie/" + name)
+
+    snapshot = asset("roster.js").read_text(encoding="utf-8-sig")
+    runtime = json.loads(snapshot.partition("window.UTRoster =")[2].strip().removesuffix(";"))
+    worlds = {i * 3: f"audio-boss/world_{i}.wav" for i in range(1, 4)}
+    for source in (roster, runtime):
+        bosses = source["levelBosses"]
+        if [b["levelGlobalIndex"] for b in bosses] != list(range(1, 10)):
+            raise ValueError("Ordine dei nove boss non valido")
+        for boss in bosses:
+            level = boss["levelGlobalIndex"]
+            voice = worlds.get(level)
+            if boss.get("worldVoice") != voice or boss.get("phase2", {}).get("worldVoice", voice) != voice:
+                raise ValueError(f"Abbinamento vocale errato per il boss del livello {level}")
+    paths.extend(asset(name) for name in worlds.values())
+    for path in paths:
+        with wave.open(str(path), "rb") as wav:
+            fmt = wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()
+            frames = wav.getnframes()
+            if fmt != (44100, 1, 2, "NONE") or not frames or len(wav.readframes(frames)) != 2 * frames:
+                raise ValueError(f"Registrazione incompleta o formato non valido: {path.name}")
+    return paths
+
+
 def check():
     files = [p for p in ASSETS.rglob("*") if p.is_file()]
     for p in files:
@@ -53,7 +89,11 @@ def check():
         found.add(name)
     if len(found) != sum(manifest["counts"].values()):
         raise ValueError("Manifest incompleto")
-    taunts = json.loads((ROOT / "politician_roster.json").read_bytes())["protagonistTaunts"]
+    roster = json.loads((ROOT / "politician_roster.json").read_bytes())
+    for path in enemy_recordings(roster):
+        if path.relative_to(ASSETS).as_posix() not in found:
+            raise ValueError(f"Registrazione assente dal manifesto: {path.name}")
+    taunts = roster["protagonistTaunts"]
     expected = [f"audio-player/taunt_{i}.wav" for i in range(1, len(taunts) + 1)]
     recorded = {p.relative_to(ASSETS).as_posix() for p in (ASSETS / "audio-player").glob("taunt_*.wav")}
     if not expected or recorded != set(expected) or not recorded.issubset(found):

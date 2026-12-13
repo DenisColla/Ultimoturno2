@@ -1282,7 +1282,8 @@
       e.elite=e.isElite=(spawned+1)%10===0;
       e.hp=e.maxHp=e.isElite?e.hp*2.8:e.hp;
       e.meleeDamage=clawDamage*(e.isElite?1.3:1);
-      e.nextVoiceAt=age+.25+enemyVoices()*.8;
+      // Only z1–z5 have a recorded voice. Both spawn and ambush use this path.
+      e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
       e.model.setElite?.(e.isElite);
     }
     function spawn() {
@@ -1710,8 +1711,8 @@
       if(e.charge>0){animate(e,dt,0,0,0);return}
       if(!e.isBoss&&playZombieVoice&&age>=e.nextVoiceAt){
         const dx=e.p.x-player.x,dy=e.p.y-player.y,dz=e.p.z-player.z;
-        const audible=dx*dx+dy*dy+dz*dz<14*14;
-        e.nextVoiceAt=age+(audible&&playZombieVoice(e)?8+enemyVoices()*6:.35);
+        const audible=dx*dx+dy*dy+dz*dz<40*40;
+        e.nextVoiceAt=age+(audible&&playZombieVoice(e)?14+enemyVoices()*7:.27);
       }
       if(e.rising>0){
         // Rising from the floor: the fall played backwards, turning to face the player.

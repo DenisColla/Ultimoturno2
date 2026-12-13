@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.3.1** (codice 6). La copia pubblica include 308 file di gioco, fra cui 192 WebP, 74 WAV e il video di apertura. Gli stessi contenuti sono usati dalle varianti standard e Test.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.3.1** (codice 6). La copia pubblica include 317 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Gli stessi contenuti sono usati dalle varianti standard e Test.
 
 ## Riprendere il lavoro da telefono
 
@@ -16,7 +16,7 @@ Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run wor
 | [native](native) | Manifest Android, Activity, origine locale della WebView e risorse XML |
 | [tools](tools) | Generazione, inventario e controlli offline |
 | [politician_roster.json](politician_roster.json) | Dati originali di protagonisti, nemici e boss |
-| [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 143 risorse incluse nel controllo |
+| [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 151 risorse incluse nel controllo |
 | [tests](tests) | Test recuperati dalla 1.3.0, compresi quelli per Playwright |
 | [docs](docs) | Mappa storica, provenienza e controlli della migrazione |
 
@@ -27,6 +27,7 @@ Servono Python 3.11 o successivo, Node.js 20 o successivo e JDK 17 o 21. Esegui 
 ```sh
 python3 tools/check_project.py
 node tests/worlds.cjs
+node tests/enemy_voices.cjs
 ```
 
 Per aggiornare la mappa o verificare texture e audio nel dettaglio, usa un ambiente Python con le dipendenze aggiuntive.
@@ -39,6 +40,12 @@ python3 tools/inventory_assets.py
 
 Per una prova web su una macchina di sviluppo, esegui `python3 -m http.server 8000 --bind 127.0.0.1 --directory build_apk/assets` e apri il server sulla porta 8000. L'integrazione con Android richiede una prova nell'app.
 
-Le otto registrazioni del protagonista sono in `build_apk/assets/audio-player/`. Il gioco le riproduce in ordine ogni tre eliminazioni e mantiene il turno tra i livelli. Dopo l’ottava torna alla prima. La sintesi vocale è riservata ai boss e lascia inalterate le registrazioni anche con `--force`. Il pacchetto di test Python per browser richiede Playwright e Chromium.
+Le otto registrazioni del protagonista sono in `build_apk/assets/audio-player/`. Il gioco le riproduce in ordine ogni tre eliminazioni e mantiene il turno tra i livelli. Dopo l’ottava torna alla prima. Il pacchetto di test Python per browser richiede Playwright e Chromium.
 
-L’indice di produzione delle voci dei boss è rimasto nella copia di origine. I 31 WAV dei dialoghi sono disponibili e vengono verificati tramite le impronte del manifesto. Il gioco carica i WAV direttamente.
+## Voci dei nemici
+
+I cinque file `audio-zombie/zombie_1.wav` … `zombie_5.wav` corrispondono in ordine a z1–z5. Z6, z7 e z8 comuni restano muti. I richiami ambientali sono indipendenti. Al massimo due zombie parlano insieme. Un nemico entro 5 m può prendere il posto di uno oltre i 12 m con una breve dissolvenza.
+
+I boss dei livelli 3, 6 e 9 usano rispettivamente `audio-boss/world_1.wav`, `world_2.wav` e `world_3.wav` all’atterraggio. Baal mantiene la voce del livello 6. Gli altri sei boss conservano i dialoghi precedenti.
+
+`voice-space.js` aggiorna volume, direzione stereo e filtro in base alla posizione della testa rispetto al giocatore. I WAV contengono già l’equalizzazione e la distorsione. Il gioco aggiunge il riverbero stereo dei boss in funzione della distanza. Il manifesto protegge 39 WAV di dialoghi, incluse le vecchie battute. La sintesi lascia inalterate le registrazioni anche con `--force`.

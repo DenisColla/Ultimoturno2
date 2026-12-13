@@ -314,6 +314,12 @@
     let sequence=0,clock=0,next=2.75,voiceAt=Infinity,voiceLine=0,speaking=false;
     let dash=0,lateShots=0,lateAt=0,armed=false,stopped=false;
     function speak(){
+      if(recipe.worldVoice){
+        // The entire world-end performance plays even across the Baal transformation.
+        emit('bossSpeech',{actor:e.model,bossId:recipe.id,phase:e.phase,worldVoice:recipe.worldVoice,at:e.p});
+        voiceAt=clock+(window.UTRoster.speechSeconds[recipe.worldVoice]||10)+12;
+        speaking=true;return;
+      }
       const phase=e.phase===2?recipe.phase2:recipe;
       const list=phase.catchphrases;
       const line=voiceLine++%list.length+1;
@@ -395,18 +401,18 @@
         release(name,mode);
       }
     }
-    function clear(){
+    function clear(keepVoice=false){
       for(const o of shots)hide(o);
       for(const f of fields){f.left=0;f.root.visible=f.halo.visible=false}
       if(wave)wave.visible=false;
       if(notes){notes.count=0;for(const s of scraps)s.life=0}
       ring.visible=telegraph.visible=center.visible=armed=false;
       waveTime=-1;dash=lateShots=e.charge=e.swing=0;
-      if(speaking)emit('bossSilence');speaking=false;
+      if(speaking&&!keepVoice){emit('bossSilence');speaking=false}
     }
     function transform(){
       if(!second||e.phase===2||stopped)return;
-      clear();
+      clear(!!recipe.worldVoice);
       pattern=second;sequence=voiceLine=0;next=clock+1.68;
       e.phase=2;e.scale=2.35;e.height=1.66*e.scale;e.radius=.27*e.scale;
       e.bossName=recipe.phase2.displayName;e.model.root.name=e.bossName;

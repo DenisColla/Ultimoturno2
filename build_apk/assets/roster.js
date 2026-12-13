@@ -168,6 +168,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 3,
+      "worldVoice": "audio-boss/world_1.wav",
       "id": "trump",
       "displayName": "Il Magnate",
       "visualRecipe": {
@@ -247,6 +248,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 6,
+      "worldVoice": "audio-boss/world_2.wav",
       "id": "candelabrum_boss",
       "displayName": "Il Cerimoniere",
       "visualRecipe": {
@@ -336,6 +338,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 9,
+      "worldVoice": "audio-boss/world_3.wav",
       "id": "final_boss_z8",
       "displayName": "Il Boss Finale",
       "visualRecipe": {
@@ -394,6 +397,14 @@ window.UTRoster = {
     "audio-boss/blade_syndicate_boss_2.wav": 1.46619,
     "audio-boss/final_boss_z8_1.wav": 1.866259,
     "audio-boss/final_boss_z8_2.wav": 1.62737,
-    "audio-boss/final_boss_z8_3.wav": 1.721905
+    "audio-boss/final_boss_z8_3.wav": 1.721905,
+    "audio-zombie/zombie_1.wav": 5.489025,
+    "audio-zombie/zombie_2.wav": 6.48483,
+    "audio-zombie/zombie_3.wav": 4.503107,
+    "audio-zombie/zombie_4.wav": 6.17356,
+    "audio-zombie/zombie_5.wav": 6.761723,
+    "audio-boss/world_1.wav": 7.147551,
+    "audio-boss/world_2.wav": 6.904104,
+    "audio-boss/world_3.wav": 9.392925
   }
 };

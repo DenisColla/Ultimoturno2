@@ -65,6 +65,7 @@
     },
     {
       "levelGlobalIndex": 3,
+      "worldVoice": "audio-boss/world_1.wav",
       "id": "trump",
       "displayName": "Donald",
       "visualRecipe": {
@@ -121,6 +122,7 @@
     },
     {
       "levelGlobalIndex": 6,
+      "worldVoice": "audio-boss/world_2.wav",
       "id": "candelabrum_boss",
       "displayName": "Bibi",
       "visualRecipe": {
@@ -183,6 +185,7 @@
     },
     {
       "levelGlobalIndex": 9,
+      "worldVoice": "audio-boss/world_3.wav",
       "id": "final_boss_z8",
       "displayName": "Il Boss Finale",
       "visualRecipe": {

@@ -12,12 +12,14 @@ ROLES = {
     "combat.js": "Combattimento", "ragdoll.js": "Cadute e articolazioni",
     "boss-encounters.js": "Fasi e ingressi dei boss", "enemy-rigs.js": "Scheletri dei nemici",
     "reload-rig.js": "Animazioni di ricarica", "roster.js": "Roster usato dal gioco",
+    "voice-space.js": "Posizione delle voci e riverbero dei boss",
     "ui.js": "Menu e HUD", "worlds.js": "Ambienti",
 }
 SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry',
     'main.js': 'makeWorld decodeTaunt playTauntCue warmAmbience playDistantCry',
+    'voice-space.js': 'locate distanceMix impulse openRoom priority',
     'ui.js': 'fadeBoot revealMenu showLoading renderHeroGrid updateHUD',
     'worlds.js': 'loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
     'combat.js': 'nextArchetype prepareBoss enterBoss stepBoss startReload',
