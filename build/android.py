@@ -3,6 +3,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -18,15 +19,37 @@ VARIANTS = {
     'standard': (BASE_PACKAGE, 'Ultimo Turno'),
     'test': (BASE_PACKAGE + '.assettest', 'Ultimo Turno Test'),
     'cloud': (BASE_PACKAGE + '.cloud', 'Ultimo Turno Cloud'),
+    'coop': (BASE_PACKAGE + '.coop', 'Ultimo Turno Co-op'),
 }
 
 
-def variant_manifest(variant, destination):
+def relay_endpoint(value):
+    """Fixed WSS endpoint, never a user URL or a place to store credentials."""
+    if value == '':
+        return value
+    label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    match = re.fullmatch(rf'wss://((?:{label}\.)+[a-z]{{2,63}})(?::([1-9][0-9]{{0,4}}))?/room', value)
+    if not match or len(match[1]) > 253 or int(match[2] or 443) > 65535:
+        raise argparse.ArgumentTypeError('Usa wss://nome.dominio/room senza credenziali, query o frammenti')
+    return value
+
+
+def variant_manifest(variant, destination, relay_url=''):
     tree = ElementTree.parse(MANIFEST)
     app = tree.getroot()
     if app.get('package') != BASE_PACKAGE:
         raise ValueError('Package sorgente inatteso')
     package, label = VARIANTS[variant]
+    if app.findall('uses-permission'):
+        raise ValueError('Il manifest di base deve restare offline')
+    if relay_url and variant != 'coop':
+        raise ValueError('Il relay richiede la variante coop')
+    if variant == 'coop':
+        permission = ElementTree.Element('uses-permission', {ANDROID + 'name': 'android.permission.INTERNET'})
+        app.insert(1, permission)
+        if relay_url:
+            ElementTree.SubElement(app.find('application'), 'meta-data', {
+                ANDROID + 'name': BASE_PACKAGE + '.RELAY', ANDROID + 'value': relay_endpoint(relay_url)})
     app.set('package', package)
     app.find('application').set(ANDROID + 'label', label)
     app.find('application/activity').set(ANDROID + 'name', BASE_PACKAGE + '.GameActivity')
@@ -66,7 +89,9 @@ def verify(apk, args):
         assert f"{attribute}='{app.attrib[ANDROID + attribute]}'" in identity, identity
     assert f"launchable-activity: name='{BASE_PACKAGE}.GameActivity'" in badging, badging
     assert "sdkVersion:'29'" in badging, badging
-    assert "targetSdkVersion:'35'" in badging and 'uses-permission:' not in badging, badging
+    assert "targetSdkVersion:'35'" in badging, badging
+    permissions = re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE)
+    assert permissions == (['android.permission.INTERNET'] if args.variant == 'coop' else []), badging
     print(identity)
     with zipfile.ZipFile(apk) as archive, apk.open('rb') as binary:
         assert archive.testzip() is None
@@ -93,9 +118,12 @@ def main():
     parser.add_argument('--keystore', type=require_file, required=True)
     parser.add_argument('--password-file', type=require_file, required=True)
     parser.add_argument('--variant', default='standard', choices=VARIANTS)
+    parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Solo coop. URL fisso wss://nome.dominio/room')
     parser.add_argument('--assets', type=Path, default=ROOT / 'build_apk' / 'assets')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.relay_url and args.variant != 'coop':
+        parser.error('Il relay richiede --variant coop')
     if not __debug__:
         parser.error('Avvia Python senza ottimizzazioni per mantenere attive le verifiche')
     args.assets = args.assets.resolve()
@@ -124,7 +152,7 @@ def main():
             '--lib', args.android_jar, '--output', dex, native)
         unsigned = work / 'unsigned.apk'
         manifest = work / 'AndroidManifest.xml'
-        variant_manifest(args.variant, manifest)
+        variant_manifest(args.variant, manifest, args.relay_url)
         run(args.aapt2, 'compile', '--dir', ROOT / 'native' / 'res', '-o', work / 'res.zip')
         run(args.aapt2, 'link', '--manifest', manifest, '-I',
             args.android_jar, '-A', args.assets, '-o', unsigned, work / 'res.zip')

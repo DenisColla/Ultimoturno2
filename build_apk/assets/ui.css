@@ -22,9 +22,7 @@ body:is([data-screen="home"],[data-screen="play"]) #menuShade{display:none}
 #introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .crest{height:clamp(92px,25vmin,200px);aspect-ratio:1.4;background:#e01623 url(actor-media/double-eagle.png) center/auto 83% no-repeat;animation:breathe 1.5s ease-in-out infinite alternate}
 #levelInterlude{background:#000;display:grid;place-items:center;overflow:hidden;padding:var(--cutT) var(--cutR) var(--cutB) var(--cutL)}
-#levelInterlude strong{grid-area:1/1;color:#f62e35;font:700 min(13.5vmin,10vw)/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;opacity:0;animation:salute .68s .1s ease-out both}
-#levelInterlude strong:nth-child(2){font-size:min(17vmin,12vw);animation-delay:.78s}
-#levelInterlude strong:last-child{font-size:min(20vmin,12.5vw);animation-delay:1.46s;animation-duration:1.14s}
+#levelInterlude strong{color:#f62e35;font:700 min(20vmin,12.5vw)/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.025em;white-space:nowrap;animation:salute 2.6s ease-out both}
 @keyframes salute{0%{opacity:0;transform:scale(.88)}18%,68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.025)}}
 @media(prefers-reduced-motion:reduce){#levelInterlude strong{transform:none!important;animation-name:saluteFade}}
 @keyframes saluteFade{0%,100%{opacity:0}25%,72%{opacity:1}}
@@ -104,7 +102,9 @@ h2{font-size:24px}
 .range-line{display:flex;align-items:center;gap:10px}.range-line input{flex:1;min-height:36px;accent-color:var(--amber)}.range-line output{min-width:44px;text-align:right}
 .metricBig{font-size:37px;color:var(--amber)}
 #hud{touch-action:none;-webkit-touch-callout:none}
-#hud::before,#hud::after{content:"";position:absolute;left:0;right:0;height:clamp(16px,6vh,64px);background:#000;pointer-events:none;z-index:1;transform:scaleY(0);transition:transform .13s ease-out}
+/* The HUD is inset for gestures and cutouts. Optical effects follow the
+   viewport, while keeping the HUD's pause / cinema visibility rules. */
+#hud::before,#hud::after{content:"";position:fixed;left:0;right:0;height:clamp(16px,6vh,64px);background:#000;pointer-events:none;z-index:1;transform:scaleY(0);transition:transform .13s ease-out}
 #hud::before{top:0;transform-origin:top}
 #hud::after{bottom:0;transform-origin:bottom}
 #hud.bulletCam::before,#hud.bulletCam::after{transform:scaleY(1)}
@@ -145,8 +145,8 @@ h2{font-size:24px}
 .hpRail::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),#243a3180 calc(10% - 1px),#243a3180 10%)}
 .ammoRead{padding-left:9px;border-left:1px solid #71857866}
 #weaponName{font-size:11px;color:#c5d0c3}.ammoRead[data-special="true"] #weaponName{color:var(--amber)}
-#bloodLens{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(circle closest-side at 7% 12%,rgba(120,0,12,.95) 0,rgba(120,0,12,.75) 55%,transparent 100%) 0 0/34vmin 34vmin no-repeat,radial-gradient(circle closest-side,rgba(105,0,10,.9) 0,rgba(105,0,10,.6) 50%,transparent 100%) 96% 92%/42vmin 42vmin no-repeat,radial-gradient(circle closest-side,rgba(130,0,14,.85) 0,transparent 100%) 88% 6%/20vmin 20vmin no-repeat,radial-gradient(ellipse closest-side at center,transparent 50%,rgba(110,0,10,.5) 74%,rgba(78,0,8,.88) 92%,rgba(58,0,6,.97) 100%)}
-#damageEdge{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#c849368a 100%)}
+#bloodLens{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(circle closest-side at 7% 12%,rgba(120,0,12,.95) 0,rgba(120,0,12,.75) 55%,transparent 100%) 0 0/34vmin 34vmin no-repeat,radial-gradient(circle closest-side,rgba(105,0,10,.9) 0,rgba(105,0,10,.6) 50%,transparent 100%) 96% 92%/42vmin 42vmin no-repeat,radial-gradient(circle closest-side,rgba(130,0,14,.85) 0,transparent 100%) 88% 6%/20vmin 20vmin no-repeat,radial-gradient(ellipse closest-side at center,transparent 50%,rgba(110,0,10,.5) 74%,rgba(78,0,8,.88) 92%,rgba(58,0,6,.97) 100%)}
+#damageEdge{position:fixed;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#c849368a 100%)}
 #pickupMessage{position:absolute;bottom:calc(clamp(9px,2.3vh,25px) + 41px);left:50%;transform:translateX(-50%);display:flex;gap:7px;align-items:center;width:max-content;max-width:48%;color:var(--amber);background:#15231ff2;border:1px solid currentColor;border-radius:5px;padding:6px 9px;font-size:12px;line-height:1.25;font-weight:650;pointer-events:none;box-shadow:0 2px 8px #0003}
 #pickupMessage[data-kind="health"]{color:#ffda91;background:#342113f2}
 #bossSpeech:not([hidden]) ~ #pickupMessage{visibility:hidden}
@@ -277,5 +277,145 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 #heroChoices .heroHead i{font-size:15px}
 #heroChoices .heroHead strong{font-size:16px}
 #heroChoices .heroStatus{font-size:12px}
-.arcadeChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.arcadeChoices,.levels.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .arcadeChoices .choice{flex-direction:column;justify-content:center;gap:5px;padding:8px 2px;font-size:13px}
+
+.arcadeChoices .choice span{font:700 clamp(13px,1.7vw,17px)/1.08 'Barlow Condensed',sans-serif}
+.heroDetails{display:grid;gap:3px;min-width:0}
+.heroStats{color:#f4cd7a;font-weight:650;font-size:12px;line-height:1.15}
+#heroChoices .heroDetails{text-align:right}
+#pauseHeroes .heroStats{font-size:11px}
+#bossMeter.duel,#rivalMeter{position:absolute;top:calc(clamp(10px,2.4vh,28px) + 52px);width:min(37vw,265px);max-width:48%;padding:4px 8px;pointer-events:none;border:1px solid #f1ad5f99;box-shadow:0 3px 14px #0009;border-radius:4px;background:linear-gradient(115deg,#36170df7,#100b0ded)}
+#bossMeter.duel{left:auto;right:calc(50% + 3px);transform:none}
+#rivalMeter{left:calc(50% + 3px);border-color:#87dbf999;background:linear-gradient(115deg,#0d192af7,#0b1116ed)}
+#bossMeter.duel #bossName,#rivalName{display:block;color:#ffcb78;font:700 clamp(16px,2.1vw,22px)/1 'Barlow Condensed',sans-serif;text-align:center;letter-spacing:.045em;text-transform:uppercase}
+#rivalName{color:#a1e5ff}
+#rivalValue{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:0}
+#rivalPhase{color:#b4edff;font-size:10px}
+#rivalPhase:empty{display:none}
+#rivalBar{display:block;height:100%;background:linear-gradient(90deg,#2389cd,#89e3ff);transform-origin:left;transition:transform 90ms linear}
+#rivalMeter.charging{border-color:#cef6ff;box-shadow:0 0 14px #49bafa88}
+#bossMeter.duel~#topCenter{margin-top:48px}
+.duelTag{position:absolute;top:0;left:0;pointer-events:none;will-change:transform;font:700 clamp(14px,1.7vw,16px)/1.15 'Barlow Condensed',sans-serif;color:#ffcb78;background:#130b0de8;text-transform:uppercase;padding:2px 6px;border-bottom:2px solid;border-radius:2px;letter-spacing:.035em}
+#duelSilver{color:#a1e5ff}
+@media(max-width:640px){
+ .arcadeChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .arcadeChoices .choice{flex-direction:row;gap:7px;padding:4px}
+ #bossMeter.duel,#rivalMeter{width:44vw}
+ #bossMeter.duel #bossPhase,#rivalPhase{font-size:9px}
+}
+@media(orientation:portrait){#bossMeter.duel,#rivalMeter{top:calc(clamp(10px,2.4vh,28px) + 100px)}}
+@media(max-width:550px),(max-height:300px){
+ #hud:has(#bossMeter.duel:not([hidden])) :is(.roomRead,#hudScore,#storeBtn span){display:none}
+ #hud:has(#bossMeter.duel:not([hidden])) #storeBtn{padding:0;justify-content:center}
+ #bossMeter.duel #bossPhase:not(:empty)~#bossValue,#rivalPhase:not(:empty)~#rivalValue{display:none}
+}
+@media(max-height:300px) and (orientation:landscape){
+ #hud:has(#bossMeter.duel:not([hidden])) #hudTop{left:4px;right:4px;top:6px}
+ #hud:has(#bossMeter.duel:not([hidden])) .hudStart{gap:4px}
+ #hud:has(#bossMeter.duel:not([hidden])) #objective{gap:0;padding:4px}
+ #hud:has(#bossMeter.duel:not([hidden])) #objective :is(.objectiveText,#countValue){display:none}
+ #bossMeter.duel,#rivalMeter{width:calc(50% - 74px);top:6px;padding:3px 4px}
+ #bossMeter.duel{right:calc(50% - 25px)}
+ #rivalMeter{left:calc(50% + 31px)}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #bossMeter.duel:not([hidden])~#topCenter{margin-top:49px}
+ #bossMeter.duel:not([hidden])~#topCenter #overdrive{padding:1px 5px 2px;gap:2px;line-height:1;font-size:12px}
+ #bossMeter.duel:not([hidden])~#topCenter .odRail{height:3px}
+ #bossMeter.duel:not([hidden])~#topCenter #overdrive:not([hidden])+#banner{display:none}
+ #bossMeter.duel:not([hidden])~#topCenter #banner{font-size:12px;padding:4px 8px}
+}
+@media(max-height:300px) and (orientation:landscape){
+ #bossMeter.duel:not([hidden])~#topCenter{margin-top:0;top:50px}
+}
+@media(max-width:450px) and (orientation:landscape){
+ #bossMeter.duel #bossName,#rivalName{font-size:14px}
+ #bossMeter.duel #bossValue,#rivalValue{display:none}
+}
+@media(max-height:330px) and (orientation:landscape){
+ #bossMeter.duel:not([hidden]),#rivalMeter{padding-block:2px}
+ #bossMeter.duel:not([hidden]) #bossName,#rivalName{font-size:15px}
+}
+@media(min-height:301px) and (max-height:330px) and (orientation:landscape){
+ #bossMeter.duel:not([hidden])~#topCenter{margin-top:39px}
+}
+@media(max-height:270px) and (orientation:landscape){
+ #bossMeter.duel:not([hidden])~#topCenter{top:43px;max-width:45%}
+ #bossMeter.duel:not([hidden])~#topCenter :is(#banner,#overdrive){padding:0 3px;line-height:1;font-size:10px}
+ #bossMeter.duel:not([hidden])~#topCenter .odRail{display:none}
+}
+
+/* Co-op appears only in the LAN build. Keep the four solo destinations unchanged. */
+#homeCoop{color:#8fddca}
+#homeCoop>i:first-child{color:inherit}
+#homeCoop small{margin-left:auto;font-size:12px;letter-spacing:.07em;color:#a6bbb9}
+#homeCoop>i:last-child{margin-left:0}
+@media(orientation:landscape){
+ .homeWrap:has(#homeCoop:not([hidden])){max-height:100%;overflow:auto;scrollbar-width:none;touch-action:pan-y}
+ .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,13.3vh);padding-left:4px;padding-block:4px}
+ .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{margin-top:clamp(7px,2.4vh,24px)}
+ .homeWrap:has(#homeCoop:not([hidden])) .menuAction{min-height:clamp(44px,10.5vh,78px)}
+}
+@media(orientation:landscape) and (max-height:345px){
+ .homeWrap:has(#homeCoop:not([hidden])){width:min(54%,320px)}
+ .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(7vw,12vh);line-height:1;white-space:nowrap;min-height:44px}
+ .homeWrap:has(#homeCoop:not([hidden])) .wordmark>*{display:inline}
+}
+@media(orientation:landscape) and (max-height:286px){
+ .homeWrap:has(#homeCoop:not([hidden])){width:min(85%,420px)}
+ .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
+ .homeWrap:has(#homeCoop:not([hidden])) .menuAction{font-size:15px;gap:6px;padding:0 6px}
+ .homeWrap:has(#homeCoop:not([hidden])) #homeArcade{grid-column:span 2}
+}
+.coopBrief{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-left:3px solid #ef424d;background:#291a21;color:#ffeadd;border-radius:2px}
+.coopBrief strong,.coopSignal,.coopTicket small{font:700 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.045em;text-transform:uppercase}
+.coopBrief span{color:#ffcb83;font-size:13px;font-weight:600}
+.coopField{display:grid;gap:5px;color:#cfd3d4;font-size:13px;font-weight:600}
+.coopField input{min-width:0;width:100%;background:#090b10;color:#fff;padding:9px 13px;border:1px solid #ffffff3d;border-radius:5px;font:600 17px/1.2 monospace;letter-spacing:.075em;min-height:44px;user-select:text;-webkit-user-select:text}
+.coopField input:focus{border-color:#93e5d7}
+.coopError{font-size:14px;color:#ff9ea0;line-height:1.45;margin:0}
+.coopError:empty{display:none}
+.coopTicket{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:12px;border:1px solid #95d5cc54;border-radius:6px;background:linear-gradient(120deg,#14332f,#111e20);color:#e0fff8}
+.coopTicket small{font-size:14px;color:#9ad5cc}
+.coopTicket strong{grid-column:1/-1;font:700 clamp(32px,5vw,47px)/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;padding-bottom:10px;border-bottom:1px solid #ffffff30;color:#fff}
+.coopTicket b{font:600 15px monospace}
+.coopSignal{display:flex;align-items:center;gap:10px;color:#a4f5dc;margin:0}
+.coopSignal::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:#7decc6;box-shadow:0 0 8px #69e2c47d}
+#mateMeter{display:grid;gap:1px;align-content:center;min-height:44px;padding:4px 10px;width:clamp(112px,19vw,174px);background:#071d1de6;border-left:2px solid #7af3ce;border-radius:3px;color:#93f8d8;pointer-events:none}
+#mateMeter.aid{color:#ffca76;border-color:currentColor;background:#2c150df2}
+#mateName{font:700 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mateInfo{font-size:11px;white-space:nowrap;color:#f6fff8;font-weight:600}
+#mateMeter .mateTrack{height:3px;background:#ffffff30;overflow:hidden;margin-top:3px}
+#mateBar{display:block;height:100%;background:currentColor;transform-origin:left}
+#hud.coop .roomRead,#hud.coop .ptsRead,#hud.coop .armorRead{display:none}
+#hud.coop.down :is(.gunControls,#moveActions,#joy,#reticle){visibility:hidden;pointer-events:none}
+@media(orientation:landscape) and (min-width:780px){
+ #hud.coop #mateMeter{width:min(16vw,160px)}
+}
+@media(max-width:470px){
+ #hud.coop #hudTop{left:5px;right:5px;gap:4px}
+ #hud.coop .hudStart{gap:4px}
+ #hud.coop #objective{font-size:10px;padding:4px;gap:4px}
+ #hud.coop #mateMeter{padding:4px 5px;width:110px}
+ #hud.coop #mateInfo{font-size:10px}
+ #hud.coop #mateName{font-size:13px}
+}
+@media(orientation:portrait){
+ .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,8vh);line-height:1;min-height:44px}
+ .homeWrap:has(#homeCoop:not([hidden])) .menuAction{min-height:clamp(44px,7.6vh,72px)}
+ .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}
+}
+
+@media(max-width:350px){
+ #hud.coop #mateName{font-size:12px;letter-spacing:0}
+ #hud.coop #objective #countIcon{display:none}
+}
+
+.coopModes .tabBtn{padding:7px;min-width:0;font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.04em}
+.coopModes .tabBtn.chosen{color:#e1fff7;background:#17352f;border-color:#76dfc0}
+.coopModes .tabBtn:disabled{opacity:.55}
+.coopTicket #coopRoomCode:last-child{padding-bottom:0;border-bottom:0}
+#coopNoInternet{color:#b4bdc4;font-size:12px}
+#coopJoin,#coopHost{padding-inline:6px;min-width:0;font:700 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#coopJoin{background:#242730;border-color:#45505d}

@@ -14,7 +14,9 @@
     baal_fire_pillars_and_infernal_ring:  ['pillars','inferno'],
     rapid_pistol_and_gas_canisters:       ['burst','gas','burst','gas'],
     dual_knives_dash_and_fan_throw:       ['blades','dash','blades'],
-    heavy_lek_and_gold_barrage:           ['cashFan','goldFan','barrage']
+    heavy_lek_and_gold_barrage:           ['cashFan','goldFan','barrage'],
+    parliament_gold:                     ['goldFan','barrage','cashFan'],
+    parliament_shadow:                   ['dash','fireFan','blades']
   };
   // Each attack has its own anticipation. There is no homing after release.
   const attacks={
@@ -58,7 +60,8 @@
     }};
   }
 
-  function create(e,{world,player,group,fx,emit,notify,capsuleEntry,speed,hit}){
+  function create(e,{world,player:host,partner,group,fx,emit,notify,capsuleEntry,speed,hit}){
+    let player=host;
     const recipe=e.recipe;
     let pattern=patterns[recipe.weaponType];
     if(!pattern)throw new Error('Sequenza boss sconosciuta: '+recipe.weaponType);
@@ -84,7 +87,8 @@
       o.rotation.x=-PI/2;o.visible=false;
       return o;
     }
-    const ring=circle(glow(0xffc466)),telegraph=mesh(stage,ball,hot),center=mesh(stage,ball,spark);
+    const hue=e.duel&&e.slot?0x80e0f2:0xffc466;
+    const ring=circle(glow(hue)),telegraph=mesh(stage,ball,e.duel?glow(hue,.78):hot),center=mesh(stage,ball,spark);
     telegraph.visible=center.visible=false;
     const pools=Object.create(null),shots=[];
     function shape(type,root){
@@ -138,6 +142,7 @@
     const V=()=>new T.Vector3();
     const end=V(),normal=V(),to=V(),eye=V(),aim=V(),dashDir=V(),glowPoint=V();
     const shapePlayer={a:V(),b:V(),r:.26};
+    const shapeMate=partner?{a:V(),b:V(),r:.26}:null;
     const impact={at:V(),normal:V(),direction:V(),zone:'torso',capsuleT:.55,attackerId:e.id};
     const radius={blade:.105,spark:.075,fire:.18,pack:.145,gas:.142,case:.216,cash:.17,gold:.155};
     const baseSpeed={spark:15.5,fire:10.5,blade:12.3,pack:9.5,gas:9.5,case:9.7,cash:10.5,gold:10.5};
@@ -213,12 +218,12 @@
       f.time=isGas?.14:.78;f.left=isGas?2.45:.73;f.r=isGas?1.69:.92;
       f.halo.visible=true;f.root.visible=false;f.damageDone=false;
     }
-    function strikeAt(at,damage,dir=null){
-      if(player.invulnerable||e.hp<=0)return;
-      impact.at.set(player.x,player.y+.92,player.z);
+    function strikeAt(at,damage,dir=null,victim=player){
+      if(victim.invulnerable||victim.hp<=0||e.hp<=0)return;
+      impact.at.set(victim.x,victim.y+.92,victim.z);
       if(dir)impact.direction.copy(dir);else impact.direction.subVectors(impact.at,at).normalize();
       impact.normal.copy(impact.direction).negate();
-      hit(impact,damage,at);
+      hit(impact,damage,at,victim);
     }
     function samePlane(a,range){
       if(Math.abs(a.y-player.y)>.67)return false;
@@ -252,7 +257,7 @@
       o.active=o.root.visible=o.waiting=false;
       if(o.warning)o.warning.visible=false;
     }
-    function detonate(o,direct){
+    function detonate(o,direct,victim=player){
       const pos=o.root.position,type=o.kind;
       hide(o);
       if(type==='blade'||type==='spark'){
@@ -263,12 +268,18 @@
       if(type==='gas')zone(pos.x,world.support(pos.x,pos.z,pos.y),pos.z,true);
       if(type==='cash'||type==='case'||type==='gold')flutter(pos);
       fx?.explode?.(pos,direct?null:normal);emit('burst',{at:pos});
-      to.set(player.x,clamp(pos.y,player.y+.15,player.y+1.64),player.z);
+      splashAt(o,host,direct&&victim===host);
+      if(partner)splashAt(o,partner,direct&&victim===partner);
+    }
+    function splashAt(o,victim,direct){
+      if(victim.hp<=0)return;
+      const pos=o.root.position,type=o.kind;
+      to.set(victim.x,clamp(pos.y,victim.y+.15,victim.y+1.64),victim.z);
       const distance=to.distanceTo(pos);
       const splash=type==='case'||type==='pack'?2.55:type==='gold'?2:1.55;
       if(!direct&&(distance>=splash||!world.clearLine(pos,to)))return;
       const amount=Math.round(e.meleeDamage*(direct?1:1-distance/splash));
-      if(amount>0)strikeAt(pos,amount,o.dir);
+      if(amount>0)strikeAt(pos,amount,o.dir,victim);
     }
     function launch(kind,off){
       const list=pools[kind];
@@ -295,7 +306,11 @@
       const step=Math.min(o.range,o.speed*dt);
       end.copy(pos).addScaledVector(o.dir,step);
       const obstacle=world.cameraCast(pos,end,o.r,normal)*step;
-      const contact=capsuleEntry(pos,o.dir,shapePlayer,o.r);
+      // Once released, the shot keeps its trajectory and hits the first
+      // living participant it meets, even if the boss changed focus.
+      const ownerHit=host.hp<=0?Infinity:capsuleEntry(pos,o.dir,shapePlayer,o.r);
+      const mateHit=partner?.hp>0?capsuleEntry(pos,o.dir,shapeMate,o.r):Infinity;
+      const contact=Math.min(ownerHit,mateHit);
       const distance=Math.min(obstacle,contact);
       pos.addScaledVector(o.dir,distance);
       o.range-=distance;
@@ -308,10 +323,16 @@
         o.waiting=true;o.fuse=1.65;
         o.warning.position.set(pos.x,pos.y-.11,pos.z);o.warning.visible=true;
       }else if(o.range<=.001&&o.kind!=='gas'&&contact>obstacle)hide(o);
-      else detonate(o,contact<=obstacle);
+      else detonate(o,contact<=obstacle,mateHit<ownerHit?partner:host);
     }
 
-    let sequence=0,clock=0,next=2.75,voiceAt=Infinity,voiceLine=0,speaking=false;
+    // Offset the two openings so the player can read both warnings. Alternate
+    // the two voices on a single audio channel, including after a long pause.
+    let sequence=0,clock=0,next=e.slot?3.9:2.75,voiceAt=Infinity,voiceLine=0,speaking=false,enraged=false;
+    function land(){
+      if(e.slot)voiceAt=clock+5;
+      else speak();
+    }
     let dash=0,lateShots=0,lateAt=0,armed=false,stopped=false;
     function speak(){
       if(recipe.worldVoice){
@@ -323,9 +344,9 @@
       const phase=e.phase===2?recipe.phase2:recipe;
       const list=phase.catchphrases;
       const line=voiceLine++%list.length+1;
-      const voiceId=e.phase===2?'baal':recipe.id;
+      const voiceId=e.phase===2?'baal':recipe.voiceId||recipe.id;
       emit('bossSpeech',{actor:e.model,bossId:recipe.id,phase:e.phase,voiceId,line,text:list[line-1],at:e.p});
-      voiceAt=clock+6.6+(line%3)*.51;speaking=true;
+      voiceAt=clock+(e.duel?10:6.6+(line%3)*.51);speaking=true;
     }
     function focus(){
       const a=e.yaw;
@@ -355,7 +376,8 @@
       }else{
         for(let i=0;i<n;i++)launch(name==='barrage'&&i%2?'cash':type,(i-(n-1)*.5)*spread);
       }
-      emit('bossCast',{at:glowPoint,attack:name});next=clock+period;sequence++;notify();
+      emit('bossCast',{at:glowPoint,attack:name,bossId:recipe.id});
+      next=clock+period*(enraged?.70:e.duel?.88:1);sequence++;notify();
     }
     function dashStep(dt){
       const used=Math.min(dt,dash),step=used*11.3*speed;
@@ -367,12 +389,17 @@
       if(samePlane(e.p,1.62)){strikeAt(e.p,e.meleeDamage,dashDir);dash=0}
       if(!dash){e.swing=e.charge=0;e.attackTimer=.58;e.navTimer=0}
     }
-    function update(dt){
+    function update(dt,target=host){
       if(stopped)return;
+      player=target;
       clock+=dt;
       if(clock>=voiceAt)speak();
-      shapePlayer.a.set(player.x,player.y+.26,player.z);
-      shapePlayer.b.set(player.x,player.y+1.45,player.z);
+      shapePlayer.a.set(host.x,host.y+.26,host.z);
+      shapePlayer.b.set(host.x,host.y+1.45,host.z);
+      if(partner){
+        shapeMate.a.set(partner.x,partner.y+.26,partner.z);
+        shapeMate.b.set(partner.x,partner.y+1.45,partner.z);
+      }
       for(const o of shots)if(o.active)stepShot(o,dt);
       stepNotes(dt);stepZones(dt);
       if(dash>0){dashStep(dt);return}
@@ -408,7 +435,7 @@
       if(notes){notes.count=0;for(const s of scraps)s.life=0}
       ring.visible=telegraph.visible=center.visible=armed=false;
       waveTime=-1;dash=lateShots=e.charge=e.swing=0;
-      if(speaking&&!keepVoice){emit('bossSilence');speaking=false}
+      if(speaking&&!keepVoice){emit('bossSilence',{actor:e.model});speaking=false}
     }
     function transform(){
       if(!second||e.phase===2||stopped)return;
@@ -422,6 +449,13 @@
       fx?.dust?.(ring.position,12);emit('bossLand',{at:ring.position,phase:2});
       speak();notify();
     }
+    function enrage(){
+      if(!e.duel||stopped||enraged)return;
+      // Preserve wind-up duration and the active attack when the other falls.
+      enraged=true;telegraph.material.color.setHex(0xff4537);
+      if(!armed)next=Math.min(next,clock+1.6);
+      emit('banner',{text:recipe.displayName+' in furia!'});
+    }
     function stop(){if(!stopped){stopped=true;clear()}}
     function dispose(){
       stop();group.remove(stage);stage.clear();
@@ -429,7 +463,7 @@
       for(const g of geos)g.dispose();
       for(const m of mats)m.dispose();
     }
-    return {ring,land:speak,transform,update,stop,dispose};
+    return {ring,shots,land,transform,update,enrage,stop,dispose};
   }
   window.UTEncounters={create,eliteBars};
 })();

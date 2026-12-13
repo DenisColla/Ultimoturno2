@@ -18,12 +18,17 @@
 <script defer src="damage-look.js"></script>
 <script defer src="enemy-rigs.js"></script>
 <script defer src="actors.js"></script>
+<script defer src="parliament.js"></script>
 <script defer src="worlds.js"></script>
 <script defer src="loose-hand.js"></script>
 <script defer src="ragdoll.js"></script>
 <script defer src="boss-encounters.js"></script>
 <script defer src="combat.js"></script>
 <script defer src="ui.js"></script>
+<script defer src="coop-relay.js"></script>
+<script defer src="coop-link.js"></script>
+<script defer src="coop-replica.js"></script>
+<script defer src="coop-game.js"></script>
 <script defer src="main.js"></script>
 </head>
 <body data-screen="boot">
@@ -32,10 +37,8 @@
  <div class="crest" aria-hidden="true"></div>
  <video id="introVideo" src="ui-media/intro.mp4" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
 </div>
-<div id="levelInterlude" class="curtain" role="status" aria-label="Bravo scipe, bravo scipe, bravo Shqiptar" hidden>
- <strong aria-hidden="true">Bravo scipe</strong>
- <strong aria-hidden="true">Bravo scipe</strong>
- <strong aria-hidden="true">Bravo Shqiptar</strong>
+<div id="levelInterlude" class="curtain" role="status" hidden>
+ <strong>BRAVO SHQIPE</strong>
 </div>
 <div id="levelLoading" class="curtain" role="status" hidden>
  <div class="crest" aria-hidden="true"></div>
@@ -52,6 +55,7 @@
     <h1 class="wordmark"><span>ULTIMO</span> <strong>TURNO</strong></h1>
     <nav class="homeLinks" aria-label="Menu principale">
      <button id="homeArcade" class="menuAction featured"><i data-icon="arcade"></i><span>Arcade</span><i data-icon="arrow"></i></button>
+     <button id="homeCoop" class="menuAction" hidden><i data-icon="figures"></i><span>Co-op</span><small id="coopBadge">Wi-Fi</small><i data-icon="arrow"></i></button>
      <button id="homeTraining" class="menuAction"><i data-icon="training"></i><span>Training</span><i data-icon="arrow"></i></button>
      <button id="homeHeroes" class="menuAction"><i data-icon="figure"></i><span>Personaggio</span><small id="heroName"></small><i data-icon="arrow"></i></button>
      <button id="homeStore" class="menuAction"><i data-icon="shield"></i><span>Armeria</span><i data-icon="arrow"></i></button>
@@ -75,6 +79,10 @@
    <div class="hudStart">
     <button id="pauseBtn" class="iconBtn hudButton" aria-label="Pausa"><i data-icon="pause"></i></button>
     <button id="storeBtn" class="hudButton hudPill" aria-label="Apri l'armeria"><i data-icon="cart"></i><span>Armeria</span></button>
+    <div id="mateMeter" hidden>
+     <strong id="mateName">Compagno</strong><span id="mateInfo">Vita · 100%</span>
+     <span class="mateTrack" aria-hidden="true"><b id="mateBar"></b></span>
+    </div>
     <div class="roomRead"><span id="levelTag"></span><strong id="roomText">Casa</strong></div>
    </div>
    <div id="objective" aria-label="Obiettivo">
@@ -88,6 +96,12 @@
    <strong id="bossName">Boss</strong>
    <div class="bossHeader"><span id="bossPhase"></span><span class="bossRail" aria-hidden="true"><b id="bossBar"></b></span><span id="bossValue"></span></div>
   </div>
+  <div id="rivalMeter" role="progressbar" aria-label="Vita secondo boss" aria-valuemin="0" hidden>
+   <strong id="rivalName"></strong>
+   <div class="bossHeader"><span id="rivalPhase"></span><span class="bossRail" aria-hidden="true"><b id="rivalBar"></b></span><span id="rivalValue"></span></div>
+  </div>
+  <span id="duelGold" class="duelTag" aria-hidden="true" hidden></span>
+  <span id="duelSilver" class="duelTag" aria-hidden="true" hidden></span>
   <div id="topCenter">
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>

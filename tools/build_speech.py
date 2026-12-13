@@ -72,6 +72,8 @@ STYLE = {
 def jobs():
     """Solo i boss possono entrare nella coda di sintesi."""
     for boss in ROSTER["levelBosses"]:
+        if boss.get("voiceId"):
+            continue
         for actor, source, lang in [(boss["id"], boss, boss["voiceLang"]),
                                     ("baal", boss.get("phase2", {}), "it-IT")]:
             for i, text in enumerate(source.get("catchphrases", []), 1):

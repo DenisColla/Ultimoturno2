@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   const MAX_PROPS=8, AMBUSH_RANGE=3.4, RISE=.45, WALL_RISE=.36, MUTATION=1.35;
-  const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60];
+  const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
+  const MAX_BOSSES=2;
   // Base guns keep an endless reserve. Purchased guns (price>0) carry a finite
   // reserve; pen = how many zombies one round can pass through and still hurt.
   const kit = {
@@ -122,7 +123,7 @@
   // Capsule endpoints are provided by the animated skeleton. Tests without a skinned model
   // use the same body envelope in a standing pose.
   // Keep the winning fallback capsule valid throughout a ray query, even
-  // when every actor lacks a rig (60 enemies + boss, 30 bodies, 8 props).
+  // when every actor lacks a rig (80 enemies + 2 bosses, 30 bodies, 8 props).
   const standingPool=Array.from({length:128},()=>[
     {zone:'torso',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.24},
     {zone:'head',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.15}]);
@@ -271,7 +272,7 @@
     };
     const from=new THREE.Vector3(),to=new THREE.Vector3();
     const accessible=(p,player)=>world.clearLine(from.set(player.x,player.y+.72,player.z),to.set(p.x,p.y+.28,p.z));
-    const cap=Math.max(...levels)+1+MAX_PROPS/2,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
+    const cap=Math.max(...levels)+MAX_BOSSES+MAX_PROPS/2,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
     const batches=foods.concat({id:'lek',label:'Mazzette di Lek'}).map((type,i)=>{
       const geo=geometries[type.id]=foodGeometry(i);
       const batch=new THREE.InstancedMesh(geo,materials.food,cap);
@@ -281,7 +282,7 @@
     let cursor=0;
     function drop(enemy,value){
       // One slot per defeated foe, including both items. A normal stage never
-      // wraps (at most 60 regular enemies, four ambushes and a boss).
+      // wraps (at most 80 regular enemies, four ambushes and two bosses).
       const slot=slots[cursor],p=enemy.p;
       if(slot.value)economy.addPoints(slot.value);
       cursor=(cursor+1)%cap;
@@ -366,7 +367,7 @@
     place('shotgun',level>=6?3:2,candidates);
     place('akAmmo',level>=5?3:2,akCandidates.length?akCandidates:candidates);
     // Keep the same ten portions, distributed across the playable stages.
-    const menus=world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
+    const menus=world.kind==='parliament'?[[0,1,2,0,1,0,1,2,0,3]]:world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
     for(const [sector,bank] of (world.foodSites||[]).entries()){
       if(!menus[sector])continue;
       const sites=bank.filter(p=>flat(p,start)>3.4&&world.canSpawnAt(p));
@@ -450,13 +451,16 @@
       dispose(){for(const m of meshes){group.remove(m);m.dispose()}caseGeo.dispose();bandGeo.dispose();caseMat.dispose();bandMat.dispose()}};
   }
 
-  function create({scene, world, player, getPlayerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed}) {
+  function create({scene, world, player, getPlayerBody, partner, getPartnerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed}) {
     level = clamp(Math.floor(level) || 1, 1, levels.length);
-    const training = mode === 'training';
+    const training=mode==='training',coop=mode==='coop';
+    if(coop&&(level!==1||world.kind!=='house'||partner===player||!validPoint(partner)))
+      throw new Error('Co-op richiede due giocatori nella villa al primo livello');
+    if(!coop)partner=null;
     const cosmetic=seeded(level*1867+41),dispersion=seeded(level*983+313);
     let ak47UnlockedInStage=false,stagePistolKills=0;
     const available = ['pistol'];
-    for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
+    if(!coop)for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
     const runnerRng=seeded((training?313:level*4217)+String(world.kind||'').length*97+(world.rooms?.length||1)*53);
     const runnerBag=(()=>{
       let bag=[],idx=0,cycle=0;
@@ -494,18 +498,25 @@
     const waveSize = training ? 5 : Math.ceil(levels[level-1] / (level < 3 ? 2 : level < 6 ? 3 : 4));
     let total = training ? 0 : levels[level-1], waveEnd = Math.min(total, waveSize);
     const lift=world.lift;
-    const quotas=training?[Infinity]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
+    // Parliament access is determined at load time. No mid-wave sector switch.
+    const parliament=world.kind==='parliament',duel=!training&&level===13;
+    const quotas=training?[Infinity]:parliament?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
     const sectors=['A','B','C'];
     let stage=0;
     if(training)world.openSectorGate?.(true);
     if(!Number.isFinite(player.maxHp)||player.maxHp<=0)player.maxHp=100;
     player.hp=player.maxHp;
+    if(coop){
+      partner.hp=partner.maxHp=100;partner.invulnerable=false;
+    }
+    let reviveTime=0,mateGrace=0,mateWait=0;
     let score=0, spawned=0, kills=0, tauntKills=0, tauntBatch=0, wave=1, waveStart=0, nextSpawn=.38;
     let previousAnchors=null,sites=[],squads=[],recentSites=[];
     let activeWeapon='pistol', age=0, shotWait=0, grace=0, finished=false, cleared=false, lastNotify=-1;
     const magazine=id=>({rounds:kit[id].capacity,until:0,duration:0,reserve:finiteGun(id)?kit[id].reserve:Infinity});
     const magazines = Object.fromEntries(available.map(id=>[id,magazine(id)]));
     magazines.launcher=magazine('launcher');
+    const mateMag=coop?magazine('pistol'):null;
     // Store effects. Armour and hollow points last for this game/level only.
     let armor=0,hollow=false,overdrive=0,odClock=0,odPrev='pistol',bulletTime=0,lastFinite=available.find(finiteGun)||null,lastInfinite='pistol',pointsGain=0;
     const OVERDRIVE_EVERY=60,OVERDRIVE_TIME=15,pierced=[];
@@ -532,13 +543,18 @@
       banner(lift?objective():'Obiettivo: '+objective());
       notify();
     }
-    const reloadTime=id=>kit[id].reload*(economy.has('speed')?.75:1);
-    function reloadProgress(){
-      const m=magazines[activeWeapon];
+    // Read the active hero on demand so a switch in pause applies immediately.
+    // Presets are relative to the starting hero, never to the last selection.
+    function heroFactor(owner=player){
+      const bonus=owner.heroBonus;
+      return bonus===.03||bonus===.06?1+bonus:1;
+    }
+    const reloadTime=id=>kit[id].reload*(!coop&&economy.has('speed')?.75:1);
+    function reloadProgress(m=magazines[activeWeapon]){
       return m&&m.duration>0&&m.until>age?clamp(1-(m.until-age)/m.duration,0,1):-1;
     }
     const maxReserve=id=>Math.round((kit[id].maxReserve||0)*(economy.has('belt')?1.5:1));
-    const spreadFactor=()=>economy.has('laser')?.5:1;
+    const spreadFactor=()=>!coop&&economy.has('laser')?.5:1;
     const overdriving=()=>overdrive>0&&activeWeapon==='launcher';
     const npcs=[], targets=[], marker=new THREE.Group(), pools=new Map(), corpses=[];
     let targetHits=0,specialAmmo=0,lastStandard='pistol',pickupSerial=0,lastPickup=null,pickupFood=null,pickupGain=0,lastFallUntil=0;
@@ -553,7 +569,7 @@
     // across the cut, including any impacts following the milestone kill.
     // Queued data outlives the ray, the pellet batch and the projectile slot.
     // Include independent ambushes in simultaneous contacts, never in the quota.
-    const pendingHits=Array.from({length:total+1+MAX_PROPS/2},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
+    const pendingHits=Array.from({length:total+MAX_BOSSES+MAX_PROPS/2},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
     const pendingBurst={active:false,at:new THREE.Vector3(),flight:new THREE.Vector3(),hasFlight:false};
     let pendingCount=0,advancingCam=false;
     player.invulnerable=false;
@@ -561,14 +577,20 @@
     // sole collision resolver for walking, sprinting and the rolling arc.
     const STAMINA_MAX=6,SPRINT_FACTOR=1.42,ROLL_DURATION=.42,ROLL_DISTANCE=3.3,
       ROLL_GUARD=.34,ROLL_COOLDOWN=1.15;
-    const motion={vx:0,vz:0,stamina:STAMINA_MAX,sprinting:false,exhausted:false,
-      rolling:false,rollProgress:0,rollYaw:0,rollCooldown:0,iframe:false};
-    let rollTime=0,rollX=0,rollZ=0,regenDelay=0;
+    const newMotion=()=>({vx:0,vz:0,stamina:STAMINA_MAX,sprinting:false,exhausted:false,
+      rolling:false,rollProgress:0,rollYaw:0,rollCooldown:0,iframe:false,
+      rollTime:0,rollX:0,rollZ:0,regenDelay:0});
+    const motion=newMotion(),mateMotion=coop?newMotion():null;
     // Integral of the velocity curve. Difference of endpoints keeps the
     // distance exact even when the last step spans just part of the roll.
     function rollTravel(t){return ROLL_DISTANCE*t*t*(3-2*t)}
-    function movePlayer(dt,input,yaw){
-      const m=motion;
+    function movePlayer(dt,input,yaw){return advanceMotion(player,motion,dt,input,yaw)}
+    function movePartner(dt,input,yaw){return coop?advanceMotion(partner,mateMotion,dt,input,yaw):null}
+    function advanceMotion(owner,m,dt,input,yaw){
+      if(coop&&owner.hp<=0){
+        input.roll=false;m.sprinting=m.rolling=m.iframe=false;m.vx=m.vz=m.rollProgress=0;
+        return m;
+      }
       if(!(dt>0)||finished){m.vx=m.vz=0;return m}
       const ix=input.x||0,iy=input.y||0,len=Math.hypot(ix,iy);
       const directed=len>.06,canMove=!bulletCam.active&&!lift?.riding;
@@ -580,8 +602,8 @@
       // Edge-triggered: a tap during cooldown never queues a later roll.
       if(input.roll){
         input.roll=false;
-        if(canMove&&!m.rolling&&m.rollCooldown<=1e-8&&!player.vy){
-          rollX=dx;rollZ=dz;rollTime=0;m.rollYaw=Math.atan2(dx,dz);
+        if(canMove&&!m.rolling&&m.rollCooldown<=1e-8&&!owner.vy){
+          m.rollX=dx;m.rollZ=dz;m.rollTime=0;m.rollYaw=Math.atan2(dx,dz);
           m.rolling=true;m.rollCooldown=ROLL_COOLDOWN;
         }
       }
@@ -589,33 +611,34 @@
       if(m.rollCooldown<1e-8)m.rollCooldown=0;
       m.sprinting=false;
       if(m.rolling){
-        const prev=rollTime/ROLL_DURATION;
-        rollTime=Math.min(ROLL_DURATION,rollTime+dt);
-        const t=rollTime/ROLL_DURATION;
+        const prev=m.rollTime/ROLL_DURATION;
+        m.rollTime=Math.min(ROLL_DURATION,m.rollTime+dt);
+        const t=m.rollTime/ROLL_DURATION;
         const velocity=(rollTravel(t)-rollTravel(prev))/dt;
-        m.vx=rollX*velocity;m.vz=rollZ*velocity;
-        m.iframe=rollTime+1e-9<ROLL_GUARD;
-        m.rolling=rollTime+1e-9<ROLL_DURATION;
+        m.vx=m.rollX*velocity;m.vz=m.rollZ*velocity;
+        m.iframe=m.rollTime+1e-9<ROLL_GUARD;
+        m.rolling=m.rollTime+1e-9<ROLL_DURATION;
         m.rollProgress=m.rolling?t:0;
       }else{
         m.iframe=false;
         if(sprint&&!m.exhausted&&m.stamina>0){
-          m.sprinting=true;m.stamina=Math.max(0,m.stamina-dt);regenDelay=.45;
+          m.sprinting=true;m.stamina=Math.max(0,m.stamina-dt);m.regenDelay=.45;
           if(m.stamina<1e-8){m.stamina=0;m.exhausted=true}
         }else{
-          const rest=Math.max(0,dt-regenDelay);
-          regenDelay=Math.max(0,regenDelay-dt);
+          const rest=Math.max(0,dt-m.regenDelay);
+          m.regenDelay=Math.max(0,m.regenDelay-dt);
           m.stamina=Math.min(STAMINA_MAX,m.stamina+rest);
           if(m.stamina>=1.5)m.exhausted=false;
         }
-        const maxSpeed=(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
-          (economy.has('speed')?1.3:1)*(m.sprinting?SPRINT_FACTOR:1);
+        const factor=heroFactor(owner);
+        const maxSpeed=factor*(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
+          (!coop&&economy.has('speed')?1.3:1)*(m.sprinting?SPRINT_FACTOR:1);
         const speed=!canMove||magnitude<=.06?0:maxSpeed*Math.pow((magnitude-.06)/.94,1.28);
-        const dvx=dx*speed-player.vx,dvz=dz*speed-player.vz;
-        const change=Math.min(1,dt*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
-        m.vx=player.vx+dvx*change;m.vz=player.vz+dvz*change;
+        const dvx=dx*speed-owner.vx,dvz=dz*speed-owner.vz;
+        const change=Math.min(1,dt*factor*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
+        m.vx=owner.vx+dvx*change;m.vz=owner.vz+dvz*change;
       }
-      player.invulnerable=bulletCam.active||m.iframe;
+      owner.invulnerable=bulletCam.active||m.iframe;
       return m;
     }
     const bodyPieces=window.ArcLooseHands?.create(scene,world,p=>fx?.pool?.(p.x,p.y,p.z,.26+cosmetic()*.12,4));
@@ -636,7 +659,7 @@
       const mesh=new THREE.Mesh(geometry.orb,boltMat);
       mesh.scale.setScalar(.095);mesh.visible=false;group.add(mesh);
       return {mesh,dir:new THREE.Vector3(),start:new THREE.Vector3(),end:new THREE.Vector3(),
-        impact:new THREE.Vector3(),distance:0,power:kit.launcher.power};
+        impact:new THREE.Vector3(),distance:0,power:kit.launcher.power,factor:1};
     });
     let nextBolt=0;
     const shotOrigin=new THREE.Vector3(),shotRay=new THREE.Vector3(),shotChest=new THREE.Vector3(),
@@ -650,7 +673,7 @@
       const arrow=new THREE.Mesh(geometry.beacon,markerMat);arrow.rotation.z=Math.PI;arrow.position.y=1.65;
       marker.add(ring,arrow);marker.visible=false;group.add(marker);
     }
-    const finalLevel=!training&&level%3===0;
+    const finalLevel=!training&&(level<=9?level%3===0:duel);
     const finishAtExit=finalLevel&&!!exitPoint;
     const groundFoot=(x,z,y)=>typeof world.footHeight==='function' ? world.footHeight(x,z,y) : world.support(x,z,y);
     const canSee=(a,b)=>world.clearLine(a,b);
@@ -662,16 +685,29 @@
     const healthBars=window.UTEncounters.eliteBars(group,capacity+1);
     const scratchA=new THREE.Vector3(),scratchB=new THREE.Vector3();
     const clawContact={direction:new THREE.Vector3(),normal:new THREE.Vector3(),at:new THREE.Vector3(),zone:'shoulders',capsuleT:.5};
-    const boss=training?null:prepareBoss();
+    const bosses=[];
+    if(!training){
+      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level),0));
+      if(duel)bosses.push(prepareBoss(window.UTRoster.finalRival,1));
+    }
+    let arrivalPending=!training,retryArrival=0;
+    function focusedBoss(){
+      if(arrivalPending)return null;
+      if(bosses[0]?.hp>0)return bosses[0];
+      return bosses[1]?.hp>0?bosses[1]:null;
+    }
+    function secondBoss(){
+      return !arrivalPending&&duel&&bosses[0].hp>0&&bosses[1].hp>0?bosses[1]:null;
+    }
     function flushTaunt() {
-      if(tauntBatch>0)return;
+      if(coop||tauntBatch>0)return;
       const prev=tauntKills,next=kills;tauntKills=next;
       for(let n=prev-prev%3+3;n<=next;n+=3)emit('taunt',{kills:n});
     }
     const lootSeed=level*29389+(training?401:0)+String(world.kind||'').length*213+19*(world.rooms?.length||1);
     const ammoRandom=seeded(lootSeed+239),collectRandom=seeded(lootSeed+1429);
-    const drops=createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
-    const loot=createPickups(world,group,player,level,(kind,p,food,value)=>{
+    const drops=coop?null:createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
+    const loot=coop?null:createPickups(world,group,player,level,(kind,p,food,value)=>{
       if(kind==='lek'){
         economy.addPoints(value);pickupGain=value;
       }else if(kind==='health'){
@@ -697,12 +733,12 @@
     function finiteTotal() {
       let n=0;for(const id of available)if(finiteGun(id)){const m=magazines[id];n+=m.rounds+m.reserve}return n;
     }
-    function bossCaption(){
+    function bossCaption(boss){
       return boss.phase===2?boss.bossName:(boss.recipe.hudName||boss.bossName);
     }
     function state() {
       const sector=world.sectorAt(player),floor=sectors.indexOf(sector);
-      const bossActive=!!boss?.entered&&boss.hp>0;
+      const boss=focusedBoss(),rival=secondBoss(),bossActive=!!boss;
       const next=stage<quotas.length-1,unlocked=next&&kills>=quotas[stage];
       const bossHere=bossActive&&(boss.falling?boss.plan.targetFloor===floor:world.sectorAt(boss.p)===sector);
       const recall=!!lift&&!training&&floor<stage&&!bossHere;
@@ -712,23 +748,30 @@
        recall?(lift.floor===floor&&lift.phase==='open'?"Prendi l'Ascensore -> Piano "+(lift.top+1):
         lift.phase==='open'||lift.phase==='locked'?'Richiama l’ascensore':'Ascensore in arrivo'):crossing?objective():'';
       const zoneName=lift?'Piano '+(floor+1):world.kind==='ship'?(sector==='A'?'Stiva':sector==='B'?'Ponte scoperto':'Scala'):
-       world.kind==='house'?(sector==='A'?'Villa':'Giardino'):sector==='B'?'Zona 2':'Zona 1';
+       world.kind==='house'?(sector==='A'?'Villa':'Giardino'):parliament?'Parlamento':sector==='B'?'Zona 2':'Zona 1';
       const mag=magazines[activeWeapon],od=overdriving(),endless=od||!finiteGun(activeWeapon);
       const ammoTable={};for(const id of available){const m=magazines[id];ammoTable[id]=[m.rounds,m.reserve]}
-      return {hp:player.hp,maxHp:player.maxHp,pickupFood,ammo:activeWeapon==='shotgun'?specialAmmo:mag?mag.rounds:0,
+      return {hp:player.hp,maxHp:player.maxHp,pickupFood,
+        mateHp:partner?.hp||0,down:coop&&player.hp<=0,mateDown:coop&&partner.hp<=0,
+        revive:coop&&player.hp<=0?reviveTime/2:0,mateRevive:coop&&partner.hp<=0?reviveTime/2:0,
+        mateAmmo:mateMag?.rounds||0,mateReload:coop?reloadProgress(mateMag):-1,
+        ammo:activeWeapon==='shotgun'?specialAmmo:mag?mag.rounds:0,
         reserve:activeWeapon==='shotgun'?0:endless?Infinity:mag.reserve,ammoTable,
-        armor,points:economy.points,pointsGain,akUnlocked:ak47UnlockedInStage,akKills:stagePistolKills,
-        overdrive,overdriveIn:Math.max(0,OVERDRIVE_EVERY-odClock),adrenaline:economy.adrenaline,bulletTime,
-        laser:economy.has('laser'),hollow,finiteAmmo:finiteTotal(),ammoBoxes:drops.count,
+        armor,points:coop?0:economy.points,pointsGain,akUnlocked:coop?null:ak47UnlockedInStage,akKills:stagePistolKills,
+        overdrive,overdriveIn:coop?0:Math.max(0,OVERDRIVE_EVERY-odClock),adrenaline:coop?0:economy.adrenaline,bulletTime,
+        laser:!coop&&economy.has('laser'),hollow,finiteAmmo:finiteTotal(),ammoBoxes:drops?.count||0,
         reloading:!!mag&&mag.until>age,reloadProgress:reloadProgress(),reloadDuration:mag?.duration||0,
-        capacity:kit[activeWeapon].capacity,specialAmmo,pickupSerial,lastPickup,pickupGain,hpPacks:loot.count('health'),shotgunPacks:loot.count('shotgun'),
-        level,score,kills,alive:liveCount(),remaining:bossActive?1:Math.max(0,total-kills),total,wave,crossing,
+        capacity:kit[activeWeapon].capacity,specialAmmo,pickupSerial,lastPickup,pickupGain,hpPacks:loot?.count('health')||0,shotgunPacks:loot?.count('shotgun')||0,
+        level,score,kills,alive:liveCount(),remaining:bossActive?(rival?2:1):Math.max(0,total-kills),total,wave,crossing,
         bulletCam:bulletCam.phase,simTimeScale:bulletCam.simTimeScale,
         stamina:motion.stamina,sprinting:motion.sprinting,rolling:motion.rolling,
         rollCooldown:motion.rollCooldown,rollProgress:motion.rollProgress,
         bossHp:bossActive?boss.hp:0,bossMaxHp:bossActive?boss.maxHp:0,bossFalling:bossActive&&boss.falling,
         bossCharging:bossActive&&boss.charge>0,bossPosition:bossActive?boss.p:null,
-        bossName:bossActive?bossCaption():'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        bossName:bossActive?bossCaption(boss):'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        rivalName:rival?bossCaption(rival):'',rivalId:rival?.recipe.id||null,
+        rivalHp:rival?.hp||0,rivalMaxHp:rival?.maxHp||0,rivalPosition:rival?.p||null,
+        rivalFalling:!!rival?.falling,rivalCharging:!!rival&&rival.charge>0,
         sectorHalf:next?quotas[stage]:null,sector,zoneName,objective:hint,
         waves:training?1:Math.ceil(total/waveSize),weapon:activeWeapon,
         weapons:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
@@ -739,15 +782,16 @@
     function notify() { if(onChange)onChange(onChange.length?state():undefined);lastNotify=age; }
     function finish(won) {
       if(finished)return;
-      if(won)loot.sweep();
+      if(won)loot?.sweep();
       finished=true;notify();if(onFinish)onFinish(won,state());
     }
     function checkEnd() {
       if(training || finished || bulletCam.active || kills<total || stage<quotas.length-1)return;
-      if(boss&&boss.hp>0){
-        if(!boss.entered&&!lift?.riding&&!player.vy&&age>=boss.retryAt)enterBoss();
+      if(arrivalPending){
+        if(!lift?.riding&&!player.vy&&age>=retryArrival)enterBoss();
         return;
       }
+      if(focusedBoss())return;
       if(finishAtExit) {
         if(!cleared){cleared=true;marker.visible=true;notify();emit('exit',exitPoint)}
         if(flat(player,exitPoint)>1.65 || Math.abs(player.y-exitPoint.y)>.75)return;
@@ -756,6 +800,7 @@
       finish(true);
     }
     function equip(id) {
+      if(coop&&id!=='pistol')return false;
       if(id==='launcher'||finished||!(available.includes(id)||id==='shotgun'&&specialAmmo>0))return false;
       // The free launcher is forced for the whole overdrive.
       if(overdrive>0)return false;
@@ -770,20 +815,24 @@
       if(!SHOP_WEAPONS.includes(id)||available.includes(id))return;
       available.push(id);magazines[id]=magazine(id);if(finiteGun(id)&&!lastFinite)lastFinite=id;
     }
-    function startReload(id) {
-      const m=magazines[id];
+    function startReload(id,guest=false) {
+      const m=guest?mateMag:magazines[id];
       if(!m||m.until>age||m.rounds>=kit[id].capacity)return false;
       if(id==='launcher'&&!overdriving())return false;
       if(finiteGun(id)&&m.reserve<=0)return false;
       m.duration=reloadTime(id);m.until=age+m.duration;
-      emit('reload',{weapon:id,duration:m.duration});notify();return true;
+      emit('reload',{weapon:id,duration:m.duration,partner:guest});notify();return true;
     }
     function outOfAmmo(id) {
       banner('MUNIZIONI ESAURITE!');
       if(activeWeapon===id&&overdrive<=0){activeWeapon=available.includes(lastInfinite)?lastInfinite:'pistol';lastStandard=activeWeapon}
       notify();
     }
+    function reloadPartner(){
+      return coop&&!finished&&partner.hp>0&&!mateMotion.rolling&&startReload('pistol',true);
+    }
     function reload() {
+      if(coop&&player.hp<=0)return false;
       if(motion.rolling||bulletCam.active)return false;
       if(finished||activeWeapon==='shotgun')return false;
       const m=magazines[activeWeapon];if(!m)return false;
@@ -807,13 +856,15 @@
       activeWeapon=back;banner('Lanciagranate disattivato');emit('overdrive',{on:false});notify();
     }
     function useAdrenaline() {
+      if(coop)return false;
       if(motion.rolling)return false;
       if(finished||bulletCam.active||economy.adrenaline<=0)return false;
       economy.setAdrenaline(economy.adrenaline-1);bulletTime=8;
       banner('ADRENALINA · 8 s');emit('adrenaline',{hp:player.hp});notify();return true;
     }
-    function shopStatus(){return storeStatus({armor,hollow,finished})}
+    function shopStatus(){return storeStatus({armor,hollow,finished:finished||coop})}
     function buy(id) {
+      if(coop)return {ok:false,msg:'Armeria chiusa in co-op'};
       const result=purchase(id,{armor,hollow,finished});
       if(!result.ok)return result;
       if(kit[id]){
@@ -941,15 +992,15 @@
     }
     // A round into a dead body: it jerks, bleeds, may lose a limb, and a trunk
     // torn often enough bursts.
-    function hitCorpse(e,power,source,contact,muzzle) {
+    function hitCorpse(e,power,source,contact,muzzle,guest=false) {
       if(!e.rag||e.gibbed)return;
-      if(e.ambush&&wake(e,true)){damage(e,power,source,contact,null,muzzle);return}
+      if(e.ambush&&wake(e,true)){damage(e,power,source,contact,null,muzzle,heroFactor(guest?partner:player),guest);return}
       e.rag.impulseAt(contact.at,contact.direction,(RAG_FORCE[source]||30)*.8*(hollow?1.35:1));
       const gore=GORE[source]||1,key=zoneGroup(contact.zone);
       const zones=e.zones||(e.zones={}),after=(zones[key]||0)+power*gore*(hollow?1.4:1);zones[key]=after;
       const kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       if(kind==='torso'&&after>=ZONE_LIMIT.torso*1.4&&source!=='launcher'){burstBody(e,contact.direction);return}
-      const extra={gore,tier:WOUND_TIER[source]||1,heavy:false,corpse:true,sever:kind!=='torso'&&after>=(ZONE_LIMIT[kind]||999)};
+      const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,heavy:false,corpse:true,sever:kind!=='torso'&&after>=(ZONE_LIMIT[kind]||999)};
       bodyImpact(e,source,contact,power,null,extra);
       emit('corpseHit',{at:{x:contact.at.x,y:contact.at.y,z:contact.at.z},zone:contact.zone,source});
     }
@@ -1106,21 +1157,27 @@
         const eligible=bySector.get(key);
         return eligible[Math.floor(rng()*eligible.length)];
       }
+      // Keep the placement RNG in sync. A co-op guest reserves one extra
+      // model per archetype for all sleeping and waking bodies together.
+      function propLook(){
+        const roll=Math.floor(rng()*library.length);
+        return coop?(Math.floor(Math.abs(seed))%library.length+props.length)%library.length:roll;
+      }
       function floorBody(key,tries){
         for(let i=0;i<tries;i++){
-          const z=chooseRoom(key),y=z.k*H;
+          const z=chooseRoom(key),y=z.y??z.k*H;
           const p={x:z.x1+1.1+rng()*(z.x2-z.x1-2.2),y,z:z.z1+1.1+rng()*(z.z2-z.z1-2.2)};
           const yaw=rng()*Math.PI*2,ax=Math.sin(yaw)*.9,az=Math.cos(yaw)*.9;
           if(world.sectorAt(p)!==key||!onFloor(p.x,p.z,y)||!clearOf(p,i<tries*.65?6:3))continue;
           if(!world.canSpawnAt(p)||!world.canSpawnAt({x:p.x+ax,y,z:p.z+az})||!world.canSpawnAt({x:p.x-ax,y,z:p.z-az}))continue;
           if(!onFloor(p.x+ax,p.z+az,y)||!onFloor(p.x-ax,p.z-az,y))continue;
-          return lyingProp(p,yaw,Math.floor(rng()*library.length),rng);
+          return lyingProp(p,yaw,propLook(),rng);
         }
         return null;
       }
       function wallBody(key){
         for(let i=0;i<48;i++){
-          const z=chooseRoom(key),y=z.k*H;
+          const z=chooseRoom(key),y=z.y??z.k*H;
           const o=propOrigin.set(z.x1+1+rng()*(z.x2-z.x1-2),y+1.78,z.z1+1+rng()*(z.z2-z.z1-2));
           const a=Math.floor(rng()*4)*Math.PI/2,dir=propDir.set(Math.round(Math.sin(a)),0,Math.round(Math.cos(a)));
           const hit=world.probe(o,dir,9);
@@ -1135,7 +1192,7 @@
             if(!h||h.kind!=='panel'||Math.abs(h.distance-hit.distance)>.05){solid=false;break}
           }
           if(!solid)continue;
-          const pins=['chest','chest','both','arms'][Math.floor(rng()*4)],look=Math.floor(rng()*library.length);
+          const pins=['chest','chest','both','arms'][Math.floor(rng()*4)],look=propLook();
           const e=pinCorpse(at,{x:nx,y:0,z:nz},{pins,look,prop:true,wounds:rng});
           if(!e)return null;
           e.place=feet;e.p.y=y;
@@ -1229,6 +1286,9 @@
       }
       culledBodies=low;
     }
+    function ambushNear(e,p){
+      return p.hp>0&&Math.abs(e.p.y-p.y)<.85&&flat(e.p,p)<AMBUSH_RANGE&&visibleAt(e.p,p,1.08);
+    }
     function stepProps(dt){
       propClock-=dt;const check=propClock<=0;
       if(check){propClock=.25;refreshBodies()}
@@ -1236,8 +1296,7 @@
       const H=world.storeyHeight||3.6;
       for(let i=props.length-1;i>=0;i--){
         const e=props[i];
-        if(e.ambush&&!cleared&&!lift?.riding&&Math.abs(e.p.y-player.y)<.85&&flat(e.p,player)<AMBUSH_RANGE&&
-           visibleAt(e.p,player,1.08)&&wake(e,false))continue;
+        if(e.ambush&&!cleared&&!lift?.riding&&(ambushNear(e,player)||coop&&ambushNear(e,partner))&&wake(e,false))continue;
         if(!check)continue;
         // Only bodies on the player's storey and inside the fog's reach are drawn.
         const show=!e.gibbed&&Math.abs(e.p.y-player.y)<H*.8&&flat(e.p,player)<15;
@@ -1262,7 +1321,12 @@
     // clear view of both the face and the shoulder, in the current sector.
     const revealAngles=[-.24,.26,-.46,.48,0,-.69,.67];
     const revealRanges=[10.4,8.5,12.25];
-    function mutationEntrance(){
+    function nearTeammate(anchor,p){
+      if(!coop)return false;
+      const other=anchor===player?partner:player;
+      return other.hp>0&&Math.abs(other.y-p.y)<1.8&&flat(other,p)<3.4;
+    }
+    function mutationEntrance(player){
       if(!world.canSpawnAt||!world.room||!world.floorIndexAt||!world.storeyHeight||player.vy||lift?.riding)return null;
       const sector=world.sectorAt(player);
       if(!training&&sector!==sectors[stage])return null;
@@ -1273,7 +1337,7 @@
       for(const d of revealRanges)for(const angle of revealAngles){
         const yaw=player.yaw+angle*side;
         const p={x:player.x+d*Math.sin(yaw),y,z:player.z+d*Math.cos(yaw)};
-        if(world.sectorAt(p)!==sector||!world.canSpawnAt(p))continue;
+        if(world.sectorAt(p)!==sector||!world.canSpawnAt(p)||nearTeammate(player,p))continue;
         if(npcs.some(e=>e.hp>0&&Math.abs(e.p.y-y)<1.70&&flat(e.p,p)<1.65))continue;
         if(props.some(e=>Math.abs(e.p.y-y)<1&&flat(e.p,p)<1.6))continue;
         if(world.doors?.some(door=>Math.abs(door.y-y)<1&&flat(p,door)<2.1))continue;
@@ -1283,10 +1347,18 @@
       }
       return null;
     }
+    // The host simulates one shared encounter. A downed participant cannot
+    // pin the next wave, the mutation or the boss in the previous sector.
+    function waveAnchor(){
+      if(!coop||partner.hp<=0)return player;
+      if(player.hp<=0||world.sectorAt(player)!==sectors[stage]&&world.sectorAt(partner)===sectors[stage])return partner;
+      return player;
+    }
     function pickSpawn(forRelocation) {
+      const player=waveAnchor();
       const reveal=!forRelocation&&(spawned+1)%10===0;
       if(reveal){
-        const entry=mutationEntrance();
+        const entry=mutationEntrance(player);
         if(entry)return entry;
       }
       if(previousAnchors!==world.spawns){
@@ -1335,7 +1407,7 @@
         const pads=[];
         for(const p of site.pads){
           const d=flat(p,player),otherFloor=Math.abs(player.y-p.y)>1.8;
-          if(!otherFloor&&d<3.4)continue;
+          if((!otherFloor&&d<3.4)||nearTeammate(player,p))continue;
           if(npcs.some(e=>e.hp>0 && Math.abs(e.p.y-p.y)<1.70 && flat(e.p,p)<1.03))continue;
           const visible=canSee(high,scratchB.set(p.x,p.y+1.12,p.z));
           const inFront=(p.x-player.x)*Math.sin(player.yaw)+(p.z-player.z)*Math.cos(player.yaw)>d*.25;
@@ -1378,7 +1450,7 @@
       e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
       e.model.setElite?.(false);
     }
-    function mutate(e,dt){
+    function mutate(e,dt,player){
       if(!e.mutation){
         e.waiting+=dt;e.sightCheck-=dt;
         // A short, still silhouette before the convulsion. Give an offscreen
@@ -1441,40 +1513,51 @@
         isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
     }
     // The global stage selects the encounter.
-    function prepareBoss(){
-      const recipe=window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level);
+    function prepareBoss(recipe,slot){
       if(!recipe)throw new Error('Boss non configurato per il livello '+level);
       const base=recipe.visualRecipe.baseArchetype;
       const i=base?library.findIndex(s=>'z'+s.archetypeId===base):(level-1)%library.length;
       const settings={...library[i],sex:'Uomo',build:1,archetypeId:library[i].archetypeId};
       const model=ArcActors.create(settings,true,BOSS_SCALE,{boss:recipe});
       model.damageLook?.prepare?.();
-      const bossMaxHp=pistolBaseDamage*(level%3===0?110:65);
-      const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total);
+      const fortitude=duel?125:parliament?85+(level-10)*10:finalLevel?110:65;
+      const bossMaxHp=pistolBaseDamage*fortitude;
+      const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total+slot);
       model.root.name=recipe.displayName;model.root.visible=false;group.add(model.root);
       Object.assign(e,{isBoss:true,recipe,bossName:recipe.displayName,phase:1,scale:BOSS_SCALE,
         speedFactor:BOSS_SPEED_FACTOR,animRate:BOSS_SPEED_FACTOR,entered:false,falling:false,
-        retryAt:0,charge:0,nextVoiceAt:Infinity,meleeDamage:clawDamage,
+        slot,duel,charge:0,nextVoiceAt:Infinity,meleeDamage:duel?Math.round(clawDamage*1.12):clawDamage,
         radius:.27*BOSS_SCALE,height:1.66*BOSS_SCALE,eyeHeight:model.eyeHeight,
         target:new THREE.Vector3(),origin:new THREE.Vector3(),eyes:new THREE.Vector3(),sightTarget:new THREE.Vector3()});
-      e.encounter=window.UTEncounters.create(e,{world,player,group,fx,emit,notify,capsuleEntry,
-        speed:BOSS_SPEED_FACTOR,hit(contact,amount,at){
-          if(!finished&&!lift?.riding&&e.hp>0)hurtPlayer(e,contact,amount,at,false);
+      e.encounter=window.UTEncounters.create(e,{world,player,partner,group,fx,emit,notify,capsuleEntry,
+        speed:BOSS_SPEED_FACTOR,hit(contact,amount,at,victim){
+          if(!finished&&!lift?.riding&&e.hp>0)hurtPlayer(e,contact,amount,at,false,victim);
         }});
       e.ring=e.encounter.ring;
       return e;
     }
     function enterBoss(){
-      const e=boss,plan=world.planBossDrop(player,e.radius,e.height);
-      if(!plan){e.retryAt=age+.35;return}
-      e.plan=plan;e.entered=e.falling=true;e.fallTime=0;
+      // Reserve both landing sites before adding either actor. A crowded
+      // entrance must not split the finale into two one-on-one fights.
+      for(let i=0;i<bosses.length;i++){
+        const e=bosses[i],avoid=i?bosses[0].plan:null;
+        const plan=world.planBossDrop(waveAnchor(),e.radius,e.height,avoid);
+        if(!plan||(avoid&&flat(plan,avoid)<e.radius*2)){retryArrival=age+.35;return}
+        e.plan=plan;
+      }
+      for(const e of bosses)startFall(e);
+      arrivalPending=false;
+      for(const e of bosses)emit('bossEnter',{at:e.target,targetFloor:e.plan.targetFloor,maxHp:e.maxHp,bossId:e.recipe.id});
+      notify();
+    }
+    function startFall(e){
+      const plan=e.plan;e.entered=e.falling=true;e.fallTime=0;
       e.nextFloor=world.storeys-1;
       e.p.x=plan.x;e.p.y=plan.roofTopY+14;e.p.z=plan.z;
       e.yaw=Math.atan2(player.x-plan.x,player.z-plan.z);
       e.ring.position.set(plan.x,plan.targetY+.04,plan.z);e.ring.visible=true;
       e.target.set(plan.x,plan.targetY,plan.z);
       e.model.root.visible=true;npcs.push(e);animate(e,0,0,0,0);
-      emit('bossEnter',{at:e.target,targetFloor:plan.targetFloor,maxHp:e.maxHp});notify();
     }
     function stepBossFall(e,dt){
       const plan=e.plan;
@@ -1498,7 +1581,7 @@
       e.falling=false;e.landedAt=age;
       e.navTimer=0;Object.assign(e.lastProgress,e.p);
       fx?.dust?.(e.target,14);
-      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor});e.encounter.land();notify();
+      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor,bossId:e.recipe.id});e.encounter.land();notify();
     }
     function stepBoss(e,dt){
       if(e.falling){stepBossFall(e,dt);return}
@@ -1506,7 +1589,7 @@
         const t=clamp((age-e.landedAt)/.6,0,1);
         e.ring.scale.setScalar(.85+5.5*t);e.ring.material.opacity=1-t;e.ring.visible=t<1;
       }
-      if(!finished)e.encounter.update(dt);
+      if(!finished)e.encounter.update(dt,prey(e));
     }
     function addEnemies() {
       if(!training||finished || total-kills>=capacity*2)return false;
@@ -1572,7 +1655,7 @@
       const victim=e?'zombie':'player',lethal=life===0;
       // Hollow points tear harder: bigger wounds and more severed limbs.
       const torn=!!e&&hollow;
-      const data={...contact,source,victim,targetId:e?e.id:'player',actor:e?e.model:null,
+      const data={...contact,source,victim,targetId:e?e.id:extra?.partner?'partner':'player',actor:e?e.model:null,
         bone:boneForZone[contact.zone]||contact.zone,damage:amount*(torn?1.4:1),hp:life,killed:lethal,lethal,
         heavy:source==='launcher'||source==='shotgun'||!!kit[source]?.heavy||torn&&cosmetic()<.4,...extra};
       if(e&&(!(e.isBoss||e.elite)||lethal)){
@@ -1589,7 +1672,7 @@
         if(e&&(data.detached||data.detachedParts?.length||(!bodyPieces&&data.sever))){
           tearEffect(data.at,data.direction,e.p.y,5,true);
         }else{
-          fx?.blood?.(data.at,data.direction,data.normal,source,e?e.p.y:player.y,e?data.zone:undefined);
+          fx?.blood?.(data.at,data.direction,data.normal,source,e?e.p.y:data.partner?partner.y:player.y,e?data.zone:undefined);
           if(e)fx?.gore?.(data.at,data.direction,data.gore||1,e.p.y);
         }
       }
@@ -1641,9 +1724,9 @@
         fx?.spray?.(spurtAt,spurtDir,4+Math.round(6*left),1.4+2.2*left,.22,Number.isFinite(floor)?floor:s.e.p.y);
       }
     }
-    function queueImpact(e,power,source,contact,opts){
+    function queueImpact(e,power,source,contact,opts,factor){
       const item=pendingHits[pendingCount++];
-      item.e=e;item.power=power;item.source=source;copyContact(item.contact,contact);
+      item.e=e;item.power=power;item.factor=factor;item.source=source;copyContact(item.contact,contact);
       item.hasOpts=!!opts;
       if(opts){
         item.opts.direct=opts.direct;item.opts.blast=opts.blast;
@@ -1672,7 +1755,7 @@
         }
         for(let i=0;i<pendingCount;i++){
           const hit=pendingHits[i];hit.e.pendingImpact=false;
-          damage(hit.e,hit.power,hit.source,hit.contact,hit.hasOpts?hit.opts:null);
+          damage(hit.e,hit.power,hit.source,hit.contact,hit.hasOpts?hit.opts:null,null,hit.factor);
           hit.e=null;
         }
       }finally{pendingCount=0;tauntBatch--;flushTaunt()}
@@ -1712,27 +1795,30 @@
       if(!c.active){checkEnd();notify()}
       return simulated;
     }
-    function damage(e,power,source,contact,opts,muzzle) {
+    function damage(e,power,source,contact,opts,muzzle,factor=heroFactor(),guest=false) {
       if(e.hp<=0||e.falling||e.pendingImpact)return;
       if(bulletCam.active&&!bulletCam.impacted){
-        queueImpact(e,power,source,contact,opts);return;
+        queueImpact(e,power,source,contact,opts,factor);return;
       }
+      // Store raw power and the shooter's multiplier separately through flight
+      // and slow motion. Scale health loss just once, independently of wounds.
+      const hitPower=power*factor;
       // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow?1.4:1);
       const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
       const protectedBody=e.isBoss||e.elite;
-      const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&power>=e.hp);
+      const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&hitPower>=e.hp);
       const sever=canFinish&&(key==='head'||limb&&after>=ZONE_LIMIT[kind]);
       const torsoBurst=canFinish&&kind==='torso'&&after>=ZONE_LIMIT.torso&&source!=='launcher';
       // These arcade finishers end the enemy's pursuit on the same tick that
       // its head or a severed leg is removed from the animated rig.
       const knockout=!protectedBody&&(key==='head'||kind==='thigh'&&sever||torsoBurst);
-      const lost=knockout?e.hp:Math.min(e.hp-phaseGate,power);
-      if(!e.isExtra&&lost===e.hp&&muzzle&&!training&&!finished&&!bulletCam.active&&!boss?.falling&&
+      const lost=knockout?e.hp:Math.min(e.hp-phaseGate,hitPower);
+      if(!e.isExtra&&lost===e.hp&&muzzle&&!training&&!coop&&!finished&&!bulletCam.active&&!bosses[0]?.falling&&!bosses[1]?.falling&&
          (e.isBoss||(kills+1)%bulletCam.interval===0)){
-        queueImpact(e,power,source,contact,opts);beginBulletCam(e,muzzle,contact);return;
+        queueImpact(e,power,source,contact,opts,factor);beginBulletCam(e,muzzle,contact);return;
       }
       zones[key]=after;
       e.hp-=lost;e.hitTime=e.isBoss?.22:1;if(!e.isBoss&&e.swing<STRIKE)e.swing=0;
@@ -1758,12 +1844,13 @@
       const burst=killed&&(cinematicKill||obliterate||torsoBurst||source==='launcher'&&(!!opts?.direct||opts?.blast<2.2));
       // A badly hurt leg that holds makes the zombie limp.
       if(!e.isBoss&&kind==='thigh'&&!sever&&!killed&&after>=ZONE_LIMIT.thigh*.5)e.limp=key.slice(-1);
-      const extra={gore,tier:WOUND_TIER[source]||1,burst};
+      const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst};
       if(limb||key==='head')extra.sever=sever;
       if(obliterate)extra.obliterate=true;
       const detail=bodyImpact(e,source,contact,lost,e.hp,extra);
       // Shooting a zombie at close range spatters the lens.
       if(Math.abs(e.p.y-player.y)<2&&flat(e.p,player)<3.4)emit('lens',{amount:Math.min(.78,.38*gore)});
+      if(coop&&Math.abs(e.p.y-partner.y)<2&&flat(e.p,partner)<3.4)emit('lens',{amount:Math.min(.78,.38*gore),partner:true});
       let dx=direction.x,dz=direction.z,len=Math.hypot(dx,dz);
       if(len<.015){dx=e.p.x-player.x;dz=e.p.z-player.z;len=Math.hypot(dx,dz)||1}
       e.impactDir={x:dx/len,z:dz/len};e.impactHeight=clamp((at.y-e.p.y)/1.68,0,1);
@@ -1772,19 +1859,23 @@
         e.deadTime=.001;
         if(!e.isExtra){
           lastFallUntil=Math.max(lastFallUntil,age+(detail.detached?1.12:.72));
-          if(e.isBoss)e.encounter.stop();else kills++;
+          if(e.isBoss){
+            e.encounter.stop();
+            const survivor=focusedBoss();
+            if(survivor)survivor.encounter.enrage();
+          }else kills++;
           if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
         }
-        score+=100+level*5;
+        if(!coop)score+=100+level*5;
         // A banknote bundle is counted once, at pickup or when the level is won.
         const head=contact.zone==='head';
-        pointsGain=((head?150:100)+(head&&economy.has('laser')?50:0))*LEK;
-        loot.drop(e,pointsGain);
-        if(!e.isExtra&&source==='pistol'&&!ak47UnlockedInStage){
+        pointsGain=coop?0:((head?150:100)+(head&&economy.has('laser')?50:0))*LEK;
+        loot?.drop(e,pointsGain);
+        if(!coop&&!e.isExtra&&source==='pistol'&&!ak47UnlockedInStage){
           stagePistolKills++;
           if(stagePistolKills===5)unlockAk();
         }
-        maybeDropAmmo(e);
+        if(!coop)maybeDropAmmo(e);
         emit('kill',{...detail,at:{...e.p},impactAt:at,points:pointsGain,headshot:head,ragdoll:!burst&&!!rags,boss:!!e.isBoss,extra:!!e.isExtra});
         flushTaunt();
         if(burst)gib(e,direction,detail.cinematic);
@@ -1793,13 +1884,13 @@
           if(detail.cinematic)tearEffect(at,direction,e.p.y,12,false,true);
         }
       }
-      else {score+=12;emit('hit',{...detail,at:{...e.p},impactAt:at})}
+      else {if(!coop)score+=12;emit('hit',{...detail,at:{...e.p},impactAt:at})}
     }
     // Bodies pressing together stop the walk. Damage only comes from a landed claw.
-    function touch(e) {
+    function touch(e,player) {
       const near=Math.abs(e.p.y-player.y)<1.9&&flat(e.p,player)<(e.isBoss?3.1:2.05);
       if(!near||!visibleAt(e.p,player,1.10))return false;
-      if(!bodyTouches(npcBody(e),getPlayerBody?.()||standingBody(player)))return false;
+      if(!bodyTouches(npcBody(e),(player===partner?getPartnerBody:getPlayerBody)?.()||standingBody(player)))return false;
       e.contactUntil=age+.18;return true;
     }
     // The raised arm comes down from above the shoulder: the wound opens high on
@@ -1807,7 +1898,7 @@
     function visibleAt(a,b,h){
       return canSee(scratchA.set(a.x,a.y+h,a.z),scratchB.set(b.x,b.y+h,b.z));
     }
-    function strike(e) {
+    function strike(e,player) {
       let dx=player.x-e.p.x,dz=player.z-e.p.z,len=Math.hypot(dx,dz);
       if(len<1e-4){dx=Math.sin(e.yaw);dz=Math.cos(e.yaw);len=1}
       dx/=len;dz/=len;
@@ -1816,20 +1907,66 @@
       clawContact.at.set(player.x-dx*.19+sx*.3,player.y+1.30,player.z-dz*.19+sz*.3);
       clawContact.normal.set(-dx,.3,-dz).normalize();
       clawContact.attackerZone=e.swingSide?'handR':'handL';clawContact.attackerId=e.id;
-      hurtPlayer(e,clawContact,e.meleeDamage??clawDamage,e.p,true);
+      hurtPlayer(e,clawContact,e.meleeDamage??clawDamage,e.p,true,player);
     }
-    function hurtPlayer(e,contact,raw,origin,claw){
-      if(player.invulnerable||age+1e-8<grace||finished)return;
-      if(armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
-      const lost=Math.min(raw,player.hp);player.hp-=lost;grace=age+(e.isBoss?.5:.32);
-      const detail=bodyImpact(null,claw?'touch':'bossOrb',contact,lost,player.hp);
-      emit('hurt',{...detail,at:{...origin},impactAt:detail.at,amount:lost,claw});emit('lens',{amount:.78,claw});notify();if(player.hp===0)finish(false);
+    function hurtPlayer(e,contact,raw,origin,claw,victim){
+      const guest=victim===partner;
+      if(victim.hp<=0||victim.invulnerable||age+1e-8<(guest?mateGrace:grace)||finished)return;
+      if(!guest&&armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
+      const lost=Math.min(raw,victim.hp);victim.hp-=lost;
+      if(guest)mateGrace=age+(e.isBoss?.5:.32);else grace=age+(e.isBoss?.5:.32);
+      const detail=bodyImpact(null,claw?'touch':'bossOrb',contact,lost,victim.hp,{partner:guest});
+      emit('hurt',{...detail,at:{...origin},impactAt:detail.at,amount:lost,claw});
+      emit('lens',{amount:.78,claw,partner:guest});
+      if(coop&&victim.hp===0){
+        reviveTime=0;victim.speed=victim.vx=victim.vz=0;
+        emit('down',{partner:guest,hp:0});
+      }
+      notify();
+      if(player.hp<=0&&(!coop||partner.hp<=0))finish(false);
     }
-    function track(e,dt) {
+    function updateTeam(dt){
+      mateWait=Math.max(0,mateWait-dt);
+      if(mateMag.until&&mateMag.until<=age){mateMag.rounds=kit.pistol.capacity;mateMag.until=0;notify()}
+      if(player.hp<=0&&partner.hp<=0){finish(false);return}
+      if(player.hp>0&&partner.hp>0){reviveTime=0;return}
+      if(Math.abs(player.y-partner.y)>.8||flat(player,partner)>2||!visibleAt(player,partner,.88)){
+        reviveTime=0;return;
+      }
+      reviveTime=Math.min(2,reviveTime+dt);
+      if(reviveTime+1e-8<2)return;
+      const guest=partner.hp<=0,down=guest?partner:player;
+      down.hp=down.maxHp*.5;reviveTime=0;
+      if(guest)mateGrace=age+2;else grace=age+2;
+      emit('revive',{partner:guest,hp:down.hp});notify();
+    }
+    function prey(e){
+      if(!coop)return player;
+      if(!e.prey||e.prey.hp<=0||age>=e.reconsider){
+        const prev=e.prey;
+        let next=player;
+        if(player.hp<=0)next=partner;
+        else if(partner.hp>0){
+          const a=flat(e.p,player),b=flat(e.p,partner);
+          if(b<a)next=partner;
+          // Prefer the other survivor when the nearer one is behind cover and
+          // an unobstructed approach exists. Reconsider three times a second.
+          const other=next===partner?player:partner;
+          if(!visibleAt(e.p,next,1.1)&&visibleAt(e.p,other,1.1))next=other;
+        }
+        e.prey=next;e.reconsider=age+.32;
+        if(prev!==next){
+          e.path.length=0;e.navTimer=0;
+          if(prev){e.swing=0;e.attackTimer=Math.max(e.attackTimer,.16)}
+        }
+      }
+      return e.prey;
+    }
+    function track(e,dt,player) {
       const radius=e.radius||.27;
       if(e.hp>0&&e.elite&&!e.isElite){
         e.impulse=0;e.hitTime=Math.max(0,e.hitTime-3*dt);
-        mutate(e,dt);animate(e,dt,0,0,0);return;
+        mutate(e,dt,player);animate(e,dt,0,0,0);return;
       }
       if(e.impulse>.035&&!e.rag){
         const moved=world.move(e.p,e.impactDir.x*e.impulse*dt,e.impactDir.z*e.impulse*dt,radius,false,e.height);
@@ -1860,12 +1997,12 @@
       if(e.swing>0){
         const before=e.swing;e.swing=Math.min(1,e.swing+dt/swingTime);
         if(before<STRIKE&&e.swing>=STRIKE){
-          if(visible&&age+1e-8>=grace&&!finished)strike(e);
+          if(visible&&age+1e-8>=(player===partner?mateGrace:grace)&&!finished)strike(e,player);
           else emit('miss',{at:{...e.p}});
         }
         if(e.swing>=1){e.swing=0;e.attackTimer=swingRest}
       }else if(reaching&&e.attackTimer<=0){e.swing=.001;e.swingSide=1-e.swingSide;emit('swing',{at:{...e.p}})}
-      if(touch(e)||reaching&&distance<(e.isBoss?1.25:.28)){
+      if(touch(e,player)||reaching&&distance<(e.isBoss?1.25:.28)){
         e.stuck=0;e.progressClock=0;e.lastProgress={...e.p};
         e.yaw=Math.atan2(player.x-e.p.x,player.z-e.p.z);
         animate(e,dt,0,0,0);return;
@@ -1893,7 +2030,8 @@
           for(const other of npcs) {
             if(other===e||other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
             const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
-            if(d<.58 && d>.001){sx+=x/d*(.58-d);sz+=z/d*(.58-d)}
+            const spacing=e.duel&&other.duel?e.radius+other.radius+.32:.58;
+            if(d<spacing&&d>.001){sx+=x/d*(spacing-d);sz+=z/d*(spacing-d)}
           }
           dx+=clamp(sx*2,-.48,.48);dz+=clamp(sz*2,-.48,.48);
           const advance=Math.min(dist,dt*speed)/Math.max(1,Math.hypot(dx,dz));
@@ -1925,7 +2063,8 @@
         const stranded=lift&&!training&&world.sectorAt(e.p)!==sectors[stage]&&world.sectorAt(player)===sectors[stage];
         if(!e.isExtra&&(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
           scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13))) {
-          const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height):null;
+          const rival=e.duel?bosses[1-e.slot]:null;
+          const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height,rival?.hp>0?rival.p:null):null;
           const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):pickSpawn(!stranded);
           if(alt){e.p={x:alt.p.x,y:alt.p.y,z:alt.p.z};e.path=alt.path;e.stuck=0;e.lastProgress={...e.p}}
         }
@@ -2037,7 +2176,7 @@
     const pale=new THREE.Color(1,1,1),dustColor=new THREE.Color(),debrisPush=new THREE.Vector3();
     function applyWorldBreakFX(out,origin){
       if(!out)return;
-      if(out.propBreaks?.length)for(const b of out.propBreaks)fx?.propDebris?.(b.center,b.materialType,b.count,b.origin||origin);
+      if(out.propBreaks?.length)for(const b of out.propBreaks)fx?.propDebris?.(b.center,b.materialType,b.count,b.origin||origin,b);
       if(out.floorBroken?.length){
         for(const b of out.floorBroken){
           for(const rBody of ragBodies(bodyList)){
@@ -2082,7 +2221,7 @@
         if(center.distanceTo(at)<2.8&&canSee(at,center))markTarget(t);
       }
     }
-    function explosion(at,power,direct,flight,muzzle) {
+    function explosion(at,power,direct,flight,muzzle,factor=heroFactor()) {
       tauntBatch++;
       try {
         for(const e of npcs) {
@@ -2091,7 +2230,7 @@
           if(dist>4.1)continue;
           const directHit=direct?.npc===e;
           const contact=directHit?surfaceContact(direct.capsule,direct.end,flight):areaContact(e,at,2.8,null);
-          if(contact)damage(e,power*(1-.45*clamp(dist/2.8,0,1)),'launcher',contact,{direct:directHit,blast:dist,at},muzzle);
+          if(contact)damage(e,power*(1-.45*clamp(dist/2.8,0,1)),'launcher',contact,{direct:directHit,blast:dist,at},muzzle,factor);
         }
       } finally { tauntBatch--; flushTaunt(); }
       if(bulletCam.phase==='flight'){
@@ -2101,7 +2240,11 @@
       else blastEffects(at,flight);
       checkEnd();notify();
     }
+    function canFirePartner(){
+      return coop&&!finished&&partner.hp>0&&!mateMotion.rolling&&mateWait<=0&&mateMag.rounds>0&&mateMag.until<=age;
+    }
     function canFire() {
+      if(coop&&player.hp<=0)return false;
       if(motion.rolling)return false;
       if(finished||bulletCam.active||shotWait>0)return false;
       if(activeWeapon==='launcher'&&!overdriving())return false;
@@ -2155,7 +2298,7 @@
       return ends;
     }
     const fan=[[-.43,.08],[-.26,-.12],[-.11,.20],[.10,-.18],[.28,.15],[.45,-.04],[0,0]];
-    const fanSlots=Array.from({length:fan.length+Math.max(total+1,capacity*2)+MAX_PROPS/2},()=>new THREE.Vector3());
+    const fanSlots=Array.from({length:fan.length+Math.max(total+MAX_BOSSES,capacity*2)+MAX_PROPS/2},()=>new THREE.Vector3());
     const fanUp=new THREE.Vector3(),fanRight=new THREE.Vector3(),fanEnds=[],fanBodies=[];
     function shotgun(start,ray) {
       const reach=10,cos=Math.cos(.52);
@@ -2220,23 +2363,26 @@
       }
       pierced.length=0;if(!bulletCam.active)fx?.trace(start,end,id);return end;
     }
-    function fire(origin,direction) {
-      if(!canFire() || !validPoint(origin)||!validPoint(direction))return false;
-      const id=activeWeapon,weapon=kit[id],ray=shotRay.copy(direction);
+    function fire(origin,direction){return shootAs(origin,direction,false)}
+    function firePartner(origin,direction){return shootAs(origin,direction,true)}
+    function shootAs(origin,direction,guest){
+      if(!(guest?canFirePartner():canFire())||!validPoint(origin)||!validPoint(direction))return false;
+      const owner=guest?partner:player;
+      const id=guest?'pistol':activeWeapon,weapon=kit[id],ray=shotRay.copy(direction);
       if(ray.lengthSq()<.0001)return false;
       ray.normalize();
       const freeBlast=overdriving();
       if(id==='launcher'&&!freeBlast)return false;
-      shotWait=freeBlast?.55:weapon.wait;
+      if(guest)mateWait=weapon.wait;else shotWait=freeBlast?.55:weapon.wait;
       if(!weapon.pellets)scatter(ray,(weapon.spread||0)*spreadFactor());
       if(id==='shotgun')specialAmmo--;
       else{
-        const mag=magazines[id];
+        const mag=guest?mateMag:magazines[id];
         if(finiteGun(id))lastFinite=id;
-        if(--mag.rounds===0){if(!startReload(id)&&finiteGun(id)&&mag.reserve<=0)outOfAmmo(id)}
+        if(--mag.rounds===0){if(!startReload(id,guest)&&finiteGun(id)&&mag.reserve<=0)outOfAmmo(id)}
       }
       const wallClass=weapon.wall||id;
-      const start=shotOrigin.copy(origin),chest=shotChest.set(player.x,player.y+1.24,player.z);
+      const start=shotOrigin.copy(origin),chest=shotChest.set(owner.x,owner.y+1.24,owner.z);
       let end=start,rays,body=null;
       // A muzzle overlapping scenery must not shoot through the other side.
       if(!canSee(chest,start)){
@@ -2250,24 +2396,24 @@
         const hit=findAim(start,ray,id==='shotgun'?10:45,shotEnd);end=hit.end;
         if(id==='launcher'){
           const bolt=bolts[nextBolt];nextBolt=(nextBolt+1)%bolts.length;
-          bolt.dir.copy(ray);bolt.start.copy(start);bolt.distance=45;
+          bolt.dir.copy(ray);bolt.start.copy(start);bolt.distance=45;bolt.factor=heroFactor();
           bolt.mesh.position.copy(start);bolt.mesh.visible=true;
         }else if(id==='shotgun')rays=shotgun(start,ray);
         else if(weapon.pellets)rays=pellets(start,ray,id,weapon);
         else if((weapon.pen||1)>1&&hit.npc)end=pierce(start,ray,id,weapon,hit);
         else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
-          end=body.end;hitCorpse(body.e,weapon.power,id,surfaceContact(body.capsule,end,ray),start);
+          end=body.end;hitCorpse(body.e,weapon.power,id,surfaceContact(body.capsule,end,ray),start,guest);
           if(!bulletCam.active)fx?.trace(start,end,id);
         }
         else{
-          if(hit.npc)damage(hit.npc,weapon.power,id,surfaceContact(hit.capsule,end,ray),null,start);
+          if(hit.npc)damage(hit.npc,weapon.power,id,surfaceContact(hit.capsule,end,ray),null,start,heroFactor(owner),guest);
           if(!bulletCam.active)fx?.trace(start,end,id);
           if(hit.target)markTarget(hit.target);
           if(!hit.npc&&(hit.target||hit.surface))fx?.impact(end,ray,hit.target?'target':'surface');
           if(!hit.npc&&!hit.target&&hit.surface)wreck(start,ray,wallClass,45);
         }
       }
-      emit('shot',{weapon:id,at:start,end,direction:ray,rays});
+      emit('shot',{weapon:id,at:start,end,direction:ray,rays,partner:guest});
       if(id==='shotgun'&&specialAmmo===0)activeWeapon=lastStandard;
       checkEnd();notify();return true;
     }
@@ -2279,7 +2425,7 @@
         if(hit.npc||hit.target||hit.surface||b.distance<=step+.001){
           const impact=b.impact.copy(hit.end);
           if(hit.surface&&!hit.npc&&!hit.target)impact.addScaledVector(b.dir,-.012);
-          b.mesh.visible=false;explosion(impact,b.power,hit,b.dir,b.start);
+          b.mesh.visible=false;explosion(impact,b.power,hit,b.dir,b.start,b.factor);
         }else{pos.addScaledVector(b.dir,step);b.distance-=step}
       }
       fx?.update(worldDt);
@@ -2292,20 +2438,22 @@
       const wdt=bulletTime>0&&!bulletCam.active?dt*.75:dt;
       bodyPieces?.update(wdt);
       if(finished){rags?.update(wdt);fx?.update(wdt);return}
-      if(stage<quotas.length-1&&kills>=quotas[stage]&&(lift?world.activeStage>stage:world.sectorAt(player)==='B')){
+      if(stage<quotas.length-1&&kills>=quotas[stage]&&(lift?world.activeStage>stage:world.sectorAt(player)==='B'||coop&&world.sectorAt(partner)==='B')){
         stage++;nextSpawn=Math.min(nextSpawn,.1);notify();
       }
-      age+=dt;shotWait=Math.max(0,shotWait-dt);loot.update(dt,age,player);
+      age+=dt;shotWait=Math.max(0,shotWait-dt);
+      if(coop){updateTeam(dt);if(finished)return}
+      else loot.update(dt,age,player);
       if(bulletTime>0){bulletTime=Math.max(0,bulletTime-dt);if(bulletTime===0)notify()}
       // Start to start is 60 s, not 60 s of waiting after the 15 s window.
-      odClock+=dt;
-      if(odClock+1e-8>=OVERDRIVE_EVERY){
+      if(!coop)odClock+=dt;
+      if(!coop&&odClock+1e-8>=OVERDRIVE_EVERY){
         odClock=Math.max(0,odClock-OVERDRIVE_EVERY)%OVERDRIVE_EVERY;
         if(odClock<OVERDRIVE_TIME)startOverdrive();
       }else if(overdrive>0){
         overdrive-=dt;if(overdrive<=1e-8)endOverdrive();
       }
-      drops.update(dt,age,player,collectAmmo);
+      drops?.update(dt,age,player,collectAmmo);
       for(const id in magazines) {
         const m=magazines[id];
         if(m.until && m.until<=age){
@@ -2329,11 +2477,11 @@
       if(nextSpawn<=0 && spawned<spawnLimit() && liveCount()<capacity) {
         const ok=spawn();nextSpawn=ok?(spawned-waveStart<3?.32:training?.48:Math.max(.7,1.48-level*.07)):.55;
       }
-      if(boss?.entered&&boss.hp>0&&!boss.pendingImpact)stepBoss(boss,wdt);
+      for(const e of bosses)if(e.entered&&e.hp>0&&!e.pendingImpact)stepBoss(e,wdt);
       for(let i=npcs.length-1;i>=0;i--) {
         if(finished)break;
         const e=npcs[i];if(e.pendingImpact||e.falling||e.isBoss&&e.landedAt===age)continue;
-        track(e,wdt);
+        track(e,wdt,prey(e));
         if(e.deadTime>.93){if(e.gibbed)recycle(e);else lay(e);npcs.splice(i,1)}
       }
       healthBars.update(npcs,age);
@@ -2347,12 +2495,13 @@
     function dispose() {
       endBulletCam();
       player.invulnerable=motion.iframe=motion.rolling=motion.sprinting=false;
-      finished=true;propJob=null;removeTargets();loot.dispose();drops.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
+      if(coop)partner.invulnerable=mateMotion.iframe=mateMotion.rolling=mateMotion.sprinting=false;
+      finished=true;propJob=null;removeTargets();loot?.dispose();drops?.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
       for(const e of npcs)e.model.dispose();
       for(const e of corpses)e.model.dispose();corpses.length=0;
       for(const e of props)e.model.dispose();props.length=0;
       if(rebar){rebar.geometry.dispose();rebar.material.dispose();rebar.dispose();rebar=null}
-      if(boss){
+      for(const boss of bosses){
         if(!boss.entered)boss.model.dispose();
         boss.encounter.dispose();
       }
@@ -2365,7 +2514,10 @@
     }
     // Budget all skeleton construction and damage materials to the loading screen.
     let propJob=null,prepared=false,poolCursor=0;
-    const poolLimit=library.length*Math.ceil((training?maxCorpses+2*capacity:total)/library.length);
+    // Longer waves reuse matching old bodies. Keep the preloaded actor
+    // budget bounded by the simultaneous live, falling and resting bodies.
+    const poolBudget=maxCorpses+2*capacity;
+    const poolLimit=library.length*Math.ceil((training?poolBudget:parliament?Math.min(total,poolBudget):total)/library.length);
     function prepareStage(budget=Infinity){
       if(prepared)return true;
       const sliced=Number.isFinite(budget),deadline=sliced?performance.now()+budget:0;
@@ -2398,14 +2550,16 @@
       _makeAmbusher(i){const e=props.filter(q=>!q.pinned&&!q.model.damageLook?.missing?.('head'))[i];if(e){e.model.prepareRise?.();e.ambush=true;return true}return false},
       _wake(i){const e=props.filter(q=>q.ambush)[i];return e?wake(e,false):false},_rags:rags,pinCorpse,_hitCorpse:(e,power,c,src)=>hitCorpse(e,power,src||'ak',c),
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
-      _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot.list,equip,addEnemies,endTrainingEnemies,toggleTargets,state,
+      _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot?.list||(()=>[]),equip,addEnemies,endTrainingEnemies,toggleTargets,state,
       buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,refreshBodies,
-      get liveBoss(){return boss?.entered&&boss.hp>0&&boss.model.root.visible?boss:null},
+      get exitMarker(){return !!exitPoint&&marker.visible},
+      get liveBoss(){const e=focusedBoss();return e?.model.root.visible?e:null},
+      get liveRival(){const e=secondBoss();return e?.model.root.visible?e:null},
       get reloadProgress(){return reloadProgress()},
-      movePlayer,motion,
+      movePlayer,motion,movePartner,mateMotion,firePartner,canFirePartner,reloadPartner,
       // Test hooks: overdrive clock, points, forced drops and live magazines.
-      _setPlayTime(t){odClock=Math.max(0,Number(t)||0)},_setOverdrive(t){if(overdrive>0)overdrive=Math.max(.001,Number(t)||0)},_points(n){return n===undefined?economy.points:economy.setPoints(n)},
-      _dropAmmo(p){return drops.add(p||player)},_ammoDrops:()=>drops.list(),_magazines:magazines,_setArmor(n){armor=n},
+      _setPlayTime(t){odClock=Math.max(0,Number(t)||0)},_setOverdrive(t){if(overdrive>0)overdrive=Math.max(.001,Number(t)||0)},_points(n){return coop?0:n===undefined?economy.points:economy.setPoints(n)},
+      _dropAmmo(p){return drops?.add(p||player)},_ammoDrops:()=>drops?.list()||[],_magazines:magazines,_setArmor(n){armor=n},
       actors:()=>npcs.filter(e=>e.hp>0).map(e=>e.p),
       targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
   }

@@ -47,6 +47,8 @@ def recipes():
         suit, shirt, tie = PALETTE[z["outfit"]]
         yield z["id"], dict(z, suitHex=suit, shirtHex=shirt, tieHex=tie)
     for b in ROSTER["levelBosses"]:
+        if b.get("outfitId"):
+            continue
         yield b["id"], dict(b["visualRecipe"], outfit=b["outfitPreset"])
         if "phase2" in b:
             yield "baal", dict(suitHex="#36211b", shirtHex="#19161a",

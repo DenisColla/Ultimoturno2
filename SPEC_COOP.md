@@ -1,42 +1,47 @@
-# Ultimo Turno · Piano co-op per due giocatori
+# Ultimo Turno 1.4 · Co-op per due giocatori
 
-**Proposta da provare nel primo livello della villa.** Due persone giocano da telefoni Android anche su reti diverse, senza tenere acceso un computer personale. La modalità singola resta disponibile offline. Questo documento descrive il lavoro futuro. La versione attuale non apre connessioni di gioco.
+La prima sfida cooperativa si gioca al livello 1 della Villa. Si installa con la [variante Android Co-op](build/COOP.md). La campagna dei 13 livelli resta in singolo. Ogni telefono usa il proprio personaggio selezionato e il proprio profilo grafico.
 
-## Prima partita
+## Entrare in partita
 
-1. Nel menu **Co-op → Crea stanza** il primo giocatore sceglie il personaggio e riceve un codice casuale di otto caratteri da condividere.
-2. Il compagno sceglie **Entra con codice**. La stanza è privata, accetta due posti e chiude l’invito al secondo ingresso o dopo dieci minuti.
-3. I telefoni confrontano versione del protocollo, contenuti e regole. Se differiscono, mostrano «Aggiornate entrambi il gioco» prima di caricare la mappa.
-4. Ciascuno conferma **Pronto**. Dopo il caricamento su entrambi i telefoni parte un conto alla rovescia di tre secondi. Un indicatore mostra posizione, salute e stato del compagno.
+1. Dal menu principale scegli il personaggio, poi apri **Co-op**. Se nella versione installata è configurato un server pubblico, il gioco propone **Internet**. Altrimenti è disponibile **Wi-Fi locale**.
+2. Scegli **Crea stanza** e invia al compagno il codice di otto cifre, compresi eventuali zeri iniziali. Sulla rete locale comunica anche l’indirizzo IP mostrato. Il primo compagno che entra occupa l’unico posto. Il codice in attesa scade dopo dieci minuti.
+3. Sul secondo dispositivo scegli la stessa modalità e premi **Entra con codice**. Il gioco verifica la compatibilità del protocollo, carica la Villa e disegna la prima scena su entrambi i dispositivi prima di iniziare. Per il caricamento sono disponibili 90 secondi.
+4. Si gioca in squadra. Il primo passaggio si apre a cinque eliminazioni regolari. Alla decima arriva il boss. Gli agguati sono extra. Ciascuno conserva la propria salute e gestisce i propri comandi e le ricariche.
+5. Se il compagno cade, rimani entro due metri sullo stesso piano, senza ostacoli, per due secondi. Il compagno si rialza con metà vita. Se entrambi cadete la sfida finisce.
 
-## Come collegare i telefoni
+La partita usa un equipaggiamento iniziale uguale per entrambi, senza negozio, Bullet Cam o acquisti della campagna. Le eliminazioni valgono una sola volta per la squadra. La partita non modifica saldo, record o progressi della campagna.
 
-Per il prototipo consiglio un piccolo servizio online sempre raggiungibile che gestisca le stanze e inoltri i messaggi tramite WebSocket cifrato (WSS). Serve uno spazio di hosting. I due telefoni si collegano in uscita. Limitare i tentativi sul codice, scartare i messaggi malformati e assegnare a ogni partecipante un token temporaneo per rientrare nel proprio posto.
+## Come funziona
 
-Il telefono che crea la stanza ospita la simulazione. Il compagno invia i propri comandi numerati. Il primo telefono convalida movimento, azioni e tempi di recupero per entrambi, decide danni, bersagli, raccolte e risultato. Questa scelta è adatta alle partite private fra amici. L’ospitante ha un vantaggio di latenza e può alterare la sessione. Tenere separati i risultati co-op da classifiche ed economia della campagna singola.
+Il telefono che crea la stanza esegue la simulazione. L’altro invia comandi numerati. Il primo calcola collisioni, salute, movimenti, ostacoli distrutti, agguati, obiettivi e risultato. I messaggi di gioco viaggiano a 20 Hz con simulazione a 60 passi al secondo. Il secondo telefono interpola le posizioni confermate. La latenza può risultare più percepibile per chi entra.
 
-| Modulo | Primo intervento |
+| Componente | Responsabilità |
 | --- | --- |
-| `native/AndroidManifest.xml`, `GameActivity.java`, `build/android.py` | La versione attuale blocca la rete e la build verifica l’assenza di permessi. Predisporre una variante co-op con il solo permesso aggiuntivo `INTERNET`. Gestire il collegamento in codice Android con destinazione fissa. Conservare il blocco di rete della WebView e scambiare messaggi solo con la pagina locale verificata da `AssetOrigin`. Verificare anche la variante offline. |
-| `main.js`, `ui.js` | Separare comandi, simulazione e visualizzazione. Aggiungere stanza, conferme di caricamento e gestione del ritorno in primo piano. |
-| `combat.js`, `boss-encounters.js`, `worlds.js` | Separare lo stato personale dei due giocatori dalle regole comuni. Assegnare identificatori stabili a nemici, oggetti e cambiamenti dello scenario. |
-| `actors.js`, `voice-space.js`, `arcade-fx.js` | Animare il compagno. Calcolare localmente posizione sonora, schizzi e dettagli grafici secondo il profilo Alta o Bassa di ciascun telefono. |
+| [coop-link.js](build_apk/assets/coop-link.js) | Versione, personaggi, caricamento, ordine dei messaggi, pausa e chiusura |
+| [coop-game.js](build_apk/assets/coop-game.js) e [combat.js](build_apk/assets/combat.js) | Due giocatori, simulazione e convalida dei comandi |
+| [coop-replica.js](build_apk/assets/coop-replica.js) | Stato di nemici, oggetti, eventi, boss e animazioni del secondo telefono |
+| [coop-relay.js](build_apk/assets/coop-relay.js) e [relay](relay/README.md) | Stanze su reti diverse, tramite WebSocket cifrato verso un server configurato |
+| [LanBridge.java](native/src/it/atelier/ultimoturno/LanBridge.java) e [LanTransport.java](native/src/it/atelier/ultimoturno/LanTransport.java) | Sessione diretta sulla stessa rete IPv4 privata |
 
-## Regole condivise proposte
+La pausa è condivisa. Una sospensione del gioco richiede la pausa per entrambi. Se la connessione si interrompe o il compagno non risponde per 20 secondi durante il gioco, occorre creare una nuova stanza. Le stanze sono temporanee. Il server inoltra i messaggi e può leggerli. Suoni, modelli e texture rimangono sui telefoni.
 
-- **Squadra.** Niente fuoco amico. Ogni zombie punta il giocatore vivo raggiungibile più vicino, con un breve intervallo prima di cambiare bersaglio. Un alleato a terra può essere rianimato restando accanto a lui per due secondi. Se entrambi cadono la partita termina.
-- **Nemici.** Mantenere la quota della campagna e un solo boss per livello. L’ospitante sceglie `ambushSeed`, invia posizioni e stato degli otto corpi e attiva ciascun agguato una sola volta quando uno dei due si avvicina o colpisce direttamente il corpo. I risvegli restano extra. Sincronizzare inizio e fine della mutazione Élite, salute, ingresso e fasi del boss, compresa la trasformazione di Baal.
-- **Ricompense.** L’eliminazione regolare vale una volta per la squadra. Le soglie personali seguono chi l’ha ottenuta. Dividere i Lek, assegnare cibo e munizioni al primo prelievo convalidato. Conservare sblocchi e saldo co-op separatamente per ciascun telefono, una sola volta per partita e livello completato.
-- **Avanzamento.** Quote e porte sono comuni. Per l’ascensore e le uscite attendere entrambi, indicando chi manca. Dopo la vittoria entrambi confermano il passaggio, vedono la transizione e attendono la nuova sincronizzazione. Nel prototipo disattivare la Bullet Cam e i rallentamenti globali per evitare di interrompere il compagno.
+## Prove
 
-## Sincronizzazione e ripresa
+Dalla radice del progetto esegui i test di simulazione e trasporto. Le due prove del server richiedono le [dipendenze del relay](relay/README.md) e Node.js 22 o successivo.
 
-Mantenere la simulazione a 60 passi al secondo e inviare i comandi e le variazioni di stato a 20 Hz. Mostrare subito i movimenti locali, correggerli gradualmente con lo stato confermato e interpolare quelli remoti con circa 100 ms di margine. Trasmettere uno stato completo all’avvio e al rientro. Numerare gli eventi per ignorare duplicati e messaggi del livello precedente. Riutilizzare i buffer e scartare gli aggiornamenti di posizione superati prima dell’invio. Tenere texture, suoni e particelle sui telefoni.
+```sh
+node tests/coop_ui.cjs
+node tests/coop_combat.cjs
+node tests/coop_replica.cjs
+node tests/coop_link.cjs --game
+python3 tests/java/check_coop.py
+python3 -B relay/test_relay.py -v
+node tests/coop_online.cjs
+```
 
-Il menu di pausa richiede conferma reciproca. In caso di chiamata, perdita di rete o sospensione, bloccare i comandi e congelare la partita per un massimo di 20 secondi. Al rientro ripristinare lo stato e ripartire insieme. Alla scadenza tornare alla stanza senza duplicare premi. Se l’ospitante ha perso lo stato, ricominciare il livello interrotto.
+Per collaudare un rilascio, usare lo stesso APK su due telefoni. Provare prima sulla stessa rete e poi con un telefono su rete mobile e l’altro in Wi-Fi. Invertire i ruoli, controllare la rianimazione, distruggere un tavolo, superare il passaggio, vincere la sfida e verificare i salvataggi. Ripetere con una chiamata, una perdita di rete e un terzo tentativo di ingresso. Misurare il tempo dei fotogrammi, il traffico e la memoria per dieci minuti anche su un modello di fascia media.
 
-## Ordine di sviluppo e criteri di prova
+## Estensioni successive
 
-1. **Due giocatori simulati sulla villa.** Verificare che due colpi simultanei sullo stesso nemico producano una sola eliminazione, che la quinta eliminazione apra il passaggio e la decima faccia entrare un solo boss. Ripetere con agguati ancora vivi.
-2. **Due telefoni, Wi-Fi e rete mobile.** Provare codici scaduti, terzo ingresso, caricamenti di durata diversa, rianimazione, disconnessione e rientro. Con 150 ms di latenza di andata e ritorno e il 2% di perdita simulata, controllare che salute, quota e inventari tornino a coincidere.
-3. **Prova di carico ed estensione.** Provare dieci minuti col telefono meno potente in Bassa, anche come ospitante. Obiettivo iniziale di almeno 30 FPS con il 95% dei fotogrammi entro 33,3 ms. Misurare traffico e memoria. Poi estendere alle altre mappe e collaudare traversate, ascensore, Baal e fine campagna.
+La ripresa dopo una disconnessione richiederà un invito temporaneo di rientro e un ripristino completo dello stato. Prima di estendere la co-op ad altri livelli servono prove sulle traversate, sull’ascensore, sulle fasi di Baal e sui due boss del Parlamento. Un’eventuale progressione cooperativa dovrà conservare premi separati e impedire accrediti doppi.

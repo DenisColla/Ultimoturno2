@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.3.1** (codice 6). La copia pubblica include 317 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Gli stessi contenuti sono usati dalle varianti standard e Test.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.4.0** (codice 8). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. La [variante Co-op](build/COOP.md) aggiunge le stanze per due giocatori.
 
 ## Riprendere il lavoro da telefono
 
@@ -18,7 +18,8 @@ Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run wor
 | [politician_roster.json](politician_roster.json) | Dati originali di protagonisti, nemici e boss |
 | [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 151 risorse incluse nel controllo |
 | [tests](tests) | Controlli di gioco e test storici della 1.3.0 |
-| [SPEC_COOP.md](SPEC_COOP.md) | Proposta per la prima prova in due giocatori nella villa |
+| [SPEC_COOP.md](SPEC_COOP.md) | Prima sfida a due nella Villa e limiti attuali |
+| [relay](relay/README.md) | Servizio per le stanze Internet e test di connessione |
 | [docs](docs) | Mappa storica, provenienza e controlli della migrazione |
 
 ## Controlli rapidi
@@ -35,6 +36,16 @@ node tests/impact_mist.cjs
 node tests/interlude_settings.cjs
 node tests/game_presets.cjs
 node tests/quality_worlds.cjs
+node tests/hero_bonuses.cjs
+node tests/destruction.cjs
+node tests/fragments.cjs
+node tests/parliament.cjs
+node tests/parliament_bosses.cjs --maps
+node tests/coop_ui.cjs
+node tests/coop_combat.cjs
+node tests/coop_replica.cjs
+node tests/coop_link.cjs --game
+python3 tests/java/check_coop.py
 ```
 
 Per aggiornare la mappa o verificare texture e audio nel dettaglio, usa un ambiente Python con le dipendenze aggiuntive.
@@ -71,4 +82,23 @@ In **Impostazioni → Qualità grafica**, dal menu o durante la pausa, scegliere
 
 In Bassa la scena viene disegnata una volta, senza passaggio per il riflesso del pavimento, ombre dinamiche o bagliore in postproduzione. Restano la torcia e le due plafoniere più vicine. Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della villa, poi una scena affollata sulla nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
 
-Ogni colpo che toglie vita a uno zombie emette una nube rossa nel punto d’impatto. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–8, **Livello successivo** avvia il saluto in tre battute prima del caricamento.
+Ogni colpo che toglie vita a uno zombie emette una nube rossa nel punto d’impatto. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–12, **Livello successivo** mostra una sola scritta rossa su nero, **BRAVO SHQIPE**. La cornice rossa e le bande della Bullet Cam occupano lo schermo fino ai bordi. I margini di sicurezza valgono per pulsanti e indicatori.
+
+## Campagna e Parlamento
+
+Edo Ramo parte con i valori base. Rispetto a Edo, Salo Beriso ha il 3% in più di velocità e danno e Aaron Velai il 6%. I bonus valgono per camminata, corsa e danni. La capriola ha la stessa durata e distanza per tutti. Le statistiche sono visibili nella scelta del personaggio.
+
+I vasi si rompono in frammenti curvi, i tavoli in sezioni del piano, gambe e schegge. I vetri reagiscono agli impatti e alle esplosioni. I pezzi rimbalzano e restano a terra finché il gioco riutilizza i posti più vecchi per mantenere un limite di memoria. Il profilo Bassa riduce i frammenti.
+
+Il quarto mondo estende la campagna a 13 livelli. Una partita salvata con il nono livello già completato accede direttamente al decimo nella stessa installazione.
+
+| Livello | Aree aperte | Quota prima dello scontro |
+| --- | --- | --- |
+| 10 | Emiciclo con tribuna, 70 seggi e sei gradoni | 65 |
+| 11 | Anche corridoi e sei sale laterali | 70 |
+| 12 | Anche strada esterna e ingressi a quote diverse | 75 |
+| 13 | Tutto il Parlamento e la strada | 80 |
+
+Nella finale compaiono insieme Idramo e Saliveriscia. Ognuno ha una barra vita. Per completare la campagna bisogna sconfiggerli entrambi e raggiungere l’uscita.
+
+La prima sfida co-op è separata dalla campagna e si svolge nella Villa. Per le stanze Internet occorre pubblicare il [server delle stanze](relay/README.md) e indicarne l’indirizzo nella [configurazione Android](build/COOP.md).

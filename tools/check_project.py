@@ -50,8 +50,20 @@ def enemy_recordings(roster):
     worlds = {i * 3: f"audio-boss/world_{i}.wav" for i in range(1, 4)}
     for source in (roster, runtime):
         bosses = source["levelBosses"]
-        if [b["levelGlobalIndex"] for b in bosses] != list(range(1, 10)):
-            raise ValueError("Ordine dei nove boss non valido")
+        if [b["levelGlobalIndex"] for b in bosses] != list(range(1, 14)):
+            raise ValueError("Ordine dei tredici livelli non valido")
+        rival = source["finalRival"]
+        if rival["levelGlobalIndex"] != 13 or len({b["id"] for b in [*bosses, rival]}) != 14:
+            raise ValueError("Doppio finale non valido")
+        for boss in [*bosses[9:], rival]:
+            for path in [f"actor-media/face_{boss['faceId']}.webp",
+                         *(f"actor-media/outfit_{boss['outfitId']}{suffix}.webp"
+                           for suffix in ("", "-normal", "-roughness", "-ao")),
+                         *(f"audio-boss/{boss['voiceId']}_{i+1}.wav"
+                           for i in range(len(boss["catchphrases"])))]:
+                asset(path)
+        if bosses[9:] != runtime["levelBosses"][9:] or rival != runtime["finalRival"]:
+            raise ValueError("Il Parlamento non corrisponde al roster")
         for boss in bosses:
             level = boss["levelGlobalIndex"]
             voice = worlds.get(level)

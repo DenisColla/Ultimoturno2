@@ -1,0 +1,155 @@
+/* Authoritative two-player simulation. No sockets or campaign data. */
+'use strict';
+const assert=require('node:assert/strict');
+global.window=globalThis;
+const T=global.THREE=require('../build_apk/assets/three.js');
+T.TextureLoader.prototype.load=()=>new T.Texture();
+const saved=new Map(),writes=[];
+global.localStorage={
+ getItem:k=>saved.get(k)??null,
+ setItem(k,v){saved.set(k,v);writes.push(k)},
+ removeItem(k){saved.delete(k);writes.push(k)}
+};
+for(const name of ['roster','actor-data','worlds','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
+ require('../build_apk/assets/'+name+'.js');
+const actorFactory=ArcActors.create;
+ArcActors.create=(...args)=>{
+ global.document={createElement:()=>({getContext:()=>({
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),putImageData(){}
+ })})};
+ try{return actorFactory(...args)}finally{delete global.document}
+};
+// An upgraded campaign must not affect the loadout or get modified.
+ArcEconomy.setPoints(2000000);ArcEconomy.grantWeapon('mp5');
+ArcEconomy.grantUpgrade('speed');ArcEconomy.grantUpgrade('laser');ArcEconomy.setAdrenaline(2);
+writes.length=0;
+const dt=1/60,near=(v,n)=>assert(Math.abs(v-n)<1e-6,v+' != '+n);
+const point=(x,y,z)=>new T.Vector3(x,y,z);
+function fixture(villa=false){
+ const scene=new T.Scene(),events=[],results=[];
+ const world=villa?ArcWorld.create('house',scene):{
+  kind:'house',spawns:[{x:0,y:0,z:6}],spawn:{x:0,y:0,z:0,yaw:0},
+  support:()=>0,move:p=>({...p}),route:(a,b)=>[{...b}],sectorAt:()=>'A',clearLine:()=>true
+ };
+ const player={...world.spawn,vx:0,vz:0,vy:0,speed:0},partner={...player,x:player.x+.8,heroBonus:.06};
+ const game=ArcCombat.create({scene,player,partner,world,mode:'coop',level:1,ambushSeed:42,
+  effect(type,data){if(type!=='spawn')events.push({type,data})},onFinish(won,s){results.push([won,s.kills])}});
+ assert(game.prepareStage());
+ const find=key=>events.filter(e=>e.type===key).map(e=>e.data);
+ function tick(n=1){
+  for(let i=0;i<n;i++){
+   world.update?.(dt,[player,partner,...game.actors()]);
+   game.update(dt);
+  }
+ }
+ return {game,player,partner,world,tick,find,results,dispose(){game.dispose();world.dispose?.();assert(!scene.getObjectByName('Arcade'))}};
+}
+function hit(game,e){
+ game._damage(e,e.hp,{at:point(e.p.x,e.p.y+1,e.p.z),direction:point(0,0,1),normal:point(0,0,-1),zone:'torso'},'pistol');
+}
+{
+ const f=fixture(),{game,player,partner,tick,find}=f;
+ try{
+  const a=game.state();
+  assert.equal(a.mode,'coop');assert.deepEqual(a.weapons,['pistol']);assert.deepEqual(game.pickups(),[]);
+  assert.equal(a.mateHp,100);assert.equal(a.mateAmmo,12);assert.equal(a.mateReload,-1);
+  assert(!a.laser&&!a.points&&!a.adrenaline&&!game.useAdrenaline());
+  assert(!game.buy('kevlar').ok&&!game.equip('mp5')&&!game.equip('launcher'));
+  const r=game.movePartner(dt,{roll:true,y:1},0);
+  assert(r.rolling&&partner.invulnerable&&!game.motion.rolling);assert(!game.canFirePartner());
+  assert(game.canFire());
+  for(let i=0;i<60;i++){
+   const h=game.movePlayer(dt,{y:1,joystickEdge:false},0),g=game.movePartner(dt,{y:1,joystickEdge:false},0);
+   player.vz=h.vz;partner.vz=g.vz;
+  }
+  near(player.vz,2.85);near(partner.vz,2.85*1.06);
+  assert(!partner.invulnerable);
+  tick(30);
+  const target=game._npcs[0],torso=target.model.contactBody().find(c=>c.zone==='torso');
+  function fire(p){
+   const o=point(p.x,p.y+1.25,p.z),d=point(0,0,0).lerpVectors(torso.a,torso.b,.5).sub(o).normalize();
+   return (p===partner?game.firePartner:game.fire)(o,d);
+  }
+  assert(fire(partner));near(target.hp,44-34*1.06);
+  assert(!fire(partner));assert(fire(player));assert.equal(target.hp,0);
+  assert.equal(game.state().kills,1);assert.equal(find('kill').length,1);assert.equal(find('hit')[0].partner,true);
+  assert(find('shot')[0].partner&&!find('shot')[1].partner);
+  assert.equal(game.state().ammo,11);assert.equal(game.state().mateAmmo,11);
+  assert(game.reloadPartner());assert(!game.reloadPartner());tick(30);
+  assert(game.state().mateReload>.4&&!game.state().reloading&&game.canFire());
+  assert(!game.canFirePartner());assert(find('reload')[0].partner);tick(36);
+  assert.equal(game.state().mateAmmo,12);assert.equal(game.state().mateReload,-1);
+  assert.equal(game.state().ammo,11);
+  assert(game.firePartner(point(partner.x,1.3,0),point(-1,0,0)));
+  assert.equal(player.hp,100,'no friendly fire');
+  game._setPlayTime(60);tick(5);
+  assert.equal(game.state().weapon,'pistol');assert(!game.state().overdrive);
+ }finally{f.dispose()}
+}
+// Both players can be revived. Leaving the radius or breaking line of sight
+// resets the full two-second timer; no movement or firing while down.
+for(const guest of [true,false]){
+ const f=fixture(),{game,player,partner,world,tick,find,results}=f;
+ try{
+  tick(35);const e=game._npcs[0];
+  const victim=guest?partner:player,helper=guest?player:partner;
+  Object.assign(victim,{x:.9,y:0,z:6,hp:10});
+  tick(85);assert.equal(victim.hp,0);
+  assert.equal(find('hurt')[0].partner,guest);assert.equal(find('down')[0].partner,guest);
+  assert.equal(e.prey,helper);assert.equal(results.length,0);
+  assert(game.state()[guest?'mateDown':'down']);
+  const motion=(guest?game.movePartner:game.movePlayer)(dt,{roll:true,sprint:true,x:1},0);
+  assert.equal(motion.vx,0);assert(!motion.rolling&&!motion.sprinting);
+  assert(!(guest?game.canFirePartner:game.canFire)());
+  Object.assign(helper,{x:2.6,y:0,z:6});tick(60);
+  const key=guest?'mateRevive':'revive';
+  near(game.state()[key],.5);
+  world.clearLine=()=>false;tick(1);near(game.state()[key],0);
+  world.clearLine=()=>true;tick(70);helper.x=4;tick(1);near(game.state()[key],0);
+  helper.x=2.6;tick(119);assert.equal(victim.hp,0);tick(1);assert.equal(victim.hp,50);
+  assert.equal(find('revive').length,1);near(game.state()[key],0);
+  assert((guest?game.canFirePartner:game.canFire)());tick(115);
+  assert.equal(victim.hp,50,'post-revival protection');
+  victim.hp=0;helper.hp=0;tick(5);assert.deepEqual(results,[[false,0]]);
+ }finally{f.dispose()}
+}
+// Actual villa, placement, gate and end-of-level boss. The guest alone can
+// wake a sleeper and advance into the garden while the host is down.
+{
+ const f=fixture(true),{game,player,partner,world,tick,find,results}=f;
+ try{
+  player.invulnerable=partner.invulnerable=true;
+  assert.equal(game.exitMarker,false);
+  assert.equal(new Set(game._propsList.map(e=>e.archetypeId)).size,8);
+  const sleeper=game._propsList.find(e=>e.ambush&&world.sectorAt(e.place)==='A');
+  Object.assign(partner,sleeper.place);tick(3);assert(sleeper.isExtra);
+  hit(game,sleeper);assert.equal(game.state().kills,0);
+  Object.assign(partner,world.spawn);partner.x+=.6;
+  let crossed=false;
+  for(let frame=0;frame<1800&&!game.liveBoss;frame++){
+   tick();
+   for(const e of game._npcs)if(e.hp>0&&!e.isBoss&&!e.isExtra)hit(game,e);
+   if(world.sectorGate.open&&!crossed){
+    assert.equal(game.state().kills,5);player.hp=0;
+    Object.assign(partner,world.sectorGate.targets[0]);crossed=true;
+   }
+  }
+  assert(crossed&&game.liveBoss);assert.equal(game.state().kills,10);
+  assert.equal(find('bossEnter').length,1);assert(!game.bulletCam.active);
+  tick(170);const b=game.liveBoss;
+  assert.equal(b.prey,partner);assert(b.encounter.shots.length>0);
+  // The host is down. Check a released boss projectile against the
+  // second player's collision capsule, independently of aiming.
+  const shot=b.encounter.shots[0],hp=partner.hp;
+  shot.root.position.set(partner.x,partner.y+.96,partner.z-.46);
+  shot.dir.set(0,0,1);shot.range=2;shot.active=shot.root.visible=true;shot.waiting=false;
+  partner.invulnerable=false;tick(3);partner.invulnerable=true;
+  assert(partner.hp<hp&&!shot.active);assert.equal(find('hurt').at(-1).partner,true);
+  assert.equal(game.state().points,0);assert.equal(game.state().score,0);
+  assert.equal(game.state().weapon,'pistol');assert(!game.state().akUnlocked);
+  assert.equal(find('taunt').length+find('pickup').length+find('bulletCamStart').length,0);
+  hit(game,b);tick(100);assert.deepEqual(results,[[true,10]]);
+ }finally{f.dispose()}
+}
+assert.equal(ArcEconomy.points,2000000);assert.equal(ArcEconomy.adrenaline,2);assert.deepEqual(writes,[]);
+console.log('OK · independent input, damage and reload, revive, team defeat, guest ambush, gate, boss and isolated rewards');

@@ -8,6 +8,7 @@ for(const name of ['roster','arcade-fx'])require(path.join(root,name+'.js'));
 const noop=()=>{},canvas={clientWidth:900,clientHeight:420,addEventListener:noop};
 const tag={hidden:true,offsetWidth:280,offsetHeight:48,style:{setProperty(k,v){this[k]=v}},classList:new Set()};
 tag.classList.remove=tag.classList.delete;
+const gold={hidden:true,style:{}},silver={hidden:true,style:{}};
 const hud={getBoundingClientRect:()=>({width:canvas.clientWidth-24,height:canvas.clientHeight,left:12,top:0})};
 let calls=0,compiles=0,settings,next,complete,started,shows=0;
 class Renderer{
@@ -25,15 +26,17 @@ T.WebGLRenderer=Renderer;
 T.TextureLoader.prototype.load=()=>new T.Texture();
 Object.assign(global,{
   ResizeObserver:class{observe(){}},addEventListener:noop,devicePixelRatio:3,matchMedia:()=>({matches:false}),
-  document:{getElementById:id=>({stage:canvas,bossMeter:tag,hud})[id]||{hidden:true},addEventListener:noop},
+  document:{getElementById:id=>({stage:canvas,bossMeter:tag,duelGold:gold,duelSilver:silver,hud})[id]||{hidden:true},addEventListener:noop},
   fetch:()=>new Promise(noop),ArcUI:{
     init(cb){({settings,next}=cb);settings({quality:'low'})},setProgress:noop,
     showInterlude(){shows++;return new Promise(resolve=>complete=resolve)}
   }
 });
+let save={unlocked:9,completed:true,best:{9:11111}};
+global.localStorage={getItem:k=>k==='ultimo-turno.progress.1'?JSON.stringify(save):null,setItem:noop};
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const run=source.replace('  boot();',`
-  window.testLoop={renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
+  window.testLoop={progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
     bind(map,sessionCombat){
       world=map;combat=sessionCombat;horror=true;section='playing';
       atmosphere.setWorld(world);atmosphere.setHorror(true);
@@ -42,7 +45,16 @@ const run=source.replace('  boot();',`
     result(won,level,mode='arcade'){section='result';session={won,level,mode}},
     nextAction(fn){start=fn}
   };`);
-new Function('setTimeout',run)(noop);
+const init=new Function('setTimeout',run);
+for(const [unlocked,completed,expected] of [[1,false,1],[9,false,9],[9,true,10],[13,false,13],[13,true,13]]){
+  Object.assign(save,{unlocked,completed});init(noop);
+  assert.equal(testLoop.progress.unlocked,expected);
+  assert.equal(testLoop.progress.completed,completed&&expected===13);
+  assert.equal(testLoop.progress.best[9],11111);
+}
+assert.deepEqual(testLoop.heroStates().map(h=>[h.id,h.bonus]),[['edo',0],['salo',.03],['aaron',.06]]);
+assert.deepEqual(testLoop.LEVELS.slice(9),Array(4).fill('parliament'));
+assert.deepEqual([10,11,12,13,1].map(testLoop.parliamentStage),[1,2,3,4,4]);
 const {renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
   bind,phase,clock,result,nextAction}=testLoop;
 const map={lightSites:[1,2,3,4,5].map(x=>({x,y:2,z:0,k:0})),storeys:1,
@@ -90,10 +102,15 @@ map.clearLine=()=>false;clock(.2);placeBossTag();assert(!tag.classList.has('trac
 map.clearLine=()=>true;enemy.model.eyePosition=v=>v.set(0,3,10);clock(.4);placeBossTag();assert(!tag.classList.has('tracking'));
 enemy.model.eyePosition=v=>v.set(0,3,-9);placeBossTag();assert(tag.classList.has('tracking'));
 enemy.model.eyePosition=v=>v.set(0,.1,-9);placeBossTag();assert(!tag.classList.has('tracking'));
+enemy.model.eyePosition=v=>v.set(-2,3,-11);
+game.liveRival={scale:2,model:{eyePosition:v=>v.set(2,3,-11)}};
+placeBossTag();assert(!gold.hidden&&!silver.hidden);
+assert.notEqual(silver.style.transform,gold.style.transform);
+game.liveRival=null;placeBossTag();assert(gold.hidden&&silver.hidden);
 game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
 (async()=>{
   nextAction(req=>started=req);
-  result(false,1);await next();result(true,9);await next();result(true,1,'training');await next();
+  result(false,1);await next();result(true,13);await next();result(true,1,'training');await next();
   assert.equal(shows,0);assert(!started);
   result(true,2);const done=next();await next();assert.equal(shows,1);assert(!started);
   complete();await done;assert.deepEqual(started,{mode:'arcade',level:3});

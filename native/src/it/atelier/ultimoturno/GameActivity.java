@@ -2,6 +2,8 @@ package it.atelier.ultimoturno;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.content.res.AssetManager;
@@ -19,12 +21,15 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public final class GameActivity extends Activity {
     private WebView game;
+    private LanBridge lan;
     private boolean ready;
     private boolean inBackground;
     private final int[] safe = new int[4];
@@ -49,13 +54,31 @@ public final class GameActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
-        settings.setBlockNetworkLoads(true);
+        final boolean coop = "it.atelier.ultimoturno.coop".equals(getPackageName());
+        final String relay = coop ? configuredRelay() : "";
+        settings.setBlockNetworkLoads(relay.isEmpty());
+        final Map<String, String> pageHeaders = new HashMap<>();
+        pageHeaders.put("Cache-Control", "no-store");
+        if (coop) {
+            // HTTP(S) resources are still served exclusively from assets below. The
+            // optional WebSocket is pinned to one build-time endpoint by the page CSP.
+            pageHeaders.put("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
+                + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
+                + "font-src 'self'; base-uri 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; "
+                + "connect-src https://appassets.androidplatform.net blob:" + (relay.isEmpty() ? "" : " " + relay));
+            lan = new LanBridge(game, relay);
+            game.addJavascriptInterface(lan, "TurnoLAN");
+        }
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         game.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !"index.html".equals(AssetOrigin.assetPath(request.getUrl().toString()));
+                return !request.isForMainFrame() || !AssetOrigin.ENTRY.equals(request.getUrl().toString());
+            }
+
+            @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
+                if (lan != null) lan.loaded(false);
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -67,7 +90,8 @@ public final class GameActivity extends Activity {
                         String charset = mime.startsWith("text/") || mime.endsWith("javascript") || mime.endsWith("json")
                             ? "UTF-8" : null;
                         return new WebResourceResponse(mime, charset, 200, "OK",
-                            Collections.singletonMap("Cache-Control", "no-store"), bytes);
+                            "index.html".equals(file) ? pageHeaders
+                                : Collections.singletonMap("Cache-Control", "no-store"), bytes);
                     } catch (IOException missing) {
                         // Return a local response for missing assets as well. Never fall through to a network load.
                     }
@@ -83,6 +107,7 @@ public final class GameActivity extends Activity {
                     if (view != game || isFinishing() || isDestroyed()) return;
                     if ("1".equals(value)) {
                         ready = true;
+                        if (lan != null) lan.loaded(true);
                         publishInsets();
                         if (inBackground) notifyBackground();
                     } else if (!"2".equals(value)) {
@@ -94,6 +119,7 @@ public final class GameActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view != game) return true;
                 ready = false;
+                if (lan != null) { lan.dispose(); lan = null; }
                 game = null;
                 removeWebView(view);
                 if (!isFinishing() && !isDestroyed()) {
@@ -128,6 +154,15 @@ public final class GameActivity extends Activity {
         immersive();
         game.requestApplyInsets();
         game.loadUrl(AssetOrigin.ENTRY);
+    }
+
+    private String configuredRelay() {
+        try {
+            Bundle data = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
+            return data == null ? "" : data.getString("it.atelier.ultimoturno.RELAY", "");
+        } catch (PackageManager.NameNotFoundException missing) {
+            return "";
+        }
     }
 
     private static int pixels(int nativePixels, float density) {
@@ -209,6 +244,7 @@ public final class GameActivity extends Activity {
 
     @Override protected void onDestroy() {
         ready = false;
+        if (lan != null) { lan.dispose(); lan = null; }
         if (game != null) {
             game.stopLoading();
             removeWebView(game);

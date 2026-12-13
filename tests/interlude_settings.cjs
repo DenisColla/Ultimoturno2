@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,'../build_apk/assets',file)
 const html=read('index.html'),script=read('ui.js');
 const words=[...html.match(/<div id="levelInterlude"[^>]*>([\s\S]*?)<\/div>/)[1]
   .matchAll(/<strong[^>]*>(.*?)<\/strong>/g)].map(m=>m[1]);
-assert.deepEqual(words,['Bravo scipe','Bravo scipe','Bravo Shqiptar']);
+assert.deepEqual(words,['BRAVO SHQIPE']);
 
 class Element extends EventTarget {
   constructor(id){
@@ -60,7 +60,7 @@ function boot(storage){
   ui.back();assert.equal(ui.screen,'pause');
   assert.equal(JSON.parse(storage.get('turno.settings')).quality,'high');
   ui.updateHUD({mode:'arcade'});
-  for(const level of [1,8]){
+  for(const level of [1,8,9,12]){
     ui.finish(true,{level});
     $('nextBtn').click();$('nextBtn').click();
     const done=ui.showInterlude();
@@ -73,7 +73,7 @@ function boot(storage){
     ui.showLoading('house',level+1,3000);
     assert($('levelInterlude').hidden&&!$('levelLoading').hidden);
   }
-  for(const [won,level] of [[true,9],[false,1]]){
+  for(const [won,level] of [[true,13],[false,1]]){
     ui.finish(won,{level});assert(!$('nextBtn')&&$('retryBtn'));
   }
   console.log('OK · graphics preferences, pause, transition, fallback, defeat and finale');

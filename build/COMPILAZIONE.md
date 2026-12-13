@@ -2,6 +2,8 @@
 
 ## Dal telefono
 
+Per le stanze a due vedi la [guida Co-op](COOP.md). La procedura seguente riguarda la variante Cloud predefinita.
+
 1. Apri **Actions → APK Android Cloud → Run workflow** su GitHub e scegli il ramo da compilare.
 2. Avvia il flusso. Dopo i controlli, apri l’esecuzione conclusa e scarica **Ultimo-Turno-Cloud** da **Artifacts**.
 3. Estrai lo ZIP e apri l’APK su Android 10 o successivo. L’archivio rimane disponibile per 7 giorni.

@@ -2,6 +2,14 @@ name: APK Android Cloud
 
 "on":
   workflow_dispatch:
+    inputs:
+      variant:
+        description: Variante Android
+        type: choice
+        default: cloud
+        options:
+          - cloud
+          - coop
 
 permissions:
   contents: read
@@ -28,18 +36,35 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
 
-      - name: Compila, firma e verifica la variante Cloud
+      - name: Compila, firma e verifica la variante selezionata
+        id: apk
         shell: bash
         env:
+          VARIANT: ${{ inputs.variant || 'cloud' }}
+          COOP_RELAY_URL: ${{ vars.COOP_RELAY_URL }}
           STORE_B64: ${{ secrets.CLOUD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          relay_args=()
+          case "$VARIANT" in
+            cloud) artifact=Ultimo-Turno-Cloud ;;
+            coop)
+              artifact=Ultimo-Turno-Coop
+              if [[ -n "$COOP_RELAY_URL" ]]; then
+                relay_args=(--relay-url "$COOP_RELAY_URL")
+              else
+                echo "Co-op disponibile sulla rete locale. Relay Internet non configurato."
+              fi
+              ;;
+            *) echo "::error::Variante Android sconosciuta."; exit 1 ;;
+          esac
+          printf 'artifact=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
           umask 077
           keys="$(mktemp -d "$RUNNER_TEMP/turno.XXXXXXXX")"
           trap 'rm -f -- "$keys/cloud.p12" "$keys/pass"; rmdir -- "$keys"' EXIT
           if [[ -z "$STORE_B64" && -z "$STORE_PASSWORD" ]]; then
-            echo "::warning::Chiave temporanea. La prossima build Cloud richiederà una nuova installazione."
+            echo "::warning::Chiave temporanea. La prossima build di questa variante richiederà una nuova installazione."
             openssl rand -hex 24 > "$keys/pass"
             keytool -genkeypair -storetype PKCS12 -alias turno -keyalg RSA -keysize 2048 \
               -keystore "$keys/cloud.p12" -storepass:file "$keys/pass" \
@@ -53,15 +78,15 @@ jobs:
           fi
           unset STORE_B64 STORE_PASSWORD
           sdk="$ANDROID_HOME/build-tools/35.0.0"
-          python3 build/android.py --variant cloud \
+          python3 build/android.py --variant "$VARIANT" "${relay_args[@]}" \
             --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" \
             --aapt2 "$sdk/aapt2" --d8 "$sdk/d8" --apksigner "$sdk/apksigner" \
             --keystore "$keys/cloud.p12" --password-file "$keys/pass" \
-            --output dist/Ultimo-Turno-Cloud.apk
+            --output "dist/$artifact.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimo-Turno-Cloud
-          path: dist/Ultimo-Turno-Cloud.apk
+          name: ${{ steps.apk.outputs.artifact }}
+          path: dist/${{ steps.apk.outputs.artifact }}.apk
           if-no-files-found: error
           retention-days: 7

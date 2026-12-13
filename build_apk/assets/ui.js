@@ -13,6 +13,7 @@
   settings:'<path d="M4 7h8m5 0h3M4 17h3m5 0h8"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>',
   house:'<path d="m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6"/>',
   ship:'<path d="M3 13 12 9l9 4-3 6M6 19l-3-6m4-2V6h10v5M10 6V3h4v3M2 20q3 2 5 0 2 2 5 0 3 2 5 0 3 2 5 0"/>',
+  parliament:'<path d="M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M3 21h18"/>',
   office:'<path d="M5 21V4h12v17m0-11h3v11M3 21h19M8 8h1m3 0h1m-5 4h1m3 0h1m-5 4h1m3 0h1"/>',
   empty:'<path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8m-9 5v9"/>',
   pause:'<path d="M8 5v14m8-14v14" stroke-width="3"/>',play:'<path d="m7 4 13 8-13 8Z"/>',
@@ -34,9 +35,12 @@
   house:['Casa','Dalle stanze della villa al giardino recintato.','house'],
   ship:['Nave','Dalla stiva al ponte scoperto, fino a prua.','ship'],
   office:['Compagnia','Sala macchine, server farm e laboratorio attico.','office'],
+  parliament:['Parlamento','Dall’aula ai corridoi, fino alla strada e agli accessi esterni.','parliament'],
   empty:['Spazio vuoto','Piano libero con passaggio alla seconda zona.','empty']
  };
- const maps=['house','ship','office'], totals=[10,20,30,35,40,45,50,55,60];
+ const maps=['house','ship','office','parliament'],firstLevel=[1,4,7,10];
+ const totals=window.ArcCombat?.levels||[10,20,30,35,40,45,50,55,60,65,70,75,80];
+ const chambers=['Aula e tribuna','Aule interne e corridoi','Strada e ingressi esterni','La seduta finale'];
  const gunNames={pistol:'Pistola',ak:'AK-47',launcher:'Lanciagranate',shotgun:'Shotgun',
   mp5:'MP5-SD',m870:'M870',python:'Python .44',scar:'SCAR-H',barrett:'Barrett M82',m249:'M249 SAW'};
  const gunOrder=window.ArcCombat?.order||Object.keys(gunNames);
@@ -120,7 +124,8 @@
   if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings')setBulletCam(false);
   if(s==='play'&&(screen==='setup'||screen==='result'||screen==='loading')){
    shownHp=100;seenPickup=0;
-   game.bossHp=0;$('bossMeter').hidden=true;
+   game.bossHp=game.rivalHp=0;$('bossMeter').hidden=$('rivalMeter').hidden=true;
+   $('duelGold').hidden=$('duelSilver').hidden=true;
    Object.assign(game,{hp:100,maxHp:100,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,weapons:['pistol'],weapon:'pistol',akUnlocked:false,akKills:0});
    const meter=$('healthMeter');meter.removeAttribute('data-condition');meter.setAttribute('aria-valuenow','100');
    $('hpBar').style.transform='scaleX(1)';$('hpTrail').style.transform='scaleX(1)';
@@ -150,7 +155,144 @@
  function optsRow(txt,ic,fn,id){
   const b=button('','optionRow',fn,id);b.append(icon(ic),el('span','',txt),icon('arrow'));return b
  }
+ // The optional relay and LAN bridge are independent. Never ask for a
+ // local address or fall back to another transport on a failed online join.
+ let onlineRoom=false;
+ const internetAvailable=()=>!!window.UTRelay?.available?.();
+ function openCoop(online=internetAvailable()){
+  const canUseInternet=internetAvailable(),canUseLAN=!!window.TurnoLAN;
+  if(!canUseInternet&&!canUseLAN){openMenu();return}
+  onlineRoom=canUseInternet&&(online||!canUseLAN);
+  game.mode='coop';
+  panel('coop','Co-op · Villa');
+  const tabs=el('div','tabs coopModes');
+  tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Connessione');
+  for(const [id,title,enabled] of [['coopInternet','Internet',canUseInternet],['coopLocal','Wi-Fi locale',canUseLAN]]){
+   const internet=id==='coopInternet';
+   const b=button(title,'tabBtn',()=>{if(enabled&&internet!==onlineRoom)openCoop(internet)},id);
+   b.disabled=!enabled;selected(b,internet===onlineRoom);tabs.append(b)
+  }
+  const leader=el('div','coopBrief');
+  leader.append(el('strong','','Livello 1 · In due'),el('span','',heroRoster.find(h=>h.active)?.name||''));
+  const detail=onlineRoom?'Anche su reti diverse. Crea una stanza e passa al compagno il codice di 8 cifre.':
+   'Usate lo stesso Wi-Fi. Per entrare servono l’indirizzo IP e il codice dell’altro telefono.';
+  body().append(tabs,leader,el('p','sceneNote',detail));
+  if(!canUseInternet){
+   const note=el('p','sceneNote','Stanze Internet non configurate per questa versione.');
+   note.id='coopNoInternet';body().append(note)
+  }
+  body().append(el('p','sceneNote','Sfida separata dalla campagna. Scegli il personaggio dal menu principale.'));
+  footer('Crea stanza',()=>{
+   if(screen!=='coop')return;
+   coopStatus('joining',{hosting:true});
+   if(onlineRoom)cb.coopHostOnline?.();else cb.coopHost?.()
+  },'coopHost');
+  foot().prepend(button('Entra con codice','soft',coopForm,'coopJoin'))
+ }
+ function coopForm(){
+  panel('coopJoin',onlineRoom?'Stanza Internet':'Stanza Wi-Fi');
+  function field(id,title,hint,max,mode){
+   const label=el('label','coopField',title),node=el('input');
+   node.type='text';node.inputMode=mode;node.id=id;node.maxLength=max;
+   node.placeholder=hint;node.autocomplete='off';node.spellcheck=false;
+   label.append(node);body().append(label);
+   return node
+  }
+  const ip=onlineRoom?null:field('coopIP','Indirizzo IP del compagno','192.168.1.20',15,'text');
+  const code=field('coopCode','Codice di 8 cifre','00000000',8,'numeric');
+  const error=el('p','coopError');error.id='coopError';error.setAttribute('role','alert');body().append(error);
+  const connect=()=>{
+   if(screen!=='coopJoin')return;
+   let address='';
+   if(ip){
+    address=ip.value.trim().replace(/,/g,'.');
+    const parts=address.split('.');
+    if(parts.length!==4||parts.some(n=>!/^(0|[1-9]\d{0,2})$/.test(n)||Number(n)>255)){
+     error.textContent='Controlla l’indirizzo IP mostrato sull’altro telefono.';ip.focus();return
+    }
+    const a=Number(parts[0]),b=Number(parts[1]);
+    if(a!==10&&!(a===172&&b>=16&&b<=31)&&!(a===192&&b===168)){
+     error.textContent='Usa l’indirizzo IP locale mostrato nella stanza Wi-Fi.';ip.focus();return
+    }
+   }
+   const digits=code.value.trim();
+   if(!/^\d{8}$/.test(digits)){error.textContent='Inserisci tutte le 8 cifre del codice.';code.focus();return}
+   coopStatus('joining');
+   if(onlineRoom)cb.coopJoinOnline?.(digits);else cb.coopJoin?.(address,digits)
+  };
+  code.enterKeyHint='go';
+  if(ip)ip.enterKeyHint='next';
+  ip?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();code.focus()}});
+  code.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connect()}});
+  footer('Collegati',connect,'coopConnect').append(icon('arrow'))
+ }
+ function leaveCoop(home=false){
+  clearInput();
+  cb.coopLeave?.();
+  if(home)openMenu();else openCoop(onlineRoom)
+ }
+ function coopStatus(kind,data){
+  if(game.mode!=='coop'&&!window.TurnoLAN&&!internetAvailable())return;
+  if(kind==='closed'){
+   panel('coopClosed','Partita interrotta');
+   const message=el('p','coopError',typeof data==='string'?data:data?.message||'Collegamento perso. Controlla la rete e riprova.');
+   message.setAttribute('role','alert');
+   body().append(message,optsRow('Menu principale','exit',()=>leaveCoop(true),'coopHome'));
+   footer('Torna alla co-op',()=>leaveCoop(),'coopRetry').prepend(icon('retry'));
+   return
+  }
+  if(!['waiting','joining','connected'].includes(kind))return;
+  const waiting=kind==='waiting',ready=kind==='connected';
+  game.mode='coop';
+  panel('coopLink',waiting?'Stanza creata':ready?'Squadra pronta':data?.hosting?'Creo la stanza':'Collegamento');
+  const status=el('p','coopSignal',waiting?'In attesa del compagno':ready?'Due giocatori connessi':'Connessione in corso…');
+  status.setAttribute('role','status');
+  if(waiting){
+   const card=el('div','coopTicket');
+   const room=el('strong','',String(data.code).padStart(8,'0'));room.id='coopRoomCode';
+   const online=data.online??onlineRoom;
+   card.append(el('small','',online?'Codice Internet':'Codice Wi-Fi'),room);
+   if(!online){
+    const addr=el('b','',data.ip);addr.id='coopRoomIP';
+    card.append(el('small','','Indirizzo IP'),addr)
+   }
+   body().append(card)
+  }else if(ready){
+   Object.assign(game,{world:'house',level:1,room:'Villa',score:0,points:0,kills:0,remaining:10,armor:0,
+    mateHp:100,down:false,mateDown:false,revive:0,mateRevive:0,mateName:'Compagno',bulletTime:0,
+    exitRequired:false,crossing:false,sectorHalf:null,adrenaline:0,weapon:'pistol',reloading:false});
+  }
+  body().append(status,el('p','sceneNote',waiting?'Condividi questi dati solo con chi gioca con te.':'Per rianimare il compagno, rimani entro due metri per due secondi.'));
+  footer('Annulla',()=>leaveCoop(),'coopCancel')
+ }
+ function coopHUD(){
+  const coop=game.mode==='coop',meter=$('mateMeter');
+  if(meter.hidden===coop){
+   $('hud').classList.toggle('coop',coop);
+   $('storeBtn').hidden=$('armsBtn').hidden=coop;
+   meter.hidden=!coop;
+  }
+  if(!coop)return;
+  const down=!!game.down,help=down||game.mateDown;
+  const hp=limit(Math.ceil(Number(game.mateHp)||0),0,100);
+  const progress=limit(Number(down?game.revive:game.mateRevive)||0,0,1);
+  const value=help?Math.round(progress*100):hp;
+  const title=down?'Sei a terra':game.mateDown?'Aiutalo':game.mateName||'Compagno';
+  const detail=down?(progress?'Ti rianima':'Attendi aiuto'):game.mateDown?(progress?'Resta vicino':'Avvicinati'):'Vita';
+  const hud=$('hud');
+  if((hud.dataset.down==='1')!==down){
+   if(down)clearInput();
+   hud.dataset.down=down?'1':'0';hud.classList.toggle('down',down)
+  }
+  meter.classList.toggle('aid',!!help);
+  textIf('mateName',title);textIf('mateInfo',detail+' · '+value+'%');
+  $('mateBar').style.transform='scaleX('+value/100+')'
+ }
  function openMenu(){
+  if(game.mode==='coop')game.mode='training';
+  const online=internetAvailable();
+  $('homeCoop').hidden=!window.TurnoLAN&&!online;
+  textIf('coopBadge',online?'Online':'Wi-Fi');
   setScreen('home')
  }
  async function fadeBoot(black){
@@ -171,7 +313,7 @@
  }
  function enterSetup(mode){
   setupMode=mode;level=mode==='arcade'?maxLevel:1;
-  world=mode==='arcade'?maps[Math.floor((level-1)/3)]:'house';
+  world=mode==='arcade'?maps[firstLevel.filter(n=>n<=level).length-1]:'house';
   setupPanel()
  }
  function setupPanel(){
@@ -180,26 +322,35 @@
   box.append(choices);
   for(const id of (setupMode==='training'?[...maps,'empty']:maps)){
    const [label,,ic]=datasets[id],b=button('','choice',()=>{
-    world=id;if(setupMode==='arcade')level=maps.indexOf(id)*3+1;
+    world=id;if(setupMode==='arcade')level=firstLevel[maps.indexOf(id)];
     setupPanel()
    });
    b.dataset.world=id;b.append(icon(ic),el('span','',label));selected(b,id===world);choices.append(b)
   }
   if(setupMode==='arcade'){
    const sub=section('Livello'),grid=el('div','levels');sub.append(grid);
-   const start=maps.indexOf(world)*3+1;
-   for(let i=start;i<start+3;i++){
+   const index=maps.indexOf(world),start=firstLevel[index],end=firstLevel[index+1]||totals.length+1;
+   grid.classList.toggle('four',end-start===4);
+   for(let i=start;i<end;i++){
     const b=button('Liv. '+i,'level',()=>{level=i;setupPanel()});b.dataset.level=String(i);
     if(i>maxLevel){b.prepend(icon('lock'));b.disabled=true}
     selected(b,i===level);grid.append(b)
    }
   }
   const note=el('div','stageCard sceneNote');
-  note.append(el('strong','',datasets[world][0]),el('br'));
+  const chamber=world==='parliament'&&setupMode==='arcade'?chambers[level-10]:'';
+  note.append(el('strong','',chamber?'Parlamento · '+chamber:datasets[world][0]),el('br'));
   const locked=setupMode==='arcade'&&level>maxLevel;
   const boss=window.UTRoster.levelBosses[level-1];
   const fury=level>1?' Zombie più rapidi del '+Math.round((Math.pow(1.09,level-1)-1)*100)+'% e colpi da '+Math.round(10*Math.pow(1.12,level-1))+' danni.':' Colpi degli zombie da 10 danni.';
-  note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':setupMode==='arcade'?totals[level-1]+' zombie e un boss. '+(boss.hudName||boss.displayName)+'.'+fury+' '+datasets[world][1]:datasets[world][1]+' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.'));
+  const duel=level===totals.length&&setupMode==='arcade';
+  const briefing=duel?'Affronta insieme '+boss.displayName+' e '+window.UTRoster.finalRival.displayName+'.':
+   'Boss · '+(boss.hudName||boss.displayName)+'.';
+  const access=level===10?'Combatti tra i seggi e il podio.':level===11?'Esplora le sale e i passaggi laterali.':
+   level>=12?'Tutti gli accessi sono aperti.':datasets[world][1];
+  note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':
+   setupMode==='arcade'?totals[level-1]+' zombie. '+briefing+' '+access+fury:
+   datasets[world][1]+' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.'));
   body().append(note);
   const launch=footer(setupMode==='training'?'Entra nel Training':'Gioca il livello '+level,()=>{
    const p={mode:setupMode,world,level};game={...game,...p,weapon:'pistol',remaining:0,room:datasets[world][0],hp:100};
@@ -253,7 +404,7 @@
   return interlude
  }
  function showLoading(kind,number,duration){
-  $('loadingLevel').textContent='Arcade  /  Livello '+String(number).padStart(2,'0');
+  $('loadingLevel').textContent=game.mode==='coop'?'Co-op  /  Villa 01':'Arcade  /  Livello '+String(number).padStart(2,'0');
   $('loadingWorld').textContent=datasets[kind][0];
   $('loadBar').style.animationDuration=duration+'ms';
   setScreen('loading')
@@ -270,8 +421,11 @@
    selected(b,h.unlocked&&!!h.active);
    const head=el('div','heroHead');
    head.append(icon(h.unlocked?(h.active?'check':'figure'):'lock'),el('strong','',h.name));
-   b.append(head,el('span','heroStatus',stateText));
-   b.setAttribute('aria-label',h.name+', '+stateText+(h.active?' (attivo)':''));
+   const stats=h.bonus?'+'+Math.round(h.bonus*100)+'% velocità e danni':'Velocità e danni base';
+   const details=el('span','heroDetails');
+   details.append(el('span','heroStats',stats),el('span','heroStatus',h.active?'In uso':stateText));
+   b.append(head,details);
+   b.setAttribute('aria-label',h.name+', '+stats+', '+stateText+(h.active?' (attivo)':''));
    grid.append(b)
   }
   container.replaceChildren(grid)
@@ -293,6 +447,13 @@
   renderHeroes()
  }
  function openPause(){
+  if(game.mode==='coop'){
+   panel('pause','Pausa condivisa');
+   body().append(el('p','sceneNote','La partita è in pausa su entrambi i telefoni. Se esci, la sfida termina per tutti e due.'),
+    optsRow('Abbandona la sfida','exit',()=>leaveCoop(),'leaveBtn'));
+   footer('Riprendi',resume,'resumeBtn').append(icon('play'));
+   return
+  }
   panel('pause','In pausa');
   const wallet=el('div','stageCard walletCard');
   wallet.append(icon('coin'),el('strong','',fmt(window.ArcEconomy?.points??game.points)));
@@ -308,9 +469,9 @@
   body().append(optsRow('Impostazioni','settings',()=>settingsPanel('pause'),'pauseSettings'),optsRow('Menu principale','exit',exitToMenu,'leaveBtn'));
   footer('Riprendi',resume,'resumeBtn').append(icon('play'))
  }
- function pause(){if(screen!=='play')return;openPause();cb.pause?.()}
+ function pause(){if(screen!=='play')return;if(game.mode!=='coop')openPause();cb.pause?.()}
  // ARMERIA: buying pauses the game. From the HUD, closing resumes play directly.
- function openStore(){if(screen!=='play')return;closeArms();cb.pause?.();storePanel('hud')}
+ function openStore(){if(screen!=='play'||game.mode==='coop')return;closeArms();cb.pause?.();storePanel('hud')}
  function storePanel(from){
   if(from)storeFrom=from;
   panel('store','Armeria',true);
@@ -348,20 +509,31 @@
   }
   footer(storeFrom==='hud'?'Riprendi':'Indietro',back,'storeDone').append(icon(storeFrom==='hud'?'play':'back'))
  }
- function resume(){showGame();cb.resume?.()}
+ function resume(){if(game.mode!=='coop')showGame();cb.resume?.()}
  function finish(won,data={}){
+  if((data.mode||game.mode)==='coop'){
+   panel('coopResult',won?'Villa liberata':'Squadra sconfitta');
+   body().append(el('p','stageCard sceneNote',(data.kills??game.kills??0)+' zombie eliminati in squadra.'),
+    optsRow('Menu principale','exit',()=>leaveCoop(true),'coopHome'));
+   footer('Nuova sfida',()=>leaveCoop(),'coopRetry').prepend(icon('retry'));
+   return
+  }
   panel('result',won?'Livello superato':'Partita terminata');
   const box=section('Punteggio');box.append(el('span','metricBig',String(data.score??game.score??0)));
   body().append(el('p','sceneNote',(data.kills??game.kills??0)+' zombie eliminati'));
   const completed=(data.level??game.level??1);
-  if(won&&completed>=9)body().append(el('p','sceneNote','Hai completato tutti e tre i mondi.'));
-  if(won&&completed<9&&game.mode==='arcade'){
+  if(won&&completed>=totals.length)body().append(el('p','sceneNote','Hai sconfitto Idramo e Saliveriscia. Quattro mondi completati!'));
+  if(won&&completed===9)body().append(el('p','sceneNote','Mondo 4 sbloccato · Parlamento'));
+  if(won&&completed<totals.length&&game.mode==='arcade'){
    body().append(optsRow('Rigioca il livello','retry',()=>cb.retry?.()));
    footer('Livello successivo',()=>{if(screen==='result')cb.next?.()},'nextBtn').append(icon('arrow'))
   }else{footer('Riprova',()=>cb.retry?.(),'retryBtn').append(icon('retry'))}
   body().append(optsRow('Menu principale','exit',exitToMenu))
  }
  function back(){
+  if(screen==='coop'){leaveCoop(true);return true}
+  if(screen==='coopJoin'){openCoop(onlineRoom);return true}
+  if(screen==='coopLink'||screen==='coopClosed'||screen==='coopResult'){leaveCoop();return true}
   if(screen==='boot'||screen==='loading'||screen==='interlude')return true;
   if(screen==='play'){
    if(armed)closeArms();else pause();return true
@@ -415,12 +587,27 @@
  function updateHUD(state){
   game=Object.assign(game,state);
   if(screen!=='play')return;
+  coopHUD();
   const bossMeter=$('bossMeter'),bossActive=game.bossHp>0&&game.bossMaxHp>0;
   if(bossActive&&bossMeter.hidden){
    // Do not carry a previous objective over the arrival animation.
    clearTimeout(bannerTimer);bannerTimer=0;bannerQueue.length=0;$('banner').hidden=true;
   }
-  bossMeter.hidden=!bossActive;
+  const rival=$('rivalMeter'),duel=bossActive&&game.rivalHp>0&&game.rivalMaxHp>0;
+  bossMeter.hidden=!bossActive;rival.hidden=!duel;
+  bossMeter.classList.toggle('duel',duel);
+  if(duel){
+   const hp=Math.ceil(game.rivalHp),max=game.rivalMaxHp;
+   if(rival.getAttribute('aria-valuenow')!==String(hp)||rival.getAttribute('aria-valuemax')!==String(max)){
+    rival.setAttribute('aria-valuenow',String(hp));rival.setAttribute('aria-valuemax',String(max));
+    $('rivalBar').style.transform='scaleX('+limit(hp/max,0,1)+')';
+    textIf('rivalValue',hp+' / '+max);
+   }
+   textIf('rivalName',game.rivalName);
+   textIf('duelGold',game.bossName);textIf('duelSilver',game.rivalName);
+   textIf('rivalPhase',game.rivalFalling?'IN ARRIVO':game.rivalCharging?'CARICA':'');
+   rival.classList.toggle('charging',game.rivalCharging);
+  }
   if(bossActive){
    const current=Math.ceil(game.bossHp),max=game.bossMaxHp;
    const newMax=bossMeter.getAttribute('aria-valuemax')!==String(max);
@@ -460,12 +647,12 @@
   $('reloadBar').parentElement.hidden=!game.reloading;
   if(game.reloading)fill('reloadBar',game.reloadProgress||0);
   $('reloadBtn').classList.toggle('dim',!canReload);
-  const shots=Number(game.adrenaline)||0;$('adrenalineBtn').hidden=shots<=0;
+  const shots=game.mode==='coop'?0:Number(game.adrenaline)||0;$('adrenalineBtn').hidden=shots<=0;
   if(shots>0)textIf('adrenalineText','Adrenalina ('+shots+')');
   const od=Number(game.overdrive)||0,odNode=$('overdrive');odNode.hidden=!(od>0);
   if(od>0){textIf('overdriveText','LANCIAGRANATE  '+od.toFixed(1)+' / 15.0 s');fill('overdriveBar',od/15)}
   // AK-47 unlocks per stage after 5 pistol kills in the current level.
-  const tracker=$('akTracker');tracker.hidden=game.akUnlocked!==false||(game.weapons||[]).includes('ak');
+  const tracker=$('akTracker');tracker.hidden=game.mode==='coop'||game.akUnlocked!==false||(game.weapons||[]).includes('ak');
   if(!tracker.hidden)textIf('akTracker','AK-47: '+Math.min(5,Number(game.akKills)||0)+'/5 kill pistola');
   document.body.classList.toggle('slowmo',(Number(game.bulletTime)||0)>0);
   textIf('weaponName',gunNames[game.weapon]||'Pistola');
@@ -477,8 +664,8 @@
   textIf('levelTag',game.mode==='training'?(game.targetsOn?'Training  /  Bersagli colpiti '+(game.targetHits||0):'Training'):'Liv. '+(game.level||1)+'  /  '+zone+(game.wave?'  /  Ondata '+game.wave:''));
   const score=$('hudScore');score.hidden=game.mode!=='arcade';if(!score.hidden)textIf('hudScore',(game.score||0)+' pt');
   const guiding=game.exitRequired||game.crossing||bossActive;
-  const locked=game.mode==='arcade'&&game.sectorHalf&&game.kills<game.sectorHalf;
-  textIf('countLabel',game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':bossActive?'Sconfiggi il boss':locked?'Quota da raggiungere':game.mode==='training'?'In scena':'Rimasti');
+  const locked=game.mode!=='training'&&game.sectorHalf&&game.kills<game.sectorHalf;
+  textIf('countLabel',game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':duel?'Sconfiggi entrambi':bossActive?'Sconfiggi il boss':locked?'Quota da raggiungere':game.mode==='training'?'In scena':'Rimasti');
   textIf('countValue',game.exitRequired?(Number.isFinite(game.exitDistance)?Math.ceil(game.exitDistance)+' m':''):bossActive?'':game.remaining??0);
   const arrow=$('exitArrow'),floor=$('exitFloor');
   $('countIcon').hidden=!!guiding;
@@ -494,6 +681,7 @@
   if(hint)textIf('exitFloor',hint)
  }
  function equip(id){
+  if(game.mode==='coop')return;
   if(id==='launcher'){
    if(game.overdrive>0&&game.weapon==='launcher'){closeArms();return}
    notice('Lanciagranate disponibile solo durante il power-up (15s/60s)');
@@ -525,13 +713,14 @@
   }
  }
  function openArms(){
+  if(game.mode==='coop')return;
   if(armed){closeArms();return}
   clearInput();armed=true;$('armsBtn').setAttribute('aria-expanded','true');$('weaponPanel').hidden=false;renderWeaponOptions()
  }
  function bindControls(){
   function dragControl(node,state,start,move,stop){
    node.addEventListener('pointerdown',e=>{
-    if(screen!=='play'||bulletCam||state.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
+    if(screen!=='play'||bulletCam||game.mode==='coop'&&game.down||state.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
     if(armed){closeArms();e.preventDefault();return}
     state.id=e.pointerId;state.x=e.clientX;state.y=e.clientY;
     try{node.setPointerCapture(e.pointerId)}catch(_){}
@@ -561,14 +750,14 @@
   dragControl($('joy'),joyState,positionJoy,positionJoy,()=>{joyState.x=joyState.y=0;$('knob').style.transform='';movement()});
   dragControl($('lookzone'),drag,null,addLook,null);
   dragControl($('fire'),fireTouch,movement,addLook,movement);
-  const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed)input.roll=true};
+  const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed&&!(game.mode==='coop'&&game.down))input.roll=true};
   dragControl($('sprintBtn'),sprintTouch,movement,()=>{},movement);
   dragControl($('rollBtn'),rollTouch,startRoll,()=>{},null);
   $('rollBtn').addEventListener('click',e=>{if(e.detail===0)startRoll()});
   const moveCodes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
   window.addEventListener('keydown',e=>{
    if(e.key==='Escape'){if(!e.repeat&&back())e.preventDefault();return}
-   if(screen!=='play'||bulletCam||e.ctrlKey||e.altKey||e.metaKey)return;
+   if(screen!=='play'||bulletCam||game.mode==='coop'&&game.down||e.ctrlKey||e.altKey||e.metaKey)return;
    if(moveCodes.includes(e.code)){
     keys.add(e.code);movement();e.preventDefault()
    }else if(e.code==='Space'){fireKey=true;movement();e.preventDefault()}
@@ -576,7 +765,7 @@
    else if(e.code==='KeyC'&&!e.repeat){startRoll();e.preventDefault()}
    else if(e.code==='KeyR'&&!e.repeat){cb.reload?.();e.preventDefault()}
    else if(e.code==='KeyB'&&!e.repeat){openStore();e.preventDefault()}
-   else if(e.code==='KeyF'&&!e.repeat){cb.adrenaline?.();e.preventDefault()}
+   else if(e.code==='KeyF'&&game.mode!=='coop'&&!e.repeat){cb.adrenaline?.();e.preventDefault()}
    else if(e.code==='KeyQ'&&!e.repeat){openArms();e.preventDefault()}
   });
   window.addEventListener('keyup',e=>{
@@ -587,7 +776,9 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(screen==='play')pause()}});
   $('hud').addEventListener('contextmenu',e=>e.preventDefault());
   $('backBtn').onclick=back;$('pauseBtn').onclick=pause;$('armsBtn').onclick=openArms;$('closeArms').onclick=closeArms;
-  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{closeArms();cb.reload?.()};$('adrenalineBtn').onclick=()=>{closeArms();cb.adrenaline?.()};
+  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{if(game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
+  $('adrenalineBtn').onclick=()=>{if(game.mode==='coop')return;closeArms();cb.adrenaline?.()};
+  $('homeCoop').onclick=()=>openCoop();
   $('homeTraining').onclick=()=>enterSetup('training');$('homeArcade').onclick=()=>enterSetup('arcade');
   $('homeHeroes').onclick=heroPanel;$('homeStore').onclick=()=>storePanel('home');
   $('homeSettings').onclick=()=>settingsPanel('home')
@@ -595,8 +786,8 @@
  function init(callbacks){cb=callbacks||{};if(!persistControls){bindControls();persistControls=true}renderHeroes();syncSettings();setScreen('boot')}
  function setProgress(value){
   const n=Number(value);if(!Number.isFinite(n))return;
-  maxLevel=limit(Math.floor(n),1,9);if(screen==='setup'&&setupMode==='arcade')setupPanel()
+  maxLevel=limit(Math.floor(n),1,totals.length);if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,openCoop,coopStatus,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

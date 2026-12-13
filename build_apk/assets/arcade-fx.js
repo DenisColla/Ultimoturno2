@@ -978,117 +978,254 @@
     }
     geo.computeVertexNormals();return geo;
   }
-  function createPropFragmentPool(group,world){
-    const cosmetic=fxRandom(2384);
-    const CAP=192,LIFE=3.0;
-    const geo=fracturedChip();
-    const mat=new T.MeshStandardMaterial({roughness:.76,metalness:.14});
-    const mesh=new T.InstancedMesh(geo,mat,CAP);
-    mesh.name='Frammenti props';mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    const colorScratch=new T.Color(0x9e744c);
-    mesh.setColorAt(0,colorScratch);
-    let pipelineReady=false;
-    mesh.onAfterRender=()=>{pipelineReady=true;if(mesh.count===0)mesh.visible=false};
-    group.add(mesh);
-    const free=[],active=[];
-    for(let i=0;i<CAP;i++){
-      free.push({p:new T.Vector3(),v:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3(),axis:new T.Vector3(),
-        color:new T.Color(),spin:0,floor:0,age:0,bounces:0,rest:false,clear:Infinity});
-    }
-    const tones={
-      wood:[0x9e744c,0x7c5838,0xb88b5a,0x6a492e],
-      metal:[0x4b5c61,0x708286,0x344044,0x8a979a],
-      ceramic_foliage:[0xbf7954,0x9c5a3c,0x54745f,0x79976a],
-      glass_tech:[0x243b43,0x3b4a4b,0x6da4ad,0x9bc8cf],
-      fabric:[0x647c76,0x556961,0x7a8d85,0x43544e]
+  // Broken props use a few shared silhouettes. The top, raw fracture edge and
+  // underside get separate face normals so even thin chips catch the torch.
+  function shardGeometry(outline,bow=0){
+    const positions=[],colors=[],uv=[],vertices=[];
+    const upper=[],lower=[];
+    const point=(x,z,h)=>{
+      const p=[x,h+bow*x*x,z];vertices.push(p);return p;
     };
-    const dir=new T.Vector3(),flatDir=new T.Vector3(),spinQ=new T.Quaternion(),obj=new T.Object3D(),euler=new T.Euler();
-    let dirty=false;
-    function spawn(center,materialType='wood',count=6,blastOrigin=null){
-      if(!center||!Number.isFinite(center.x+center.y+center.z))return;
-      const n=Math.max(5,Math.min(8,Math.round(count)));
-      const pal=tones[materialType]||tones.wood;
-      const startFloor=world?.footHeight?world.footHeight(center.x,center.z,center.y):center.y-.75;
-      for(let i=0;i<n;i++){
-        const f=free.length?free.pop():active.shift();
-        const a=(i/n)*Math.PI*2+cosmetic()*.7,r=.08+cosmetic()*.22;
-        f.p.set(center.x+Math.cos(a)*r,center.y+(cosmetic()-.3)*.28,center.z+Math.sin(a)*r);
-        if(blastOrigin){
-          dir.set(f.p.x-blastOrigin.x,(f.p.y-blastOrigin.y)*.5,f.p.z-blastOrigin.z);
-          if(dir.lengthSq()<1e-5)dir.set(Math.cos(a),.4,Math.sin(a));else dir.normalize();
-        }else{
-          dir.set(Math.cos(a),.2+cosmetic()*.6,Math.sin(a)).normalize();
-        }
-        const spd=1.8+cosmetic()*2.8;
-        f.v.copy(dir).multiplyScalar(spd);
-        f.v.y=Math.max(.8,f.v.y+1.2+cosmetic()*1.6);
-        const base=.07+cosmetic()*.07;
-        if(materialType==='wood')f.s.set(base*.42,base*.28,base*(2.1+cosmetic()*1.4));
-        else if(materialType==='metal')f.s.set(base*1.2,base*.22,base*(1.3+cosmetic()*.8));
-        else if(materialType==='glass_tech')f.s.set(base*.9,base*.18,base*(.9+cosmetic()*.7));
-        else f.s.set(base*(.8+cosmetic()*.6),base*(.55+cosmetic()*.5),base*(.8+cosmetic()*.6));
-        euler.set(cosmetic()*6.28,cosmetic()*6.28,cosmetic()*6.28);
-        f.q.setFromEuler(euler);
-        f.axis.set(cosmetic()-.5,cosmetic()-.5,cosmetic()-.5).normalize();
-        f.spin=5+cosmetic()*10;
-        f.color.setHex(pal[i%pal.length]).multiplyScalar(.82+cosmetic()*.32);
-        f.floor=Number.isFinite(startFloor)?startFloor:center.y-.75;
-        f.age=0;f.bounces=0;f.rest=false;
-        const hs=Math.hypot(f.v.x,f.v.z);f.clear=Infinity;
-        if(world?.rayDistance&&hs>.01){
-          flatDir.set(f.v.x/hs,0,f.v.z/hs);
-          const range=hs*1.3,hit=world.rayDistance(f.p,flatDir,range);
-          if(Number.isFinite(hit)&&hit<range-.01)f.clear=Math.max(0,hit-.04);
-        }
-        active.push(f);
+    for(const [x,z] of outline){upper.push(point(x,z,.5));lower.push(point(x,z,-.5))}
+    const top=point(0,0,.5),bottom=point(0,0,-.5);
+    function tri(a,b,c,shade){
+      for(const p of [a,b,c]){
+        positions.push(...p);colors.push(shade,shade,shade);
+        uv.push(p[0]+.5,p[2]+.5);
       }
-      dirty=true;
+    }
+    for(let i=0;i<outline.length;i++){
+      const j=(i+1)%outline.length;
+      tri(top,upper[j],upper[i],.94+(i%3)*.035);
+      tri(bottom,lower[i],lower[j],.78);
+      tri(lower[i],upper[i],upper[j],1.38);
+      tri(lower[i],upper[j],lower[j],1.27);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geo.computeVertexNormals();geo.computeBoundingSphere();
+    return {geo,vertices};
+  }
+  function brokenGrain(){
+    const n=64,bytes=new Uint8Array(n*n*4),noise=fxRandom(10031);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const k=(y*n+x)*4,u=x*6.283/n,v=y*6.283/n;
+      const line=v*11+1.6*Math.sin(v+u)+.37*Math.sin(2*u);
+      const c=203+23*Math.sin(line)+12*Math.cos(line*2)+18*noise();
+      bytes[k]=c;bytes[k+1]=c;bytes[k+2]=c;bytes[k+3]=255;
+    }
+    return repeatMap(bytes,n);
+  }
+  function createPropFragmentPool(group,world,glints){
+    const random=fxRandom(2384),grain=brokenGrain();
+    const matte=new T.MeshStandardMaterial({roughness:.81,vertexColors:true});
+    const timber=new T.MeshStandardMaterial({map:grain,roughness:.72,vertexColors:true});
+    const glaze=new T.MeshStandardMaterial({roughness:.39,vertexColors:true});
+    const crystal=new T.MeshStandardMaterial({roughness:.13,metalness:.22,vertexColors:true,
+      emissive:0x10232b,transparent:true,opacity:.77,depthWrite:false});
+    const color=new T.Color(),matrix=new T.Matrix4(),euler=new T.Euler(),spinQ=new T.Quaternion(),dir=new T.Vector3();
+    const batches=[];
+    // Separate rings keep tiny splinters from recycling the large, identifiable parts.
+    function pool(name,cap,material,shape){
+      const mesh=new T.InstancedMesh(shape.geo,material,cap);
+      mesh.name='Frammenti '+name;mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.setColorAt(0,color);
+      mesh.onAfterRender=()=>{if(!mesh.count)mesh.visible=false};
+      group.add(mesh);
+      const items=Array.from({length:cap},(_,slot)=>({slot,p:new T.Vector3(),v:new T.Vector3(),
+        q:new T.Quaternion(),settled:new T.Quaternion(),s:new T.Vector3(),axis:new T.Vector3(),rest:true}));
+      const batch={mesh,items,cap,serial:0,vertices:shape.vertices};
+      batches.push(batch);return batch;
+    }
+    const board=pool('legno',140,timber,shardGeometry([
+      [-.50,-.49],[.47,-.5],[.38,-.34],[.51,-.22],[.36,-.03],[.46,.22],[.38,.49],
+      [-.49,.5],[-.42,.26],[-.51,.18],[-.34,-.07],[-.48,-.25]]));
+    const clay=pool('ceramica',146,glaze,shardGeometry([
+      [-.5,-.4],[.23,-.5],[.51,-.17],[.4,.31],[-.15,.5],[-.46,.16]],3.8));
+    const leaf=pool('foglie',60,matte,shardGeometry([
+      [-.5,0],[-.2,-.37],[.1,-.5],[.45,-.08],[.57,.14],[.04,.43],[-.25,.25]],-2.5));
+    const pane=pool('vetro',196,crystal,shardGeometry([
+      [-.5,-.46],[.55,-.15],[.19,.06],[-.23,.52]],.15));
+    const chip=pool('schegge',182,matte,shardGeometry([
+      [-.5,-.29],[.46,-.49],[.35,.23],[-.23,.51],[-.41,.2]],.68));
+    const tones={wood:0xb08861,metal:0x708287,ceramic_foliage:0xbf7954,
+      glass:0x9ecfd6,glass_tech:0x486873,fabric:0x667c79};
+    let total=0,moving=0,revision=world?.floorRevision;
+    function supportHeight(batch){
+      const m=matrix.elements;
+      let low=Infinity;
+      for(const v of batch.vertices)low=Math.min(low,m[1]*v[0]+m[5]*v[1]+m[9]*v[2]);
+      return .002-low;
+    }
+    function write(batch,f){
+      matrix.compose(f.p,f.q,f.s);
+      if(f.rest&&f.s.x){
+        // Keep the true support point in the simulation. A later floor
+        // breach can then restart the fall without a one-frame position jump.
+        f.p.y=matrix.elements[13]=f.floor+supportHeight(batch);
+      }
+      batch.mesh.setMatrixAt(f.slot,matrix);
+    }
+    function reserve(batch){
+      const f=batch.items[batch.serial++%batch.cap],mesh=batch.mesh;
+      if(f.rest)moving++;
+      if(mesh.count<batch.cap){mesh.count++;total++}
+      f.rest=false;f.bounces=0;f.age=0;mesh.visible=true;
+      return f;
+    }
+    function spawn(center,materialType='wood',count=6,origin=null,part=null){
+      if(!center||!Number.isFinite(center.x+center.y+center.z))return;
+      const kind=part?.kind,low=!!host.UTQuality?.low;
+      const nick=kind==='chip',vase=kind==='vase'||materialType==='ceramic_foliage';
+      const glass=kind==='glass'||kind==='pane'||materialType==='glass',table=kind==='table';
+      const min=nick?2:glass?36:vase?34:table?25:16;
+      const n=Math.round(Math.min(nick?3:56,Math.max(min,count||0))*(low?.64:1));
+      const w=part?.width||(glass?1.8:table?1.7:.54),d=part?.depth||(glass?.03:table?.94:.54);
+      const h=part?.height||(vase?1.08:glass?1.8:.86),base=center.y-h*.5;
+      const tint=part?.tint??tones[materialType]??tones.wood;
+      const span=Math.max(w,d),cols=Math.max(1,Math.min(n,Math.round(Math.sqrt(n*span/h)))),rows=Math.ceil(n/cols);
+      const fallback=world?.footHeight?.(center.x,center.z,center.y)??base;
+      for(let i=0;i<n;i++){
+        const a=i*2.39996+random()*.42,cs=Math.cos(a),sn=Math.sin(a);
+        let batch=chip,shade=tint;
+        let x=0,y=0,z=0,sx=.07+random()*.11,sy=.014+random()*.023,sz=.015+random()*.04;
+        let pitch=random()*2.9,yaw=a,roll=(random()-.5)*2.5;
+        if(nick){
+          sx*=.67;sy*=.52;sz*=.61;
+        }else if(table&&i<10){
+          batch=board;
+          if(i<4){
+            // Legs start upright at the four corners, then tumble broadside.
+            x=w*(i&1?.41:-.41);z=d*(i&2?.39:-.39);y=-h*.07;
+            sx=h*.84;sy=sz=Math.min(.09,.09*Math.min(w,d)+.022);
+            pitch=0;roll=1.53;shade=0x785337;
+          }else{
+            // Half-length sections of three boards retain the tabletop footprint.
+            x=w*(i&1?.25:-.25);z=d*(Math.floor((i-4)/2)-1)/3;y=h*.44;
+            sx=w*.51;sy=Math.min(.085,h*.105);sz=d*.33;
+            pitch=0;yaw=i&1?Math.PI:0;roll=0;
+          }
+        }else if(vase){
+          const radius=Math.min(.27,w*.49,d*.49);
+          x=cs*radius*.82;z=sn*radius*.82;
+          if(i<n*.64){
+            batch=clay;pitch=1.49;yaw=-a+Math.PI*.5;roll=(random()-.5)*.8;
+            sx=radius*(.29+random()*.54);sy=.015+random()*.01;sz=sx*(.58+random()*.56);
+            y=h*(.055+random()*.33-.5);
+          }else if(i<n*.84){
+            batch=leaf;shade=i%2?0x54745f:0x79976a;
+            y=h*(.08+random()*.26);sx=.32+random()*.28;sy=.012;sz=.06+random()*.08;
+          }else{
+            shade=0x513728;sx*=.53;sy*=1.6;y=-h*.11;
+          }
+        }else if(glass){
+          batch=pane;
+          const along=((i%cols+.18+random()*.64)/cols-.5)*span;
+          x=w>=d?along:0;z=w>=d?0:along;
+          y=((Math.floor(i/cols)+.19+random()*.62)/rows-.5)*h;
+          sx=Math.min(.49,span/cols)*(.34+random()*.92);
+          sz=Math.min(.55,h/rows)*(.48+random()*.85);sy=.006+random()*.008;
+          pitch=1.57;yaw=w>=d?0:1.57;roll=(random()-.5)*2.8;
+          shade=i%3?tint:0xd9fbff;
+        }else{
+          x=(random()-.5)*w*.85;y=table?h*.42:(random()-.5)*h*.86;z=(random()-.5)*d*.85;
+          if(materialType==='wood'){
+            sx*=1.8;sz*=.52;shade=i%3?tint:0xdeb27d;
+            if(!table&&i<4){
+              batch=board;sx=Math.min(1,span*.7);sz=.13+random()*.18;sy=.06;
+            }
+          }else if(materialType==='glass_tech'&&i%2){
+            batch=pane;sy=.008;sz*=2;shade=0x93d1d9;
+          }else if(materialType==='fabric'){sx*=1.6;sz*=2;sy*=2}
+        }
+        const f=reserve(batch),heavy=batch===board;
+        f.p.set(center.x+x,center.y+y,center.z+z);f.s.set(sx,sy,sz);
+        f.q.setFromEuler(euler.set(pitch,yaw,roll,'YXZ'));
+        f.settled.setFromEuler(euler.set((random()-.5)*.1,yaw+random()*1.7,(random()-.5)*.1,'YXZ'));
+        f.axis.set(random()-.5,random()-.5,random()-.5).normalize();
+        f.spin=(heavy?3:7)*(1+random()*1.6);
+        color.set(shade).multiplyScalar(.76+random()*.44);
+        batch.mesh.setColorAt(f.slot,color);
+        const speed=(heavy?.46:1.25)+random()*(heavy?.73:2.9);
+        if(origin)dir.subVectors(f.p,origin);else dir.set(0,0,0);
+        dir.y=0;dir.normalize();
+        f.v.set((dir.x*.56+cs*.68)*speed,(heavy?.15:.52)+random()*(heavy?.77:2.05),(dir.z*.56+sn*.68)*speed);
+        if(batch===leaf)f.v.multiplyScalar(.63);
+        f.floor=Number.isFinite(fallback)?fallback:base;
+        const horizontal=Math.hypot(f.v.x,f.v.z);
+        f.clear=Infinity;
+        // One horizontal sweep through the world's spatial index at emission.
+        if(horizontal>.01){
+          dir.set(f.v.x/horizontal,0,f.v.z/horizontal);
+          const range=horizontal*1.6;
+          const hit=world?.bloodDistance?.(f.p,dir,range)??world?.rayDistance?.(f.p,dir,range);
+          if(Number.isFinite(hit)&&hit<range-.001)f.clear=Math.max(0,hit-Math.min(.25,sx*.4));
+        }
+        if(batch===pane&&i%(low?6:3)===0)glints.push(f.p,f.v,.14,.026,.13,-.45,0xc0eaff,.88,2,-9.8);
+        write(batch,f);
+        batch.mesh.instanceMatrix.needsUpdate=batch.mesh.instanceColor.needsUpdate=true;
+      }
     }
     function step(dt){
-      if(!active.length&&!dirty)return;
-      let changed=dirty;
-      for(let i=active.length-1;i>=0;i--){
-        const f=active[i];
-        f.age+=dt;
-        if(f.age>=LIFE){
-          active.splice(i,1);free.push(f);changed=true;continue;
-        }
-        if(!f.rest){
-          changed=true;
-          f.v.y-=9.8*dt;
-          const hx=f.v.x*dt,hz=f.v.z*dt,h=Math.hypot(hx,hz);
+      const changed=revision!==world?.floorRevision;
+      if(!moving&&!changed)return;
+      revision=world?.floorRevision;
+      for(const batch of batches){
+        let dirty=false;
+        for(let i=0;i<batch.mesh.count;i++){
+          const f=batch.items[i];
+          if(f.rest){
+            if(!changed||!f.s.x||!world?.bloodFloor||world.bloodFloor(f.p.x,f.p.z,f.floor)>=f.floor-.025)continue;
+            // Another impact opened the floor under these pieces.
+            f.rest=false;f.age=0;f.bounces=0;moving++;
+          }
+          dirty=true;f.age+=dt;
+          f.v.y-=(batch===leaf?5.4:9.81)*dt;
+          const h=Math.hypot(f.v.x,f.v.z)*dt;
           if(h>0){
-            const frac=Math.min(1,f.clear/h);
-            f.p.x+=hx*frac;f.p.z+=hz*frac;f.clear=Math.max(0,f.clear-h);
-            if(frac<1){f.v.x*=-.28;f.v.z*=-.28;f.clear=.04}
+            const fraction=Math.min(1,f.clear/h);
+            f.p.x+=f.v.x*dt*fraction;f.p.z+=f.v.z*dt*fraction;
+            f.clear=Math.max(0,f.clear-h);
+            if(fraction<1){f.v.x*=-.23;f.v.z*=-.23;f.clear=.16}
           }
           f.p.y+=f.v.y*dt;
           spinQ.setFromAxisAngle(f.axis,f.spin*dt);f.q.premultiply(spinQ);
-          if(f.v.y<0&&world?.footHeight){
-            const sample=world.footHeight(f.p.x,f.p.z,f.p.y+.2);
-            if(Number.isFinite(sample))f.floor=sample;
+          if(f.bounces)f.q.slerp(f.settled,1-Math.exp(-dt*15));
+          const floor=world?.bloodFloor?.(f.p.x,f.p.z,f.p.y)??f.floor;
+          // A rotating leg can touch the floor long before its centre does.
+          // Evaluate the lowest vertex only within one piece length of a floor.
+          if(f.p.y<=floor+Math.max(f.s.x,f.s.y,f.s.z)+.01){
+            matrix.compose(f.p,f.q,f.s);
+            const ground=floor+supportHeight(batch);
+            if(f.p.y<=ground){
+              f.floor=floor;f.p.y=ground;
+              if(f.v.y<0){
+                f.bounces++;
+                if(f.bounces>=3||f.v.y>-.84||batch===leaf){
+                  f.q.copy(f.settled);f.rest=true;moving--;
+                  f.v.set(0,0,0);
+                }else{
+                  f.v.y*=batch===board?-.25:-.34;f.v.x*=.48;f.v.z*=.48;f.spin*=.48;
+                }
+              }
+            }
           }
-          const ground=f.floor+f.s.y*.5;
-          if(f.p.y<=ground&&f.v.y<0){
-            f.p.y=ground;f.bounces++;
-            if(f.bounces>=3||Math.abs(f.v.y)<.9){f.rest=true;f.v.set(0,0,0)}
-            else{f.v.y*=-.32;f.v.x*=.48;f.v.z*=.48;f.spin*=.5}
+          if(!f.rest&&f.age>4){
+            // Unbounded void outside a level. Reclaim on the next ring pass.
+            f.s.setScalar(0);f.rest=true;moving--;
           }
+          write(batch,f);
         }
+        if(dirty)batch.mesh.instanceMatrix.needsUpdate=true;
       }
-      if(!changed)return;
-      dirty=false;
-      for(let i=0;i<active.length;i++){
-        const f=active[i],fade=f.age>LIFE-.45?Math.max(.001,(LIFE-f.age)/.45):1;
-        obj.position.copy(f.p);obj.quaternion.copy(f.q);obj.scale.copy(f.s).multiplyScalar(fade);obj.updateMatrix();
-        mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,f.color);
-      }
-      mesh.count=active.length;mesh.visible=active.length>0||!pipelineReady;
-      if(active.length){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
     }
-    function dispose(){mesh.dispose();geo.dispose();mat.dispose()}
-    return {spawn,step,get count(){return active.length},dispose};
+    function dispose(){
+      for(const b of batches){b.mesh.dispose();b.mesh.geometry.dispose()}
+      grain.dispose();matte.dispose();timber.dispose();glaze.dispose();crystal.dispose();
+    }
+    return {spawn,step,get count(){return total},dispose};
   }
   function createWorldFX(scene,world) {
     const cosmetic=fxRandom(0x47256);
@@ -1099,7 +1236,7 @@
     const liquid=liquidSplashes(group,world,haze,random);
     const drops=bloodDroplets(group,world,liquid.material,random);
     const gibs=OrganicGibsPool(group,world,random);
-    const propFrags=createPropFragmentPool(group,world);
+    const propFrags=createPropFragmentPool(group,world,glints);
     const traceGeo=new T.CylinderGeometry(1,1,1,5,1,true);
     const traceMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
     const trail=new T.InstancedMesh(traceGeo,traceMat,40);trail.count=0;trail.frustumCulled=false;trail.renderOrder=4;

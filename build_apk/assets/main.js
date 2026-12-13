@@ -8,23 +8,27 @@
   const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const waitUntil=deadline=>new Promise(resolve=>setTimeout(resolve,Math.max(0,deadline-performance.now())));
   const STEP = 1 / 60;
-  const LEVELS = ['house','house','house','ship','ship','ship','office','office','office'];
-  const WORLDS = ['empty','house','ship','office'];
+  const LEVELS = ['house','house','house','ship','ship','ship','office','office','office',
+    'parliament','parliament','parliament','parliament'];
+  const WORLDS = ['empty','house','ship','office','parliament'];
+  const parliamentStage=level=>level>=10?level-9:4;
   const SAVE = 'ultimo-turno.progress.1';
   const HERO_SAVE = 'turno.hero';
   const HEROES_SAVE = 'turno.heroes';
   const HEROES = [
-   {id:'edo', name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'salo', name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'aaron', name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'}
+   {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
+   {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
+   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'}
   ];
   const clamp = (v,lo,hi) => Math.min(hi, Math.max(lo,v));
   const shortest = a => Math.atan2(Math.sin(a),Math.cos(a));
   const progress = {unlocked:1, best:{}, completed:false};
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE) || '{}');
-    progress.unlocked = clamp(Math.floor(Number(saved.unlocked)||1),1,9);
-    progress.completed = saved.completed === true;
+    progress.unlocked = clamp(Math.floor(Number(saved.unlocked)||1),1,LEVELS.length);
+    // Previous builds used "completed" for winning the ninth stage.
+    if(saved.completed===true&&progress.unlocked===9)progress.unlocked=10;
+    progress.completed = saved.completed===true&&progress.unlocked===LEVELS.length;
     if (saved.best && typeof saved.best === 'object') progress.best = saved.best;
   } catch (_) { /* A fresh profile can always start the first encounter. */ }
   const unlockedHeroes = new Set(['edo']);
@@ -55,7 +59,7 @@
   } catch (_) {}
   const activeHero = () => HEROES.find(h => h.id === selectedHeroId) || HEROES[0];
   const heroStates = () => HEROES.map(h => ({
-    id: h.id, name: h.name, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
+    id: h.id, name: h.name, bonus: h.bonus, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
     lockText: h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
   }));
 
@@ -143,7 +147,7 @@
     if(studioEnvRT?.texture)scene.environment=studioEnvRT.texture;
   }
   const DAY={hemi:1.65,sun:1.75,side:.74,exposure:1.06};
-  const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,empty:.055},openHemi:1.8};
+  const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,parliament:.038,empty:.055},openHemi:1.8};
   const nightSky=new T.Color(NIGHT.fog),dayHemi=new T.Color(0xfff0da),dayGround=new T.Color(0xb5b7aa);
   const nightHemi=new T.Color(0x6f7f96),nightGround=new T.Color(0x2b241d);
   let horror=false;
@@ -160,7 +164,8 @@
   const skyCache = new Map();
   const climates = {
     house:['#a4bac4','#f2dbc0',0xd1c4ae], ship:['#739db5','#ead1ad',0xc2d0cb],
-    office:['#8da8b0','#ddd9c6',0xc3d0c8], empty:['#8caaab','#d6daca',0xc2d3c8]
+    office:['#8da8b0','#ddd9c6',0xc3d0c8], parliament:['#495471','#dca873',0x695b62],
+    empty:['#8caaab','#d6daca',0xc2d3c8]
   };
   function lightWorld(kind) {
     const [top,bottom,fog] = climates[kind];
@@ -168,7 +173,7 @@
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
       scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,NIGHT.density[kind]||.085);
-      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:NIGHT.hemi; // the open training floor has no lamps
+      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:kind==='parliament'?1.12:NIGHT.hemi; // the open training floor has no lamps
       hemisphere.color.copy(nightHemi);hemisphere.groundColor.copy(nightGround);
       sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=NIGHT.exposure;
       world?.setGlow?.(.42);return;
@@ -641,7 +646,11 @@
     if(!boss)return;
     if(worldLine){voiceSpace?.openRoom();queueClip(worldLine,true);return}
     const add=(id,lines)=>lines.forEach((_,i)=>queueClip('audio-boss/'+id+'_'+(i+1)+'.wav',true));
-    add(boss.id,boss.catchphrases);
+    add(boss.voiceId||boss.id,boss.catchphrases);
+    if(boss.levelGlobalIndex===LEVELS.length){
+      const rival=window.UTRoster.finalRival;
+      add(rival.voiceId,rival.catchphrases);
+    }
     if(boss.phase2)add('baal',boss.phase2.catchphrases);
   }
   function playMechanism(id,seconds){
@@ -800,6 +809,10 @@
   document.addEventListener('pointerdown', enableAudio, {capture:true,passive:true});
   document.addEventListener('keydown', enableAudio, {capture:true});
   function cue(type, data={}) {
+    if(type==='mateShot'){
+      if(audio?.state==='running')window.ArcFX.playAudio(audio,'shot',data);
+      return;
+    }
     if(type==='goreSplash'){playSplash(data.at,data.cinematic);return;}
     if(type==='bulletCamStart'){
       startBulletCamera(data);resetInput();ui.setBulletCam(true);return;
@@ -810,7 +823,7 @@
     }
     if(type==='taunt'){pendingTaunts++;playTauntCue();return;}
     if(type==='bossSpeech'){speakBoss(data);return;}
-    if(type==='bossSilence'){silenceBoss();return;}
+    if(type==='bossSilence'){if(!data.actor||bossActor===data.actor)silenceBoss();return;}
     if(type==='reload'&&playMechanism(data.weapon,data.duration))return;
     if(type==='banner'){ui.banner?.(data.text);return;}
     if(type==='bodyImpact'){
@@ -906,16 +919,17 @@
     src.connect(band);band.connect(volume);volume.connect(audio.destination);
     src.start(t);src.stop(t+length+.02);src.onended=()=>{src.disconnect();band.disconnect();volume.disconnect();};
   }
-  function makeWorld(kind) {
+  function makeWorld(kind,level) {
     if(world){ world.dispose();world=null; }
     worldKind=kind;
-    world=window.ArcWorld.create(kind,scene);
+    world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level)});
     world.setLowQuality(quality.low);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
     lightWorld(kind);
   }
   function makeActor(look) {
     if(hero){scene.remove(hero.root);hero.dispose();}
+    player.heroBonus=look.bonus;
     hero=window.ArcActors.create(look,false);
     hero.equip('pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -962,7 +976,37 @@
     }
     return true;
   }
+  let loadingId=0;
+  const coopLink=(window.TurnoLAN||window.UTRelay?.available())?window.UTCoop.create({
+    status:(kind,data)=>ui.coopStatus(kind,data),
+    load(info){return start({mode:'coop',world:'house',info})},
+    begin(){
+      if(section!=='loading'||session?.mode!=='coop'||!combat)return;
+      beginPlay();
+      if(devicePaused||document.hidden)coopLink.setPaused(true);
+    },
+    input(packet){return combat?.input?.(packet)},
+    frame(packet){return combat?.frame?.(packet)},
+    pause(on){
+      if(session?.mode!=='coop')return;
+      combat?.reset();
+      if(on)pauseLocal();
+      else if(document.hidden||devicePaused)setTimeout(()=>{if(coopLink.playing)coopLink.setPaused(true)},0);
+      else resumeLocal();
+    },
+    finish(won,stats){
+      if(session?.mode!=='coop')return;
+      if(section==='paused')section='playing';
+      stopZombieAudio();stopAmbience();finish(won,stats);
+    },
+    closed(message){
+      if(section==='result'&&session?.mode==='coop')return;
+      menu();ui.coopStatus('closed',message);
+    }
+  }):null;
   function menu() {
+    loadingId++;
+    coopLink?.leave();
     stopTauntAudio();stopAmbience();
     resetInput();cleanCombat();session=null;section='menu';laserBeam.visible=laserDot.visible=false;
     horror=false;atmosphere?.setHorror(false);atmosphere?.setWorld(null);
@@ -993,16 +1037,18 @@
   }
   async function start(request) {
     if(section==='loading'||section==='boot')return;
-    const mode=request?.mode==='arcade'?'arcade':'training';
+    const id=++loadingId,coop=request?.mode==='coop'&&!!request.info&&!!coopLink;
+    const mode=coop?'coop':request?.mode==='arcade'?'arcade':'training';
     const level=mode==='arcade'?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
     const kind=mode==='arcade'?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
-    const arcade=mode==='arcade';
+    const arcade=mode==='arcade'||coop;
     const deadline=performance.now()+LEVEL_LOAD_MS;
     section='loading';resetInput();stopTauntAudio();stopZombieAudio();stopAmbience();
     if(arcade){
       ui.showLoading(kind,level,LEVEL_LOAD_MS);
       // Let the compositor start the bar before building either sector.
       await nextFrame();await nextFrame();
+      if(id!==loadingId)return;
     }
     cleanCombat();
     splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
@@ -1010,29 +1056,57 @@
     session={mode,world:kind,level};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
     horror=true;
     // Only a pristine world prepared under the intro may be reused.
-    if(!preparedHero||worldKind!==kind)makeWorld(kind);
+    if(!preparedHero||worldKind!==kind||kind==='parliament'&&world.parliamentStage!==parliamentStage(level)){
+      makeWorld(kind,level);
+    }
     placeAtSpawn();
+    player.heroBonus=activeHero().bonus;
     if(preparedHero!==selectedHeroId)makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
+    if(id!==loadingId)return;
     if(kind!=='empty')world.prepareRoutes();
     if(arcade)await nextFrame();
+    if(id!==loadingId)return;
     hero.damageLook.prepare();
-    combat=window.ArcCombat.create({scene,world,player,mode,level,playZombieVoice,getPlayerBody:()=>hero.contactBody(),effect:cue,onChange(){hudClock=1;},onFinish(won,stats){
+    const options={scene,world,player,mode,level,playZombieVoice,getPlayerBody:()=>hero.contactBody(),effect:cue,
+      onChange(){hudClock=1;},onFinish(won,stats){
+      if(coop){coopLink.end(won,stats);return}
       stopZombieAudio();stopAmbience();
       if(won){finish(true,stats);return;}
       setHealth(0);resetInput();defeat={time:0,stats};
       player.speed=player.vx=player.vz=0;Object.assign(prior,player);sendHUD();
-    }});
+    }};
+    if(coop){
+      const mateLook=HEROES.find(h=>h.id===request.info.mateId);
+      combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
+      Object.assign(prior,player);
+    }else combat=window.ArcCombat.create(options);
     if(arcade){
-      while(!combat.prepareStage(9))await nextFrame();
+      while(!combat.prepareStage(9)){
+        await nextFrame();if(id!==loadingId)return;
+      }
       await nextFrame();
+      if(id!==loadingId)return;
       // Compile the new pools without blocking on a full mirror and bloom pass.
       compileStage();
       warmTextures(deadline-700);
       await waitUntil(deadline);
-      while(document.hidden||devicePaused)await nextFrame();
+      while(id===loadingId&&(document.hidden||devicePaused))await nextFrame();
+      if(id!==loadingId)return;
+      if(coop){
+        // Shader compilation alone doesn't exercise the driver or upload every
+        // skin. Draw behind the loading screen before confirming readiness.
+        updateCamera(1,true,player,true);
+        updateActor(0,player);updateAtmosphere(.016);drawScene();
+        await nextFrame();await nextFrame();
+        while(id===loadingId&&(document.hidden||devicePaused))await nextFrame();
+        return id===loadingId;
+      }
     }else combat.prepareStage();
+    beginPlay();
+  }
+  function beginPlay(){
     resetInput();section='playing';acc=0;clock=0;hudClock=1;
     ui.showGame();startAmbience();
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
@@ -1043,7 +1117,8 @@
     session.won=won;section='result';resetInput();cue(won?'win':'lose');
     if(won&&session.mode==='arcade') {
       progress.best[session.level]=Math.max(progress.best[session.level]||0,Number(stats?.score)||0);
-      progress.unlocked=Math.max(progress.unlocked,Math.min(9,session.level+1));if(session.level===9)progress.completed=true;
+      progress.unlocked=Math.max(progress.unlocked,Math.min(LEVELS.length,session.level+1));
+      if(session.level===LEVELS.length)progress.completed=true;
       try{localStorage.setItem(SAVE,JSON.stringify(progress));}catch(_){}
       syncHeroUnlocks(true);
       ui.setHeroes?.(heroStates());
@@ -1058,8 +1133,16 @@
     await ui.showInterlude();
     if(section==='interlude'&&session===previous)await start({mode:'arcade',level:previous.level+1});
   }
-  function pause() {if(section!=='playing')return;stopTauntAudio(true);stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
-  function resume(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
+  function pause(){
+    if(session?.mode==='coop'){if(section==='playing')coopLink.setPaused(true);return}
+    pauseLocal();
+  }
+  function resume(){
+    if(session?.mode==='coop'){if(section==='paused')coopLink.setPaused(false);return}
+    resumeLocal();
+  }
+  function pauseLocal() {if(section!=='playing')return;stopTauntAudio(true);stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
+  function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
   function background(){pause();devicePaused=true;clock=0;acc=0;}
   function foreground(){devicePaused=false;clock=0;acc=0;}
   function back(){
@@ -1141,8 +1224,17 @@
     }
     const cinematic=combat.bulletCam.active;
     const input=ui.input;Object.assign(prior,{x:player.x,y:player.y,z:player.z,yaw:player.yaw});
+    if(combat.guest){
+      combat.guestStep(dt,input,yaw,pitch,impact);
+      kick*=Math.exp(-dt*12.5);
+      hudClock+=dt;if(hudClock>=.09){hudClock=0;sendHUD()}
+      return;
+    }
     const {vx,vz,rolling,rollYaw}=combat.movePlayer(dt,input,yaw);
-    world.update(dt,[player,...combat.actors()]);
+    if(session.mode==='coop'){
+      world.update(dt,[player,combat.partner,...combat.actors()]);
+      combat.hostStep(dt,yaw,pitch);
+    }else world.update(dt,[player,...combat.actors()]);
     const lift=world.lift;
     if(lift?.riding&&!cinematic)camera.position.y+=lift.deltaY;
     if(lift&&lift.signal!==lift.playedSignal){lift.playedSignal=lift.signal;cue('lift')}
@@ -1191,7 +1283,7 @@
     }
   }
   function updateLaser(){
-    const on=section==='playing'&&!!combat&&!combat.motion.rolling&&!combat.bulletCam.active&&!defeat&&!!economy?.has('laser');
+    const on=section==='playing'&&session?.mode!=='coop'&&!!combat&&!combat.motion.rolling&&!combat.bulletCam.active&&!defeat&&!!economy?.has('laser');
     if(!on||!hero.getMuzzleWorld(laserFrom,laserDir)){
       if(laserBeam.visible)laserBeam.visible=laserDot.visible=false;return;
     }
@@ -1209,28 +1301,29 @@
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?NIGHT.density[world.kind]:world.kind==='ship'?.025:.039;
       scene.fog.density+=(density-scene.fog.density)*blend;
-      hemisphere.intensity+=((covered?NIGHT.hemi:1.44)-hemisphere.intensity)*blend;
+      hemisphere.intensity+=((covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44)-hemisphere.intensity)*blend;
     }
     if(!atmosphere)return;
-    const armed=section==="playing"&&!!combat&&!combat.motion.rolling&&hero.getMuzzleWorld(flashFrom,flashDir);
+    const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&hero.getMuzzleWorld(flashFrom,flashDir);
     atmosphere.update(Math.min(dt,.1),player,armed?flashFrom:null,armed?impact:null);
   }
   function updateActor(dt,pose) {
     heroTime+=dt;
     const fraction=hurtAge/HURT_TIME;
     const hurtWave=fraction<1?Math.cos(6.7*fraction)*(1-fraction)**2:0;
-    const canAim=section==='playing'&&!combat?.motion.rolling;
+    const down=session?.mode==='coop'&&player.hp<=0;
+    const canAim=!down&&section==='playing'&&!combat?.motion.rolling;
     hero.update(dt,{rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
       reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
       moving:player.speed>.035,footHeight:floorSample,aiming:canAim,
       aimYaw:yaw,aimPitch:pitch,aimTarget:canAim?impact:null,
       cameraPos:section==='playing'?camera.position:null,
-      onFootfall:canAim?footfall:null,firing:kick,dead:0,attacking:0,
+      onFootfall:canAim?footfall:null,firing:kick,dead:down?1:0,attacking:0,
       hurtWave,hurtSide,hurtFront,time:heroTime});
   }
   let blockedFrames=0,lensRise=0;
-  function updateCamera(dt,snap=false,pose=player) {
-    if(section!=='playing'||defeat||combat?.bulletCam.active)return;
+  function updateCamera(dt,snap=false,pose=player,preparing=false) {
+    if((section!=='playing'&&!preparing)||defeat||combat?.bulletCam.active)return;
     const sn=Math.sin(yaw),cs=Math.cos(yaw),cp=Math.cos(pitch);
     forward.set(sn*cp,Math.sin(pitch),cs*cp);
     // A fire tick only refreshes aim. Count occlusion once per rendered frame.
@@ -1404,8 +1497,37 @@
     tagX=tagY=tagTip=-1;
     bossMeter.classList.remove('tracking');bossMeter.style.transform='';
   }
+  // During the duel the two meters stay side by side. Small colour-matched
+  // labels track each head. Hide labels that would cover controls or each other.
+  const duelistNames=[document.getElementById('duelGold'),document.getElementById('duelSilver')];
+  const duelAnchors=[new T.Vector3(),new T.Vector3()],duelSight=[false,false];
+  let duelCheck=0,duelOn=false;
+  function placeDuelTags(a,b){
+    const check=wetTime>=duelCheck;
+    if(check)duelCheck=wetTime+.1;
+    let x0=-1,y0=-1;
+    for(let i=0;i<2;i++){
+      const e=i?b:a,p=duelAnchors[i],node=duelistNames[i];
+      e.model.eyePosition(p);
+      if(check)duelSight[i]=world.clearLine(camera.position,p);
+      p.y+=.32*e.scale;p.project(camera);
+      const x=Math.round((1+p.x)*viewWidth*.5-tagArea.left);
+      let y=Math.round((1-p.y)*viewHeight*.5-tagArea.top-27);
+      if(i&&x0>=0&&Math.abs(x-x0)<116&&Math.abs(y-y0)<29)y=y0-29;
+      const hide=!duelSight[i]||p.z< -1||p.z>1||x<60||x>tagArea.width-60||
+        y<(viewHeight>=viewWidth?173:123)||y>tagArea.height*.5-34||!odPanel.hidden||!noticePanel.hidden;
+      if(node.hidden!==hide)node.hidden=hide;
+      if(hide)continue;
+      if(!i){x0=x;y0=y}
+      node.style.transform='translate3d('+x+'px,'+y+'px,0) translateX(-50%)';
+    }
+  }
   function placeBossTag(){
-    const boss=combat?.liveBoss;
+    const boss=combat?.liveBoss,rival=combat?.liveRival;
+    if(duelOn&&(!rival||!boss||bossMeter.hidden||section!=='playing'||combat.bulletCam.active||defeat)){
+      for(const node of duelistNames)node.hidden=true;
+      duelOn=false;duelCheck=0;
+    }
     if(!boss||bossMeter.hidden||section!=='playing'||combat.bulletCam.active||defeat){
       tagOwner=null;dockBossTag();return;
     }
@@ -1417,6 +1539,7 @@
       tagWidth=bossMeter.offsetWidth;tagHeight=bossMeter.offsetHeight;
       tagBoundsDirty=false;
     }
+    if(rival){dockBossTag();duelOn=true;placeDuelTags(boss,rival);return}
     boss.model.eyePosition(tagAnchor);
     if(wetTime>=tagNext){
       tagNext=wetTime+.1;
@@ -1583,6 +1706,7 @@
       feedback:{heroHP,heroStage:hero?.damageLook?.stage||0,heroCoverage:hero?.damageLook?.coverage||0,
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
+      parliamentStage:world?.parliamentStage,hero:selectedHeroId,
       quality:quality.low?'low':'high',renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
@@ -1603,7 +1727,13 @@
   window.addEventListener('pagehide',background);
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
-  ui.init({start,selectHero,equip(id){const ok=combat?.equip(id);sendHUD();return ok;},
+  ui.init({start,selectHero,
+    coopHost(){coopLink?.host(selectedHeroId)},
+    coopHostOnline(){coopLink?.host(selectedHeroId,window.UTRelay)},
+    coopJoinOnline(code){coopLink?.join('',code,selectedHeroId,window.UTRelay)},
+    coopJoin(ip,code){coopLink?.join(ip,code,selectedHeroId)},
+    coopLeave:menu,
+    equip(id){const ok=combat?.equip(id);sendHUD();return ok;},
     buy(id){const r=combat?combat.buy(id):window.ArcCombat.menuStore.buy(id);sendHUD();return r;},
     shopStatus(){return combat?.shopStatus()||window.ArcCombat.menuStore.status();},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
@@ -1693,7 +1823,7 @@
     prepareEnvironment();
     await nextFrame();
     window.ArcFX.prepareLighting(scene);
-    horror=true;makeWorld(LEVELS[progress.unlocked-1]);
+    horror=true;makeWorld(LEVELS[progress.unlocked-1],progress.unlocked);
     await nextFrame();
     makeActor(activeHero());preparedHero=selectedHeroId;
     await nextFrame();

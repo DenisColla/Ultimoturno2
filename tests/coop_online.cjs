@@ -1,0 +1,146 @@
+/* node tests/coop_online.cjs (Node 22+). A real Python relay and two WebSocket
+ * clients on loopback. Only the Android endpoint and the TLS hop are replaced. */
+'use strict';
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const {setTimeout:sleep}=require('node:timers/promises');
+const vm=require('node:vm');
+const root=path.resolve(__dirname,'..');
+const endpoint='wss://relay.example/room';
+const WebSocketClient=globalThis.WebSocket;
+const clean=v=>JSON.parse(JSON.stringify(v));
+let server,port,stderr='',startup='',startupError;
+const sockets=new Set();
+async function until(predicate,description,timeout=5000){
+ const untilTime=Date.now()+timeout;
+ while(!predicate()){
+  if(startupError)throw startupError;
+  if(server&&(server.exitCode!==null||server.signalCode))throw Error('Relay stopped · '+stderr);
+  if(Date.now()>untilTime)throw Error('Timeout · '+description+' '+stderr);
+  await sleep(12);
+ }
+}
+async function boot(){
+ if(process.env.UT_TEST_RELAY_PORT){
+  port=Number(process.env.UT_TEST_RELAY_PORT);
+  assert(Number.isInteger(port)&&port>0&&port<65536);
+ }else{
+  server=spawn('python3',['-u','relay/server.py'],{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
+   stdio:['ignore','pipe','pipe']});
+  server.on('error',e=>{startupError=e});
+  server.stderr.on('data',data=>{stderr=(stderr+data).slice(-600)});
+  server.stdout.on('data',data=>{
+   if(port)return;
+   startup=(startup+data).slice(-400);
+   const report=startup.match(/Relay pronto sulla porta (\d+)\r?\n/);
+   if(report)port=Number(report[1]);
+  });
+  await until(()=>port,'python relay startup');
+ }
+ const response=await fetch('http://127.0.0.1:'+port+'/healthz',{
+  redirect:'error',signal:AbortSignal.timeout(3000)
+ });
+ assert.equal(response.status,200);assert.equal((await response.text()).trim(),'ok');
+}
+function phone(){
+ const p={addresses:[],waiting:null,role:null,setup:null,begun:0,pauses:[],results:[],errors:[],inputs:[],frames:[]};
+ // Test the production WSS selection before redirecting the transport to the
+ // isolated relay. No public socket is opened.
+ function WebSocket(url,protocols){
+  assert.equal(String(url),endpoint);
+  const local='ws://127.0.0.1:'+port+'/room';
+  const socket=protocols===undefined?new WebSocketClient(local):new WebSocketClient(local,protocols);
+  sockets.add(socket);socket.addEventListener('close',()=>sockets.delete(socket),{once:true});
+  p.addresses.push(String(url));return socket;
+ }
+ Object.setPrototypeOf(WebSocket,WebSocketClient);
+ const env={TurnoLAN:{relayUrl:()=>endpoint},WebSocket,URL,console,performance,
+  setTimeout,clearTimeout,setInterval,clearInterval,crypto:globalThis.crypto,TextEncoder,TextDecoder};
+ env.window=env;
+ const ctx=vm.createContext(env);
+ for(const file of ['coop-link.js','coop-relay.js']){
+  const code=fs.readFileSync(path.join(root,'build_apk/assets',file),'utf8');
+  vm.runInContext(code,ctx,{filename:file});
+ }
+ p.relay=ctx.UTRelay;assert(p.relay?.available());
+ p.link=ctx.UTCoop.create({
+  status(kind,data){
+   if(kind==='waiting')p.waiting=clean(data);
+   if(kind==='connected')p.role=data;
+  },
+  async load(meta){p.setup=clean(meta);if(!meta.host)await sleep(70)},
+  begin(){p.begun++},
+  input(a){p.inputs.push(clean(a))},
+  frame(f){p.frames.push(clean(f))},
+  pause(on){p.pauses.push(on)},
+  finish(won,stats){p.results.push([won,clean(stats)])},
+  closed(msg){p.errors.push(msg)}
+ });
+ return p;
+}
+async function connect(a,b){
+ assert(a.link.host('salo',a.relay));
+ await until(()=>a.waiting||a.errors.length,'waiting for room code');
+ assert.deepEqual(a.errors,[]);
+ const {online,code,ip}=a.waiting;
+ assert.equal(online,true);assert.match(code,/^\d{8}$/);assert.equal(ip,'');
+ assert(b.link.join('',code,'aaron',b.relay));
+ await until(()=>a.begun&&b.begun||a.errors.length||b.errors.length,'handshake and ready barrier');
+ assert.deepEqual([a.errors,b.errors],[[],[]]);
+ assert.deepEqual([a.role,b.role,a.begun,b.begun],['host','guest',1,1]);
+ assert(a.link.playing&&b.link.playing);
+ assert(a.setup.host&&!b.setup.host);
+ assert(Number.isInteger(a.setup.seed)&&a.setup.seed===b.setup.seed);
+ assert.deepEqual([a.setup.mateId,b.setup.mateId],['aaron','salo']);
+ assert.deepEqual([a.addresses,b.addresses],[[endpoint],[endpoint]]);
+}
+async function run(){
+ assert.equal(typeof WebSocketClient,'function','Use Node 22 or later with native WebSocket support');
+ const peers=[];
+ try{
+  await boot();
+  const a=phone(),b=phone();peers.push(a,b);
+  await connect(a,b);
+  const inputs=[],frames=[];
+  for(let i=0;i<6;i++){
+   const input=[i/10,0,.25,0,1,0,0,0,0,0,1,4];
+   const frame={s:[i,10],entities:{t:i+1,v:1,b:[1,3],a:Array(20).fill(Array(40).fill(100+i))}};
+   inputs.push(input);frames.push(frame);
+   assert(b.link.sendInput(input));assert(a.link.sendFrame(frame));
+   await sleep(50);
+  }
+  await until(()=>a.inputs.length===6&&b.frames.length===6,'bidirectional exchange');
+  assert.deepEqual(a.inputs,inputs);assert.deepEqual(b.frames,frames);
+  assert(!a.frames.length&&!b.inputs.length);
+  assert(b.link.setPaused(true));
+  await until(()=>a.link.paused&&b.link.paused,'guest pause');
+  assert(!b.link.sendInput(inputs[0])&&!a.link.sendFrame(frames[0]));
+  assert(a.link.setPaused(false));
+  await until(()=>!b.link.paused,'host resume');
+  assert.deepEqual(a.pauses,[true,false]);assert.deepEqual(b.pauses,a.pauses);
+  const stats={kills:10,score:0,level:1,mode:'coop'};
+  assert(!b.link.end(true,stats));assert(a.link.end(true,stats));
+  await until(()=>b.results.length,'shared result');
+  assert.deepEqual(a.results,[[true,stats]]);assert.deepEqual(a.results,b.results);
+  b.link.leave();await until(()=>!a.link.active,'room closed at end');
+  assert(!a.errors.length&&!b.errors.length);
+  const c=phone(),d=phone();peers.push(c,d);
+  await connect(c,d);c.link.leave();
+  await until(()=>d.errors.length,'partner leaves during play');
+  assert.equal(d.errors.length,1);assert(!d.link.active&&!d.link.playing);
+  console.log('OK · real loopback WebSockets, WSS endpoint selection, two rooms, input, frames, pause, finish and disconnect');
+ }finally{
+  for(const p of peers)p.link.leave();
+  for(const ws of sockets)ws.close();
+  if(server&&server.pid&&server.exitCode===null&&!server.signalCode){
+   const done=once(server,'exit');
+   server.kill();
+   const guard=setTimeout(()=>server.kill('SIGKILL'),1500);
+   try{await done}finally{clearTimeout(guard)}
+  }
+ }
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

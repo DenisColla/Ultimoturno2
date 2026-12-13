@@ -617,7 +617,7 @@ class Portrait:
 
 def recipes():
     result = {x["id"]: x for x in ROSTER["regularEnemyArchetypes"]}
-    result.update({x["id"]: x["visualRecipe"] for x in ROSTER["levelBosses"]})
+    result.update({x["id"]: x["visualRecipe"] for x in ROSTER["levelBosses"] if not x.get("outfitId")})
     if any("phase2" in x and x["phase2"]["formPreset"].startswith("baal")
            for x in ROSTER["levelBosses"]):
         result["baal"] = dict(skinHex="#684132",hairHex="#261b21",

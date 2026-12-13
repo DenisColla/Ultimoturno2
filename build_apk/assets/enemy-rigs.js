@@ -226,6 +226,43 @@
    put(prop,slab,bronze,0,-.076,.025,.048,.109,.041);
   }
   if(level===8){blade('L',false);blade('R',false)}
+  // Heraldic masks, enamel and shoulder pieces identify the five chamber roles.
+  // Keep the eye colour visible in the shadows, even without bloom.
+  if(level>=10){
+   const gold=boss.id==='parliament_idramo',silver=boss.id==='parliament_saliveriscia';
+   const enamel=gold?brass:silver?steel:level===11?bronze:dark;
+   const glow=silver?skin('frost',0x80e0f2,.25,.3,0x33b8ff):flame;
+   const regalia=group('spine','chain-'+boss.id);
+   for(let i=-4;i<=4;i++){
+    const t=i*.25;
+    put(regalia,plate,enamel,.144*t,.251+.095*t*t,.154-.066*t*t,.025,.028,.012,.05,0,t);
+   }
+   put(regalia,plate,level===10?brass:glow,0,.224,.16,.031,.044,.023);
+   if(level===10){
+    const visor=group('head','clerk-lenses');
+    for(const sign of [-1,1])put(visor,loop,brass,sign*.041,.042,.113,.034,.027,.02);
+    put(visor,slab,brass,0,.042,.115,.021,.005,.006);
+   }else if(level===11){
+    const seal=group('head','seal');
+    put(seal,pipe,bronze,0,.115,0,.115,.037,.119);
+    put(seal,plate,flame,0,.11,.119,.021,.032,.016);
+   }else{
+    mask(enamel,glow);
+    const diadem=group('head','diadem-'+boss.id);
+    put(diadem,pipe,enamel,0,.128,-.012,.12,.064,.125);
+    if(gold||silver)for(let i=-2;i<=2;i++){
+     const a=i*.68;
+     put(diadem,plate,enamel,.09*Math.sin(a),.177,.095*Math.cos(a)-.008,.036,
+      (gold?.105:.084)-Math.abs(i)*.016,.031,0,a,-a*.31);
+    }
+    for(const side of ['L','R']){
+     const sign=side==='L'?1:-1;
+     const mantle=group('arm'+side,'mantle-'+boss.id+'-'+side);
+     put(mantle,plate,enamel,sign*.013,-.012,0,.126,.082,.142);
+     put(mantle,pipe,glow,0,-.074,0,.085,.014,.089);
+    }
+   }
+  }
   if(boss?.footwear==='white_adidas_3stripes'){
    // Three diagonal stripes on both side panels of each standard shoe.
    const stripes=geo('white_adidas_3stripes',()=>{

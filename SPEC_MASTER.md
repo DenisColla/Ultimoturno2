@@ -16,7 +16,7 @@ La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il 
 
 ## Sezione 3 · Protagonisti
 
-Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La versione 1.3.1 imposta gli sblocchi ai livelli 1, 4 e 7. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe standard. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. L’ottava frase, più lunga, usa una sequenza estesa.
+Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sbloccano ai livelli 1, 4 e 7. Rispetto a Edo, velocità di camminata e corsa e danni aumentano del 3% con Salo e del 6% con Aaron. La capriola resta identica. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe standard. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. L’ottava frase, più lunga, usa una sequenza estesa.
 
 ## Sezione 4 · Progressione e controlli
 
@@ -25,7 +25,9 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 - Corsa e comando ROTOLA con invulnerabilità temporanea. Bullet-Cam al rallentatore.
 - Animazioni di ricarica differenziate per pistola, fucile di precisione, pompa, AK e armi pesanti. Mantenere fluido il ciclo di gioco.
 - Qualità grafica persistente dal menu o dalla pausa. Alta conserva la grafica originale. Bassa riduce il carico della scena 3D mantenendo i controlli, la simulazione e le regole del gioco.
-- Solo al passaggio al livello successivo dopo una vittoria, mostrare in rosso su nero «Bravo scipe», «Bravo scipe», «Bravo Shqiptar» per 2,6 secondi complessivi.
+- Solo al passaggio al livello successivo dopo una vittoria, mostrare «BRAVO SHQIPE» una sola volta, in rosso su nero.
+- Estendere la vignettatura rossa e le bande cinematiche al bordo dello schermo, mantenendo i controlli nell’area sicura.
+- Rompere ceramica, tavoli e vetri per urto diretto ed esplosione, anche nella Villa. Usare geometrie distinte per materiale, collisione col piano d’appoggio e riuso a capacità limitata.
 
 ## Sezione 5 · Nemici e boss
 
@@ -35,9 +37,15 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 - I risvegli sono extra. Tenere separati i conteggi delle ondate e della progressione, inclusi uscite, boss, runner, Élite, sblocchi da eliminazioni, battute e Bullet Cam. Lasciare punti e bottino.
 - Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
 - All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
-- Nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Boss finale z8 al livello 9.
+- Nei primi tre mondi ci sono nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Il boss z8 chiude il terzo mondo al livello 9.
 - Ogni impatto su un nemico vivo aggiunge una nube rossa alla ferita. Durata massima di 0,32 s, quattro particelle in Alta e due in Bassa. Riutilizzare il gruppo di effetti esistente.
 - Il nome sulla barra della vita segue la testa del boss quando è visibile e c’è spazio. Il campo testuale `hudName` in entrambi i roster indica Donald Trump al livello 3, Benjamin Netanyahu al 6 ed Edi Rama al 9. Gli altri sei conservano il nome di `roster.js`. In fase due prevale il nome di Baal. I modelli, gli identificatori e le voci restano invariati.
+
+## Quarto mondo e co-op
+
+Il Parlamento occupa i livelli 10–13. Prima si apre l’emiciclo, poi le sale e i corridoi, infine la strada. Il quarto livello conserva tutti gli accessi. Le quote sono 65, 70, 75 e 80. Nel finale Idramo e Saliveriscia entrano insieme. Mostrare entrambe le barre vita e attivare l’uscita soltanto alla sconfitta di entrambi. Riutilizzare i ritratti, gli abiti e l’audio tramite i riferimenti del roster. I salvataggi che hanno completato il nono livello prima della 1.4 accedono al decimo.
+
+La prima versione della co-op usa la Villa e un salvataggio separato dalla campagna. Vedi [regole e test](SPEC_COOP.md).
 
 ## Altri frammenti disponibili
 

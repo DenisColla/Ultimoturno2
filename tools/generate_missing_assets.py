@@ -36,7 +36,7 @@ def image_paths():
     for name in ('albanian_eagle', 'flag_albania_pbr', 'flag_albania_pbr-normal',
                  'flag_albania_pbr-ao','flag_albania_pbr-roughness'):
         yield ASSETS/'ui-media'/f'{name}.webp'
-    ids = [r['id'] for r in ROSTER['regularEnemyArchetypes']+ROSTER['levelBosses']]
+    ids = [r['id'] for r in ROSTER['regularEnemyArchetypes']+ROSTER['levelBosses'] if not r.get('outfitId')]
     if any(b.get('phase2') for b in ROSTER['levelBosses']):
         ids.append('baal')
     for key in ids:
@@ -54,7 +54,7 @@ def verify_images():
     faces=set()
     outfits=set()
     recipes={z['id']:z for z in ROSTER['regularEnemyArchetypes']}
-    recipes.update({b['id']:b['visualRecipe'] for b in ROSTER['levelBosses']})
+    recipes.update({b['id']:b['visualRecipe'] for b in ROSTER['levelBosses'] if not b.get('outfitId')})
     for path in image_paths():
         with Image.open(path) as im:
             im.load()

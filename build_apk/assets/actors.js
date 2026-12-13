@@ -512,7 +512,7 @@
    look.whiteHair=recipe.hairStyle==='wavy_white';
   }
   const col=look.shirtColor||colors[look.shirt];
-  const clothMats=zombie?zombieMaterial(boss?.id||code):
+  const clothMats=zombie?zombieMaterial(boss?.outfitId||boss?.id||code):
    [fabric(col),fabric('#334554'),fabric(new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
   const bodyMat=zombie?[clothMats,portrait]:skinMaterial(sex,look.skin);
   for(const [type,material] of [['body',bodyMat],['cloth',clothMats]]){

@@ -85,7 +85,7 @@ room.openRoom();
 assert.equal(send.outputs[0].buffer, ir);
 for (const boss of UTRoster.levelBosses) {
   const level = boss.levelGlobalIndex;
-  if (level % 3) assert(!boss.worldVoice);
+  if (level > 9 || level % 3) assert(!boss.worldVoice);
   else {
     assert.equal(boss.worldVoice, `audio-boss/world_${level / 3}.wav`);
     assert(UTRoster.speechSeconds[boss.worldVoice] > 0);

@@ -367,8 +367,146 @@ window.UTRoster = {
         "Unë jam ligji këtu!"
       ],
       "faceId": "final_boss_z8"
+    },
+    {
+      "levelGlobalIndex": 10,
+      "id": "parliament_clerk",
+      "displayName": "Il Cancelliere",
+      "visualRecipe": {
+        "baseArchetype": "z1",
+        "skinHex": "#d8a886",
+        "hairStyle": "receding_dark",
+        "hairHex": "#252220",
+        "facialHair": "double_chin_clean",
+        "suitHex": "#1c2026",
+        "tieHex": "#8f1111",
+        "accessories": [
+          "bulging_cash_pockets",
+          "gold_watch"
+        ]
+      },
+      "outfitPreset": "luxury_dark_suit_bulging_pockets",
+      "weaponType": "thrown_lek_bundles",
+      "voiceLang": "sq-AL",
+      "catchphrases": [
+        "Gjithçka ka një çmim!",
+        "Merrni lekët!"
+      ],
+      "faceId": "corrupt_cash_boss",
+      "outfitId": "corrupt_cash_boss",
+      "voiceId": "corrupt_cash_boss"
+    },
+    {
+      "levelGlobalIndex": 11,
+      "id": "parliament_warden",
+      "displayName": "La Guardia dei Sigilli",
+      "visualRecipe": {
+        "baseArchetype": "z3",
+        "skinHex": "#dfb192",
+        "hairStyle": "neat_side_part",
+        "hairHex": "#3b3531",
+        "facialHair": "rimless_glasses",
+        "suitHex": "#262b33",
+        "tieHex": "#1f5f8b",
+        "accessories": [
+          "metal_briefcase"
+        ]
+      },
+      "outfitPreset": "offshore_suit_briefcase",
+      "weaponType": "explosive_money_briefcase",
+      "voiceLang": "sq-AL",
+      "catchphrases": [
+        "Miliarda në erë!",
+        "Asnjë provë nuk mbetet!"
+      ],
+      "faceId": "incinerator_boss",
+      "outfitId": "incinerator_boss",
+      "voiceId": "incinerator_boss"
+    },
+    {
+      "levelGlobalIndex": 12,
+      "id": "parliament_marshal",
+      "displayName": "Il Maresciallo",
+      "visualRecipe": {
+        "skinHex": "#e0b89c",
+        "hairStyle": "iron_visor",
+        "hairHex": "#1c1917",
+        "facialHair": "none",
+        "suitHex": "#8c734b",
+        "pantsHex": "#2a2622",
+        "accessories": [
+          "red_white_black_band_generic",
+          "high_black_riding_boots"
+        ],
+        "baseArchetype": "z4"
+      },
+      "outfitPreset": "tan_uniform_armband_dark_breeches_high_boots",
+      "weaponType": "rapid_pistol_and_gas_canisters",
+      "voiceLang": "de-DE",
+      "catchphrases": [
+        "Nein! Nein! Nein!",
+        "Das war ein Befehl!"
+      ],
+      "faceId": "z4",
+      "outfitId": "bunker_commander_boss",
+      "voiceId": "bunker_commander_boss"
+    },
+    {
+      "levelGlobalIndex": 13,
+      "id": "parliament_idramo",
+      "displayName": "Idramo",
+      "visualRecipe": {
+        "baseArchetype": "z4",
+        "skinHex": "#c99674",
+        "hairStyle": "buzz_grey",
+        "hairHex": "#75757a",
+        "facialHair": "sharp_goatee",
+        "suitHex": "#141417",
+        "accessories": [
+          "black_leather_gloves",
+          "dual_steel_blades"
+        ]
+      },
+      "outfitPreset": "dark_coat_gloves",
+      "weaponType": "parliament_gold",
+      "voiceLang": "sq-AL",
+      "catchphrases": [
+        "Gjithçka ka një çmim!",
+        "Merrni lekët!"
+      ],
+      "faceId": "blade_syndicate_boss",
+      "outfitId": "blade_syndicate_boss",
+      "voiceId": "corrupt_cash_boss"
     }
   ],
+  "finalRival": {
+    "levelGlobalIndex": 13,
+    "id": "parliament_saliveriscia",
+    "displayName": "Saliveriscia",
+    "visualRecipe": {
+      "baseArchetype": "z2",
+      "skinHex": "#cca080",
+      "hairStyle": "slick_back_dark",
+      "hairHex": "#1f1b18",
+      "facialHair": "heavy_stubble_scar",
+      "suitHex": "#2b1e1e",
+      "shirtHex": "#d8d0c8",
+      "accessories": [
+        "blood_splatter_lapel"
+      ]
+    },
+    "outfitPreset": "bloodstained_open_collar_suit",
+    "weaponType": "parliament_shadow",
+    "voiceLang": "sq-AL",
+    "catchphrases": [
+      "Nuk më shpëton dot!",
+      "Një prerje e pastër!",
+      "Radha jote tani!"
+    ],
+    "faceId": "knife_assassin_boss",
+    "outfitId": "knife_assassin_boss",
+    "voiceId": "knife_assassin_boss"
+  },
   "speechSeconds": {
     "audio-player/taunt_1.wav": 1.793016,
     "audio-player/taunt_2.wav": 1.619002,
