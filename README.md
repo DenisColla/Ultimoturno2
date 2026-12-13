@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.0** (codice 10). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.1** (codice 11). La copia pubblica include 323 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
 
 ## Riprendere il lavoro da telefono
 
@@ -40,6 +40,11 @@ node tests/impact_mist.cjs
 node tests/interlude_settings.cjs
 node tests/game_presets.cjs
 node tests/quality_worlds.cjs
+node tests/graphics.cjs
+node tests/camera_near_wall.cjs
+node tests/camera_stairs.cjs
+node tests/garden.cjs
+node tests/parliament_street.cjs
 node tests/hero_bonuses.cjs
 node tests/hero_detail.cjs
 node tests/splatter.cjs
@@ -87,9 +92,21 @@ In singolo gli agguati assegnano punti e bottino. Restano esclusi dal conteggio 
 
 ## Grafica e passaggio di livello
 
-In **Impostazioni → Qualità grafica**, dal menu o durante la pausa, scegliere **Alta** o **Bassa**. Il gioco salva la preferenza in `turno.settings`. Alta è il valore iniziale e ripristina materiali, riflessi e luci originali. Bassa conserva le texture a colori e l’occlusione ambientale, usa materiali più semplici nello scenario e riduce la risoluzione della scena 3D in base ai tempi dei fotogrammi. Testi e controlli mantengono la risoluzione dello schermo.
+In **Impostazioni → Qualità grafica**, dal menu o dalla pausa, **Automatica** indica il profilo scelto all’avvio. Il gioco valuta le capacità WebGL e, se disponibili, il numero di core e la memoria. Durante l’introduzione misura fino a dieci fotogrammi della scena già caricata, senza iniziare la partita. Se le risorse sono molto limitate parte subito in Bassa. La prova resta sul dispositivo.
 
-In Bassa la scena viene disegnata una volta, senza passaggio per il riflesso del pavimento, ombre dinamiche o bagliore in postproduzione. Restano la torcia e le due plafoniere più vicine. Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della villa, poi una scena affollata sulla nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
+| Profilo | Scena 3D |
+| --- | --- |
+| Bassa | Materiali semplificati, texture a colori, torcia, due luci vicine e fino a 850 mila pixel |
+| Media | Materiali dettagliati, tre luci vicine, più vegetazione ed effetti, fino a 1,35 milioni di pixel |
+| Alta | Dettaglio completo, ombre dinamiche dove previste, riflessi sul pavimento e bagliore |
+
+Tutti i profili adattano la risoluzione della scena ai tempi dei fotogrammi. Testi e controlli mantengono la risoluzione dello schermo. Una scelta manuale resta in `turno.settings` finché si seleziona di nuovo Automatica. Aggiornando dalla versione precedente, Bassa resta attiva. La vecchia impostazione Alta era anche il valore predefinito e passa ad Automatica.
+
+Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della Villa, poi una scena affollata sulla Nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `qualityMode`, `autoQuality`, `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
+
+Vicino a pareti e pilastri la telecamera si avvicina al personaggio e sale per mantenere la visuale. Il controllo dello spazio tiene conto delle proporzioni dello schermo. Appena torna spazio, l’inquadratura si allarga gradualmente.
+
+La Villa ha alberi ramificati, siepi irregolari e ciuffi d’erba sui prati. Al Parlamento la strada mostra asfalto usurato, macchie e segnaletica consumata. La foschia attenua i palazzi lontani senza coprire la zona di gioco.
 
 Ogni impatto su uno zombie solleva una nube e proietta gocce che seguono la gravità. L’angolo d’urto modifica la forma delle macchie su pareti, vetri, pavimenti e arredi. Le gocce possono rimbalzare o lasciare colature. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–12, **Livello successivo** mostra una sola scritta rossa su nero, **BRAVO SHQIPE**. La cornice rossa e le bande della Bullet Cam occupano lo schermo fino ai bordi. I margini di sicurezza valgono per pulsanti e indicatori.
 
@@ -115,3 +132,5 @@ Nell’Emiciclo, anche in Training, la bandiera sopra KUVENDI si fora nei punti 
 Nella finale compaiono insieme Idramo e Saliveriscia. Ognuno ha una barra vita. Per completare la campagna bisogna sconfiggerli entrambi e raggiungere l’uscita.
 
 La [campagna co-op](SPEC_COOP.md) attraversa tutti e quattro i mondi con il 20% di zombie regolari in più e il 20% di salute in più per ogni boss. I progressi si salvano su entrambi i telefoni. Il livello 13 richiede 96 eliminazioni, la sconfitta di entrambi i boss e l’arrivo di entrambi i giocatori all’uscita.
+
+In co-op, chi soccorre il compagno vede la barra verde **offrendo RAKI**. Restare entro due metri sullo stesso piano, senza ostacoli, per due secondi. Se il soccorso si interrompe la barra scompare e riparte da zero al prossimo avvicinamento.

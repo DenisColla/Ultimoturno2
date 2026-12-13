@@ -357,7 +357,7 @@
       if(valid(incoming)&&n.dot(incoming)>0)n.negate();
       if(Math.abs(n.y)>.9)axis.set(1,0,0);else axis.set(0,1,0);
       side.crossVectors(n,axis).normalize();up.crossVectors(side,n);
-      const count=host.UTQuality?.low?2:4,angle=random()*Math.PI*2;
+      const count=host.UTQuality?.low?2:host.UTQuality?.medium?3:4,angle=random()*Math.PI*2;
       for(let i=0;i<count;i++){
         const core=i===0,life=core?.32:.22+random()*.085;
         const a=angle+i*2.39996,spread=core?.14:.88+random()*.64;
@@ -719,7 +719,7 @@
       if(!(main.lengthSq()>1e-6))main.set(0,0,1);
       main.normalize();
       const heading=Math.atan2(main.z,main.x),horizontal=Math.hypot(main.x,main.z),low=host.UTQuality?.low;
-      const fan=low?3:6,ring=low?8:16,phase=jitter()*.25;
+      const medium=host.UTQuality?.medium,fan=low?3:medium?4:6,ring=low?8:medium?12:16,phase=jitter()*.25;
       for(let k=0;k<fan+ring;k++){
         const i=n<cap?n++:recycle++%cap,o=i*3,forward=k<fan;
         const yaw=heading+(forward?(k===0?0:(jitter()-.5)*.95):phase+(k-fan+(jitter()-.5)*.45)*Math.PI*2/ring);
@@ -735,7 +735,7 @@
     }
     function spray(at,dir,count,speed=2.6,spread=.55,floor=-Infinity,radial=false){
       if(!at||!Number.isFinite(at.x+at.y+at.z))return 0;
-      count=Math.max(0,Math.min(60,Math.round(count*(host.UTQuality?.low ? .55 : 1))));
+      count=Math.max(0,Math.min(60,Math.round(count*(host.UTQuality?.low ? .55 : host.UTQuality?.medium ? .78 : 1))));
       main.set(dir?.x||0,dir?.y||0,dir?.z||0);if(main.lengthSq()<1e-6)main.set(0,.3,1);main.normalize();
       if(radial){
         tangent.set(Math.abs(main.y)>.9?1:0,Math.abs(main.y)>.9?0:1,0).cross(main).normalize();
@@ -1124,7 +1124,7 @@
       const nick=kind==='chip',vase=kind==='vase'||materialType==='ceramic_foliage';
       const glass=kind==='glass'||kind==='pane'||materialType==='glass',table=kind==='table';
       const min=nick?2:glass?36:vase?34:table?25:16;
-      const n=Math.round(Math.min(nick?3:56,Math.max(min,count||0))*(low?.64:1));
+      const n=Math.round(Math.min(nick?3:56,Math.max(min,count||0))*(low ? .64 : host.UTQuality?.medium ? .82 : 1));
       const w=part?.width||(glass?1.8:table?1.7:.54),d=part?.depth||(glass?.03:table?.94:.54);
       const h=part?.height||(vase?1.08:glass?1.8:.86),base=center.y-h*.5;
       const tint=part?.tint??tones[materialType]??tones.wood;
@@ -1206,7 +1206,7 @@
           const hit=world?.bloodDistance?.(f.p,dir,range)??world?.rayDistance?.(f.p,dir,range);
           if(Number.isFinite(hit)&&hit<range-.001)f.clear=Math.max(0,hit-Math.min(.25,sx*.4));
         }
-        if(batch===pane&&i%(low?6:3)===0)glints.push(f.p,f.v,.14,.026,.13,-.45,0xc0eaff,.88,2,-9.8);
+        if(batch===pane&&i%(low?6:host.UTQuality?.medium?4:3)===0)glints.push(f.p,f.v,.14,.026,.13,-.45,0xc0eaff,.88,2,-9.8);
         write(batch,f);
         batch.mesh.instanceMatrix.needsUpdate=batch.mesh.instanceColor.needsUpdate=true;
       }
@@ -1644,7 +1644,7 @@
     const LAMP_POWER=opts.lampPower||7.5,SPOT_POWER=opts.spotPower||34;
     sharedFlash(scene);
     const muzzle=sharedMuzzlePool(scene);
-    let low=false,activeLamps=LAMPS;
+    let low=false,medium=false,activeLamps=LAMPS;
     const spot=new T.SpotLight(0xfff3dc,0,26,Math.PI/5.4,.48,1.45);spot.name='Torcia';
     const aimGoal=new T.Vector3(),aimNow=new T.Vector3(),holder=new T.Vector3();
     spot.castShadow=false;spot.shadow.mapSize.set(2048,2048);spot.shadow.camera.near=.22;spot.shadow.camera.far=26;
@@ -1716,18 +1716,19 @@
       for(const l of lamps){l.site=l.next=null;l.fade=0;l.light.intensity=0;l.cone.visible=false}
       sl.fill(0);sparkMesh.count=0;clock=0;assignClock=0;
     }
-    function setLowQuality(on){
-      if(low===!!on)return;
-      low=!!on;activeLamps=low?Math.min(2,LAMPS):LAMPS;
-      spot.castShadow=horror&&!low;
-      if(low&&spot.shadow.map){spot.shadow.map.dispose();spot.shadow.map=null}
+    function setLowQuality(on,profile=on?'low':'high'){
+      if(low===!!on&&medium===(profile==='medium'))return;
+      low=!!on;medium=profile==='medium';
+      activeLamps=low?Math.min(2,LAMPS):medium?Math.min(3,LAMPS):LAMPS;
+      spot.castShadow=horror&&!low&&!medium;
+      if((low||medium)&&spot.shadow.map){spot.shadow.map.dispose();spot.shadow.map=null}
       assignClock=0;
       for(let i=0;i<LAMPS;i++){
         const l=lamps[i];l.light.visible=i<activeLamps;
         if(!l.light.visible){l.site=l.next=null;l.fade=l.light.intensity=0}
-        if(low)l.cone.visible=false;
+        if(low||!l.light.visible)l.cone.visible=false;
       }
-      muzzle.limit=low?1:MUZZLE_POOL_SIZE;muzzle.cursor=0;
+      muzzle.limit=low?1:medium?2:MUZZLE_POOL_SIZE;muzzle.cursor=0;
       for(let i=0;i<muzzle.slots.length;i++){
         const m=muzzle.slots[i];m.light.visible=i<muzzle.limit;
         if(!m.light.visible){m.active=false;m.light.intensity=0}
@@ -1735,7 +1736,7 @@
       if(low){sl.fill(0);sparkMesh.count=sparksAlive=0}
     }
     function setHorror(on){
-      horror=!!on;spot.castShadow=horror&&!low;
+      horror=!!on;spot.castShadow=horror&&!low&&!medium;
       if(!horror){spot.intensity=0;for(const l of lamps){l.light.intensity=0;l.site=l.next=null;l.fade=0;l.cone.visible=false}sl.fill(0);sparkMesh.count=0;
         if(tubes){for(let i=0;i<sites.length;i++)tubes.setColorAt(i,warm);tubes.instanceColor.needsUpdate=true}}
     }

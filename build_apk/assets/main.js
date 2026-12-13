@@ -73,7 +73,8 @@
   }));
 
   // One preference for rendering only. Game rules, clocks and input use CSS coordinates.
-  const quality=window.UTQuality={low:false};
+  const graphics=window.UTGraphics;
+  const quality=window.UTQuality={profile:'high',low:false,medium:false,high:true,mode:'auto'};
   let renderer;
   try {
     renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -117,6 +118,7 @@
     uWetTime:{value:0}
   });
   const glCtx=renderer.getContext();
+  let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities);
   const useHalfRefl=renderer.capabilities?.isWebGL2&&!!glCtx?.getExtension?.('EXT_color_buffer_half_float');
   const reflectionRT=new T.WebGLRenderTarget(512,512,{
     type:useHalfRefl?T.HalfFloatType:T.UnsignedByteType,
@@ -178,7 +180,7 @@
   };
   function lightWorld(kind) {
     const [top,bottom,fog] = climates[kind];
-    sun.castShadow=!horror&&!quality.low;
+    sun.castShadow=!horror&&quality.high;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
       scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,NIGHT.density[kind]||.085);
@@ -209,7 +211,7 @@
   let sensitivity=1, carried='', kick=0, hudClock=0;
   let pendingYaw=0,pendingPitch=0;
   let renderScale=Math.min(window.devicePixelRatio || 1,2.25);
-  let frameStat={age:0,sum:0,count:0,slow:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
+  let frameStat={age:0,sum:0,count:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
   let heroTime=0;
   const player={x:0,y:0,z:0,currentFloorIndex:0,vy:0,yaw:0,vx:0,vz:0,speed:0,hp:100,maxHp:100,invulnerable:false};
   const prior={x:0,y:0,z:0,yaw:0};
@@ -936,7 +938,7 @@
     if(world){ world.dispose();world=null; }
     worldKind=kind;
     world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level)});
-    world.setLowQuality(quality.low);
+    world.setLowQuality(quality.low,quality.profile);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
     lightWorld(kind);
   }
@@ -1176,18 +1178,20 @@
     return false;
   }
   function scaleLimit(w,h){
-    const dpr=window.devicePixelRatio||1;
-    return quality.low?Math.min(dpr,1.3,Math.sqrt(850000/Math.max(1,w*h))):Math.min(dpr,2.25);
+    return graphics.limit(quality.profile,w,h,window.devicePixelRatio);
   }
-  function applyQuality(low){
-    if(quality.low===low)return;
-    quality.low=low;
-    renderer.shadowMap.enabled=!low;
-    sun.castShadow=!horror&&!low;
-    atmosphere?.setLowQuality(low);
-    world?.setLowQuality(low);
+  function applyQuality(mode){
+    quality.mode=graphics.preference(mode);
+    const profile=quality.mode==='auto'?autoQuality:quality.mode;
+    if(quality.profile===profile)return;
+    const low=profile==='low',high=profile==='high';
+    Object.assign(quality,{profile,low,medium:profile==='medium',high});
+    renderer.shadowMap.enabled=high;
+    sun.castShadow=!horror&&high;
+    atmosphere?.setLowQuality(low,profile);
+    world?.setLowQuality(low,profile);
     combat?.refreshBodies();
-    if(low){
+    if(!high){
       // Drop the big targets on the switch. Three allocates them again on first use in High.
       reflectionUniforms.uHasReflection.value=0;
       reflectionUniforms.uReflectionMap.value=reflectionDummyTex;
@@ -1203,25 +1207,19 @@
   function resize(force=false){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
     if(!force&&w===viewWidth&&h===viewHeight)return;
-    if(quality.low&&(viewWidth!==w||viewHeight!==h))renderScale=scaleLimit(w,h);
+    if(!quality.high&&(viewWidth!==w||viewHeight!==h))renderScale=scaleLimit(w,h);
     tagBoundsDirty=true;
     viewWidth=w;viewHeight=h;aimLayoutDirty=true;renderer.setPixelRatio(renderScale);
     renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();
     layoutFlag(w,h);
-    if(!quality.low)bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
+    if(quality.high)bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
   }
   function adaptive(dt){
     if(section!=='playing'||dt<=0||dt>.85)return;
     frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;
-    if(frameStat.age<(quality.low?1.5:4))return;
+    if(frameStat.age<graphics.profiles[quality.profile].window)return;
     const ms=frameStat.sum*1000/frameStat.count,max=scaleLimit(viewWidth,viewHeight);
-    let next=renderScale;
-    if(quality.low){
-      // React quickly to sustained load, recover slowly to avoid resize oscillations.
-      if(ms>27)next=Math.max(Math.min(.68,max),renderScale-(ms>38?.18:.10));
-      else if(ms<20)next=Math.min(max,renderScale+.04);
-    }else if(ms>29)next=Math.max(.72,renderScale-.12);
-    else if(ms<17.3&&renderScale<max)next=Math.min(max,renderScale+.05);
+    const next=graphics.adapt(quality.profile,ms,renderScale,max);
     if(Math.abs(next-renderScale)>.015){renderScale=next;resize(true);}
     frameStat={age:0,sum:0,count:0};
   }
@@ -1352,42 +1350,72 @@
       onFootfall:canAim?footfall:null,firing:kick,dead:down?1:0,attacking:0,
       hurtWave,hurtSide,hurtFront,time:heroTime});
   }
-  let blockedFrames=0,lensRise=0;
+  let lensRise=0;
+  const lensContact={x:0,y:0,z:0,depth:0};
+  const lensPrevious=new T.Vector3();
   function updateCamera(dt,snap=false,pose=player,preparing=false) {
     if((section!=='playing'&&!preparing)||defeat||combat?.bulletCam.active)return;
     const sn=Math.sin(yaw),cs=Math.cos(yaw),cp=Math.cos(pitch);
     forward.set(sn*cp,Math.sin(pitch),cs*cp);
-    // A fire tick only refreshes aim. Count occlusion once per rendered frame.
+    // A fire tick only refreshes aim. Integrate the camera once per rendered frame.
     if(dt>0||snap){
-      const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=onLift();
-      const falling=player.vy<0;
-      if(snap)blockedFrames=0;
-      const rise=.51*(1-T.MathUtils.smoothstep(cameraDistance,.38,1.58));
-      lensRise=snap||riding||falling?0:lensRise+(rise-lensRise)*(1-Math.exp(-seconds*10));
-      pivot.set(pose.x,pose.y+1.31*(.3+.7*(activeHero().scaleY||1))+lensRise,pose.z);
-      const detached=!snap&&(camera.position.distanceToSquared(pivot)>5.5*5.5||Math.abs(camera.position.y-pivot.y)>2.4);
-      const reach=aspect<1?3.1:2.78,radius=Math.max(.105,Math.hypot(1,aspect)*camera.near*Math.tan(camera.fov*Math.PI/360)+.035);
+      const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=onLift(),falling=player.vy<0;
+      const scale=activeHero().scaleY||1;
+      pivot.set(pose.x,pose.y+1.31*(.3+.7*scale),pose.z);
+      const reach=aspect<1?3.1:2.78;
+      const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360);
+      const radius=Math.max(.105,Math.hypot(camera.near,halfHeight,aspect*halfHeight)+.017);
       const side=riding?.36:falling?0:1.16*clamp(aspect/1.5,.65,1);
       shoulderOffset=snap||riding||falling?side:shoulderOffset+(side-shoulderOffset)*(1-Math.exp(-seconds*11));
       arm.copy(forward).multiplyScalar(-reach);
       arm.x-=cs*shoulderOffset;arm.y+=.095;arm.z+=sn*shoulderOffset;
       const boomLength=riding?1.30:arm.length();
       arm.normalize();
-      // Always solve from the shoulder. A slab can shorten this segment, but
-      // the previous lens position and the floor below it never constrain Y.
+      // A late door swing, a floor edge or projecting trim can start the lens
+      // sweep inside a collider. Resolve only that overlap, never move the player.
       camGoal.copy(pivot).addScaledVector(arm,boomLength);
-      const hitDist=world.cameraCast(pivot,camGoal,radius)*boomLength;
-      cameraDistance=hitDist<boomLength?Math.max(.60,hitDist-.22):
-        snap||riding?boomLength:Math.min(boomLength,cameraDistance+seconds*2.7);
-      camera.position.copy(pivot).addScaledVector(arm,cameraDistance);
-      // Only the minimum boom can overshoot the first swept contact.
-      const blocked=cameraDistance>=hitDist&&hitDist<boomLength&&world.cameraCast(pivot,camera.position,0)<1;
-      blockedFrames=blocked?blockedFrames+1:0;
-      if(detached||cameraDistance>5.5||Math.abs(camera.position.y-pivot.y)>2.4||blockedFrames>2){
-        cameraDistance=1.15;shoulderOffset=lensRise=blockedFrames=0;
-        camera.position.copy(pivot).addScaledVector(forward,-cameraDistance);
+      let clear=world.cameraCast(pivot,camGoal,radius,lensContact);
+      for(let i=0;i<3&&clear===0&&lensContact.depth>0;i++){
+        pivot.addScaledVector(lensContact,lensContact.depth+.002);
+        camGoal.copy(pivot).addScaledVector(arm,boomLength);
+        clear=world.cameraCast(pivot,camGoal,radius,lensContact);
       }
-      hero.root.visible=true;
+      // Retract on contact, ease out when the obstacle clears. Never enforce a
+      // minimum distance or reset behind a wall after several blocked frames.
+      const limit=clear===1?boomLength:Math.max(0,clear*boomLength-.012);
+      cameraDistance=snap||riding?limit:Math.min(limit,cameraDistance+seconds*2.7);
+      lensPrevious.copy(camera.position);
+      camera.position.copy(pivot).addScaledVector(arm,cameraDistance);
+      // The unraised boom drives compression, so the extra height cannot toggle
+      // its own collision state. Keep the crosshair above the player's crown.
+      const tight=1-T.MathUtils.smoothstep(cameraDistance,.60,1.63);
+      const rise=tight*(.567*scale+.272*Math.max(0,-forward.y/cp));
+      lensRise=snap?rise:Math.max(rise,lensRise-seconds*1.65);
+      if(lensRise>.0001){
+        const shift=shoulderOffset*cameraDistance/(riding?1.30:boomLength)*tight;
+        camGoal.copy(camera.position);camGoal.y+=lensRise;
+        camGoal.x+=cs*shift;camGoal.z-=sn*shift;
+        const t=world.cameraCast(pivot,camGoal,radius);
+        camera.position.lerpVectors(pivot,camGoal,t<1?Math.max(0,t-.004):1);
+      }
+      // Crossing the edge of a pillar can shorten the boom by several
+      // metres in one frame. Slide towards the new position only while the
+      // entire view is clear. Moving geometry always takes precedence.
+      if(!snap&&!falling&&!riding){
+        const travel=camera.position.distanceTo(lensPrevious),step=seconds*10.8;
+        if(travel>step&&travel<4){
+          camGoal.lerpVectors(lensPrevious,camera.position,step/travel);
+          if(world.cameraCast(pivot,camGoal,radius)===1)camera.position.copy(camGoal);
+          else{
+            // The straight interpolation would cut through a corner. Retract
+            // along the last sight line until there is room to turn around it.
+            const d=lensPrevious.distanceTo(pivot);
+            camGoal.lerpVectors(lensPrevious,pivot,d>step?step/d:1);
+            if(world.cameraCast(pivot,camGoal,radius)===1)camera.position.copy(camGoal);
+          }
+        }
+      }
+      if(hero)hero.root.visible=true;
     }
     focus.copy(camera.position).addScaledVector(forward,10);
     camera.lookAt(focus);camera.updateMatrixWorld();Object.assign(gameplayCam,{x:camera.position.x,y:camera.position.y,z:camera.position.z});
@@ -1398,7 +1426,6 @@
   const cineSide=new T.Vector3(),cineUp=new T.Vector3(0,1,0),cineFocus=new T.Vector3();
   const cineGoal=new T.Vector3(),cineAnchor=new T.Vector3(),cineOffset=new T.Vector3();
   function startBulletCamera(c){
-    blockedFrames=0;
     shoulderPos.copy(camera.position);shoulderRot.copy(camera.quaternion);
     if(c.direction.lengthSq()<1e-8)camera.getWorldDirection(c.direction);
     cineSide.crossVectors(c.direction,cineUp);
@@ -1613,8 +1640,9 @@
       const x=(shakenReticle.x-screenAim.x)*viewWidth*.5,y=(screenAim.y-shakenReticle.y)*viewHeight*.5;
       reticleNode.style.translate=x.toFixed(2)+'px '+y.toFixed(2)+'px';reticleShifted=true;
     }else if(reticleShifted){reticleNode.style.translate='';reticleShifted=false;}
-    if(!quality.low)renderFloorReflection();
-    if(!quality.low&&bloomPass)bloomPass.render(scene,camera,horror?.50:.20);
+    if(quality.high)renderFloorReflection();
+    else if(quality.medium)reflectionUniforms.uWetTime.value=wetTime;
+    if(quality.high&&bloomPass)bloomPass.render(scene,camera,horror?.50:.20);
     else renderer.render(scene,camera);
     placeBossTag();
     if(active){camera.quaternion.copy(cleanRotation);camera.updateMatrixWorld();}
@@ -1738,7 +1766,7 @@
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
       parliamentStage:world?.parliamentStage,hero:selectedHeroId,
-      quality:quality.low?'low':'high',renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
+      quality:quality.profile,qualityMode:quality.mode,autoQuality,renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
       resources:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
@@ -1758,6 +1786,7 @@
   window.addEventListener('pagehide',background);
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
+  ui.setAutoQuality?.(autoQuality);
   ui.init({start,selectHero,
     coopHost(level){return coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
     coopHostOnline(level){return coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},
@@ -1774,7 +1803,7 @@
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);
-      applyQuality(options.quality==='low');
+      applyQuality(options.quality);
     }});
   ui.setHeroes?.(heroStates());
   ui.setProgress(progress.unlocked);ui.setCoopProgress?.(coopProgress.unlocked);resize(true);
@@ -1830,7 +1859,7 @@
     requestAnimationFrame(upload);
   }
   function compileStage(){
-    if(quality.low){renderer.compile(scene,camera);return}
+    if(!quality.high){renderer.compile(scene,camera);return}
     const target=renderer.getRenderTarget(),planes=renderer.clippingPlanes;
     // Three r160 updates global clipping on render, not compile. Empty passes
     // select the clipped mirror and linear bloom variants without drawing the map.
@@ -1848,6 +1877,41 @@
       renderer.setRenderTarget(target);
     }
   }
+  async function calibrateGraphics(){
+    if(quality.mode!=='auto'||autoQuality==='low'||document.hidden||devicePaused)return;
+    // Render the actual level behind the intro. No combat session, physics,
+    // input or save writes. Warm textures and shaders before timing the frames.
+    const available=()=>section==='boot'&&!document.hidden&&!devicePaused&&!glCtx.isContextLost();
+    placeAtSpawn();updateCamera(0,true,player,true);updateActor(0,player);
+    for(let i=0;i<4;i++)updateAtmosphere(.05);
+    const draw=()=>{
+      if(hero.getMuzzleWorld(flashFrom,flashDir)){
+        impact.copy(flashFrom).addScaledVector(flashDir,9);
+        atmosphere?.update(STEP,player,flashFrom,impact);
+      }
+      drawScene();
+    };
+    if(!available())return;
+    let recommended='low';
+    try{
+      draw();
+      recommended=await graphics.sample(autoQuality,draw,available);
+    }catch(error){
+      console.warn('Prova grafica interrotta',error);
+    }finally{
+      // The first level may reuse this scene. Restore the light timers and
+      // fog at the spawn point regardless of how many frames were measured.
+      atmosphere?.setWorld(world);
+      lightWorld(worldKind);
+    }
+    if(!available()||quality.mode!=='auto')return;
+    if(recommended!==autoQuality){
+      autoQuality=recommended;
+      applyQuality('auto');
+      compileStage();
+    }
+    ui.setAutoQuality?.(autoQuality);
+  }
   async function warmUp(){
     enableAudio(false);
     await nextFrame();await nextFrame();
@@ -1860,6 +1924,7 @@
     makeActor(activeHero());preparedHero=selectedHeroId;
     await nextFrame();
     compileStage();
+    await calibrateGraphics();
     warmTextures(performance.now()+2600);
   }
   async function boot(){

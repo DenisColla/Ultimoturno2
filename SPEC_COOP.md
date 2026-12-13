@@ -1,4 +1,4 @@
-# Ultimo Turno 1.5 · Campagna a due
+# Ultimo Turno 1.5.1 · Campagna a due
 
 I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.5.0/2` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
@@ -7,7 +7,7 @@ I due giocatori possono completare tutti i mondi in una stanza Internet oppure s
 1. Scegli il personaggio e apri **Co-op**. Seleziona **Internet** oppure **Wi-Fi locale**. La [variante Online](build/COOP.md) include entrambe le possibilità.
 2. Chi ospita può cambiare il livello tra quelli già raggiunti in co-op. Sceglie **Crea stanza** e condivide il codice di otto cifre, compresi gli zeri iniziali. In Wi-Fi locale comunica anche l’IP mostrato. Il codice in attesa scade dopo dieci minuti.
 3. Il compagno sceglie **Entra con codice**. Può partecipare anche se ha raggiunto un livello diverso. Entrambi caricano lo stesso mondo, lo stesso settore del Parlamento e la stessa disposizione iniziale. Il gioco parte dopo che entrambi hanno completato il caricamento.
-4. Se il compagno cade, rimani entro due metri sullo stesso piano, senza ostacoli, per due secondi. Il compagno si rialza con metà vita. Se entrambi cadete la squadra perde.
+4. Se il compagno cade, rimani entro due metri sullo stesso piano, senza ostacoli, per due secondi. Chi lo aiuta vede la barra verde **offrendo RAKI** riempirsi. Se si allontana o un ostacolo impedisce il soccorso, la barra scompare e il progresso torna a zero. Quando la barra si completa il compagno si rialza con metà vita. Se entrambi cadete la squadra perde.
 5. Nei livelli 3, 6, 9 e 13 raggiungete l’uscita insieme dopo lo scontro. In caso di vittoria entrambi confermate **Continua** per il livello successivo. In caso di sconfitta selezionate **Riprova**. La stanza rimane aperta. «BRAVO SHQIPE» compare una sola volta tra due livelli diversi.
 
 ## Regole e salvataggio

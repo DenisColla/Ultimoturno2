@@ -45,6 +45,11 @@ for(const kind of ['empty','house','ship','office']){
  const decal=root.children.find(o=>o.isInstancedMesh&&!original.has(o));
  assert(decal.material.isMeshLambertMaterial&&decal.material.polygonOffset);
  simple.set(decal,decal.material);
+ world.setLowQuality(false,'medium');
+ const seaMedium=sea?.geometry;
+ if(sea)assert.equal(seaMedium.index.count/3,9248);
+ if(kind==='office')assert(vapor.visible);
+ for(const [o,m] of original)assert.equal(o.material,m);
  world.setLowQuality(false);
  for(const [o,m] of original)assert.equal(o.material,m);
  assert(decal.material.isMeshStandardMaterial);
@@ -54,7 +59,7 @@ for(const kind of ['empty','house','ship','office']){
  world.setLowQuality(true);
  for(const [o,m] of simple)assert.equal(o.material,m);
  if(sea)assert.equal(sea.geometry,seaLow);
- const owned=new Set(simple.values());if(seaLow)owned.add(seaLow);
+ const owned=new Set(simple.values());if(seaLow)owned.add(seaLow);if(seaMedium)owned.add(seaMedium);
  let disposed=0;
  for(const resource of owned)resource.addEventListener('dispose',()=>disposed++);
  world.dispose();

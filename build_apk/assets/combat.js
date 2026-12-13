@@ -2016,9 +2016,12 @@
       if(player.hp<=0&&partner.hp<=0){finish(false);return}
       if(player.hp>0&&partner.hp>0){reviveTime=0;return}
       if(Math.abs(player.y-partner.y)>.8||flat(player,partner)>2||!visibleAt(player,partner,.88)){
-        reviveTime=0;return;
+        if(reviveTime>0){reviveTime=0;notify()}
+        return;
       }
+      const justStarted=reviveTime===0;
       reviveTime=Math.min(2,reviveTime+dt);
+      if(justStarted)notify();
       if(reviveTime+1e-8<2)return;
       const guest=partner.hp<=0,down=guest?partner:player;
       down.hp=down.maxHp*.5;reviveTime=0;

@@ -76,10 +76,17 @@ h2{font-size:24px}
 .choice i,.optionRow i{color:#a7bdb2}
 .choice.chosen,.level.chosen,.tabBtn.chosen{border-color:var(--amber);color:var(--amber);background:#3b3d2c}
 .choice.chosen i{color:var(--amber)}
-.qualityChoices .choice{justify-content:space-between;padding:7px 10px}
+.qualityChoices .choice{justify-content:space-between;padding:7px 9px;gap:4px}
+.qualityChoices .choice i{font-size:12px}
+@media(max-width:370px){.qualityChoices .choice{padding-inline:6px}.qualityChoices .choice strong{font-size:16px}}
 .qualityChoices strong{font:700 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
 .qualityChoices small{display:block;color:#bdbec6;font-size:12px;font-weight:400;margin-top:3px}
 .qualityChoices .choice:not(.chosen) i{visibility:hidden}
+@media(orientation:portrait) and (max-width:345px){
+ .qualityChoices{grid-template-columns:1fr}
+ .qualityChoices .choice span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .qualityChoices .choice small{margin-top:0}
+}
 .level{padding:5px 3px;display:flex;align-items:center;justify-content:center;gap:4px}
 .level:disabled,.locked{color:#a7b4ab;background:#1e2c29}
 .level i{font-size:11px}
@@ -399,6 +406,13 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 #mateInfo{font-size:11px;white-space:nowrap;color:#f6fff8;font-weight:600}
 #mateMeter .mateTrack{height:3px;background:#ffffff30;overflow:hidden;margin-top:3px}
 #mateBar{display:block;height:100%;background:currentColor;transform-origin:left}
+#mateMeter.offering{color:#8df9b1;border-color:#54ec8a;background:#082a1bf5;box-shadow:0 0 0 1px #54ec8a70}
+#mateMeter.offering>:not(#reviveMeter){display:none}
+#reviveMeter{display:grid;gap:5px;align-content:center;min-width:0}
+#reviveLabel{font:700 clamp(14px,1.85vw,18px)/1 'Barlow Condensed',sans-serif;white-space:nowrap;letter-spacing:.015em}
+.reviveTrack{height:7px;overflow:hidden;border-radius:2px;background:#1f4f39}
+#reviveBar{display:block;height:100%;background:linear-gradient(90deg,#21cd63,#94ff9f);transform-origin:left;transform:scaleX(0)}
+@media(prefers-reduced-motion:no-preference){#reviveMeter:not([hidden]) #reviveBar{transition:transform 85ms linear}}
 #hud.coop .ptsRead,#hud.coop .armorRead{display:none}
 #hud.coop .roomRead{min-width:0;max-width:min(26vw,280px)}
 #hud.coop .roomRead>*{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

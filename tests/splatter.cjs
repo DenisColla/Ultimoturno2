@@ -11,8 +11,8 @@ for(const file of ['worlds','arcade-fx','parliament'])require('../build_apk/asse
 
 // The first drop follows the incoming vector, with no stamp before contact.
 // Two panes only 2 cm apart: even a long frame must hit the near face first.
-function trial(low,dt){
-  global.UTQuality={low};
+function trial(low,dt,medium=false){
+  global.UTQuality={low,medium};
   const scene=new T.Scene(),at=v(0,1.3,0),marks=[],runs=[];
   const surface={point:v(),normal:back,kind:'solid'};
   const world={
@@ -60,7 +60,7 @@ function trial(low,dt){
   fx.dispose();assert(!scene.getObjectByName('Gocce'));
   return count;
 }
-assert(trial(false,1/60)>trial(true,.16));
+assert.deepEqual([trial(true,.16),trial(false,1/60,true),trial(false,1/60)],[11,16,22]);
 global.UTQuality.low=false;
 
 // Let the actual builders generate the 600-slot rings. Skip only asset loading.
@@ -113,4 +113,4 @@ for(const kind of ['house','ship','office','parliament']){
   }
   fx.dispose();w.dispose();
 }
-console.log('Splatter OK · gravity, delayed collision, nearest surface, rebounds, high/low, four worlds, props, cap and removal');
+console.log('Splatter OK · gravity, delayed collision, nearest surface, rebounds, high/medium/low, four worlds, props, cap and removal');

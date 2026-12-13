@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'../build_apk/assets');
 global.window=globalThis;
 const T=global.THREE=require(path.join(root,'three.js'));
-for(const name of ['roster','arcade-fx'])require(path.join(root,name+'.js'));
+for(const name of ['roster','graphics','arcade-fx'])require(path.join(root,name+'.js'));
 const noop=()=>{},canvas={clientWidth:900,clientHeight:420,addEventListener:noop};
 const tag={hidden:true,offsetWidth:280,offsetHeight:48,style:{setProperty(k,v){this[k]=v}},classList:new Set()};
 tag.classList.remove=tag.classList.delete;
@@ -26,7 +26,7 @@ T.WebGLRenderer=Renderer;
 T.TextureLoader.prototype.load=()=>new T.Texture();
 Object.assign(global,{
   ResizeObserver:class{observe(){}},addEventListener:noop,devicePixelRatio:3,matchMedia:()=>({matches:false}),
-  document:{getElementById:id=>({stage:canvas,bossMeter:tag,duelGold:gold,duelSilver:silver,hud})[id]||{hidden:true},addEventListener:noop},
+  document:{getElementById:id=>({stage:canvas,bossMeter:tag,duelGold:gold,duelSilver:silver,hud})[id]||{hidden:true,style:{}},addEventListener:noop},
   fetch:()=>new Promise(noop),ArcUI:{
     init(cb){({settings,next}=cb);settings({quality:'low'})},setProgress:noop,
     showInterlude(){shows++;return new Promise(resolve=>complete=resolve)}
@@ -37,6 +37,12 @@ global.localStorage={getItem:k=>k==='ultimo-turno.progress.1'?JSON.stringify(sav
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const run=source.replace('  boot();',`
   window.testLoop={coopProgress,progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
+    prepare(map){
+      world=map;worldKind=map.kind;combat=null;section='boot';horror=true;lightWorld(map.kind);
+      hero={root:new T.Group(),update(){},getMuzzleWorld(){return false}};
+      atmosphere.setWorld(world);atmosphere.setHorror(true);
+    },
+    calibrateGraphics,
     bind(map,sessionCombat){
       world=map;combat=sessionCombat;horror=true;section='playing';
       atmosphere.setWorld(world);atmosphere.setHorror(true);
@@ -58,7 +64,7 @@ assert.deepEqual([10,11,12,13,1].map(testLoop.parliamentStage),[1,2,3,4,4]);
 const {renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
   bind,phase,clock,result,nextAction}=testLoop;
 const map={lightSites:[1,2,3,4,5].map(x=>({x,y:2,z:0,k:0})),storeys:1,
-  setLowQuality(on){this.low=on},clearLine:()=>true};
+  setLowQuality(on,profile){this.low=on;this.profile=profile},clearLine:()=>true};
 const enemy={scale:2,model:{eyePosition:v=>v.set(0,3,-10)}};
 const game={liveBoss:null,bulletCam:{active:false},refreshBodies:noop};
 const low=()=>settings({quality:'low'}),high=()=>settings({quality:'high'});
@@ -89,7 +95,22 @@ phase('paused');
 let disposed=false;atmosphere.spot.shadow.map={dispose(){disposed=true}};
 calls=0;low();assert(disposed&&map.low&&!renderer.shadowMap.enabled);
 assert.equal(calls,1);low();assert.equal(calls,1);assert.equal(__arcReflectionUniforms.uHasReflection.value,0);
-phase('playing');high();frame(6);low();frame(1);
+phase('playing');high();frame(6);
+settings({quality:'medium'});frame(1);
+assert(UTQuality.medium&&!UTQuality.low&&!UTQuality.high);
+assert.equal(map.profile,'medium');assert(!map.low);
+assert(!renderer.shadowMap.enabled&&!atmosphere.spot.castShadow);
+assert.equal(__arcReflectionUniforms.uHasReflection.value,0);
+assert(renderer.d>1&&renderer.d<=1.65&&canvas.width*canvas.height<=1350000);
+const mediumScale=renderer.d;
+updateLights();
+assert.equal(countLights('Plafoniera'),3);assert.equal(countLights('Cono luce'),3);
+assert.equal(countLights('Vampa volata'),2);
+frames(48,.05);assert(renderer.d<mediumScale);
+frames(800,.016);assert.equal(renderer.d,mediumScale);
+settings({quality:'auto'});assert.equal(UTQuality.mode,'auto');
+assert.equal(UTQuality.profile,'medium'); // test renderer has no GPU capabilities
+high();frame(6);low();frame(1);
 assert.deepEqual(UTRoster.levelBosses.filter(r=>r.hudName).map(r=>r.hudName),['Donald Trump','Benjamin Netanyahu','Edi Rama']);
 for(const [i,r] of UTRoster.levelBosses.entries()){
   assert(r.hudName||r.displayName);
@@ -109,6 +130,25 @@ assert.notEqual(silver.style.transform,gold.style.transform);
 game.liveRival=null;placeBossTag();assert(gold.hidden&&silver.hidden);
 game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
 (async()=>{
+  // Run the boot path with the real camera, lights and render passes. A
+  // manual preference must skip sampling, even after a slow calibration.
+  const recommendation=[];
+  ArcUI.setAutoQuality=q=>recommendation.push(q);
+  const introMap={...map,kind:'house',spawn:{x:1,y:0,z:1},floorIndexAt:()=>0,cameraCast:()=>1,hasCeiling:()=>true};
+  testLoop.prepare(introMap);
+  const savedSample=UTGraphics.sample;
+  let sampled=0;
+  UTGraphics.sample=async(q,draw,available)=>{
+    sampled++;assert.equal(q,'medium');assert(available());draw();return 'low';
+  };
+  settings({quality:'medium'});await testLoop.calibrateGraphics();assert.equal(sampled,0);
+  settings({quality:'auto'});await testLoop.calibrateGraphics();
+  assert.equal(sampled,1);assert.deepEqual(recommendation,['low']);
+  assert.equal(UTQuality.profile,'low');assert.equal(introMap.profile,'low');
+  settings({quality:'high'});await testLoop.calibrateGraphics();
+  assert.equal(UTQuality.profile,'high');assert.equal(sampled,1);
+  settings({quality:'auto'});assert.equal(UTQuality.profile,'low');
+  UTGraphics.sample=savedSample;
   nextAction(req=>started=req);
   result(false,1);await next();result(true,13);await next();result(true,1,'training');await next();
   assert.equal(shows,0);assert(!started);
@@ -157,5 +197,5 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   const cancelled=transport.load({level:3,continuing:true});
   link.active=false;complete();assert.equal(await cancelled,false);assert.equal(started,null);
   console.log('OK · independent co-op progress, hosting, guest loading, 12 transitions and cancellation');
-  console.log('OK · display presets, 6/1 render calls, adaptation, lighting, nameplate and level flow');
+  console.log('OK · display presets, 6/1/1 render calls, adaptation, lighting, nameplate and level flow');
 })().catch(err=>{console.error(err);process.exitCode=1});

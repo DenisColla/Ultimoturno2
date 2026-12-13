@@ -172,9 +172,11 @@
    aimYaw=a[12];aimPitch=a[13];allyRoll=a[8];allyReload=a[7];
    movement.rollProgress=b[8];movement.rolling=b[8]>0;movement.rollYaw=b[3];
    movement.stamina=b[9];movement.rollCooldown=b[10];movement.sprinting=!!b[11];
+   const helping=view.mateRevive>0;
    unpack(view,s);carry(view.mateWeapon);
    Object.assign(view,movement,{hp:b[6],mateHp:a[6],down:b[6]<=0,mateDown:a[6]<=0,reloading:b[7]>=0,
     reloadProgress:b[7],mateReload:a[7],bossPosition:replica.liveBoss?.p||null,rivalPosition:replica.liveRival?.p||null});
+   if(helping!==(view.mateRevive>0))onChange?.();
    // The counters survive a dropped frame. Play each line once per speaker.
    while(previousKills+3<=view.personalKills)effect('taunt',{partner:false,kills:previousKills+=3});
    while(previousMateKills+3<=view.mateKills)effect('taunt',{partner:true,kills:previousMateKills+=3});

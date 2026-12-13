@@ -35,6 +35,10 @@ function puffs(mesh){
   assert(!mesh.visible);
   assert.equal(queries,4,'no repeated collision tests during flight');
 
+  global.UTQuality={low:false,medium:true};
+  fx.impactMist(at,incoming,normal);
+  assert.equal(puffs(mesh),3);
+  fx.update(.4);
   global.UTQuality={low:true};
   limit=.03;
   fx.impactMist(at,incoming,null);
@@ -107,4 +111,4 @@ function puffs(mesh){
   game._corpses.pop();UTQuality.low=false;
   game.dispose();world.dispose();
 }
-console.log('Impact mist OK: hit paths, high/low, collision, fade, recycling and disposal');
+console.log('Impact mist OK: hit paths, high/medium/low, collision, fade, recycling and disposal');

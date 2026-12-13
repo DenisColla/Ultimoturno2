@@ -38,7 +38,9 @@ function boot(storage){
     setTimeout(fn){timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)}
   });
   const ui=window.ArcUI;
+  const before=ui.settings.quality;
   ui.init({settings:config=>changes.push(config.quality),next:()=>ui.showInterlude()});
+  assert.equal(changes[0],before);
   ui.openMenu();
   return {$,ui,timers,changes};
 }
@@ -46,10 +48,27 @@ function boot(storage){
 (async()=>{
   const storage=new Map([['turno.settings','{"leftHanded":true,"sensitivity":1.55}']]);
   const first=boot(storage);
+  for(const [saved,choice] of [[{},'auto'],[{quality:'low'},'low'],[{quality:'high'},'auto'],
+    [{quality:'medium'},'medium'],[{quality:'bad'},'auto'],[{quality:'high',qualityVersion:2},'high']]){
+    const migrated=boot(new Map([['turno.settings',JSON.stringify(saved)]]));
+    assert.deepEqual(migrated.changes,[choice]);
+  }
+  first.ui.setAutoQuality('medium');
   first.$('homeSettings').click();
-  assert.equal(first.$('qualityHigh').attrs['aria-pressed'],'true');
+  assert.equal(first.$('qualityAuto').attrs['aria-pressed'],'true');
+  assert.match(first.$('qualityAutoDetail').textContent,/Media/);
+  first.ui.setAutoQuality('low');
+  assert.match(first.$('qualityAutoDetail').textContent,/Bassa/);
+  first.ui.setAutoQuality('bad');
+  assert.match(first.$('qualityAutoDetail').textContent,/Bassa/);
+  first.$('qualityMedium').click();first.$('qualityMedium').click();
+  assert.equal(first.$('qualityMedium').attrs['aria-pressed'],'true');
+  assert.equal(first.$('qualityAuto').attrs['aria-pressed'],'false');
+  assert.deepEqual(boot(storage).changes,['medium']);
+  first.ui.setAutoQuality('high');
+  assert.equal(first.ui.settings.quality,'medium');
   first.$('qualityLow').click();first.$('qualityLow').click();
-  assert.deepEqual(first.changes,['high','low']);
+  assert.deepEqual(first.changes,['auto','medium','low']);
   assert.equal(first.$('qualityHigh').attrs['aria-pressed'],'false');
   assert.equal(first.$('qualityLow').attrs['aria-pressed'],'true');
   first.ui.back();assert.equal(first.ui.screen,'home');
@@ -59,6 +78,11 @@ function boot(storage){
   assert.deepEqual(changes,['low','high']);
   ui.back();assert.equal(ui.screen,'pause');
   assert.equal(JSON.parse(storage.get('turno.settings')).quality,'high');
+  const manual=boot(storage);assert.deepEqual(manual.changes,['high']);
+  manual.$('homeSettings').click();
+  manual.$('qualityAuto').click();
+  assert.deepEqual(manual.changes,['high','auto']);
+  assert.deepEqual(boot(storage).changes,['auto']);
   ui.updateHUD({mode:'arcade'});
   for(const level of [1,8,9,12]){
     ui.finish(true,{level});

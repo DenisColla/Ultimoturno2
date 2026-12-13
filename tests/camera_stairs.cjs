@@ -4,6 +4,16 @@ require('../build_apk/assets/worlds.js');
 
 for (const kind of ['house', 'ship', 'office']) {
   const world = ArcWorld.create(kind, new THREE.Scene());
+  // The hatch at the foot of the V4 ship stairway obstructs the landing
+  // until the crew has opened the upper deck.
+  if(kind==='ship'){
+    assert.equal(world.stairs.length,1);
+    const {start}=world.stairs[0], a={x:start.x-.5,y:start.y+1.31,z:start.z};
+    const b={...a,x:start.x+.5};
+    assert(world.cameraCast(a,b,.12)<1);
+    world.openSectorGate(true);
+    assert.equal(world.cameraCast(a,b,.12),1);
+  }
   for (const {start, end} of world.stairs) {
     const length = end.x - start.x, slope = (end.y - start.y) / length;
     const lens = .12, z = start.z;
@@ -28,13 +38,21 @@ for (const kind of ['house', 'ship', 'office']) {
       const cleared = {x:x+overlap.normal.x*(overlap.normal.depth+.001),
         y:inside.y+overlap.normal.y*(overlap.normal.depth+.001), z};
       assert.equal(cast(cleared, cleared).t, 1);
-      // Side of the visible width is solid at tread elevation, but open below
-      // and above. All probes approach from outside the building.
-      const cross = h => cast({x, y:y+h, z:z-3}, {x, y:y+h, z:z-1});
-      const side = cross(0);
-      assert(Math.abs(side.t - .44) < .001 && side.normal.z === -1);
-      assert.equal(cross(.60).t, 1);
-      assert.equal(cross(-.60).t, 1);
+      // The four-metre staircase now has solid, 14 cm side walls.
+      // Approach from both sides. A deck can intercept the cast even
+      // earlier near the top or bottom landing.
+      for (const sign of [-1,1]) {
+        const cross = h => cast({x, y:y+h, z:z+sign*3}, {x, y:y+h, z:z+sign});
+        const expected=(3-2-.07-lens)/2;
+        const side=cross(0);
+        assert(Math.abs(side.t-expected)<.001 && side.normal.z===sign);
+        for(const h of [-.60,.60]){
+          const probe=cross(h);
+          if(y+h>start.y+lens && y+h<end.y-.25-lens){
+            assert(Math.abs(probe.t-expected)<.001 && probe.normal.z===sign);
+          }else assert(probe.t===0||Math.abs(probe.t-expected)<.01);
+        }
+      }
     }
     const pivot = {x:start.x-.24, y:start.y+1.31, z};
     const orbit = cast(pivot, {x:start.x+1.55/slope, y:pivot.y, z});

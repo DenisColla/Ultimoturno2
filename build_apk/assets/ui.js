@@ -50,8 +50,14 @@
  function read(key,fallback){try{const raw=localStorage.getItem('turno.'+key);return raw?JSON.parse(raw):fallback}catch(e){return fallback}}
  function write(key,val){try{localStorage.setItem('turno.'+key,JSON.stringify(val));return true}catch(e){return false}}
  const rawSettings=read('settings',{})||{};
+ // Previous builds also saved 'high' after an unrelated sensitivity change.
+ // Keep explicit low power choices. The new marker distinguishes manual high.
+ const labels={low:'Bassa',medium:'Media',high:'Alta'};
+ const preference=rawSettings.quality;
  const config={sensitivity:limit(Number(rawSettings.sensitivity)||1,.45,1.9),leftHanded:!!rawSettings.leftHanded,
-  quality:rawSettings.quality==='low'?'low':'high'};
+  quality:preference==='low'||preference==='medium'||preference==='high'&&rawSettings.qualityVersion===2?preference:'auto'};
+ let autoQuality='';
+ function saveSettings(){write('settings',{...config,qualityVersion:2})}
  let cb={},screen='boot',setupMode='arcade',world='house',level=1,maxLevel=1,settingsFrom='home',noticeTimer=0;
  let game={mode:'training',level:1,room:'',hp:100,weapon:'pistol',weapons:['pistol'],ammo:Infinity};
  let shownHp=100,seenPickup=0,pickupTimer=0,weaponSignature='';
@@ -124,6 +130,7 @@
   if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings')setBulletCam(false);
   if(s==='play'&&(screen==='setup'||screen==='result'||screen==='loading')){
    shownHp=100;seenPickup=0;
+   game.revive=game.mateRevive=0;game.down=game.mateDown=false;
    game.bossHp=game.rivalHp=0;$('bossMeter').hidden=$('rivalMeter').hidden=true;
    $('duelGold').hidden=$('duelSilver').hidden=true;
    Object.assign(game,{hp:100,maxHp:100,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,weapons:['pistol'],weapon:'pistol',akUnlocked:false,akKills:0});
@@ -131,6 +138,7 @@
    $('hpBar').style.transform='scaleX(1)';$('hpTrail').style.transform='scaleX(1)';
   }
   if(s!=='play'){
+   showRevive(0);
    clearTimeout(pickupTimer);$('pickupMessage').hidden=true
   }
   if(s!=='play'&&s!=='pause'&&s!=='store'){clearTimeout(bannerTimer);bannerTimer=0;bannerQueue.length=0;$('banner').hidden=true}
@@ -329,6 +337,18 @@
   body().append(status,el('p','sceneNote',hint));
   footer('Annulla',()=>leaveCoop(),'coopCancel')
  }
+ // The host simulates the rescue. Only show its confirmed progress on the
+ // helper's screen. No local timer can keep filling after the pair separates.
+ function showRevive(fraction){
+  const meter=$('reviveMeter'),active=fraction>0;
+  if(!active&&meter.hidden)return;
+  if(meter.hidden===active){
+   $('mateMeter').classList.toggle('offering',active);
+   meter.hidden=!active
+  }
+  meter.setAttribute('aria-valuenow',String(Math.round(fraction*100)));
+  $('reviveBar').style.transform='scaleX('+fraction+')'
+ }
  function coopHUD(){
   const coop=game.mode==='coop',meter=$('mateMeter');
   if(meter.hidden===coop){
@@ -337,13 +357,14 @@
    if(!coop)$('armsBtn').hidden=false;
    meter.hidden=!coop;
   }
-  if(!coop)return;
+  if(!coop){showRevive(0);return}
   const down=!!game.down,help=down||game.mateDown;
   const locked=down||game.weapons.length<2||game.overdrive>0;
   if($('armsBtn').hidden!==locked)$('armsBtn').hidden=locked;
   if(armed&&locked)closeArms();
   const hp=limit(Math.ceil(Number(game.mateHp)||0),0,100);
   const progress=limit(Number(down?game.revive:game.mateRevive)||0,0,1);
+  showRevive(!down&&game.mateDown?progress:0);
   const value=help?Math.round(progress*100):hp;
   const title=down?'Sei a terra':game.mateDown?'Aiutalo':game.mateName||'Compagno';
   const detail=down?(progress?'Ti rianima':'Attendi aiuto'):game.mateDown?(progress?'Resta vicino':'Avvicinati'):'Vita';
@@ -426,28 +447,37 @@
   },'startBtn');launch.disabled=locked;launch.append(icon('arrow'))
  }
  function syncSettings(){document.body.classList.toggle('lefty',config.leftHanded);cb.settings?.(copy(config))}
+ const autoDetail=()=>autoQuality?'Profilo · '+labels[autoQuality]:'All’avvio';
+ function setAutoQuality(key){
+  if(!['low','medium','high'].includes(key))return;
+  autoQuality=key;
+  if(screen==='settings')textIf('qualityAutoDetail',autoDetail())
+ }
  function settingsPanel(from){
   settingsFrom=from;panel('settings','Impostazioni');
   const quality=section('Qualità grafica'),choices=el('div','choiceGrid qualityChoices');
   choices.setAttribute('role','group');choices.setAttribute('aria-label','Qualità grafica');
   quality.append(choices);
-  for(const [key,title,detail] of [['high','Alta','Tutti i dettagli'],['low','Bassa','Più fluidità']]){
+  for(const [key,title,detail] of [['auto','Automatica',autoDetail()],['low',labels.low,'Più fluidità'],
+    ['medium',labels.medium,'Equilibrata'],['high',labels.high,'Tutti i dettagli']]){
    const b=button('','choice',()=>{
     if(config.quality===key)return;
     config.quality=key;
     for(const option of choices.children)selected(option,option===b);
-    write('settings',config);syncSettings()
-   },key==='high'?'qualityHigh':'qualityLow');
+    saveSettings();syncSettings()
+   },'quality'+key[0].toUpperCase()+key.slice(1));
    b.dataset.quality=key;
-   const text=el('span');text.append(el('strong','',title),el('small','',detail));
+   const text=el('span'),note=el('small','',detail);
+   if(key==='auto')note.id='qualityAutoDetail';
+   text.append(el('strong','',title),note);
    b.append(text,icon('check'));selected(b,config.quality===key);choices.append(b)
   }
   const aim=section('Sensibilità della visuale'),ln=el('div','range-line'),slide=el('input'),out=el('output');
   slide.id='sensitivity';slide.setAttribute('aria-label','Sensibilità della visuale');slide.type='range';slide.min='.45';slide.max='1.9';slide.step='.05';slide.value=String(config.sensitivity);
   const pct=()=>Math.round(config.sensitivity*100)+'%';out.textContent=pct();
-  slide.oninput=()=>{config.sensitivity=Number(slide.value);out.textContent=pct();syncSettings()};slide.onchange=()=>write('settings',config);
+  slide.oninput=()=>{config.sensitivity=Number(slide.value);out.textContent=pct();syncSettings()};slide.onchange=saveSettings;
   ln.append(slide,out);aim.append(ln);
-  const label=el('label','checkRow');label.append(el('span','','Comandi per mancini'));const ck=el('input');ck.id='southpaw';ck.type='checkbox';ck.checked=config.leftHanded;ck.onchange=()=>{config.leftHanded=ck.checked;write('settings',config);syncSettings()};label.append(ck);body().append(label);
+  const label=el('label','checkRow');label.append(el('span','','Comandi per mancini'));const ck=el('input');ck.id='southpaw';ck.type='checkbox';ck.checked=config.leftHanded;ck.onchange=()=>{config.leftHanded=ck.checked;saveSettings();syncSettings()};label.append(ck);body().append(label);
   const help=section('Comandi');help.append(el('p','hint','Spingi il joypad fino al bordo o tieni premuto CORRI per scattare fino a 6 s. ROTOLA schiva nella direzione del movimento. Trascina per mirare anche durante il fuoco.'));
   help.append(el('p','hint','I bocconi ripristinano una parte della vita massima. Sarma +1%, formaggio di capra +2%, agnello +2,5%, Byrek +3,5%. Gli élite lasciano sempre cibo.'));
   help.append(el('p','hint','Cerca lo shotgun contrassegnato in ambra per raccogliere le sue cariche.'));
@@ -881,6 +911,6 @@
   const n=Number(value);if(!Number.isFinite(n))return;
   maxLevel=limit(Math.floor(n),1,totals.length);if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

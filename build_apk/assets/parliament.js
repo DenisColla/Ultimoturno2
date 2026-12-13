@@ -214,12 +214,256 @@ function presidencyFire(T,cloth,resources){
   get damage(){return score/100},get holes(){return holes},get burning(){return score>=threshold}};
 }
 
-function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,stairs,stairZones,akAmmoSpawns,
+// Only the two CPU byte arrays are reused between levels. Every GL resource
+// is owned by its own scene and released on exit. Keep this seed independent
+// of the layout, so the second visit produces identical geometry.
+let roadTextures;
+function makeRoadTextures(){
+ let seed=7519;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ // Build a tileable field in octaves. Reuse its low frequencies for the
+ // shape of the damp patches, stone stains and banks of distant mist.
+ const N=512,M=N-1,field=new Float32Array(N*N);
+ for(const size of [4,8,16,32,64]){
+  const t=new Float32Array(size*size),mask=size-1;
+  for(let i=0;i<t.length;i++)t[i]=rand()-.5;
+  for(let z=0;z<N;z++){
+   const v=z*size/N,y=v|0,dy=v-y,a=y*size,b=((y+1)&mask)*size;
+   for(let x=0;x<N;x++){
+    const u=x*size/N,l=u|0,r=(l+1)&mask,dx=u-l;
+    field[z*N+x]+=((t[a+l]*(1-dx)+t[a+r]*dx)*(1-dy)+(t[b+l]*(1-dx)+t[b+r]*dx)*dy);
+   }
+  }
+ }
+ const patina=new Uint8ClampedArray(N*N*4),relief=new Uint8ClampedArray(patina.length);
+ const heights=new Float32Array(N*N);
+ for(let i=0;i<field.length;i++){
+  const k=4*i,v=field[i],wet=Math.min(1,Math.max(0,(-v-.35)*2.2));
+  const stone=rand()+rand()-1,grit=rand()>.976?65:0;
+  const color=102+v*18+stone*49+grit*.84-7*wet;
+  patina[k]=color;patina[k+1]=color+1;patina[k+2]=color+2;patina[k+3]=126+v*75;
+  heights[i]=v*6+stone*26+grit*.38;
+  relief[k+3]=221+stone*50-wet*159;
+ }
+ // Worn tar seams, narrow fractures and short branching cracks. Coordinates
+ // wrap through the edge of the tile so a fissure can cross a repeat.
+ function crack(x,z,a,n,branch){
+  for(let i=0;i<n;i++){
+   const j=((z|0)&M)*N+((x|0)&M),k=4*j;
+   patina[k]*=.27;patina[k+1]*=.27;patina[k+2]*=.27;heights[j]-=27;
+   if(!branch&&rand()<.031)crack(x,z,a+rand()*2.2-1.1,10+rand()*34,true);
+   a+=(rand()-.5)*.62;x+=Math.cos(a);z+=Math.sin(a);
+  }
+ }
+ for(let i=0;i<14;i++)crack(rand()*N,rand()*N,rand()*6.28,23+rand()*101,false);
+ for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+  const j=z*N+x,k=4*j;
+  relief[k]=128+heights[z*N+((x-1)&M)]-heights[z*N+((x+1)&M)];
+  relief[k+1]=128+heights[((z-1)&M)*N+x]-heights[((z+1)&M)*N+x];
+  relief[k+2]=252;
+ }
+ return {patina,relief,N};
+}
+
+// The street is one continuous surface around the building. A repeatable
+// material for the aggregate and vertex colours for the painted lines avoid
+// placing hundreds of tiny objects on top of the walkable slabs.
+function boulevard(T,parent,resources,clock){
+ let seed=2261667375;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ function texture(pixels,w,h,color){
+  const t=new T.DataTexture(pixels,w,h);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;
+  t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=2;
+  if(color)t.colorSpace=T.SRGBColorSpace;
+  t.needsUpdate=true;resources.push(t);return t;
+ }
+ function mesh(name,g,m){
+  const o=new T.Mesh(g,m);o.name=name;parent.add(o);resources.push(g,m);return o;
+ }
+ const {patina,relief,N}=roadTextures||(roadTextures=makeRoadTextures());
+ const asphalt=texture(new Uint8Array(patina.buffer),N,N,true);
+ const detail=texture(new Uint8Array(relief.buffer),N,N,false);
+ // One shared PBR material for the street, the damaged road paint and the
+ // entrance paving. On low settings the existing world pass keeps albedo
+ // and vertex colours while swapping out normal mapping and reflections.
+ const positions=[],colors=[],uv=[],indices=[];
+ function tile(x1,x2,z1,z2,y,color,u=0,v=0,scale=6.4){
+  const i=positions.length/3;
+  for(const [x,z] of [[x1,z1],[x1,z2],[x2,z2],[x2,z1]]){
+   positions.push(x,y,z);uv.push(x/scale+u,-z/scale+v);
+   colors.push(...color);
+  }
+  indices.push(i,i+1,i+2,i,i+2,i+3);
+ }
+ // Carry the road, tyre tracks and gutter shadows continuously around the
+ // perimeter. Keep the rear staircase open and leave room for impact marks.
+ function lane(x1,x2,z1,z2){
+  const vertical=z1===-18;
+  const cols=Math.ceil((x2-x1)*(vertical?2:.67)),rows=Math.ceil((z2-z1)*(vertical?.67:2)),start=positions.length/3;
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+   const x=x1+(x2-x1)*i/cols,z=z1+(z2-z1)*j/rows,az=Math.abs(z);
+   const side=az<24,offset=side?Math.abs(x)-31.5:az-28;
+   const dirt=1-.32*Math.exp(-Math.abs(Math.abs(offset)-2.5)*3.2)-.18*Math.exp(-Math.abs(Math.abs(offset)-.9)*4);
+   const edge=Math.min(35-Math.abs(x),33-az,Math.max(Math.abs(x)-28,az-18));
+   const intensity=dirt*(.96+rand()*.23)*Math.min(1,.38+edge*.46);
+   const rust=rand()*.13;
+   positions.push(x,0,z);uv.push(x/6.4,-z/6.4);colors.push(intensity,intensity*(1-rust),intensity*(1-rust*1.6));
+   if(i&&j){
+    const p=start+j*(cols+1)+i;
+    indices.push(p-cols-2,p-1,p,p-cols-2,p,p-cols-1);
+   }
+  }
+ }
+ lane(-35,35,18,33);lane(-35,35,-33,-25);
+ for(const s of [-1,1]){
+  const shade=[.27,.28,.32];
+  tile(-52,52,s<0?-48:33,s<0?-33:48,-.01,shade);
+  tile(s<0?-48:35,s<0?-35:48,-33,33,-.01,shade);
+  lane(s<0?-35:4,s<0?-4:35,-25,-18);lane(s<0?-35:28,s<0?-28:35,-18,18);
+  for(let i=0;i<7;i++){
+   const x=s*(4.1+4*i);
+   for(const z of [-28,28])tile(x-1,x+1,z-.072,z+.072,.002,[3.5,3.1,2.38]);
+  }
+  // Tyre lanes wear through the paint, particularly on the crossings.
+  for(let i=-2;i<=2;i++)for(let j=0;j<20;j++){
+   const off=-3.10+j*.31,d=Math.abs(off),t=s*28+off;
+   const c=(Math.abs(d-.9)<.28||Math.abs(d-2.5)<.28?1.88:3.88)+Math.sin(i*9+j)*.31;
+   tile(i*.95-.26,i*.95+.26,t,t+.31,.003,[c,c*.96,c*.89]);
+  }
+ }
+ // Stagger the stone pavers and recess the grout very slightly below them.
+ for(let row=0;row<8;row++){
+  const a=18+row*.775;
+  for(let j=-31;j<31;j++){
+   const u=(j+(row%2)*.5)*1.16,c=1.55+rand()*.44;
+   const x1=Math.max(-34.5,u+.015),x2=Math.min(34.5,u+1.145);
+   if(x1<x2)tile(x1,x2,a+.014,a+.761,.004,[c,c*.86,c*.69],rand(),rand(),2.4);
+  }
+ }
+ const ground=new T.BufferGeometry();
+ ground.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ ground.setIndex(indices);ground.computeVertexNormals();
+ const pavement=new T.MeshStandardMaterial({map:asphalt,normalMap:detail,normalScale:new T.Vector2(.86,.86),
+  roughness:.92,vertexColors:true,emissive:0x838991,emissiveMap:asphalt,emissiveIntensity:.155});
+ const reflections=host.__arcReflectionUniforms;
+ pavement.customProgramCacheKey=()=>'boulevard-wet-1';
+ pavement.onBeforeCompile=shader=>{
+  shader.uniforms.uRoadReflection=reflections.uReflectionMap;
+  shader.uniforms.uRoadProject=reflections.uReflectionMatrix;
+  shader.uniforms.uRoadActive=reflections.uHasReflection;
+  shader.vertexShader='uniform mat4 uRoadProject; varying vec4 roadUV;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n roadUV=uRoadProject*vec4(position,1.);');
+  shader.fragmentShader='uniform sampler2D uRoadReflection; uniform float uRoadActive; varying vec4 roadUV;\n'+
+   shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    float roadWet=1.-texture2D(normalMap,vNormalMapUv).a;
+    roughnessFactor=clamp(1.02-roadWet,.13,1.);`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
+    if(uRoadActive>.5&&roadWet>.29){
+     vec2 reflected=roadUV.xy/max(.01,roadUV.w)+normal.xz*.011;
+     float grazing=1.-max(0.,dot(normal,normalize(vViewPosition)));
+     reflectedLight.indirectSpecular+=texture2D(uRoadReflection,clamp(reflected,.001,.999)).rgb*
+       smoothstep(.29,.72,roadWet)*(.07+.37*grazing*grazing);
+    }`);
+ };
+ mesh('Asfalto · Viale del Parlamento',ground,pavement).receiveShadow=true;
+ // Two staggered rows beyond the playable area. The haze belongs to the city
+ // material, so it cannot hide enemies, the exit, or the inside of the hall.
+ const faces=[],coords=[],shade=[],tri=[];
+ function facade(a,b,c,d,h,id,light){
+  const i=faces.length/3,span=Math.max(1,Math.round(Math.hypot(c-a,d-b)/2.28));
+  for(const [x,z,u,v] of [[a,b,0,0],[c,d,span,0],[c,d,span,h],[a,b,0,h]]){
+   faces.push(x,v,z);coords.push(u,v/3.08);shade.push(id,light);
+  }
+  tri.push(i,i+1,i+2,i,i+2,i+3);
+ }
+ for(const s of [-1,1])for(const axis of [0,1])for(const row of [0,1]){
+  const face=(x,z,x2,z2,h,id,l)=>axis?facade(z,x,z2,x2,h,id,l):facade(x,z,x2,z2,h,id,l);
+  const max=row?54:39;
+  for(let i=-max;i<max;){
+   const end=Math.min(max,i+6+rand()*7),id=rand()*28;
+   const h=(row?6:2+Math.floor(rand()*3))*3.08+Math.floor(rand()*3)*3.08+.31;
+   const z=s*((axis?38:36)+row*12+rand()*3);
+   face(i,z,end,z,h,id,.89);face(i,z,i,z+s*6,h,id,.56);face(end,z,end,z+s*6,h,id,.57);
+   const from=i+(end-i)*.32,to=from+(end-i)*.32;
+   face(from,z+s,to,z+s,h+.63+rand()*.65,id*.7,.6);i=end;
+  }
+ }
+ const city=new T.BufferGeometry();
+ city.setAttribute('position',new T.Float32BufferAttribute(faces,3));
+ city.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+ city.setAttribute('block',new T.Float32BufferAttribute(shade,2));city.setIndex(tri);
+ const mist=new T.ShaderMaterial({side:T.DoubleSide,
+  uniforms:{uGrain:{value:asphalt},uClock:clock||{value:0}},
+  vertexShader:`attribute vec2 block;varying vec2 vBlock,vWindow;varying vec3 vWorld;
+   void main(){
+    vWorld=position;vWindow=uv;vBlock=block;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`uniform sampler2D uGrain;uniform float uClock;
+   varying vec2 vBlock,vWindow;varying vec3 vWorld;
+   float randomCell(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+   }
+   void main(){
+    vec2 cell=floor(vWindow),q=fract(vWindow);
+    float id=floor(vBlock.x*12.+.5);
+    float style=fract(id*.13579),room=randomCell(cell+id);
+    float edge=max(abs(q.x-.5)*1.78,abs(q.y-.528)*1.98);
+    float grain=texture2D(uGrain,vWindow*.18,1.).a;
+    float frame=1.-smoothstep(.505,.526,edge);
+    float cornice=smoothstep(.88,.9,q.y)-smoothstep(.96,.975,q.y);
+    float lintel=smoothstep(.20,.24,q.y)-smoothstep(.25,.275,q.y);
+    vec3 facade=mix(vec3(.007,.012,.021),vec3(.036,.034,.031),style)*vBlock.y;
+    facade*=.62+.54*grain-.47*cornice+.3*lintel-.6*frame;
+    float glass=1.-smoothstep(.424,.45,edge);
+    float trim=step(.024,abs(q.x-.51))*step(.019,abs(q.y-.619));
+    float glow=step(.74,room);
+    float blind=step(q.y,.46+.32*fract(room*16.));
+    vec3 warm=mix(vec3(.68,.35,.102),vec3(.23,.31,.36),step(.8,fract(room*20.)));
+    vec3 pane=vec3(.002,.006,.012)+warm*glow*(.35+.65*blind)*(.44+.54*grain)*(.46+.45*q.y);
+    facade=mix(facade,pane,glass*trim);
+    if(cell.y<.5){
+     float bay=step(.125,q.y)*step(q.y,.755)*step(.095,q.x)*step(q.x,.905);
+     float awning=step(.759,q.y)*step(q.y,.806);
+     vec3 shop=mix(vec3(.002,.003,.004),vec3(.065,.05,.024),glow);
+     facade=mix(facade,shop*(1.-.44*q.y),bay);
+     facade+=awning*mix(vec3(.028,.03,.032),vec3(.21,.105,.032),glow);
+    }
+    facade*=mix(.38,1.,smoothstep(.2,2.1,vWorld.y));
+    vec2 wind=vec2(uClock*.009,uClock*.003);
+    vec2 p=vec2(vWorld.x+vWorld.z,vWorld.y);
+    float veil=texture2D(uGrain,p*vec2(.008,.015)+wind,4.2).a;
+    veil=.68*veil+.32*texture2D(uGrain,p*vec2(.018,.056)+wind*.62,3.8).a;
+    float farBank=smoothstep(12.,56.,distance(cameraPosition,vWorld));
+    float lowBank=1.-smoothstep(.4,9.,vWorld.y);
+    float haze=clamp(.064+.49*farBank+.53*lowBank+.55*(veil-.5),.04,.96);
+    vec3 air=mix(vec3(.022,.036,.057),vec3(.075,.097,.129),veil);
+    gl_FragColor=vec4(mix(facade,air,haze)*(.48+.52*smoothstep(-.4,1.8,vWorld.y)),1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ });
+ mesh('Palazzi · Nebbia urbana',city,mist);
+}
+
+function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,stairs,stairZones,akAmmoSpawns,
  lightSites,registerProp,shape,box,cyl,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
  const wings=stage>=2,outside=stage>=3,PI=Math.PI,rise=.24,upper=rise*6;
  const cream='#dfc7a2',ivory='#fff0cc',wood='#87482f',mahogany='#653328',leather='#9e2335',
   red='#941e31',brass='#dda956',lamp='#ffc06a',dark='#292433',stone='#918b84',blue='#537685';
  const b=(c,x,y,z,w,h,d,m)=>box(0,c,x,y,z,w,h,d,m);
+ // Visible trim stands proud of the structural walls. Keep these boxes out
+ // of movement, projectile collision, routing and destructible objects.
+ const lensTrim=[];
+ function trim(x,y,z,w,h,d){
+  lensTrim.push({x1:x-w/2,x2:x+w/2,y1:y-h/2,y2:y+h/2,z1:z-d/2,z2:z+d/2});
+ }
+ function trimBox(c,x,y,z,w,h,d,m){
+  b(c,x,y,z,w,h,d,m);trim(x,y,z,w,h,d);
+ }
  const block=(c,x,y,z,w,h,d,m)=>solidBox(0,c,x,y,z,w,h,d,m).o;
  const room=(name,x1,x2,z1,z2,y=0,roof=true)=>Object.assign(zone(0,name,x1,x2,z1,z2,roof),{y});
  const spawnAt=(name,x,y,z)=>{
@@ -229,7 +473,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   paint(0,x1,x2,z1,z2,roof?ROOM:STONE);
   surface(x1,x2,z1,z2,y);
   const x=(x1+x2)/2,z=(z1+z2)/2,w=x2-x1,d=z2-z1;
-  b(tone,x,y-.16,z,w,.32,d,m);
+  if(m!=='street')b(tone,x,y-.16,z,w,.32,d,m);
   slabs.push({x1,x2,z1,z2,y1:y-.32,y2:y,k:0,broken:false});
  }
  function roof(x1,x2,z1,z2,y){
@@ -312,7 +556,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
    if(end<=start)return;
    const u=(start+end)/2,len=end-start;
    const x=along?u:fix,z=along?fix:u,w=along?len:thickness,d=along?thickness:len;
-   if(collide)block(c,x,y,z,w,h,d,'plaster');else b(c,x,y+h/2,z,w,h,d);
+   if(collide)block(c,x,y,z,w,h,d,'plaster');else trimBox(c,x,y+h/2,z,w,h,d);
   };
   let cursor=a;
   for(const [center,base] of centres){
@@ -355,7 +599,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   }
   for(const x of [-3,-1.5,0,1.5,3]){
    b(mahogany,x,1.16,10.84,1.32,.68,.50,'walnut');
-   b(leather,x,1.94,11.56,1.0,x===0?1.72:1.32,.23);
+   trimBox(leather,x,1.94,11.56,1.0,x===0?1.72:1.32,.23);
    b(brass,x,1.54,10.83,1.38,.074,.62,'metal');
   }
   addSolid(0,.83,11,8.5,1.1,1.6);
@@ -374,16 +618,17 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   for(const [w,h,z] of [[10.85,.19,9.36],[9.48,.46,9.78],[8.46,.75,10.05]])
    b('#e99345',0,h,z,w,.049,.048,'glow');
   for(const s of [-1,1]){
-   b('#ffc780',4.26*s,5.66,12.25,.135,7.77,.12,'glow');
+   trimBox('#ffc780',4.26*s,5.66,12.25,.135,7.77,.12,'glow');
   }
   for(let i=-12;i<=12;i++)cyl(0,i%2?leather:'#72192a',i*.36,5.60,12.58,.42,8.16,.48);
+  trim(0,5.60,12.58,24*.36+.42,8.16,.48);
   for(const x of [-4.6,4.6])column(x,0,12.24,10.05,.64);
   presidencyFlag=presidencyFire(T,flag(0,6.1,12.17,7.2),resources);
   sign(0,'KUVENDI',0,3.24,12.10,PI,4.85);
-  for(const h of [2.54,9.4,9.65])b(brass,0,h,12.03,9.3,.085,.18,'metal');
+  for(const h of [2.54,9.4,9.65])trimBox(brass,0,h,12.03,9.3,.085,.18,'metal');
   for(const x of [-12.5,-8,8,12.5]){
    column(x,0,12.34,10.34,.77);
-   for(let j=0;j<4;j++)b(j%2?wood:mahogany,x+1.49+j*.36,4.5,12.70,.31,8.9,.15,'walnut');
+   for(let j=0;j<4;j++)trimBox(j%2?wood:mahogany,x+1.49+j*.36,4.5,12.70,.31,8.9,.15,'walnut');
   }
  }
  function rotunda(){
@@ -413,7 +658,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
    for(const z of [-8,-3,2,7]){
     const y=z<=-3?upper:z<=2?.72:.24;
     column(16.37*s,y,z,H-y-.22,.67);
-    b(leather,s*16.76,5.65,z+1.04,.08,5.75,1.27);
+    trimBox(leather,s*16.76,5.65,z+1.04,.08,5.75,1.27);
     b(brass,s*16.66,2.78,z+1.04,.09,.08,1.28);
    }
    for(const z of [-8,-3,2,7]){
@@ -563,10 +808,11 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
  // The outer ring is open to the sky. A full staircase at the back joins
  // street level to the high foyer without requiring a second floor or lift.
  function street(){
-  floor(-35,35,18,33,0,'#53525b',false);
-  floor(-35,35,-33,-25,0,'#53525b',false);
+  boulevard(T,layers[0],resources,clock);
+  floor(-35,35,18,33,0,null,false,'street');
+  floor(-35,35,-33,-25,0,null,false,'street');
   for(const s of [-1,1]){
-   floor(s<0?-35:4,s<0?-4:35,-25,-18,0,'#53525b',false);
+   floor(s<0?-35:4,s<0?-4:35,-25,-18,0,null,false,'street');
    block(cream,4*s,0,-21.5,.29,1.92,7,'plaster');
    b(brass,4*s,1.97,-21.5,.42,.12,7,'metal');
   }
@@ -581,37 +827,38 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   room('Piazza del loggione',-35,35,-33,-18,0,false);
   for(const s of [-1,1]){
    const x=s*31.5;
-   floor(x-3.5,x+3.5,-18,18,0,'#5e5960',false);
+   floor(x-3.5,x+3.5,-18,18,0,null,false,'street');
    room(s<0?'Via ovest':'Via est',x-3.5,x+3.5,-18,18,0,false);
    for(const z of [-15,-5,5,15])spawnAt('Via laterale',x,0,z);
    for(const z of [-29,29]){
     for(const u of [4,14,24,32])spawnAt('Viale',s*u,0,z);
-    for(let i=0;i<8;i++){
-     const vivid=i%3===0;
-     const h=7+(i*3+s+3)%5*3;
-     const t=s*(2.25+4.5*i),end=Math.sign(z)*39;
-     b(vivid?'#514859':'#343543',t,h/2,end,4.47,h,7);
-     for(let yy=2.2;yy<h-.85;yy+=3)for(const d of [-1,1]){
-      const lit=(d+s+i+Math.round(yy))%4===0;
-      b(lit?lamp:'#1b222d',t+d,yy,end-Math.sign(z)*3.54,1.05,1.4,.08,lit?'glow':'matte');
-     }
-    }
    }
-   for(const z of [-27,-17,-8,0,8,17,27]){
-    b('#303040',s*39,6,z,7,12,8);
-    b('#ba814d',s*35.46,4.25,z,.08,.23,7,'glow');
+   // The gutter catches lamp glints and breaks up the long curb silhouette.
+   for(let i=-15;i<=15;i++){
+    b('#4f555b',2.2*i,.025,s*32.36,2.18,.05,.27);
+    b('#4f555b',s*34.36,.025,i*2.08,.27,.05,2.06);
    }
-   for(const z of [-28,28])for(let i=0;i<8;i++)b(cream,s*(2+4*i),.011,z,2,.018,.14);
-   b(stone,s*34.7,.34,0,.43,.69,66);
-   b(stone,0,.34,s*32.7,70,.69,.43);
+   for(const x of [-25,-15,-5,5,15,25]){
+    b('#302e2a',x,.006,s*31.84,.77,.011,.43);
+    for(let j=-4;j<=4;j++)b('#62584e',x+j*.08,.013,s*31.84,.032,.006,.41);
+   }
+   // Concrete lane dividers have short expansion joints and a weathered cap.
+   for(let i=0;i<22;i++){
+    b(stone,s*34.7,.34,-31.5+3*i,.43,.69,2.978,'plaster');
+    b(stone,-35+(i+.5)*70/22,.34,s*32.7,70/22-.022,.69,.43,'plaster');
+   }
+   b('#5d6260',s*34.7,.69,0,.44,.038,66);
+   b('#5d6260',0,.69,s*32.7,70,.038,.44);
    addSolid(s*34.7,0,0,.45,.69,66);addSolid(0,0,s*32.7,70,.69,.45);
-   if(s>0)b('#a89c83',0,.017,21.10,69,.034,6.21);
    for(const x of [-30,-20,-10,0,10,20,30]){
     const z=s*24;
     if(x===0)continue;
     cyl(0,dark,x,2.07,z,.14,4.14,.14,'metal');
     cyl(0,brass,x,4.20,z,.75,.19,.75,'metal');
     cyl(0,'#ffd895',x,3.86,z,.46,.54,.46,'beacon');
+    cyl(0,dark,x,3.55,z,.52,.094,.52,'metal');
+    cyl(0,dark,x,.21,z,.28,.42,.28,'metal');
+    for(const i of [-1,1])for(const j of [-1,1])b(dark,x+i*.163,3.86,z+j*.163,.021,.58,.021,'metal');
     addSolid(x,0,z,.2,4.35,.2);
     cyl(0,lamp,x,.048,z,4.7,.036,4.7,'lampPool');
     if(Math.abs(x)!==30)lightSites.push({x,y:3.5,z,k:0,room:'Viale'});
@@ -645,7 +892,6 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   for(const x of [-26,26])plant(0,x,23);
   for(const s of [-1,1]){
    for(const x of [3.7,10,16.3,22.6])column(x*s,0,-18.42,7.22,.71);
-   for(let i=-2;i<=2;i++)b(ivory,i*.95,.031,s*26.9,.51,.029,4);
   }
   sign(0,'Galleria alta',0,4.90,-18.32,PI,4.42);
  }
@@ -661,7 +907,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
  const near=(x,z)=>buckets.get(key(x,z))||empty;
  const spawn={x:0,y:upper,z:-9.40,yaw:0};
  const exit=outside?point(0,0,26.4):wings?point(0,0,15.5):point(0,0,5.38);
- return {spawn,exit,near,seats,presidencyFlag};
+ return {spawn,exit,near,seats,presidencyFlag,lensTrim};
 }
 host.UTParliament={build};
 })(typeof window==='undefined'?globalThis:window);

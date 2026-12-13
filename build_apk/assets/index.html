@@ -24,6 +24,7 @@
 <script defer src="ragdoll.js"></script>
 <script defer src="boss-encounters.js"></script>
 <script defer src="combat.js"></script>
+<script defer src="graphics.js"></script>
 <script defer src="ui.js"></script>
 <script defer src="coop-relay.js"></script>
 <script defer src="coop-link.js"></script>
@@ -82,6 +83,10 @@
     <div id="mateMeter" hidden>
      <strong id="mateName">Compagno</strong><span id="mateInfo">Vita · 100%</span>
      <span class="mateTrack" aria-hidden="true"><b id="mateBar"></b></span>
+     <div id="reviveMeter" hidden role="progressbar" aria-labelledby="reviveLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <strong id="reviveLabel">offrendo RAKI</strong>
+      <span class="reviveTrack" aria-hidden="true"><b id="reviveBar"></b></span>
+     </div>
     </div>
     <div class="roomRead"><span id="levelTag"></span><strong id="roomText">Casa</strong></div>
    </div>

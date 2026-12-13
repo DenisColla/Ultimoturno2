@@ -24,7 +24,9 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sblocca
 - All'inizio del livello si azzera la progressione dell'AK-47. Cinque eliminazioni con la pistola assegnano 50 colpi. Disponibilità del lanciagranate per 15 secondi ogni 60.
 - Corsa e comando ROTOLA con invulnerabilità temporanea. Bullet-Cam al rallentatore.
 - Animazioni di ricarica differenziate per pistola, fucile di precisione, pompa, AK e armi pesanti. Mantenere fluido il ciclo di gioco.
-- Qualità grafica persistente dal menu o dalla pausa. Alta conserva la grafica originale. Bassa riduce il carico della scena 3D mantenendo i controlli, la simulazione e le regole del gioco.
+- Qualità Automatica all’avvio in base alle capacità del dispositivo e ai tempi di rendering durante l’introduzione. Dal menu e dalla pausa permettere la scelta persistente di Bassa, Media o Alta. Media ripristina i materiali dettagliati e una terza luce vicina rispetto a Bassa. Riservare ad Alta i riflessi sul pavimento, le ombre dinamiche e il bagliore. Mantenere identici i controlli, la simulazione e le regole del gioco.
+- Tenere la telecamera e il suo piano di ritaglio anteriore fuori da pareti e pilastri anche a schermo largo. Nei passaggi stretti sollevare la visuale e tornare gradualmente alla distanza abituale quando si libera spazio.
+- Alla Villa, differenziare chiome, rami e cespugli e collocare erba corta sui prati. Al Parlamento aggiungere usura e sporco sull’asfalto e limitare la foschia agli edifici sullo sfondo.
 - Solo al passaggio al livello successivo dopo una vittoria, mostrare «BRAVO SHQIPE» una sola volta, in rosso su nero.
 - Estendere la vignettatura rossa e le bande cinematiche al bordo dello schermo, mantenendo i controlli nell’area sicura.
 - Rompere ceramica, tavoli e vetri per urto diretto ed esplosione, anche nella Villa. Usare geometrie distinte per materiale, collisione col piano d’appoggio e riuso a capacità limitata.
@@ -38,7 +40,7 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sblocca
 - Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
 - All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
 - Nei primi tre mondi ci sono nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Il boss z8 chiude il terzo mondo al livello 9.
-- Ogni impatto su un nemico vivo aggiunge una nube rossa alla ferita. Durata massima di 0,32 s, quattro particelle in Alta e due in Bassa. Riutilizzare il gruppo di effetti esistente.
+- Ogni impatto su un nemico vivo aggiunge una nube rossa alla ferita. Durata massima di 0,32 s, quattro particelle in Alta, tre in Media e due in Bassa. Riutilizzare il gruppo di effetti esistente.
 - Il nome sulla barra della vita segue la testa del boss quando è visibile e c’è spazio. Il campo testuale `hudName` in entrambi i roster indica Donald Trump al livello 3, Benjamin Netanyahu al 6 ed Edi Rama al 9. Gli altri sei conservano il nome di `roster.js`. In fase due prevale il nome di Baal. I modelli, gli identificatori e le voci restano invariati.
 
 ## Quarto mondo e co-op

@@ -185,6 +185,24 @@ try{
  assert.equal(guest.game.state().total,12);
  console.log('host and guest packets',nframe,ninput,'events',guest.events.slice(0,11));
  assert(guest.events.includes('shot'));assert(guest.events.includes('mateShot'));assert(guest.events.includes('reload'));
+ // The helper sees the same confirmed timer on either device. Moving out
+ // of reach resets it, even when the previous three frames were almost full.
+ const a=host.player,b=host.game.partner;
+ a.invulnerable=b.invulnerable=true;
+ const advance=n=>{for(let i=0;i<n;i++)host.game.update(dt)};
+ for(const [down,helper,recovering,rescuer] of [[a,b,host,guest],[b,a,guest,host]]){
+  Object.assign(down,host.world.spawn,{hp:0});Object.assign(helper,host.world.spawn,{hp:100});helper.x+=1;
+  advance(60);
+  assert.equal(rescuer.game.state().mateDown,true);
+  assert.equal(rescuer.game.state().revive,0);
+  assert(Math.abs(rescuer.game.state().mateRevive-.5)<.001);
+  assert(Math.abs(recovering.game.state().revive-.5)<.001);
+  helper.x+=2;advance(3);assert.equal(rescuer.game.state().mateRevive,0);
+  helper.x-=2;advance(3);assert(Math.abs(rescuer.game.state().mateRevive-.025)<.001);
+  advance(117);assert.equal(down.hp,50);
+  assert.equal(rescuer.game.state().mateDown,false);
+  assert.equal(rescuer.game.state().mateRevive,0);
+ }
  for(const x of [guest,host]){x.game.dispose();x.world.dispose()}
 }
 

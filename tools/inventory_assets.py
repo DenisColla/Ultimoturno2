@@ -6,6 +6,7 @@ from PIL import Image
 from asset_common import ROOT, ASSETS, apk_path
 
 ROLES = {
+    "graphics.js": "Scelta automatica del profilo e risoluzione adattiva",
     "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli, abiti, capelli e labiale",
     "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
     "damage-look.js": "Aspetto dei danni", "loose-hand.js": "Mano separata",
@@ -23,15 +24,16 @@ ROLES = {
 SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'actors.js': 'zombieGeometry zombieMaterial heroHair speechTrack playTaunt shoeGeometry attachHead eagleDecalGeometry risePose',
-    'main.js': 'makeWorld applyQuality placeBossTag nextLevel decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
+    'graphics.js': 'preference ceiling limit adapt classify sample',
+    'main.js': 'makeWorld applyQuality calibrateGraphics updateCamera placeBossTag nextLevel decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
     'voice-space.js': 'locate distanceMix impulse openRoom priority',
-    'ui.js': 'openCoop coopSetup setCoopProgress coopStatus coopHUD fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
-    'parliament.js': 'build presidencyFire intersect mark terraces portals dais hall office wing street',
+    'ui.js': 'openCoop coopSetup setCoopProgress coopStatus coopHUD showRevive setAutoQuality fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
+    'parliament.js': 'build presidencyFire intersect mark terraces portals dais hall office wing street boulevard',
     'coop-game.js': 'create pack validStatus unpack input frame guestStep hostStep update',
     'coop-link.js': 'create heartbeat load readiness advance packet receive open',
     'coop-relay.js': 'endpoint open connect disconnect close fail',
     'coop-replica.js': 'capture snapshot valid prepareStage replay apply update',
-    'worlds.js': 'sceneFrame applyScene updateLift bloodProbe bloodMark glassPane destroyProp breakProp setLowQuality loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
+    'worlds.js': 'sceneFrame applyScene villaGarden cameraCast updateLift bloodProbe bloodMark glassPane destroyProp breakProp setLowQuality loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
     'combat.js': 'coopQuota hasElite createPickupReplica nextArchetype placePropsJob wake mutationEntrance mutate bodyImpact bossCaption prepareBoss enterBoss stepBoss startReload',
     'enemy-rigs.js': 'create muscle vessel setEliteProgress transform speak',
     'arcade-fx.js': 'createPropFragmentPool OrganicGibsPool createWorldFX bloodDroplets createImpactMist createAtmosphere setLowQuality setHorror audioBank',
