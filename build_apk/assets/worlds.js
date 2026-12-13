@@ -165,6 +165,7 @@ function create(kind,scene,options={}){
  function setLowQuality(on){
   if(disposed||lowQuality===!!on)return;
   lowQuality=!!on;
+  chamber?.presidencyFlag.setLow(lowQuality);
   root.traverse(applyQuality);
   if(serverVapor)serverVapor.visible=!lowQuality;
   // Drawing the opaque sky last lets the depth test reject covered pixels.
@@ -1542,6 +1543,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  function update(dt,actors){
   clock.value+=dt;
+  chamber?.presidencyFlag.update(dt);
   const feet=actors||noSurfaces;
   const primary=feet[0];
   if(primary){
@@ -1647,6 +1649,15 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      if(t<nearest){nearest=t;if(record)lastHit={kind:'door',door:d,leaf,axis:entryAxis,side:entrySide}}
     }
     if(any&&nearest<1)return nearest;
+   }
+  }
+  // A cloth hit stops a shot. The hanging does not obstruct pathfinding,
+  // line-of-sight queries or its own blast visibility test.
+  if(chamber&&!any){
+   t=chamber.presidencyFlag.intersect(a,b,nearest);
+   if(t<nearest){
+    nearest=t;
+    if(record)lastHit={kind:'flag',axis:-1};
    }
   }
   return nearest;
@@ -2567,7 +2578,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const end=point(o.x+dir.x*range,o.y+dir.y*range,o.z+dir.z*range),f=firstSurface(o,end,false,true);
   if(f>=1||!lastHit)return null;
   const h=lastHit,distance=f*range,p=point(o.x+dir.x*distance,o.y+dir.y*distance,o.z+dir.z*distance);
-  let n=point(-dir.x,-dir.y,-dir.z);
+  let n=h.kind==='flag'?chamber.presidencyFlag.normal(dir):point(-dir.x,-dir.y,-dir.z);
   if(h.axis>=0){
    const v=[0,0,0];v[h.axis]=h.side;
    if(h.kind==='door'){
@@ -2580,7 +2591,9 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  function shoot(hit,weapon,dist=3){
   const out=blank();if(!hit)return out;
   const p=hit.point,n=hit.normal,shotgun=weapon==='shotgun',power=weapon==='ak'?.8:1;
-  if(hit.kind==='prop'&&hit.prop&&!hit.prop.destroyed){
+  if(hit.kind==='flag'&&chamber){
+   chamber.presidencyFlag.hit(p,weapon);
+  }else if(hit.kind==='prop'&&hit.prop&&!hit.prop.destroyed){
    const dmg={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140}[weapon]||25;
    hit.prop.hp-=dmg;
    if(hit.prop.hp<=0)destroyProp(hit.prop,out,p,false);
@@ -2618,6 +2631,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  // A grenade breaches every wall, door leaf, prop, and floor core (k>=1) it can reach.
  function blast(c,power=1){
   const out=blank(),reach=2.4*power;
+  chamber?.presidencyFlag.blast(c,power,clearLine);
   for(const P of panels){
    if(c.y<P.y0-reach||c.y>P.y0+P.h+reach)continue;
    const across=(P.along?c.z:c.x)-P.fix,gap=Math.max(0,Math.abs(across)-P.thick/2);
@@ -2682,7 +2696,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  const spawn=chamber?.spawn||{x:0,y:0,z:bare?-3:ship?-7.5:-8,yaw:0};
  update(0,[spawn]);
  const exit=chamber?.exit||point(0,(count-1)*H,bare?60:house?18:ship?24:13);
- return {spawn,parliamentStage,get spawns(){return activeSpawns},sectorGate,openSectorGate,sectorAt,foodSites,
+ return {spawn,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},sectorGate,openSectorGate,sectorAt,foodSites,
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return floorRevision},
   walkableTileMask,tile,hasCeiling,isPerimeterSafe,safeZones,lift,unlockLift,liftTarget,recoverLanding,get activeStage(){return activeStage},

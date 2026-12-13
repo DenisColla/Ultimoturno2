@@ -2,6 +2,217 @@
  * Floor strips own both their geometry and their walkable top surface. */
 (function(host){
 'use strict';
+// The central hanging is corrugated along X. Each strip uses the same two
+// vertices for intersections and drawing, without a scene-wide ray cast.
+function presidencyFire(T,cloth,resources){
+ const pos=cloth.geometry.attributes.position,cols=cloth.geometry.parameters.widthSegments;
+ const {x,y,z}=cloth.position,w=cloth.geometry.parameters.width,h=cloth.geometry.parameters.height;
+ const left=x-w/2,bottom=y-h/2,step=w/cols,clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+ const depths=new Float32Array(cols+1),slopes=new Float32Array(cols);
+ for(let i=0;i<=cols;i++){
+  depths[i]=z-pos.getZ(cols-i);
+  if(i)slopes[i-1]=(depths[i]-depths[i-1])/step;
+ }
+ function depth(px){
+  const u=clamp((px-left)/step,0,cols),i=Math.min(cols-1,Math.floor(u));
+  return depths[i]+slopes[i]*(u-i)*step;
+ }
+ let slope=0;
+ function intersect(a,b,limit){
+  if(Math.max(a.z,b.z)<z-.086||Math.min(a.z,b.z)>z+.086||
+     Math.max(a.y,b.y)<bottom||Math.min(a.y,b.y)>bottom+h||
+     Math.max(a.x,b.x)<left||Math.min(a.x,b.x)>left+w)return limit;
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+  const lo=clamp(Math.floor((Math.min(a.x,b.x)-left)/step),0,cols-1);
+  const hi=clamp(Math.floor((Math.max(a.x,b.x)-left)/step),0,cols-1);
+  for(let i=lo;i<=hi;i++){
+   const k=slopes[i],den=dz-dx*k;
+   if(Math.abs(den)<1e-8)continue;
+   const offset=a.x-left-i*step,t=(depths[i]+k*offset-a.z)/den;
+   if(t<0||t>=limit)continue;
+   const u=offset+dx*t,v=a.y+dy*t-bottom;
+   if(u>=-1e-7&&u<=step+1e-7&&v>=0&&v<=h){limit=t;slope=k}
+  }
+  return limit;
+ }
+ function normal(d){
+  const nz=(d.z-d.x*slope>0?-1:1)/Math.sqrt(1+slope*slope);
+  return {x:-slope*nz,y:0,z:nz};
+ }
+
+ // Padded cloth-space atlas: char and perforation, local convection, glow.
+ // Only an impact writes pixels. Motion lives entirely in the fragment shader.
+ const W=384,H=288,spanX=8.64,spanY=6.48,padX=(spanX-w)/2,padY=.45;
+ const pixels=new Uint8Array(W*H*4),map=new T.DataTexture(pixels,W,H);
+ map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+ let seed=8129;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+ // Tiled turbulence, with different scales in each channel. Keep one small
+ // lookup texture shared by all flames instead of a particle emitter per hit.
+ const N=128,noise=new Uint8Array(N*N*4);
+ for(let i=0;i<noise.length;i++)noise[i]=rand()*256;
+ const grain=new T.DataTexture(noise,N,N);
+ grain.wrapS=grain.wrapT=T.RepeatWrapping;
+ grain.magFilter=grain.minFilter=T.LinearFilter;grain.needsUpdate=true;
+ const uniforms={uBurn:{value:map},uNoise:{value:grain},uTime:{value:0},uSpread:{value:-1},
+  uOrigin:{value:new T.Vector2()},uSimple:{value:false},uSize:{value:new T.Vector2(w,h)},
+  uPad:{value:new T.Vector2(padX,padY)},uSpan:{value:new T.Vector2(spanX,spanY)}};
+ const mat=cloth.material;
+ mat.customProgramCacheKey=()=> 'presidency-cloth-v1';
+ mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,uniforms);
+  s.fragmentShader=`uniform sampler2D uBurn;
+    uniform vec2 uSize,uPad,uSpan,uOrigin;
+    uniform float uTime,uSpread;
+    `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    #ifdef USE_MAP
+     vec2 clothCoord=vMapUv*uSize;
+     vec3 singe=texture2D(uBurn,(clothCoord+uPad)/uSpan).rgb;
+     if(singe.r>.70)discard;
+     float rim=smoothstep(.44,.67,singe.r);
+     float black=smoothstep(.025,.24,singe.r);
+     float scorched=1.-smoothstep(uSpread-.45,uSpread+.25,length(clothCoord-uOrigin));
+     diffuseColor.rgb*=1.-.78*scorched;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.003,.001),black);
+     diffuseColor.rgb+=vec3(1.95,.22,.006)*rim*(.8+.2*sin(uTime*9.+clothCoord.x*27.));
+    #endif`);
+ };
+
+ const geo=new T.PlaneGeometry(spanX,spanY,cols+8,1);
+ const firePos=geo.attributes.position;
+ for(let i=0;i<firePos.count;i++){
+  const px=x-firePos.getX(i);
+  firePos.setZ(i,z-depth(px)+.018);
+ }
+ const flameMat=new T.ShaderMaterial({
+  uniforms,transparent:true,depthWrite:false,side:T.FrontSide,toneMapped:false,
+  vertexShader:`
+    varying vec2 vFire;
+    void main(){
+     vFire=uv;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader:`
+   varying vec2 vFire;
+   uniform sampler2D uBurn,uNoise;
+   uniform vec2 uSize,uPad,uSpan,uOrigin;
+   uniform float uTime,uSpread;
+   uniform bool uSimple;
+   void main(){
+    vec2 p=vFire*uSpan-uPad;
+    vec3 heat=texture2D(uBurn,vFire).rgb;
+    if(uSpread<0. && heat.b<.002 && heat.g<.002 &&
+       texture2D(uBurn,vFire-vec2(0.,.039)).g<.002)discard;
+    // The two noise fields advect upwards at different rates. Hot cores
+    // are yellow, cooler filaments turn red and their edges fade to smoke.
+    float t=uTime;
+    vec2 drift=p-vec2(.045*sin(3.*t+p.y*2.),1.46*t);
+    vec2 swirl=texture2D(uNoise,drift*vec2(.023,.013)).rg-.5;
+    vec2 q=drift+swirl*vec2(.37,.15);
+    float n=texture2D(uNoise,q*vec2(.053,.028)).b;
+    float fine=uSimple?n:texture2D(uNoise,(q+vec2(.04,-.42)*t)*vec2(.119,.077)).g;
+    float f=.52*n+.21*fine+.27*(swirl.y+.5);
+    // Lift the local flame away from the aperture, leaving the hot
+    // torn edge visible at the base even on a small display.
+    float localHeat=texture2D(uBurn,vFire+vec2(.014*swirl.x,-.036-.015*swirl.y)).g;
+    float flame=(localHeat*1.10+.97*f-.45)*smoothstep(.0,.4,localHeat);
+    float glow=.17*heat.b;
+    flame*=1.-smoothstep(.28,.65,heat.r);
+    if(uSpread>=0.){
+     float edge=min(p.x,uSize.x-p.x);
+     float reach=1.-smoothstep(uSpread-.65,uSpread+.1,distance(p,uOrigin)-.46*f);
+     float side=smoothstep(-.28,.14,edge+swirl.x*.31);
+     float foot=smoothstep(-.23,.09,p.y+.13*swirl.y);
+     float top=p.y-uSize.y;
+     float veil=1.-smoothstep(.0,1.42,top);
+     float source=side*foot*veil*reach;
+     float strand=texture2D(uNoise,q*vec2(.039,.010)).r;
+     float tongues=.36+1.17*(f-.5)+.58*(strand-.5)+.17*swirl.x;
+     float ridge=.30*(1.-smoothstep(0.,.61,abs(top)))+.20*(1.-smoothstep(.0,.32,abs(edge)));
+     ridge+=.27*(1.-smoothstep(.0,.72,p.y));
+     float sheet=source*(tongues+ridge)-max(0.,top)*.12;
+     flame=max(flame,sheet);
+     glow=max(glow,source*(.13+.21*n));
+    }
+    float core=smoothstep(.49,1.18,flame);
+    float body=smoothstep(.21,.57,flame);
+    vec3 fire=mix(vec3(.83,.027,.001),vec3(1.53,.225,.006),body);
+    fire=mix(fire,vec3(2.2,1.14,.20),core);
+    float alpha=max(glow,smoothstep(.10,.59,flame)*.94);
+    if(uSpread>=0. && !uSimple){
+     // Advected individual embers break up the top of the fire.
+     vec2 grid=(p-vec2(.08*sin(4.*p.y+t),t*1.92))*vec2(4.5,2.4);
+     vec2 mote=texture2D(uNoise,(floor(grid)+.5)/128.).gb;
+     vec2 offset=(fract(grid)-(.24+.52*mote))*vec2(1.,.79);
+     float spark=(1.-smoothstep(.018,.083,length(offset)))*step(.82,mote.y)
+       *(1.-smoothstep(uSpread-.5,uSpread+.25,length(p-uOrigin)))
+       *(1.-smoothstep(uSize.y+1.,uSize.y+1.8,p.y))*smoothstep(0.,.6,p.y);
+     fire=mix(fire,vec3(2.3,1.1,.07),spark);
+     alpha=max(alpha,spark);
+    }
+    if(alpha<.012)discard;
+    gl_FragColor=vec4(fire,alpha);
+    #include <colorspace_fragment>
+   }`
+ });
+ const flame=new T.Mesh(geo,flameMat);flame.name='Fuoco della presidenza';
+ flame.position.set(x,bottom-padY+spanY/2,z);flame.rotation.y=Math.PI;
+ flame.visible=false;cloth.parent.add(flame);
+ resources.push(map,grain,geo,flameMat);
+ let score=0,holes=0;
+ const threshold=25,scale=W/spanX;
+ function mark(p,amount,radius){
+  if(!Number.isFinite(p.x+p.y+p.z)||!(amount>0))return;
+  const u=clamp(left+w-p.x,0,w),v=clamp(p.y-bottom,0,h);
+  const cx=(u+padX)*scale,cy=(v+padY)*scale;
+  const prior=pixels[4*(Math.floor(cy)*W+Math.floor(cx))];
+  if(prior<178)holes++;
+  else radius*=1.24;
+  const length=radius*3.4+.16,area=radius*2.7;
+  const x1=Math.max(0,Math.floor(cx-area*scale)),x2=Math.min(W-1,Math.ceil(cx+area*scale));
+  const y1=Math.max(0,Math.floor(cy-area*scale)),y2=Math.min(H-1,Math.ceil(cy+(length+area)*scale));
+  for(let j=y1;j<=y2;j++)for(let i=x1;i<=x2;i++){
+   const k=(i+j*W)*4,dx=(i+.5-cx)/scale,dy=(j+.5-cy)/scale;
+   const r=Math.sqrt(dx*dx+dy*dy)/radius;
+   const scar=Math.max(0,1.21-r*(.57+.26*rand()));
+   const height=Math.max(0,dy)/length;
+   const tongue=Math.max(0,1.13-height-Math.abs(dx-.035*Math.sin(10*dy)*height)/radius*.55+Math.min(0,dy)/radius);
+   const halo=Math.max(0,1-Math.hypot(dx,dy*.66)/area);
+   pixels[k]=Math.max(pixels[k],Math.min(255,255*scar));
+   pixels[k+1]=Math.max(pixels[k+1],Math.min(255,255*tongue));
+   pixels[k+2]=Math.max(pixels[k+2],255*halo);
+  }
+  map.needsUpdate=true;flame.visible=true;
+  const before=score;score=Math.min(100,score+amount);
+  if(before<threshold&&score>=threshold){
+   uniforms.uOrigin.value.set(u,v);uniforms.uSpread.value=0;
+  }
+ }
+ function hit(p,kind){
+  const heavy=kind==='shotgun'||kind==='m870';
+  if(kind==='launcher')mark(p,18,.41);
+  else mark(p,heavy?3.5:kind==='ak'?4:5,heavy?.165:.14);
+ }
+ const nearest={x:0,y:0,z:0};
+ function blast(c,power,clearLine){
+  const reach=2.4*power;
+  if(!(reach>0)||Math.abs(c.z-z)>reach+.086)return;
+  nearest.x=clamp(c.x,left,left+w);nearest.y=clamp(c.y,bottom,bottom+h);
+  nearest.z=depth(nearest.x);
+  const d=Math.hypot(nearest.x-c.x,nearest.y-c.y,nearest.z-c.z);
+  if(d>=reach||!clearLine(c,nearest))return;
+  const intensity=Math.min(1,power*(1-Math.max(0,d-.06)/reach));
+  mark(nearest,18*intensity,.13+.29*intensity);
+ }
+ function update(dt){
+  if(!flame.visible)return;
+  uniforms.uTime.value+=dt;
+  if(score>=threshold)uniforms.uSpread.value=Math.min(10,uniforms.uSpread.value+dt*6.4);
+ }
+ return {intersect,normal,hit,blast,update,setLow(on){uniforms.uSimple.value=on},
+  get damage(){return score/100},get holes(){return holes},get burning(){return score>=threshold}};
+}
+
 function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,stairs,stairZones,akAmmoSpawns,
  lightSites,registerProp,shape,box,cyl,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
  const wings=stage>=2,outside=stage>=3,PI=Math.PI,rise=.24,upper=rise*6;
@@ -120,10 +331,9 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   }
   span(cursor,bound,0,height,color);
  }
- let flagMap;
+ let flagMap=null,presidencyFlag=null;
  function flag(x,y,z,w,angle=PI){
-  if(typeof document==='undefined'){b('#bc112a',x,y,z,w,w*.57,.04);return}
-  if(!flagMap){
+  if(!flagMap&&typeof document!=='undefined'){
    flagMap=new T.TextureLoader().load('ui-media/albanian-flag.webp');
    flagMap.colorSpace=T.SRGBColorSpace;resources.push(flagMap);
   }
@@ -135,6 +345,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   const cloth=new T.Mesh(geo,mat);cloth.name='Bandiera della presidenza';
   cloth.position.set(x,y,z);cloth.rotation.y=angle;layers[0].add(cloth);
   resources.push(geo,mat);
+  return cloth;
  }
  function dais(){
   // Tiered walnut rostrum, two tiers of crimson valances and a paired microphone.
@@ -166,7 +377,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
   }
   for(let i=-12;i<=12;i++)cyl(0,i%2?leather:'#72192a',i*.36,5.60,12.58,.42,8.16,.48);
   for(const x of [-4.6,4.6])column(x,0,12.24,10.05,.64);
-  flag(0,6.1,12.17,7.2);
+  presidencyFlag=presidencyFire(T,flag(0,6.1,12.17,7.2),resources);
   sign(0,'KUVENDI',0,3.24,12.10,PI,4.85);
   for(const h of [2.54,9.4,9.65])b(brass,0,h,12.03,9.3,.085,.18,'metal');
   for(const x of [-12.5,-8,8,12.5]){
@@ -449,7 +660,7 @@ function build({T,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,s
  const near=(x,z)=>buckets.get(key(x,z))||empty;
  const spawn={x:0,y:upper,z:-9.40,yaw:0};
  const exit=outside?point(0,0,26.4):wings?point(0,0,15.5):point(0,0,5.38);
- return {spawn,exit,near,seats};
+ return {spawn,exit,near,seats,presidencyFlag};
 }
 host.UTParliament={build};
 })(typeof window==='undefined'?globalThis:window);

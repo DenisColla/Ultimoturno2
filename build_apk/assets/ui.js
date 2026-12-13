@@ -262,7 +262,10 @@
     mateHp:100,down:false,mateDown:false,revive:0,mateRevive:0,mateName:'Compagno',bulletTime:0,
     exitRequired:false,crossing:false,sectorHalf:null,adrenaline:0,weapon:'pistol',reloading:false});
   }
-  body().append(status,el('p','sceneNote',waiting?'Condividi questi dati solo con chi gioca con te.':'Per rianimare il compagno, rimani entro due metri per due secondi.'));
+  const hint=waiting?'Condividi questi dati solo con chi gioca con te.':
+   kind==='joining'&&data?.online?'Il primo collegamento può richiedere circa un minuto. Il gioco riprova automaticamente.':
+   'Per rianimare il compagno, rimani entro due metri per due secondi.';
+  body().append(status,el('p','sceneNote',hint));
   footer('Annulla',()=>leaveCoop(),'coopCancel')
  }
  function coopHUD(){

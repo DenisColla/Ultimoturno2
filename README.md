@@ -1,12 +1,16 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.4.0** (codice 8). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. La [variante Co-op](build/COOP.md) aggiunge le stanze per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.4.1** (codice 9). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. La [variante Co-op](build/COOP.md) aggiunge le stanze per due giocatori.
 
 ## Riprendere il lavoro da telefono
 
 Apri il progetto in una sessione cloud collegata al repository. Indica il ramo e la modifica desiderata. Le [regole operative](AGENTS.md), la [mappa dei moduli](ARCHITECTURE_MAP.md) e le [specifiche recuperate](SPEC_MASTER.md) raccolgono il contesto di sviluppo.
 
 Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run workflow** e segui la [guida per Android](build/COMPILAZIONE.md). L'app Cloud è separata dalle installazioni precedenti. In assenza di una chiave dedicata stabile, le build Cloud successive richiedono reinstallazione e perdono i salvataggi Cloud. Le chiavi del PC restano esterne.
+
+## Giocare da due reti diverse
+
+[Configura il server su Render](https://render.com/deploy?repo=https://github.com/Deno95/Ultimo-Turno1) e segui la [guida per i due telefoni](build/COOP.md). Il file [render.yaml](render.yaml) propone una singola istanza Free in Europa. Il servizio si attiva solo confermando il deploy sul proprio account. L’APK Co-op senza server rimane utilizzabile in Wi-Fi locale.
 
 ## Come orientarsi
 
@@ -40,8 +44,10 @@ node tests/hero_bonuses.cjs
 node tests/destruction.cjs
 node tests/fragments.cjs
 node tests/parliament.cjs
+node tests/parliament_flag.cjs
 node tests/parliament_bosses.cjs --maps
 node tests/coop_ui.cjs
+node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game
@@ -98,6 +104,8 @@ Il quarto mondo estende la campagna a 13 livelli. Una partita salvata con il non
 | 11 | Anche corridoi e sei sale laterali | 70 |
 | 12 | Anche strada esterna e ingressi a quote diverse | 75 |
 | 13 | Tutto il Parlamento e la strada | 80 |
+
+Nell’Emiciclo, anche in Training, la bandiera sopra KUVENDI si fora nei punti colpiti. Sul bordo bruciato di ogni foro si alza una fiamma. Al 25% di danno il fuoco si estende a tutta la stoffa e dura fino al cambio della scena. Le esplosioni tengono conto di distanza e ostacoli. Il menu e le bandiere sulla facciata restano invariati.
 
 Nella finale compaiono insieme Idramo e Saliveriscia. Ognuno ha una barra vita. Per completare la campagna bisogna sconfiggerli entrambi e raggiungere l’uscita.
 

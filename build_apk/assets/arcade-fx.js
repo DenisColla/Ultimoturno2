@@ -1899,10 +1899,16 @@
     const quadGeo=new T.PlaneGeometry(2,2);
     const quadScene=new T.Scene();
     const quadVS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+    // A non-finite HDR sample at a grazing normal must stay out of both
+    // blur passes. Otherwise one bad texel becomes a large black tile.
+    const finiteLight=`vec3 finiteLight(vec3 c){
+      return mix(vec3(0.),min(c,vec3(65000.)),greaterThanEqual(c,vec3(0.)));
+    }`;
     const brightMat=new T.ShaderMaterial({vertexShader:quadVS,depthTest:false,depthWrite:false,
       uniforms:{tDiffuse:{value:sceneRT.texture},uThreshold:{value:.86},uKnee:{value:.35}},
       fragmentShader:`varying vec2 vUv;uniform sampler2D tDiffuse;uniform float uThreshold;uniform float uKnee;
-        void main(){vec4 c=texture2D(tDiffuse,vUv);float br=max(c.r,max(c.g,c.b));
+        ${finiteLight}
+        void main(){vec3 c=finiteLight(texture2D(tDiffuse,vUv).rgb);float br=max(c.r,max(c.g,c.b));
         float soft=clamp(br-uThreshold+uKnee,0.,2.*uKnee);soft=soft*soft/(4.*uKnee+.0001);
         float w=max(soft,br-uThreshold)/max(br,.0001);gl_FragColor=vec4(c.rgb*max(0.,w),1.);}`});
     const blurMat=new T.ShaderMaterial({vertexShader:quadVS,depthTest:false,depthWrite:false,
@@ -1918,7 +1924,8 @@
     const compositeMat=new T.ShaderMaterial({vertexShader:quadVS,depthTest:false,depthWrite:false,toneMapped:true,
       uniforms:{tDiffuse:{value:sceneRT.texture},tBloom:{value:blurRT2.texture},uStrength:{value:.48}},
       fragmentShader:`varying vec2 vUv;uniform sampler2D tDiffuse;uniform sampler2D tBloom;uniform float uStrength;
-        void main(){vec3 base=texture2D(tDiffuse,vUv).rgb;vec3 bloom=texture2D(tBloom,vUv).rgb;
+        ${finiteLight}
+        void main(){vec3 base=finiteLight(texture2D(tDiffuse,vUv).rgb);vec3 bloom=texture2D(tBloom,vUv).rgb;
         gl_FragColor=vec4(base+bloom*uStrength,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>}`});

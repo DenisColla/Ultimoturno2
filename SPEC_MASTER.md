@@ -45,6 +45,8 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sblocca
 
 Il Parlamento occupa i livelli 10–13. Prima si apre l’emiciclo, poi le sale e i corridoi, infine la strada. Il quarto livello conserva tutti gli accessi. Le quote sono 65, 70, 75 e 80. Nel finale Idramo e Saliveriscia entrano insieme. Mostrare entrambe le barre vita e attivare l’uscita soltanto alla sconfitta di entrambi. Riutilizzare i ritratti, gli abiti e l’audio tramite i riferimenti del roster. I salvataggi che hanno completato il nono livello prima della 1.4 accedono al decimo.
 
+La bandiera sopra KUVENDI è vulnerabile in Training e nei quattro livelli. Gli impatti sulla stoffa producono fori e fiamme locali. Le esplosioni raggiungono il tessuto solo in assenza di ostacoli. Il 25% di danno cumulativo innesca la propagazione dall’ultimo impatto a tutta la bandiera. Il fuoco persiste anche cambiando qualità e si azzera caricando un nuovo ambiente.
+
 La prima versione della co-op usa la Villa e un salvataggio separato dalla campagna. Vedi [regole e test](SPEC_COOP.md).
 
 ## Altri frammenti disponibili

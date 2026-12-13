@@ -2212,7 +2212,10 @@
       if(broken?.count){fx?.debris?.(broken,at,1.75);fx?.dust?.(at,4+broken.count/12);emit('crumble',{at:{x:at.x,y:at.y,z:at.z},count:broken.count,doors:broken.doors,blast:true})}
       // Soot only where a surface still stands after the breach.
       const still=surface&&world.probe(blastProbe.copy(at).addScaledVector(flight,-.35),flight,.7);
-      if(still&&still.distance<.6)world.scorch?.(still.point,still.normal,2.7+cosmetic()*.6);
+      if(still&&still.distance<.6){
+        // The flag owns its pierced cloth and hot rim, not a flat wall decal.
+        if(still.kind!=='flag')world.scorch?.(still.point,still.normal,2.7+cosmetic()*.6);
+      }
       else{const floor=groundFoot(at.x,at.z,at.y-1);if(Number.isFinite(floor)&&at.y-floor<1.4)world.scorch?.({x:at.x,y:floor,z:at.z},{x:0,y:1,z:0},2.2)}
       burstCorpses(at);
       kickBodies(at,RAG_FORCE.launcher||165,6);

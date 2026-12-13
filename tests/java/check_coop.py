@@ -23,6 +23,10 @@ with tempfile.TemporaryDirectory() as work:
         permissions = [e.get(key + "name") for e in manifest.findall("uses-permission")]
         assert permissions == (["android.permission.INTERNET"] if variant == "coop" else [])
         assert manifest.find("application").get(key + "usesCleartextTraffic") == "false"
+    for suffix in ("", "/"):
+        android.variant_manifest("coop", descriptor, "https://turno-123.onrender.com" + suffix)
+        tag = ElementTree.parse(descriptor).find("application/meta-data")
+        assert tag.get(key + "value") == "wss://turno-123.onrender.com/room"
     endpoint = "wss://server.example.net/room"
     android.variant_manifest("coop", descriptor, endpoint)
     tag = ElementTree.parse(descriptor).find("application/meta-data")
@@ -33,7 +37,9 @@ with tempfile.TemporaryDirectory() as work:
         raise AssertionError("Standard build may not acquire relay capability")
     except ValueError:
         pass
-    for invalid in ("ws://example.net/room", "wss://example.net/room?a", "wss://example.net/room#",
+    for invalid in ("https://turno.onrender.com/x", "https://turno.onrender.com?foo",
+                    "https://turno.onrender.com.example.org", "https://user@turno.onrender.com",
+                    "https://turno.onrender.com:9999", "ws://example.net/room", "wss://example.net/room?a", "wss://example.net/room#",
                     "wss://example.net:65536/room", "wss://user@example.net/room",
                     "wss://example.net/other", "wss://example.net/room;connect-src *"):
         try:

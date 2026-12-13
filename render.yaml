@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: ultimo-turno-coop
+    runtime: docker
+    rootDir: relay
+    region: frankfurt
+    plan: free
+    # Una sola istanza gestisce tutte le stanze in memoria.
+    numInstances: 1
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"

@@ -10,6 +10,10 @@ name: APK Android Cloud
         options:
           - cloud
           - coop
+      relay_url:
+        description: Indirizzo HTTPS di Render o WSS del server (solo co-op)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -41,7 +45,7 @@ jobs:
         shell: bash
         env:
           VARIANT: ${{ inputs.variant || 'cloud' }}
-          COOP_RELAY_URL: ${{ vars.COOP_RELAY_URL }}
+          COOP_RELAY_URL: ${{ inputs.relay_url || vars.COOP_RELAY_URL }}
           STORE_B64: ${{ secrets.CLOUD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
         run: |

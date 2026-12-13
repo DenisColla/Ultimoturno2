@@ -13,14 +13,20 @@
   }catch(_){}
   return '';
  }
+ function disconnect(s){
+  const ws=s.ws;
+  if(!ws)return;
+  s.ws=null;
+  ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;
+  try{ws.close()}catch(_){}
+ }
  function close(){
   const s=active;
   if(!s)return;
   active=null;
   clearTimeout(s.timer);
-  const ws=s.ws;
-  ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;
-  try{ws.close()}catch(_){}
+  clearTimeout(s.retry);
+  disconnect(s);
  }
  function fail(s,msg){
   if(active!==s)return;
@@ -31,16 +37,36 @@
   close();
   const url=endpoint();
   if(!url||(!leader&&!codeOK(code)))return false;
-  const ws=new host.WebSocket(url);
-  const s=active={ws,connected:false,waiting:false,timer:null};
-  s.timer=setTimeout(()=>fail(s,FAILED),15000);
+  const s=active={ws:null,connected:false,waiting:false,timer:null,retry:null,delay:1000};
+  // The host may be asleep. All opening attempts share one time budget.
+  s.timer=setTimeout(()=>fail(s,FAILED),90000);
+  const request=JSON.stringify(leader?{action:'create',version:1}:{action:'join',version:1,code});
+  connect(s,url,leader,request);
+  return active===s;
+ }
+ function connect(s,url,leader,request){
+  if(active!==s)return;
+  let ws,opened=false;
+  try{ws=s.ws=new host.WebSocket(url)}catch(_){return fail(s,FAILED)}
+  function lost(){
+   if(active!==s||s.ws!==ws)return;
+   // Once a room request may have been sent, never replay it. In particular,
+   // an occupied room or a disconnected game always goes back to the lobby.
+   if(opened)return fail(s,s.connected?'Il compagno si è disconnesso. Ricreate la stanza.':
+    s.waiting?'La stanza è scaduta o la connessione si è interrotta.':FAILED);
+   disconnect(s);
+   s.retry=setTimeout(()=>connect(s,url,leader,request),s.delay);
+   s.delay=Math.min(s.delay*2,8000);
+  }
+  ws.onerror=ws.onclose=lost;
   ws.onopen=()=>{
-   if(active!==s)return;
-   try{ws.send(JSON.stringify(leader?{action:'create',version:1}:{action:'join',version:1,code}))}
+   if(active!==s||s.ws!==ws||opened)return;
+   opened=true;
+   try{ws.send(request)}
    catch(_){fail(s,FAILED)}
   };
   ws.onmessage=event=>{
-   if(active!==s)return;
+   if(active!==s||s.ws!==ws||!opened)return;
    const text=event.data;
    if(typeof text!=='string'||!text.length||text.length>MAX)return fail(s,FAILED);
    if(s.connected)return host.UTCoop.receive('data',text);
@@ -57,10 +83,6 @@
    }
    fail(s,FAILED);
   };
-  ws.onerror=()=>fail(s,FAILED);
-  ws.onclose=()=>fail(s,s.connected?'Il compagno si è disconnesso. Ricreate la stanza.':
-   s.waiting?'La stanza è scaduta o la connessione si è interrotta.':FAILED);
-  return true;
  }
  host.UTRelay={
   available:()=>!!endpoint(),host:()=>open(true),join:(ip,code)=>ip===''&&open(false,code),close,

@@ -4,6 +4,8 @@ La prima sfida cooperativa si gioca al livello 1 della Villa. Si installa con la
 
 ## Entrare in partita
 
+Per giocare su reti diverse, segui la [configurazione da telefono](build/COOP.md). Il gioco attende fino a 90 secondi per la prima apertura online e ritenta solo prima di inviare la richiesta di stanza. È possibile annullare in ogni momento.
+
 1. Dal menu principale scegli il personaggio, poi apri **Co-op**. Se nella versione installata è configurato un server pubblico, il gioco propone **Internet**. Altrimenti è disponibile **Wi-Fi locale**.
 2. Scegli **Crea stanza** e invia al compagno il codice di otto cifre, compresi eventuali zeri iniziali. Sulla rete locale comunica anche l’indirizzo IP mostrato. Il primo compagno che entra occupa l’unico posto. Il codice in attesa scade dopo dieci minuti.
 3. Sul secondo dispositivo scegli la stessa modalità e premi **Entra con codice**. Il gioco verifica la compatibilità del protocollo, carica la Villa e disegna la prima scena su entrambi i dispositivi prima di iniziare. Per il caricamento sono disponibili 90 secondi.
@@ -32,6 +34,7 @@ Dalla radice del progetto esegui i test di simulazione e trasporto. Le due prove
 
 ```sh
 node tests/coop_ui.cjs
+node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game

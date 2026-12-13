@@ -28,6 +28,11 @@ def relay_endpoint(value):
     if value == '':
         return value
     label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    # Accept a copied Render service address as a convenience. The APK
+    # itself always uses the same fixed WSS path, never an arbitrary URL.
+    rendered = re.fullmatch(rf'https://({label}\.onrender\.com)/?', value)
+    if rendered:
+        value = f'wss://{rendered[1]}/room'
     match = re.fullmatch(rf'wss://((?:{label}\.)+[a-z]{{2,63}})(?::([1-9][0-9]{{0,4}}))?/room', value)
     if not match or len(match[1]) > 253 or int(match[2] or 443) > 65535:
         raise argparse.ArgumentTypeError('Usa wss://nome.dominio/room senza credenziali, query o frammenti')
@@ -88,7 +93,8 @@ def verify(apk, args):
     for attribute in ('versionCode', 'versionName'):
         assert f"{attribute}='{app.attrib[ANDROID + attribute]}'" in identity, identity
     assert f"launchable-activity: name='{BASE_PACKAGE}.GameActivity'" in badging, badging
-    assert "sdkVersion:'29'" in badging, badging
+    # aapt2 prints sdkVersion or minSdkVersion depending on the release.
+    assert {"sdkVersion:'29'", "minSdkVersion:'29'"}.intersection(badging.splitlines()), badging
     assert "targetSdkVersion:'35'" in badging, badging
     permissions = re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE)
     assert permissions == (['android.permission.INTERNET'] if args.variant == 'coop' else []), badging

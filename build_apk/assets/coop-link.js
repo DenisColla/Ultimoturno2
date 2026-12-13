@@ -196,6 +196,8 @@
      if(!record(room)||!codeOK(room.code))return stop(s,INVALID);
      if(s.online){
       if(room.online!==true||room.ip!=='')return stop(s,INVALID);
+      // Start the invitation window only when the relay has issued a code.
+      s.deadline=now()+600000;
       cb.status?.('waiting',{ip:'',online:true,code:room.code});
      }else{
       if(!privateIP(room.ip))return stop(s,INVALID);
@@ -222,7 +224,7 @@
    recipient?.leave();
    const s=session=recipient={lan,online,host:leader,local:hero(id)?id:'edo',seed:leader?chooseSeed():null,
     phase:'opening',connected:false,localReady:false,peerReady:false,paused:false,
-    incoming:0,outgoing:0,lastReceived:0,lastSent:0,deadline:now()+(leader?600000:16000),
+    incoming:0,outgoing:0,lastReceived:0,lastSent:0,deadline:now()+(online?90000:leader?600000:16000),
     retry:null,blocked:null,pending:[],receive,leave};
    try{
     s.timer=setInterval(()=>heartbeat(s),1000);

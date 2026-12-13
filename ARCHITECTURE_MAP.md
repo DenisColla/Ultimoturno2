@@ -10,27 +10,27 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 |---|---:|---|---|
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
 | `actors.js` | 78.6 | Modelli e animazioni | 74 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
-| `arcade-fx.js` | 109.0 | Effetti arcade | 93 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
+| `arcade-fx.js` | 109.4 | Effetti arcade | 93 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 21.3 | Fasi e ingressi dei boss | 33 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
-| `combat.js` | 142.2 | Combattimento | 173 · `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `bodyImpact`, `bossCaption`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
+| `combat.js` | 142.3 | Combattimento | 173 · `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `bodyImpact`, `bossCaption`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
 | `coop-game.js` | 9.9 | Controlli e simulazione a due nella Villa | 22 · `create`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
-| `coop-link.js` | 10.1 | Stanza e protocollo co-op | 22 · `create`, `heartbeat`, `load`, `packet`, `receive`, `open` |
-| `coop-relay.js` | 2.8 | Client WebSocket per le stanze Internet | 5 · `endpoint`, `open`, `close`, `fail` |
+| `coop-link.js` | 10.2 | Stanza e protocollo co-op | 22 · `create`, `heartbeat`, `load`, `packet`, `receive`, `open` |
+| `coop-relay.js` | 3.5 | Client WebSocket per le stanze Internet | 8 · `endpoint`, `open`, `connect`, `disconnect`, `close`, `fail` |
 | `coop-replica.js` | 19.2 | Replica della scena sul secondo telefono | 22 · `capture`, `snapshot`, `valid`, `prepareStage`, `replay`, `apply`, `update` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
 | `enemy-rigs.js` | 15.5 | Scheletri dei nemici | 15 · `create`, `muscle`, `vessel`, `setEliteProgress`, `transform`, `speak` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
 | `main.js` | 91.0 | Avvio, ciclo di gioco, audio | 115 · `makeWorld`, `applyQuality`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
-| `parliament.js` | 19.3 | Emiciclo, ali laterali e strada | 24 · `build`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street` |
+| `parliament.js` | 28.8 | Emiciclo, ali laterali e strada | 33 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 16.0 | Roster usato dal gioco | Dati o proprietà |
 | `three.js` | 654.2 | Libreria | Solo metadati |
-| `ui.js` | 46.0 | Menu e HUD | 75 · `openCoop`, `coopStatus`, `coopHUD`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 46.2 | Menu e HUD | 75 · `openCoop`, `coopStatus`, `coopHUD`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
-| `worlds.js` | 139.5 | Ambienti e distruzione | 185 · `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
+| `worlds.js` | 140.1 | Ambienti e distruzione | 185 · `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
 | `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
 
 ## Texture PBR · 128 mappe in 46 gruppi

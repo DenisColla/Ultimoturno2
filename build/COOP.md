@@ -2,11 +2,17 @@
 
 La variante `coop` si installa come **Ultimo Turno Co-op** (`it.atelier.ultimoturno.coop`). I salvataggi appartengono a questa installazione. Solo il suo manifest generato richiede `android.permission.INTERNET`. Le varianti `standard`, `test` e `cloud` restano offline, senza interfaccia di rete JavaScript.
 
-## Compilare da GitHub Actions
+## Giocare da due case diverse
 
-1. Per abilitare Internet, pubblicare il [server delle stanze](../relay/README.md) su un indirizzo WSS raggiungibile da entrambi i telefoni. In **Settings → Secrets and variables → Actions → Variables → New repository variable** impostare `COOP_RELAY_URL` con l’indirizzo pubblico del servizio. Il formato è `wss://relay.example/room`, dove `relay.example` va sostituito con il dominio reale. Usare un nome DNS in minuscolo. Non inserire password, token o altri segreti. Lasciare la variabile vuota per usare solo la rete locale.
-2. In **Actions → APK Android Cloud → Run workflow** scegliere il ramo e selezionare **coop** nel campo **Variante Android**. L’opzione predefinita **cloud** continua a produrre il pacchetto offline `Ultimo-Turno-Cloud` e ignora la variabile del relay.
-3. Al termine scaricare **Ultimo-Turno-Coop** dagli artefatti dell’esecuzione, estrarre `Ultimo-Turno-Coop.apk` e installare lo stesso file sui due dispositivi. Il download resta disponibile per sette giorni.
+È sufficiente configurare un solo servizio per entrambi i telefoni. Il computer di casa può rimanere spento. La sfida a due si svolge nel primo livello della Villa.
+
+1. Apri [Configura su Render](https://render.com/deploy?repo=https://github.com/Deno95/Ultimo-Turno1) e accedi. Verifica che il repository sia **Deno95/Ultimo-Turno1**, il piano **Free** e la regione **Frankfurt**. Controlla le [quote del piano](https://render.com/docs/free) prima di confermare. Per una prova evita di aggiungere metodi di pagamento. Il file [render.yaml](../render.yaml) configura una singola istanza del server, senza database. Gli aggiornamenti del codice richiedono un nuovo deploy manuale.
+2. Quando il servizio risulta attivo, copia il suo indirizzo pubblico HTTPS, per esempio `https://nome-assegnato.onrender.com`. Nel browser aggiungi `/healthz` alla fine dell’indirizzo per verificare che risponda `ok`. Copia solo l’indirizzo di base, senza `/healthz`, link al pannello, token o password.
+3. Apri [APK Android Cloud](https://github.com/Deno95/Ultimo-Turno1/actions/workflows/android.yml) e scegli **Run workflow**, ramo **main**, variante **coop**. Incolla l’indirizzo HTTPS del servizio nel campo facoltativo del server. La compilazione converte il dominio Render nel percorso WSS richiesto. Per un server alternativo inserisci direttamente `wss://nome.dominio/room` e segui la [guida del relay](../relay/README.md).
+4. Scarica **Ultimo-Turno-Coop** dagli artefatti dell’esecuzione, estrai `Ultimo-Turno-Coop.apk` e installa lo stesso file sui due dispositivi. Il download resta disponibile per sette giorni. Leggi la nota sulla firma prima di sostituire una versione installata.
+5. Sul primo telefono scegli **Co-op → Internet → Crea stanza**. Comunica il codice di otto cifre al compagno. Sul secondo scegli **Co-op → Internet → Entra con codice**. Per la prova usa il Wi-Fi su un telefono e la rete mobile sull’altro. Al primo avvio dopo una pausa il client può attendere fino a 90 secondi. Dopo l’apertura della stanza l’invito dura dieci minuti.
+
+Per riutilizzare l’indirizzo nelle compilazioni successive puoi impostare la variabile del repository `COOP_RELAY_URL` in **Settings → Secrets and variables → Actions → Variables**. Il campo del flusso ha precedenza sulla variabile. Se entrambi sono vuoti, la variante **coop** abilita solo la rete locale. La variante predefinita **cloud** rimane offline.
 
 La firma segue la [procedura Cloud](COMPILAZIONE.md). Una chiave temporanea nuova richiede di reinstallare la variante interessata, con perdita dei suoi salvataggi. Cambiare l’indirizzo del relay richiede una nuova compilazione. L’esecuzione del flusso non pubblica un server.
 
