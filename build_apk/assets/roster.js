@@ -8,38 +8,43 @@ window.UTRoster = {
   "protagonistTaunts": [
     {
       "id": 1,
-      "lang": "it-IT",
-      "text": "Avanti il prossimo!"
+      "source": "recording",
+      "file": "audio-player/taunt_1.wav"
     },
     {
       "id": 2,
-      "lang": "sq-AL",
-      "text": "Mirupafshim!"
+      "source": "recording",
+      "file": "audio-player/taunt_2.wav"
     },
     {
       "id": 3,
-      "lang": "it-IT",
-      "text": "Tre in meno, pulizia fatta!"
+      "source": "recording",
+      "file": "audio-player/taunt_3.wav"
     },
     {
       "id": 4,
-      "lang": "it-IT",
-      "text": "Tornate sotto terra!"
+      "source": "recording",
+      "file": "audio-player/taunt_4.wav"
     },
     {
       "id": 5,
-      "lang": "sq-AL",
-      "text": "Asnjë hap pas!"
+      "source": "recording",
+      "file": "audio-player/taunt_5.wav"
     },
     {
       "id": 6,
-      "lang": "it-IT",
-      "text": "Questo turno lo chiudo io!"
+      "source": "recording",
+      "file": "audio-player/taunt_6.wav"
     },
     {
       "id": 7,
-      "lang": "it-IT",
-      "text": "Piombo caldo per tutti!"
+      "source": "recording",
+      "file": "audio-player/taunt_7.wav"
+    },
+    {
+      "id": 8,
+      "source": "recording",
+      "file": "audio-player/taunt_8.wav"
     }
   ],
   "regularEnemyArchetypes": [
@@ -359,13 +364,14 @@ window.UTRoster = {
     }
   ],
   "speechSeconds": {
-    "audio-player/taunt_1.wav": 1.025442,
-    "audio-player/taunt_2.wav": 0.9178,
-    "audio-player/taunt_3.wav": 1.086984,
-    "audio-player/taunt_4.wav": 0.943107,
-    "audio-player/taunt_5.wav": 0.830522,
-    "audio-player/taunt_6.wav": 1.020862,
-    "audio-player/taunt_7.wav": 0.972789,
+    "audio-player/taunt_1.wav": 1.793016,
+    "audio-player/taunt_2.wav": 1.619002,
+    "audio-player/taunt_3.wav": 1.88,
+    "audio-player/taunt_4.wav": 1.506009,
+    "audio-player/taunt_5.wav": 2.55102,
+    "audio-player/taunt_6.wav": 1.894014,
+    "audio-player/taunt_7.wav": 1.954014,
+    "audio-player/taunt_8.wav": 4.467007,
     "audio-boss/corrupt_cash_boss_1.wav": 1.586712,
     "audio-boss/corrupt_cash_boss_2.wav": 1.177619,
     "audio-boss/knife_assassin_boss_1.wav": 1.180907,

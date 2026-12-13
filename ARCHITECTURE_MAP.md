@@ -1,6 +1,6 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 307 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 308 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
 ## JavaScript · 28 file
 
@@ -9,17 +9,17 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | Modulo | KiB | Ruolo | Simboli individuati |
 |---|---:|---|---|
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
-| `actors.js` | 73.7 | Modelli e animazioni | 71 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry` |
+| `actors.js` | 74.0 | Modelli e animazioni | 71 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry` |
 | `arcade-fx.js` | 97.6 | Effetti arcade | 82 · `OrganicGibsPool`, `createWorldFX`, `createAtmosphere`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 19.2 | Fasi e ingressi dei boss | 30 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
 | `combat.js` | 128.3 | Combattimento | 148 · `nextArchetype`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
 | `enemy-rigs.js` | 11.1 | Scheletri dei nemici | 13 · `create`, `skin`, `group`, `put`, `rod` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 73.1 | Avvio, ciclo di gioco, audio | 98 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry` |
+| `main.js` | 74.4 | Avvio, ciclo di gioco, audio | 99 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
-| `roster.js` | 11.2 | Roster usato dal gioco | Dati o proprietà |
+| `roster.js` | 11.4 | Roster usato dal gioco | Dati o proprietà |
 | `three.js` | 654.2 | Libreria | Solo metadati |
 | `ui.js` | 34.2 | Menu e HUD | 65 · `fadeBoot`, `revealMenu`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
@@ -85,7 +85,7 @@ Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni son
 - `actor-media/` · 1 PNG, 1 TXT, 60 WEBP
 - `audio-boss/` · 23 WAV
 - `audio-music/` · 2 WAV
-- `audio-player/` · 7 WAV
+- `audio-player/` · 8 WAV
 - `audio-sfx/` · 11 WAV
 - `audio-zombie/` · 1 JSON, 30 WAV
 - `ui-fonts/` · 1 TTF, 1 TXT

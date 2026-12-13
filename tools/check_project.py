@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import wave
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
@@ -52,9 +53,22 @@ def check():
         found.add(name)
     if len(found) != sum(manifest["counts"].values()):
         raise ValueError("Manifest incompleto")
+    taunts = json.loads((ROOT / "politician_roster.json").read_bytes())["protagonistTaunts"]
+    expected = [f"audio-player/taunt_{i}.wav" for i in range(1, len(taunts) + 1)]
+    recorded = {p.relative_to(ASSETS).as_posix() for p in (ASSETS / "audio-player").glob("taunt_*.wav")}
+    if not expected or recorded != set(expected) or not recorded.issubset(found):
+        raise ValueError("Le esclamazioni del protagonista devono corrispondere al roster e al manifesto")
+    for i, (clip, name) in enumerate(zip(taunts, expected), 1):
+        if clip.get("source") != "recording" or clip["id"] != i or clip["file"] != name:
+            raise ValueError(f"Registrazione fuori sequenza nel roster: {name}")
+        with wave.open(str(asset(name)), "rb") as wav:
+            if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (44100, 1, 2, "NONE"):
+                raise ValueError(f"Formato audio errato: {name}")
     index = ASSETS / "audio-boss/voices.json"
     clips = json.loads(index.read_bytes())["clips"] if index.is_file() else []
     for clip in clips:
+        if clip.get("actor") == "player":  # Voci sintetiche delle build precedenti.
+            continue
         with asset(clip["file"]).open("rb") as f:
             if file_digest(f, "sha256").hexdigest() != clip["sha256"]:
                 raise ValueError(clip["file"])

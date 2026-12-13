@@ -3,7 +3,7 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 95,
-    ".wav": 47,
+    ".wav": 48,
     ".json": 0
   },
   "original_files": 168,
@@ -1055,66 +1055,75 @@
     },
     {
       "file": "audio-player/taunt_1.wav",
-      "bytes": 90488,
-      "sha256": "791aa3457ca2c0a6e4e421b32ffe9e775c4f404474117b6ffff99fb9c2799a54",
+      "bytes": 158188,
+      "sha256": "ef5db318e274500d28819d776aed48152df4b618e9997bea91607fbb9fe925ac",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 1.025442
+      "seconds": 1.793016
     },
     {
       "file": "audio-player/taunt_2.wav",
-      "bytes": 80994,
-      "sha256": "3fed3ca96755d29f21fd7df6ce33da364cc577137e96ab47494a7993d3283ae8",
+      "bytes": 142840,
+      "sha256": "b255661f2bf4043308a345ed13f60ad4a5c39a3571fe13eefaeb92fddf52aa45",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 0.9178
+      "seconds": 1.619002
     },
     {
       "file": "audio-player/taunt_3.wav",
-      "bytes": 95916,
-      "sha256": "69b8f105b5a99f044b4cdd485996bcd399112161a946c40e8854c5f1627c7545",
+      "bytes": 165860,
+      "sha256": "438e52fced778c320d0cf22eb2ea9e4cef09860f8424136f2dc75402a14fb47c",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 1.086984
+      "seconds": 1.88
     },
     {
       "file": "audio-player/taunt_4.wav",
-      "bytes": 83226,
-      "sha256": "c8b50d9b08ebad78848cc1a73fd2738c842b90369f5af94b72741e759740ffd4",
+      "bytes": 132874,
+      "sha256": "c6d24e7a8aa874a6c84ec91c30e969245d3b5c13b8f82dc361ce800635d62c4b",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 0.943107
+      "seconds": 1.506009
     },
     {
       "file": "audio-player/taunt_5.wav",
-      "bytes": 73296,
-      "sha256": "ea2f3eeb83a462d7ad89ef3ae5100b9930053461831e7daa953cbf869b5b7536",
+      "bytes": 225044,
+      "sha256": "2f8c846eaea242b2976d39eca2c5699024a9318de467e252a0591d1206c88dae",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 0.830522
+      "seconds": 2.55102
     },
     {
       "file": "audio-player/taunt_6.wav",
-      "bytes": 90084,
-      "sha256": "3c4cf0ad1744fe5531facdb79fa19f578961b5439ca9689a09c3bf66ce4cef5a",
+      "bytes": 167096,
+      "sha256": "9fdd767f6498cec137faa67dfb5644f440a8925b488b2cd8f0e9a21e4419ecaa",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 1.020862
+      "seconds": 1.894014
     },
     {
       "file": "audio-player/taunt_7.wav",
-      "bytes": 85844,
-      "sha256": "4e84a09f1425ae49796766961233dd74278016becd52122f1edd5f8e272f1e66",
+      "bytes": 172388,
+      "sha256": "51e52de5100295519f3b14f9f5d53b3c78b50b5ae217f42779a2943b1d6b5606",
       "status": "regenerated",
       "hz": 44100,
       "channels": 1,
-      "seconds": 0.972789
+      "seconds": 1.954014
+    },
+    {
+      "file": "audio-player/taunt_8.wav",
+      "bytes": 394034,
+      "sha256": "1918ac67de89a6b02a9c71d6adc77d8d1499e81ce6958002ed87657819a07318",
+      "status": "new",
+      "hz": 44100,
+      "channels": 1,
+      "seconds": 4.467007
     },
     {
       "file": "audio-boss/corrupt_cash_boss_1.wav",

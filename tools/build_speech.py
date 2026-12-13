@@ -1,7 +1,8 @@
-"""Voci sintetiche per Ultimo Turno. Non usa registrazioni di persone reali.
+"""Verifica le registrazioni del protagonista e sintetizza le voci dei boss.
 
 python tools/build_speech.py [--engine auto|sapi|edge] [--force] [--check-only]
 
+Anche con --force, i file in audio-player sono sorgenti di sola lettura.
 Auto preferisce edge-tts se sono disponibili il pacchetto e FFmpeg.
 In locale bastano Python, NumPy, SciPy e le voci di Windows (SAPI/OneCore).
 Non cambia le voci predefinite, il registro o il dispositivo di riproduzione.
@@ -38,8 +39,6 @@ EDGE = {"it-IT": "it-IT-DiegoNeural", "sq-AL": "sq-AL-IlirNeural",
 # Per /ɟ c/ si preferiscono le affricate vicine e per /h/ un attacco vocalico,
 # evitando che il parlato italiano inserisca una laterale o un'occlusiva velare.
 IPA = {
-    "Mirupafshim!": "miɾuˈpafʃim",
-    "Asnjë hap pas!": "asˈɲə ap pas",
     "Gjithçka ka një çmim!": "dʒiθˈtʃka ka ɲə tʃmim",
     "Merrni lekët!": "ˈmɛrni ˈlɛkət",
     "Nuk më shpëton dot!": "nuk mə ʃpəˈtɔn dɔt",
@@ -57,7 +56,6 @@ IPA = {
 # Velocità SAPI, intonazione %, trasposizione, calore, riflessi di stanza.
 # I parametri sono di recitazione, indipendenti dall'identità dei soggetti.
 STYLE = {
-    "player": (3, -5, .929, .23, .024),
     "corrupt_cash_boss": (0, -6, .922, .35, .080),
     "knife_assassin_boss": (2, +7, .987, .10, .065),
     "trump": (1, -3, .955, .23, .090),
@@ -69,13 +67,10 @@ STYLE = {
     "blade_syndicate_boss": (1, +4, .925, .19, .063),
     "final_boss_z8": (-1, -4, .867, .39, .142),
 }
-PLAYER_RATE = {1: 2, 2: 1, 3: 6, 4: 3, 5: 1, 6: 4, 7: 4}
 
 
 def jobs():
-    for t in ROSTER["protagonistTaunts"]:
-        yield dict(actor="player", line=t["id"], text=t["text"], lang=t["lang"],
-                   file=f"audio-player/taunt_{t['id']}.wav")
+    """Solo i boss possono entrare nella coda di sintesi."""
     for boss in ROSTER["levelBosses"]:
         for actor, source, lang in [(boss["id"], boss, boss["voiceLang"]),
                                     ("baal", boss.get("phase2", {}), "it-IT")]:
@@ -151,10 +146,7 @@ def synth_sapi(pending, tmp):
         locale, gender, name, key = min(choices, key=lambda x: (x[0] != target, x[1] != "male"))
         utterance = ssml_words(job["text"]) if target != locale else escape(job["text"])
         rate, pitch, ratio, *_ = STYLE[job["actor"]]
-        if job["actor"] == "player":
-            rate = PLAYER_RATE[job["line"]]
-        else:
-            pitch += (0, 3, -2)[(job["line"] - 1) % 3]
+        pitch += (0, 3, -2)[(job["line"] - 1) % 3]
         if gender == "female":
             pitch -= 15
             ratio *= .837
@@ -186,7 +178,6 @@ async def synth_edge(pending, tmp, ffmpeg):
         actor = job["actor"]
         voice = EDGE[job["lang"]]
         speed, pitch, ratio, *_ = STYLE[actor]
-        speed = PLAYER_RATE[job["line"]] if actor == "player" else speed
         request = edge_tts.Communicate(job["text"], voice, rate=f"{speed*10:+d}%",
                                        pitch=f"{pitch:+d}Hz")
         dest = tmp / Path(job["file"]).name
@@ -248,8 +239,6 @@ def process(raw_path, job):
     x = signal.resample_poly(x, FS, round(fs * job["ratio"]))
     actor = job["actor"]
     _, _, _, warmth, space = STYLE[actor]
-    if actor == "player":
-        x = shorten(x, round(FS * 1.074))
     # Rinforzo del corpo e delle consonanti, poi compressione locale e picchi morbidi.
     def band(lo, hi):
         return signal.sosfilt(signal.butter(2, [lo, hi], "bandpass", fs=FS, output="sos"), x)
@@ -261,7 +250,7 @@ def process(raw_path, job):
         layer = shorten(signal.resample_poly(x, 6, 5), len(x))
         x = x + .32 * layer
     x = np.tanh((.24 / max(np.std(x), .001)) * x)
-    mixed = np.pad(x, (0, int((.013 if actor == "player" else .19) * FS)))
+    mixed = np.pad(x, (0, int(.19 * FS)))
     for seconds, gain in ((.011, .47), (.029, -.58), (.052, .40), (.088, .24), (.153, .15)):
         offset = round(seconds * FS)
         n = min(len(x), len(mixed)-offset)
@@ -273,12 +262,12 @@ def process(raw_path, job):
     return np.rint(mixed * 32767).astype("<i2")
 
 
-def inspect(filename, player=False):
+def inspect(filename):
     with wave.open(str(filename), "rb") as wav:
         if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (FS, 1, 2, "NONE"):
             raise ValueError("Richiesto PCM mono 44100 Hz 16 bit")
         count = wav.getnframes()
-        if count < .27 * FS or (player and count >= 1.1 * FS):
+        if count < .27 * FS:
             raise ValueError(f"Durata non valida: {count / FS:.3f} s")
         data = wav.readframes(count)
         x = np.frombuffer(data, "<i2").astype(float) / 32768
@@ -287,7 +276,30 @@ def inspect(filename, player=False):
     return dict(duration=round(count / FS, 6), sha256=hashlib.sha256(filename.read_bytes()).hexdigest())
 
 
+def player_recordings():
+    paths = []
+    seen = set()
+    for i, clip in enumerate(ROSTER["protagonistTaunts"], 1):
+        name = f"audio-player/taunt_{i}.wav"
+        if clip.get("source") != "recording" or clip["id"] != i or clip["file"] != name:
+            raise ValueError(f"Registrazione fuori sequenza nel roster: {name}")
+        path = ASSETS / name
+        try:
+            metrics = inspect(path)
+        except (OSError, EOFError, wave.Error, ValueError) as err:
+            raise ValueError(f"Ripristinare la registrazione originale {name}: {err}") from err
+        if metrics["sha256"] in seen:
+            raise ValueError(f"Esclamazione duplicata: {name}")
+        seen.add(metrics["sha256"])
+        paths.append(path)
+        print(f'{name:<43} {metrics["duration"]:.3f}s  registrazione')
+    if not paths:
+        raise ValueError("Mancano le esclamazioni del protagonista")
+    return paths
+
+
 def generate(engine="auto", force=False, check_only=False):
+    recordings = player_recordings()
     targets = list(jobs())
     old = {j["file"]: j for j in json.loads(INDEX.read_text(encoding="utf-8"))["clips"]} if INDEX.exists() else {}
     pending = []
@@ -295,7 +307,7 @@ def generate(engine="auto", force=False, check_only=False):
         path = ASSETS / job["file"]
         before = old.get(job["file"], {})
         try:
-            metrics = inspect(path, job["actor"] == "player")
+            metrics = inspect(path)
             if before and (metrics["sha256"] != before["sha256"] or any(before[k] != v for k, v in job.items())):
                 raise ValueError("Indice differente dal file o dal roster")
             if INDEX.exists() and not before and check_only:
@@ -332,7 +344,7 @@ def generate(engine="auto", force=False, check_only=False):
                 wav = tmp / ("master_" + dest.name)
                 data = process(tmp / dest.name, job)
                 wavfile.write(wav, FS, data)
-                job.update(inspect(wav, job["actor"] == "player"))
+                job.update(inspect(wav))
                 staged.append((wav, dest))
             if len({job["sha256"] for job in targets}) != len(targets):
                 raise ValueError("Frasi duplicate")
@@ -352,13 +364,13 @@ def generate(engine="auto", force=False, check_only=False):
         part.replace(INDEX)
     for job in targets:
         print(f'{job["file"]:<43} {job["duration"]:.3f}s  {job["lang"]}  {job["voice"]} {job.get("pronunciation", "")}')
-    print(f"{len(targets)} WAV verificati, {len(pending)} generati")
-    return [ASSETS / j["file"] for j in targets] + ([INDEX] if INDEX.exists() else [])
+    print(f"{len(recordings) + len(targets)} WAV verificati, {len(pending)} generati")
+    return recordings + [ASSETS / j["file"] for j in targets] + ([INDEX] if INDEX.exists() else [])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=["auto", "sapi", "edge"], default="auto")
-    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--force", action="store_true", help="Rigenera solo le voci dei boss")
     parser.add_argument("--check-only", action="store_true")
     generate(**vars(parser.parse_args()))

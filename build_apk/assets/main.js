@@ -219,9 +219,10 @@
   // Small synthesized arcade cues also work in airplane mode. Audio unlocks on a real gesture.
   let audio=null,noise=null,ambienceSeed=727;
   function ambienceRandom(){return (ambienceSeed=ambienceSeed*16807%2147483647)/2147483647}
-  const TAUNT_URLS=Array.from({length:7},(_,i)=>'audio-player/taunt_'+(i+1)+'.wav');
-  const tauntRaw=new Array(7).fill(null), tauntBuffers=new Array(7).fill(null), tauntDecoding=new Array(7).fill(false);
-  let tauntIndex=0, tauntGeneration=0, activeTauntSource=null, activeTauntGain=null;
+  const TAUNT_URLS=window.UTRoster.protagonistTaunts.map(clip=>clip.file);
+  // undefined while loading, null only after a failed fetch or both decoders failed.
+  const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
+  let tauntIndex=0, tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
   function loadBinary(url){
     if(typeof fetch==='function'){
       return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>loadBinaryXHR(url));
@@ -258,14 +259,20 @@
     }catch(_){}
     return null;
   }
+  function settleTaunt(i,buffer){
+    if(tauntBuffers[i]!==undefined)return;
+    tauntBuffers[i]=buffer||null;
+    playTauntCue();
+  }
   function decodeTaunt(i){
-    if(!audio||!tauntRaw[i]||tauntBuffers[i]||tauntDecoding[i])return;
-    tauntDecoding[i]=true;
-    const raw=tauntRaw[i],done=decoded=>{tauntDecoding[i]=false;if(decoded)tauntBuffers[i]=decoded;};
-    const fail=()=>{const fb=decodeWavFallback(audio,raw);tauntDecoding[i]=false;if(fb)tauntBuffers[i]=fb;};
+    if(!audio||!tauntRaw[i])return;
+    const raw=tauntRaw[i];
+    tauntRaw[i]=null; // only one decode per recording, even across repeated gestures
+    const done=buffer=>{clearTimeout(deadline);settleTaunt(i,buffer)};
+    const fail=()=>{if(tauntBuffers[i]===undefined)done(decodeWavFallback(audio,raw))};
+    const deadline=setTimeout(fail,8000);
     try{
-      const p=audio.decodeAudioData(raw.slice(0),done,fail);
-      if(p&&typeof p.catch==='function')p.catch(()=>{});
+      audio.decodeAudioData(raw.slice(0),done,fail)?.then(done,fail);
     }catch(_){fail();}
   }
   const MAX_ACTIVE_ZOMBIE_VOICES=2;
@@ -492,7 +499,12 @@
     }
   }
   for(let i=0;i<TAUNT_URLS.length;i++){
-    loadBinary(TAUNT_URLS[i]).then(buf=>{tauntRaw[i]=buf;if(audio)decodeTaunt(i);}).catch(()=>{});
+    const deadline=setTimeout(()=>settleTaunt(i,null),12000);
+    loadBinary(TAUNT_URLS[i]).then(buf=>{
+      clearTimeout(deadline);
+      if(tauntBuffers[i]!==undefined)return;
+      tauntRaw[i]=buf;decodeTaunt(i);
+    },()=>{clearTimeout(deadline);settleTaunt(i,null)});
   }
   const clips=new Map(),mechanisms=new Set();
   const subtitle=document.getElementById('bossSpeech');
@@ -573,8 +585,14 @@
     }else actor.speak({duration},null);
     bossTimer=setTimeout(silenceBoss,Math.max(1450,duration*1000+230));
   }
-  function stopTauntAudio(){
-    tauntGeneration++;hero?.stopTaunt();pendingTaunts=0;clearTimeout(tauntTimer);tauntTimer=0;
+  function stopTauntAudio(pausing=false){
+    tauntGeneration++;hero?.stopTaunt();clearTimeout(tauntTimer);tauntTimer=0;
+    if(!pausing)pendingTaunts=0;
+    else if(activeTauntSource&&audio.currentTime<activeTauntStart){
+      // A pause during the head turn precedes the first audible sample.
+      tauntIndex=(tauntIndex+TAUNT_URLS.length-1)%TAUNT_URLS.length;
+      pendingTaunts++;
+    }
     if(activeTauntSource){try{activeTauntSource.onended=null;activeTauntSource.stop();activeTauntSource.disconnect();}catch(_){}activeTauntSource=null;}
     if(activeTauntGain){try{activeTauntGain.disconnect();}catch(_){}activeTauntGain=null;}
     silenceBoss();
@@ -583,12 +601,25 @@
   }
   function playTauntCue(){
     if(!pendingTaunts||activeTauntSource||tauntTimer||combat?.bulletCam.active||section!=='playing'||defeat||!hero)return;
-    const idx=tauntIndex,buf=tauntBuffers[idx],generation=tauntGeneration,speaker=hero;
-    pendingTaunts--;tauntIndex=(idx+1)%TAUNT_URLS.length;
+    if(!TAUNT_URLS.length||(audio&&audio.state!=='running'&&audio.state!=='closed'))return;
+    let idx=tauntIndex;
+    if(audio?.state==='running'){
+      // A slower load cannot be overtaken by a later line. Skip only failed assets.
+      while(tauntBuffers[idx]===null){
+        idx=(idx+1)%TAUNT_URLS.length;
+        if(idx===tauntIndex)break;
+      }
+      if(tauntBuffers[idx]===undefined)return;
+    }
+    const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=hero;
     const next=()=>{
       if(generation!==tauntGeneration)return;
-      speaker.finishTaunt();duck();
-      tauntTimer=setTimeout(()=>{tauntTimer=0;playTauntCue()},185);
+      if(hero===speaker)speaker.finishTaunt();
+      duck();
+      tauntTimer=setTimeout(()=>{
+        if(generation!==tauntGeneration)return;
+        tauntTimer=0;playTauntCue();
+      },185);
     };
     if(audio?.state==='running'&&buf){
       const src=audio.createBufferSource(),gain=audio.createGain();
@@ -599,18 +630,21 @@
         if(activeTauntSource!==src)return;
         activeTauntSource=activeTauntGain=null;next();
       };
-      src.start(speaker.playTaunt(buf.duration,audio,idx));duck();
+      activeTauntStart=speaker.playTaunt(buf.duration,audio,idx);
+      src.start(activeTauntStart);duck();
     }else{
       const duration=window.UTRoster.speechSeconds[TAUNT_URLS[idx]]||1;
       speaker.playTaunt(duration,{get currentTime(){return performance.now()/1000}},idx);
       tauntTimer=setTimeout(next,1000*duration+140);
     }
+    pendingTaunts--;tauntIndex=(idx+1)%TAUNT_URLS.length;
   }
   function enableAudio(gesture) {
     try {
       if(!audio){
         const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
         audio=new AC();
+        audio.addEventListener?.('statechange',playTauntCue);
         const warmFeedback=()=>{window.ArcFX.warmHurtAudio?.(audio);for(let i=0;i<TAUNT_URLS.length;i++)decodeTaunt(i);};
         if(window.requestIdleCallback)window.requestIdleCallback(warmFeedback,{timeout:1200});
         else setTimeout(warmFeedback,40);
@@ -619,7 +653,7 @@
         warmZombieVoices();warmSplashes();warmAmbience();
         for(const entry of clips.values())decodeClip(entry);
       }
-      if(gesture&&audio.state==='suspended')audio.resume().catch(()=>{});
+      if(gesture&&audio.state==='suspended')audio.resume().then(playTauntCue).catch(()=>{});
       for(let i=0;i<TAUNT_URLS.length;i++)decodeTaunt(i);
     } catch(_) {}
   }
@@ -830,7 +864,7 @@
       await nextFrame();await nextFrame();
     }
     cleanCombat();
-    tauntIndex=splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
+    splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
     for(const bank of voiceBanks)if(bank)bank.next=0;
     warmLines(arcade?window.UTRoster.levelBosses[level-1]:null);
     session={mode,world:kind,level};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
@@ -877,8 +911,8 @@
     }
     ui.finish(won,{...stats,level:session.level,mode:session.mode});
   }
-  function pause() {if(section!=='playing')return;stopTauntAudio();stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
-  function resume(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();}
+  function pause() {if(section!=='playing')return;stopTauntAudio(true);stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
+  function resume(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
   function background(){pause();devicePaused=true;clock=0;acc=0;}
   function foreground(){devicePaused=false;clock=0;acc=0;}
   function back(){

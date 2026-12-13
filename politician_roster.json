@@ -5,13 +5,14 @@
     "locale": "it-IT"
   },
   "protagonistTaunts": [
-    { "id": 1, "lang": "it-IT", "text": "Avanti il prossimo!" },
-    { "id": 2, "lang": "sq-AL", "text": "Mirupafshim!" },
-    { "id": 3, "lang": "it-IT", "text": "Tre in meno, pulizia fatta!" },
-    { "id": 4, "lang": "it-IT", "text": "Tornate sotto terra!" },
-    { "id": 5, "lang": "sq-AL", "text": "Asnjë hap pas!" },
-    { "id": 6, "lang": "it-IT", "text": "Questo turno lo chiudo io!" },
-    { "id": 7, "lang": "it-IT", "text": "Piombo caldo per tutti!" }
+    {"id": 1, "source": "recording", "file": "audio-player/taunt_1.wav"},
+    {"id": 2, "source": "recording", "file": "audio-player/taunt_2.wav"},
+    {"id": 3, "source": "recording", "file": "audio-player/taunt_3.wav"},
+    {"id": 4, "source": "recording", "file": "audio-player/taunt_4.wav"},
+    {"id": 5, "source": "recording", "file": "audio-player/taunt_5.wav"},
+    {"id": 6, "source": "recording", "file": "audio-player/taunt_6.wav"},
+    {"id": 7, "source": "recording", "file": "audio-player/taunt_7.wav"},
+    {"id": 8, "source": "recording", "file": "audio-player/taunt_8.wav"}
   ],
   "regularEnemyArchetypes": [
     { "id": "z1", "skinHex": "#d8a886", "hairStyle": "receding_dark", "hairHex": "#2a2623", "facialHair": "none", "outfit": "dark_suit_red_tie" },

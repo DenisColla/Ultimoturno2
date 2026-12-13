@@ -2,8 +2,9 @@
 
 Con i sorgenti V4 già presenti eseguire
 python tools/generate_missing_assets.py. Con --check-only non scrive file.
-Dipendenze Python 3.11+ con Pillow, numpy, scipy. Le voci locali richiedono
-Windows e SAPI. Per la sintesi neurale opzionale servono edge-tts e FFmpeg.
+Dipendenze Python 3.11+ con Pillow, numpy, scipy. Le esclamazioni del
+protagonista sono registrazioni di sola lettura. Per sintetizzare le voci
+dei boss servono Windows e SAPI oppure edge-tts e FFmpeg.
 Gli asset si preparano soltanto su disco, senza patch JS, build o firma.
 """
 import argparse
@@ -117,7 +118,7 @@ def main(check_only=False, engine='auto'):
     require((ASSETS/'main.js').is_file(), 'Prima eseguire tools/bootstrap_project.py')
     report=ROOT/'ASSET_MANIFEST.json'
     if report.is_file() and (ROOT/'native/AndroidManifest.xml').is_file():
-        # Il manifesto storico distingue i file nuovi dai sette WAV sostituiti.
+        # Mantiene la provenienza delle risorse già presenti nell'APK iniziale.
         baseline=json.loads(report.read_text(encoding='utf-8'))
         original={row['file'] for row in baseline['files'] if row['status']=='regenerated'}
         source_name=baseline['apk']
@@ -134,7 +135,9 @@ def main(check_only=False, engine='auto'):
     voices=build_speech.generate(engine=engine,check_only=check_only)
     sounds=build_horror_audio.generate(assets=ASSETS,check_only=check_only)
     if build_speech.INDEX.exists():
-        records=json.loads(build_speech.INDEX.read_text(encoding='utf-8'))['clips']
+        # Un indice locale precedente può includere le voci sintetiche dismesse.
+        records=[c for c in json.loads(build_speech.INDEX.read_text(encoding='utf-8'))['clips']
+                 if c['actor'] != 'player']
         expected=list(build_speech.jobs())
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
