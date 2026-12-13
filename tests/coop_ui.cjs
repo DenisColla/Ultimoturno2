@@ -37,10 +37,10 @@ function start(lan,online=false){
  const events=[];
  vm.runInNewContext(load('ui.js'),{window,document,localStorage:{getItem:()=>null},clearTimeout,setTimeout});
  const ui=window.ArcUI;
- ui.init({coopHostOnline:()=>events.push('host-online'),coopJoinOnline:code=>events.push(['online',code]),
-  coopHost:()=>events.push('host'),coopJoin:(ip,code)=>events.push([ip,code]),
+ ui.init({coopHostOnline:level=>events.push(['host-online',level]),coopJoinOnline:code=>events.push(['online',code]),
+  coopHost:level=>events.push(['host',level]),coopNext:()=>events.push('next'),coopJoin:(ip,code)=>events.push([ip,code]),
   coopLeave(){events.push('leave');ui.openMenu()},pause:()=>events.push('pause'),resume:()=>events.push('resume'),
-  equip:()=>events.push('equip'),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload')});
+  equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload')});
  ui.openMenu();
  const key=code=>window.dispatchEvent(Object.assign(new Event('keydown'),{code}));
  return {$,ui,events,key}
@@ -55,18 +55,18 @@ for(const lan of [false,true]){
  assert(!$('homeCoop').hidden);assert.equal($('coopBadge').textContent,'Online');
  $('homeCoop').click();assert.equal($('coopInternet').attrs['aria-pressed'],'true');
  assert.equal($('coopLocal').disabled,!lan);assert(!$('coopNoInternet'));
- $('coopHost').click();assert.deepEqual(events,['host-online']);
+ $('coopHost').click();assert.deepEqual(events,[['host-online',1]]);
  ui.coopStatus('waiting',{ip:'',online:true,code:'00000012'});
  assert.equal($('coopRoomCode').textContent,'00000012');assert(!$('coopRoomIP'));
  ui.back();$('coopJoin').click();assert(!$('coopIP'));
  $('coopCode').value='1234a678';$('coopConnect').click();assert.equal(ui.screen,'coopJoin');
  $('coopCode').value='00054876';$('coopConnect').click();
- assert.deepEqual(events,['host-online','leave',['online','00054876']]);
+ assert.deepEqual(events,[['host-online',1],'leave',['online','00054876']]);
  ui.coopStatus('closed','Stanza piena');$('coopRetry').click();assert.equal(ui.screen,'coop');
  if(lan){
   $('coopLocal').click();$('coopJoin').click();assert($('coopIP'));
   ui.back();assert.equal($('coopLocal').attrs['aria-pressed'],'true');
-  $('coopHost').click();assert.equal(events.pop(),'host');ui.back();
+  $('coopHost').click();assert.deepEqual(events.pop(),['host',1]);ui.back();
   $('coopInternet').click();
  }
  $('coopJoin').click();assert(!$('coopIP'));ui.back();ui.back();assert.equal(ui.screen,'home');
@@ -75,7 +75,7 @@ const {$,ui,events,key}=start(true);
 assert(!$('homeCoop').hidden);
 $('homeCoop').click();assert.equal(ui.screen,'coop');
 assert($('coopInternet').disabled&&$('coopNoInternet'));
-$('coopHost').click();assert.deepEqual(events,['host']);
+$('coopHost').click();assert.deepEqual(events,[['host',1]]);
 ui.coopStatus('waiting',{ip:'192.168.123.111',code:'00021304'});
 assert.equal($('coopRoomCode').textContent,'00021304');
 assert.equal($('coopRoomIP').textContent,'192.168.123.111');
@@ -86,14 +86,14 @@ $('coopIP').value='192.256.0.5';connect.click();assert($('coopIP').focused);
 $('coopIP').value='8.8.8.8';$('coopCode').value='00012345';connect.click();assert.equal(ui.screen,'coopJoin');
 $('coopIP').value='192.168.0.5';$('coopCode').value='0123456';connect.click();assert($('coopCode').focused);
 $('coopCode').value='01234567';connect.click();connect.click();
-assert.deepEqual(events,['host',['192.168.0.5','01234567']]);
+assert.deepEqual(events,[['host',1],['192.168.0.5','01234567']]);
 ui.coopStatus('joining');ui.coopStatus('closed','Codice errato');
 assert.equal(ui.screen,'coopClosed');$('coopRetry').click();assert.equal(ui.screen,'coop');
 $('coopHost').click();ui.coopStatus('connected','host');
 ui.showLoading('house',1,3000);assert.match($('loadingLevel').textContent,/Co-op/);
 ui.showGame();
 ui.updateHUD({mode:'coop',mateName:'Salo Beriso',mateHp:65,adrenaline:1,akUnlocked:false});
-assert($('storeBtn').hidden&&$('armsBtn').hidden&&$('adrenalineBtn').hidden&&$('akTracker').hidden);
+assert($('storeBtn').hidden&&$('armsBtn').hidden&&$('adrenalineBtn').hidden&&!$('akTracker').hidden);
 assert.equal($('mateName').textContent,'Salo Beriso');assert.equal($('mateBar').style.transform,'scaleX(0.65)');
 events.length=0;
 for(const code of ['KeyB','KeyQ','KeyF','Digit1'])key(code);
@@ -111,10 +111,98 @@ $('pauseBtn').click();assert.equal(ui.screen,'play');ui.openPause();
 assert.equal(ui.screen,'pause');assert(!$('pauseHeroes')&&!$('pauseStore')&&!$('pauseSettings'));
 ui.back();assert.deepEqual(events,['reload','pause','resume']);assert.equal(ui.screen,'pause');
 ui.showGame();
-ui.finish(true,{mode:'coop',kills:10,level:1});assert(!$('nextBtn')&&!$('retryBtn'));
+ui.finish(true,{mode:'coop',kills:12,level:1});assert(!$('nextBtn')&&!$('retryBtn'));
+assert.match($('coopNext').textContent,/Livello 2/);
+ui.coopStatus('ready',{local:false,peer:true});assert.match($('coopReadyNote').textContent,/compagno è pronto/);
+$('coopNext').click();$('coopNext').click();assert.equal(events.pop(),'next');assert.equal(events.pop(),'resume');
+ui.coopStatus('ready',{local:true,peer:true});assert($('coopNext').disabled);
+ui.coopStatus('closed','Disconnesso');
 $('coopRetry').click();assert.equal(ui.screen,'coop');assert.equal(events.pop(),'leave');
 ui.coopStatus('connected','guest');ui.showGame();ui.openPause();$('leaveBtn').click();assert.equal(ui.screen,'coop');
 ui.coopStatus('connected','guest');ui.showGame();ui.finish(false,{mode:'coop'});$('coopHome').click();
 assert.equal(ui.screen,'home');ui.showGame();
 assert(!$('storeBtn').hidden&&!$('armsBtn').hidden&&$('mateMeter').hidden);
-console.log('OK · Internet and LAN visibility, 8-digit codes, lobby, controls, revive, shared pause, result and solo');
+const text=node=>node.textContent+node.children.map(text).join(' ');
+const stages=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+for(const online of [true,false]){
+ const {$,ui,events,key}=start(true,online);
+ ui.setProgress(13);ui.openCoop();$('coopStage').click();
+ assert($('coopLevel2').disabled&&$('coopWorld1').disabled);
+ $('coopWorld1').click();$('coopLevel2').click();assert.match(text($('coopSelect')),/Livello 1/);
+ ui.back();ui.back();assert.equal(events.pop(),'leave');
+ ui.setCoopProgress(13);ui.openCoop();
+ assert.match(text($('coopStage')),/Parlamento · Livello 13/);
+ $('coopStage').click();$('coopWorld0').click();ui.back();assert.match(text($('coopStage')),/Livello 13/);
+ for(let n=1;n<=13;n++){
+  const world=Math.min(3,Math.floor((n-1)/3));
+  $('coopStage').click();$('coopWorld'+world).click();$('coopLevel'+n).click();
+  assert.equal($('coopLevel'+n).attrs['aria-pressed'],'true');
+  $('coopSelect').click();
+  assert.match(text($('coopStage')),new RegExp('Livello '+n+'\\b'));
+  assert(text($('coopRules')).includes(stages[n-1]+' zombie (+20%)'));
+  assert(text($('coopRules')).includes('Vita boss +20%'));
+  assert.equal(text($('coopRules')).includes('Élite'),[2,3,5,6,8,9,11,12].includes(n));
+  if(online){$('coopLocal').click();$('coopInternet').click()}
+  $('coopHost').click();assert.deepEqual(events.pop(),[online?'host-online':'host',n]);
+  ui.coopStatus('connected',{level:n,host:true});
+  ui.showLoading(['house','ship','office','parliament'][world],n,3000);
+  assert.match($('loadingLevel').textContent,new RegExp('Livello '+String(n).padStart(2,'0')));
+  ui.showGame();
+  assert.equal($('countValue').textContent,String(stages[n-1]));
+  assert($('armsBtn').hidden&&!$('akTracker').hidden);
+  assert($('exitArrow').hidden&&$('bossMeter').hidden&&$('rivalMeter').hidden);
+  ui.updateHUD({akKills:2,akUnlocked:false,exitRequired:true,exitBearing:Math.PI/2,exitFloorHint:'Sali',exitDistance:4.2});
+  assert.equal($('exitFloor').textContent,'Sali');assert.equal($('countValue').textContent,'5 m');
+  assert.match($('akTracker').textContent,/2\/5/);assert.equal($('exitArrow').style.transform,'rotate(90deg)');
+  ui.updateHUD({waitingMate:true});assert.match($('countLabel').textContent,/Attendi/);assert($('exitArrow').hidden);
+  ui.updateHUD({waitingMate:true,exitRequired:false,crossing:true,objective:'Entrate entrambi in ascensore',destination:{x:1,y:0,z:7}});
+  assert.match($('exitFloor').textContent,/ascensore/);assert(!$('exitArrow').hidden);
+  ui.updateHUD({waitingMate:false,objective:'In salita',destination:null});assert($('exitArrow').hidden);
+  ui.updateHUD({crossing:false,akUnlocked:true,weapons:['pistol','ak'],ammoTable:{ak:[30,20]}});
+  assert(!$('armsBtn').hidden&&$('akTracker').hidden);
+  $('armsBtn').click();assert(!$('weaponPanel').hidden);
+  const option=$('weaponOptions').children.find(b=>b.dataset.equip==='ak');
+  assert(!option.disabled);option.click();assert.deepEqual(events.pop(),['equip','ak']);
+  assert($('weaponPanel').hidden);key('KeyQ');assert(!$('weaponPanel').hidden);
+  ui.updateHUD({weapon:'launcher',overdrive:9});
+  assert($('weaponPanel').hidden&&$('armsBtn').hidden);
+  key('Digit1');ui.updateHUD({weapon:'ak',overdrive:0});key('KeyQ');
+  assert(!$('weaponPanel').hidden);
+  ui.updateHUD({down:true});assert($('weaponPanel').hidden&&$('armsBtn').hidden);
+  ui.updateHUD({down:false});
+  assert(!$('armsBtn').hidden);assert.deepEqual(events,[]);
+  ui.finish(false,{mode:'coop',level:n});assert.match($('coopNext').textContent,new RegExp('Riprova · Livello '+n));
+  $('coopNext').click();ui.coopStatus('ready',{local:true,peer:false});assert($('coopNext').disabled);
+  assert.match($('coopReadyNote').textContent,/attesa/);assert.deepEqual(events,['next']);events.length=0;
+  ui.coopStatus('connected',{level:n,host:false});ui.showLoading(['house','ship','office','parliament'][world],n,3000);ui.showGame();
+  assert($('armsBtn').hidden&&!$('akTracker').hidden);
+  if(n===13){
+   ui.updateHUD({bossHp:1200,bossMaxHp:2040,bossName:'Idramo',rivalHp:650,rivalMaxHp:960,rivalName:'Saliveriscia'});
+   assert(!$('rivalMeter').hidden&&!$('bossMeter').hidden);
+   assert.equal($('rivalValue').textContent,'650 / 960');assert.equal($('bossValue').textContent,'1200 / 2040');
+  }
+  ui.finish(true,{mode:'coop',level:n,kills:stages[n-1]});
+  if(n===13){
+   assert(!$('coopNext'));assert.match($('pageTitle').textContent,/Campagna completata/);
+   assert.match(text($('panelBody')),/Saliveriscia/);$('coopRetry').click();
+  }else{
+   assert.match($('coopNext').textContent,new RegExp('Continua · Livello '+(n+1)));
+   ui.back();
+  }
+  assert.equal(events.pop(),'leave');assert.equal(ui.screen,'coop');
+ }
+ ui.back();ui.setCoopProgress(2);ui.openCoop();
+ $('coopJoin').click();ui.coopStatus('connected',{level:13,host:false});ui.showLoading('parliament',13,1500);ui.showGame();
+ assert.equal($('countValue').textContent,'96');
+ ui.finish(true,{mode:'coop',level:13,kills:96});$('coopRetry').click();
+ assert.match(text($('coopStage')),/Livello 2/);
+ ui.coopStatus('connected',{level:2,host:true});ui.showLoading('house',2,1500);ui.showGame();
+ ui.setCoopProgress(3);ui.finish(true,{mode:'coop',level:2,kills:24});$('coopNext').click();
+ ui.coopStatus('ready',{local:true,peer:true});
+ ui.coopStatus('connected',{level:3,host:true});ui.showLoading('house',3,1500);ui.showGame();
+ assert.equal($('countValue').textContent,'36');
+ ui.updateHUD({mateName:'Aaron Velai',mateWeapon:'mp5'});ui.openPause();
+ assert.match(text($('panelBody')),/Aaron Velai · MP5-SD/);$('leaveBtn').click();
+ assert.match(text($('coopStage')),/Livello 3/);
+}
+console.log('OK · Both transports, 13 levels, independent co-op progress, guest, ready, exit, revive, arms, duo and finale');

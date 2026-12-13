@@ -31,6 +31,34 @@
   }
   return 0;
  }
+ // Analyse the decoded recording once, never the mixed output. Sample energy
+ // follows the jaw, high-frequency consonants narrow the opening, and the
+ // spectral slope suggests rounded vs spread lips. The authored cues remain
+ // available when Web Audio has been suspended or the recording is unavailable.
+ const speechTracks=new WeakMap(),LIP_HZ=60;
+ function speechTrack(buffer){
+  if(!buffer?.getChannelData||!buffer.length||!buffer.sampleRate)return null;
+  if(speechTracks.has(buffer))return speechTracks.get(buffer);
+  const samples=buffer.getChannelData(0),rate=buffer.sampleRate,step=rate/LIP_HZ;
+  const count=Math.ceil(samples.length/step)+1,track=new Float32Array(count*2);
+  const smooth=T.MathUtils.smoothstep;
+  for(let i=1;i<count-1;i++){
+   const start=Math.max(0,Math.round((i-1)*step)),end=Math.min(samples.length,Math.round((i+1)*step));
+   let power=0,edge=0,prev=samples[start];
+   for(let j=start;j<end;j++){
+    const s=samples[j];power+=s*s;edge+=(s-prev)*(s-prev);prev=s;
+   }
+   const level=Math.sqrt(power/(end-start)),slope=rate*Math.sqrt(edge/(power+1e-8));
+   const voice=smooth(level,.006,.064),hiss=smooth(slope,6300,15800);
+   track[2*i]=voice*(.26+.74*smooth(level,.014,.206))*(1-.79*hiss);
+   track[2*i+1]=voice*(1-2*smooth(slope,2100,6300));
+  }
+  // Blend across neighbouring frames to anticipate vowels and ease releases.
+  for(let i=2;i<track.length-2;i++){
+   track[i]=.33*track[i-2]+.42*track[i]+.25*track[i+2];
+  }
+  speechTracks.set(buffer,track);return track
+ }
  // Atelier Posa's local flexion, twist and fan controls for the same MakeHuman hand rig.
  const restHand=[[[4,4,8],[1,-3,6],[5,2,3]],[[-5,-4,-1],[-8,0,0],[-3,0,0]],[[-11,-1,-1],[-18,0,0],[-9,0,0]],[[-15,3,3],[-27,0,1],[-13,0,0]],[[-12,6,9],[-31,0,1],[-15,0,0]]];
  const gripHand=[[[-26,2,19],[20,-13,30],[20,9,27]],[[-20,-16,2],[-29,-5,-2],[-52,3,-2]],[[-34,0,0],[-44,-2,-2],[-50,0,-5]],[[-38,11,5],[-31,0,2],[-49,1,0]],[[-15,20,24],[-32,7,3],[-36,4,1]]];
@@ -58,15 +86,83 @@
   const out={...d,joints,eyes};variantCache.set(key,out);return out;
  }
  function plain(col,rough=.8){return mat(col+'|'+rough,()=>new T.MeshStandardMaterial({color:col,roughness:rough}))}
+ // Sculpt in the neutral pose, before body proportions and skinning. The shirt,
+ // its cuffs and the skin underneath follow the same shoulder and arm contours.
+ function mound(distance,width){const t=distance/width;return Math.exp(-t*t)}
+ function sculptPlayer(pos,norm,cloth){
+  for(let i=0;i<pos.length;i+=3){
+   const x=pos[i],a=Math.abs(x),y=pos[i+1],z=pos[i+2];
+   if(y>1.525||y<.085)continue;
+   if(cloth&&y<1.064){
+    // Compression folds fan out from the crotch, pinch behind the knee and
+    // stack above the shoe. Change the bias of the folds on the other leg.
+    const u=a-.095,bias=x<0?-1:1;
+    const knee=y-.518+.013*bias-.13*z,ankle=y-.17-.011*bias;
+    const fold=(d,w)=>mound(d,w)-.64*mound(d+w*1.35,w*.79);
+    const creases=.007*fold(knee+.47*u,.024)+.006*fold(knee-.063-.38*u,.021)+
+     .005*fold(knee+.095-.33*u,.024)+.007*fold(ankle+.47*u,.019)+
+     .006*fold(ankle-.066-.42*u,.022)+.006*fold(y-.822+.39*u+.29*z,.032)+
+     .006*fold(y-.896-.27*u+.18*z,.024);
+    const denim=creases+.007*mound(ankle,.11)+.004*mound(knee,.085);
+    pos[i]+=norm[i]*denim;pos[i+1]+=norm[i+1]*denim;pos[i+2]+=norm[i+2]*denim;
+    continue;
+   }
+   if(y<.912)continue;
+   if(y>1.45&&a<.158){
+    // Leave room inside the collar where the neck joins the trapezius.
+    const inset=mound(y-1.487-.274*a,.028)*(1-T.MathUtils.smoothstep(a,.126,.158));
+    pos[i]-=(cloth?.003:.008)*inset*norm[i];
+    pos[i+1]-=(cloth?.013:.015)*inset;
+    pos[i+2]-=(cloth?.004:.008)*inset*norm[i+2];
+   }
+   const side=Math.sign(x),outer=T.MathUtils.smoothstep(a,.148,.182);
+   if(outer>0){
+    const dx=a-(.219-.083*(y-1.17)),dz=z-.019,r=Math.hypot(dx,dz)||1;
+    const forward=dz/r,outward=dx/r;
+    const delt=.016*mound(y-1.415,.074)*(.77+.3*outward);
+    const bicep=.018*mound(y-1.266,.071)*Math.max(0,forward);
+    const tricep=.013*mound(y-1.306,.083)*Math.max(0,-forward);
+    const forearm=.012*mound(y-1.091-.027*outward,.072)*(.85+.28*outward+.19*forward);
+    const tendon=.003*mound(y-.982,.064)*Math.max(0,Math.cos(3*Math.atan2(dz,dx)-.6));
+    const dr=outer*(delt+bicep+tricep+.007*mound(y-1.27,.1)+forearm+tendon);
+    pos[i]+=side*dx/r*dr;pos[i+2]+=dz/r*dr;
+   }
+   if(cloth&&a<.18){
+    const pec=mound(a-.084,.063)*(.012*mound(y-1.36,.055)-.005*mound(y-1.286-.22*a,.019));
+    const back=.011*mound(a-.103,.052)*mound(y-1.349,.11);
+    pos[i+2]+=pec*T.MathUtils.smoothstep(z,.067,.137)-back*T.MathUtils.smoothstep(-z,.029,.081);
+    pos[i]+=side*mound(a-.143,.026)*(.009*mound(y-1.29,.073)-.007*mound(y-1.149,.093));
+   }
+  }
+ }
+ function finishSculpt(g,cloth,ws,sy){
+  const pos=g.attributes.position,uv=g.attributes.uv,n=g.attributes.normal;
+  const original=n.array.slice();
+  g.computeVertexNormals();
+  // Retain exported smooth normals at the UV seams and on untouched features.
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i)/ws,y=pos.getY(i)/sy,z=pos.getZ(i)/ws,j=i*3;
+   const k=cloth?.72:y>.91&&y<1.38&&Math.abs(x)>.148?.69:0;
+   const nx=mix(original[j],n.getX(i),k),ny=mix(original[j+1],n.getY(i),k),nz=mix(original[j+2],n.getZ(i),k);
+   const length=Math.hypot(nx,ny,nz)||1;
+   n.setXYZ(i,nx/length,ny/length,nz/length);
+   // The exported shirt UVs collapse to a line on the back and sleeves,
+   // yielding undefined normal-map tangents. Use one continuous weave instead.
+   if(cloth)uv.setXY(i,1.3*x+.82*z,1.3*y-.39*z);
+  }
+ }
  function partGeometry(variant,kind,lite,ws=1,sy=1){
   const scaled=Math.abs(ws-1)>=1e-4||Math.abs(sy-1)>=1e-4;
   return geo(variant+kind+lite+(scaled?':'+ws.toFixed(3)+':'+sy.toFixed(3):''),()=>{
    const d=data.variants[variant],p=d.parts[kind],g=new T.BufferGeometry();
    const pos=Float32Array.from(read(p.pos,Int16Array),n=>n*.0001);
    const norm=Float32Array.from(read(p.n,Int8Array),n=>n/127);
+   const player=!lite&&variant.startsWith('male');
+   if(player)sculptPlayer(pos,norm,kind==='cloth');
    if(kind==='body'&&!lite){
     const deltas=new Float32Array(pos.length),eye=d.eyes[0],head=d.joints.head;
-    const speech=variant.startsWith('male')?new Float32Array(pos.length):null;
+    const speech=player?new Float32Array(pos.length):null;
+    const round=player?new Float32Array(pos.length):null;
     for(let i=0;i<pos.length;i+=3){
      const x=pos[i],y=pos[i+1],z=pos[i+2];
      const jaw=Math.exp(-((y-eye[1]+.078)**2)/.0007);
@@ -78,11 +174,17 @@
       const weight=T.MathUtils.smoothstep(drop,lip-.001,lip+.002)*
        (1-T.MathUtils.smoothstep(Math.abs(x),.013,.052))*T.MathUtils.smoothstep(z,eye[2]-.025,eye[2]+.015)*
        (1-T.MathUtils.smoothstep(drop,.09,.14));
-      speech[i+1]=-data.mouth.opening*sy*weight;speech[i+2]=-.003*ws*weight;
+      const around=mound(drop-lip,.017)*mound(x,.036)*T.MathUtils.smoothstep(z,eye[2]-.012,eye[2]+.02);
+      const corners=mound(Math.abs(x)-.022,.013)*around;
+      speech[i+1]=(-data.mouth.opening*weight*(1-.42*corners)+.0018*around*(1-weight))*sy;
+      speech[i+2]=-.003*ws*weight;
+      round[i]=-.33*x*ws*around;
+      round[i+1]=-.003*sy*corners;
+      round[i+2]=.003*ws*around;
      }
     }
     g.morphTargetsRelative=true;g.morphAttributes.position=[new T.BufferAttribute(deltas,3)];
-    if(speech)g.morphAttributes.position.push(new T.BufferAttribute(speech,3));
+    if(speech)g.morphAttributes.position.push(new T.BufferAttribute(speech,3),new T.BufferAttribute(round,3));
    }
    if(scaled){
     const ix=1/ws,iy=1/sy;
@@ -102,6 +204,7 @@
     g.setAttribute('uv',uvAttr);g.setAttribute('uv1',uvAttr);
    }
    g.setIndex(new T.BufferAttribute(read(p.idx,Uint16Array),1));
+   if(player)finishSculpt(g,kind==='cloth',ws,sy);
    for(const [start,count,slot] of p.groups)g.addGroup(start,count,slot);
    return g
   })
@@ -201,12 +304,40 @@
    })
   })
  }
- function fabric(col,trim=false){
-  return mat('cloth'+col+trim,()=>{
+ // Shade faded ridges, whiskers and stitched five-pocket seams in bind space.
+ // Derivative filtering fades fine threads as the player moves into the distance.
+ const denimShading=`
+  vec3 jean=fabricRest*jeanScale;
+  float xj=abs(jean.x), leg=xj-.094, yj=jean.y;
+  float face=smoothstep(-.045,.061,jean.z);
+  float aa=clamp(fwidth(yj)+fwidth(xj)*.4,.001,.012);
+  float asym=sign(jean.x)*.012;
+  float knee=yj-.52+asym;
+  float stack=yj-.18-asym;
+  float whisker=yj-.858+.27*leg;
+  float pinch=1.-smoothstep(.012,.148,abs(knee));
+  float folds=pinch*(.14*sin(knee*94.+leg*31.)+.19*sin(knee*147.-leg*64.))*mix(1.,.52,face);
+  folds+=(1.-smoothstep(.02,.153,abs(stack)))*(.17*sin(stack*157.+leg*63.)+.15*sin(stack*108.-leg*38.));
+  folds+=face*(1.-smoothstep(.01,.11,abs(whisker)))*(.14*sin(whisker*156.)+.10*sin(yj*136.-leg*78.));
+  float fade=face*(1.-smoothstep(.016,.23,abs(yj-.704)))*(1.-smoothstep(.022,.082,abs(leg)));
+  float center=.096+.19*(yj-.953);
+  float px=abs(xj-center);
+  float rear=max(px-.045,max(yj-.994-.082*leg,.887+.52*px-yj));
+  float front=max(abs(yj-1.003+.69*leg),max(.077-xj,xj-.169));
+  float seam=mix(abs(rear),min(front,max(abs(xj-.013),abs(yj-.978)-.092)),face);
+  seam=min(seam,abs(yj-1.026));
+  float border=1.-smoothstep(.001,.0035+aa,seam);
+  float stitch=1.-smoothstep(.0007,.0017+aa*.66,abs(seam-.004));
+  float visible=1.-smoothstep(.005,.012,aa);
+  diffuseColor.rgb*=1.08+folds+.26*fade-.47*border+.12*stitch;
+  diffuseColor.rgb+=vec3(.055,.032,.009)*stitch*visible;
+ `;
+ function fabric(col,trim=false,ws=0,sy=0){
+  return mat('cloth'+col+trim+':'+ws+':'+sy,()=>{
    const m=new T.MeshStandardMaterial({
     color:col,roughness:.92,metalness:.03,
     normalMap:texture('cloth-normal',false),
-    normalScale:new T.Vector2(.95,.95),
+    normalScale:new T.Vector2(.52,.52),
     roughnessMap:texture('cloth-roughness',false),
     aoMap:texture('cloth-ao',false),
     aoMapIntensity:.65
@@ -214,7 +345,12 @@
    m.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 fabricRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfabricRest=position;');
     shader.fragmentShader='varying vec3 fabricRest;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat nearThreads=1.-smoothstep(.3,1.,fwidth(fabricRest.y)*270.);float threads=sin(fabricRest.x*870.)*cos(fabricRest.y*850.);diffuseColor.rgb*=1.+threads*.036*nearThreads;');
+    if(ws){
+     shader.uniforms.jeanScale={value:v(1/ws,1/sy,1/ws)};
+     shader.fragmentShader='uniform vec3 jeanScale;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+denimShading);
+    }
    };
+   m.customProgramCacheKey=()=>ws?'denim-seams':'jersey';
    return m
   })
  }
@@ -233,6 +369,38 @@
  function ball(parent,col,at,scale){
   const m=new T.Mesh(geo('sphere',()=>new T.SphereGeometry(1,12,8)),plain(col));
   m.position.copy(at);m.scale.copy(scale);parent.add(m);return m
+ }
+ // A recessed, curved oral cavity keeps teeth inside the cheek silhouette.
+ // Top teeth and tongue use separate arcs in a single draw.
+ function speechMouth(head,d,ws,sy,shape){
+  const rig=new T.Group(),h=d.joints.head,eye=d.eyes[0],m=data.mouth;
+  rig.name='mouthRig';rig.visible=false;
+  rig.position.set(0,eye[1]-h[1]-(m.drop+.007*shape)*sy,eye[2]-h[2]+(m.forward-.002+.004*shape)*ws);
+  const cavity=geo('speech-cavity',()=>{
+   const p=[],rgb=[],idx=[];
+   function arc(width,top,bottom,z,color){
+    const c=new T.Color(color);
+    for(let i=0;i<=14;i++){
+     const x=width*(i/7-1),curve=Math.sqrt(Math.max(0,1-(x/width)**2)),k=p.length/3;
+     for(const edge of [top,bottom]){
+      p.push(x,-.45+(edge+.45)*curve,z-.39*x*x);
+      rgb.push(c.r,c.g,c.b);
+     }
+     if(i)idx.push(k-2,k-1,k,k,k-1,k+1);
+    }
+   }
+   arc(1,.15,-1.02,0,'#2c0e0e');
+   arc(.71,.079,-.198,.038,'#d8c6b0');
+   arc(.57,-.669,-.98,.023,'#823d40');
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   g.setIndex(idx);g.computeVertexNormals();return g
+  });
+  const inside=new T.Mesh(cavity,mat('speech',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.72})));
+  const w=m.halfWidth*ws*(1+.13*shape);
+  inside.scale.set(w,m.opening*sy,w);
+  rig.add(inside);head.add(rig);return rig;
  }
  function attachMouth(head,d,ws,sy,shape){
   const rig=new T.Group(),h=d.joints.head,eye=d.eyes[0],m=data.mouth;
@@ -316,8 +484,115 @@
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g
   })
  }
+ // Small deterministic strand atlas per cut, generated once. The middle values
+ // of Salo's greys are interrupted by dark roots and individual silver hairs.
+ function fibreMap(style){
+  return memo(textures,'fibres:'+style,()=>{
+   const w=256,h=128,bytes=new Uint8ClampedArray(4*w*h);
+   let state=431;
+   const rand=()=>{state=Math.imul(state,1664525)+1013904223|0;return (state>>>0)/4294967296};
+   const roots=Float32Array.from({length:w},rand);
+   const grey=style==='salo',buzz=style==='edo';
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const t=j/h,k=4*(i+w*j);
+    const strand=(i+Math.round(4*Math.sin(t*6.283)+1.2*Math.sin(i*.22+t*6.283)))&255;
+    const streak=roots[strand],cluster=roots[strand>>3],fuzz=rand();
+    const l=buzz?23+fuzz*47:grey?
+     58+streak*53+cluster*35+fuzz*28+(streak>.77?43:0):
+     34+streak*33+cluster*22+fuzz*11+(streak>.91?21:0);
+    bytes[k]=l;bytes[k+1]=l*(grey?1.012:buzz?.86:.67);
+    bytes[k+2]=l*(grey?1.026:buzz?.78:.48);bytes[k+3]=255;
+   }
+   const map=new T.DataTexture(new Uint8Array(bytes.buffer),w,h);
+   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+   map.generateMipmaps=true;map.anisotropy=2;map.needsUpdate=true;return map;
+  })
+ }
+ function croppedHair(variant,style,ws,sy){
+  return geo('cut:'+variant+':'+style+':'+ws+':'+sy,()=>{
+   const d=data.variants[variant],head=d.joints.head,cap=read(d.cap,Int16Array);
+   const p=[],uv=[],rgba=[],idx=[],n=48,rows=22,fade=T.MathUtils.smoothstep;
+   const buzz=style==='edo',grey=style==='salo';
+   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+    const k=(j*n+i%n)*3,a=2*Math.PI*i/n,t=j/rows;
+    const x=cap[k]*.0001-head[0],y=cap[k+1]*.0001-head[1],z=cap[k+2]*.0001-head[2];
+    const front=fade(Math.cos(a),.02,.92);
+    const len=Math.hypot(x,y-.052,z-.005),sweep=fade(t,.05,.54);
+    const strand=Math.cos(a*15+t*5)*sweep;
+    // Curl the rim back into the scalp. A high military fade exposes temples
+    // and nape, but preserves Edo's darker line across the forehead.
+    const blend=fade(t,.71,.95);
+    const volume=buzz?.001+.0035*(1-t):grey?.007+.008*front+.002*strand:.005+.0014*strand;
+    const base=.004*fade(t,.19,.53)*(1-.44*front);
+    const depth=volume-base-(volume+.005)*fade(t,.91,1);
+    const crown=1-fade(t,.22,.93);
+    const lift=grey?.012*crown+.005*front*sweep*(1-blend):buzz?.004*crown:.006*crown;
+    const part=grey?mound(x-.038,.007)*front:0;
+    const bend=grey?-.012*crown-.005*part*sweep:0;
+    const edge=(.0011*Math.cos(a*17)+.0016*Math.cos(a*5))*blend;
+    const height=mix(.166,y,fade(t,0,.24));
+    p.push((x*(1+depth/len)+bend)*ws,(height+(y-.052)*depth/len+lift-.007*part*sweep+edge)*sy,(z+(z-.005)*depth/len)*ws);
+    uv.push(i/n*3+(grey?.34:0)*t+.018*Math.sin(5*t+a*3),t*(buzz?2:1));
+    const silver=grey?.56*mound(y-.055,.039)*(1-front):0;
+    const light=(1+silver+.14*strand)*(1-.32*part);
+    const alpha=buzz?1-fade(t,.34+.43*front,.89+.073*front):1-fade(t,.857,.972);
+    rgba.push(light,light,light,alpha);
+    if(j&&i<n){const b=(j-1)*(n+1)+i,c=b+n+1;idx.push(b,c,b+1,b+1,c,c+1)}
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   g.setAttribute('color',new T.Float32BufferAttribute(rgba,4));
+   g.setIndex(idx);g.computeVertexNormals();return g
+  })
+ }
+ function ponytailGeometry(ws,sy){
+  return geo('ponytail:'+ws+':'+sy,()=>{
+   const p=[],uv=[],rgb=[],idx=[];
+   // Each lock starts within the tie and tapers over its own length.
+   for(let lock=-1;lock<7;lock++){
+    const tie=lock<0,n=tie?16:9,rows=tie?4:11;
+    const phase=lock*Math.PI/3,outer=lock!==6;
+    const length=.176+.014*Math.cos(phase*2)+.006*Math.sin(phase);
+    for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+     const a=2*Math.PI*i/n,t=j/rows,spread=.011+.012*Math.sin(Math.PI*t)-.008*t*t;
+     const radius=tie?.027+.003*Math.sin(t*Math.PI):(.014+.005*Math.sin(t*4))*(1-.95*t**4);
+     const shift=outer?spread:0;
+     const x=radius*Math.sin(a)+(tie?0:shift*Math.sin(phase+t)+.008*t*Math.sin(7*t));
+     const y=tie?radius*Math.cos(a)-.006*t:-length*t*t+.004*Math.cos(phase)*t;
+     const z=tie?-.009-.018*t:-.007-.092*t+.048*t*t+shift*Math.cos(phase+t);
+     p.push(x*ws,(y+(tie?0:radius*(1-t)*Math.cos(a)))*sy,(z-(tie?0:radius*t*Math.cos(a)))*ws);
+     uv.push(i/n*.33+.02*lock,t);
+     if(tie)rgb.push(.07,.1,.14);else rgb.push(.94,.94,.94);
+     if(j&&i<n){const b=p.length/3-n-2,c=b+n+1;idx.push(b,c,b+1,b+1,c,c+1)}
+    }
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   g.setIndex(idx);g.computeVertexNormals();return g
+  })
+ }
+ function heroHair(head,variant,style,ws,sy){
+  const material=mat('cut:'+style,()=>new T.MeshStandardMaterial({
+   map:fibreMap(style),vertexColors:true,transparent:true,alphaTest:.03,
+   roughness:style==='edo'?.93:.76
+  }));
+  const hair=new T.Mesh(croppedHair(variant,style,ws,sy),material);
+  hair.name='hair-'+style;hair.castShadow=true;head.add(hair);
+  if(style==='aaron'){
+   const locks=mat('locks',()=>new T.MeshStandardMaterial({
+    map:fibreMap(style),vertexColors:true,side:T.DoubleSide,roughness:.72}));
+   const tail=new T.Mesh(ponytailGeometry(ws,sy),locks);
+   tail.name='ponytail';tail.position.set(0,.068*sy,-.10*ws);
+   tail.castShadow=true;hair.add(tail);
+  }
+  return hair
+ }
  function attachHead(b,variant,look,dScaled,ws=1,sy=1,portrait=null){
-  const d=dScaled||data.variants[variant],head=v(...d.joints.head),hairColor=look.hairColorHex||hairs[look.hairColor];
+  const d=dScaled||data.variants[variant],head=v(...d.joints.head),hairColor=look.hero==='salo'?'#777676':look.hairColorHex||hairs[look.hairColor];
   if(portrait)zombieEyes(b,variant,portrait);
   else{
    for(const entry of d.eyes){
@@ -330,6 +605,7 @@
    const browMat=mat(brow+hairColor,()=>new T.MeshStandardMaterial({map:texture(brow),color:hairColor,alphaTest:.16,side:T.DoubleSide,roughness:.85,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
    const brows=new T.Mesh(proxy(brow,variant,ws,sy),browMat);brows.position.z=.0008*ws;b.add(brows);
   }
+  if(look.hero)return heroHair(b,variant,look.hero,ws,sy);
   if(look.buzz){
    const buzzMat=mat('buzz'+hairColor,()=>new T.MeshStandardMaterial({map:buzzTexture(),color:hairColor,transparent:true,alphaTest:.08,roughness:.88,metalness:.02,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
    const bm=new T.Mesh(buzzGeometry(variant,ws,sy),buzzMat);b.add(bm);return bm;
@@ -370,6 +646,62 @@
    m=new T.Mesh(hairGeometry(variant,look.hair,ws,sy),material)
   }
   m.castShadow=true;b.add(m);return m
+ }
+ // Low-top trainers built around the existing sole pivots. All panels, collar,
+ // welt and crossed laces share one indexed mesh and one draw per foot.
+ function trainerGeometry(side,ws,sy){
+  return geo('trainer:'+side+':'+ws+':'+sy,()=>{
+   const p=[],rgb=[],idx=[],out=side==='L'?1:-1;
+   const palette=['#27242a','#e5ddca','#b3ac9d','#24262a','#474b51','#393939','#decfb0','#8c3429','#69655d'].map(c=>new T.Color(c));
+   // z, half width, height above floor, lateral offset, lift at the toe (mm).
+   const slices=[[-78,0,109,0,1],[-76,19,111,0,0],[-69,35,123,0,0],[-55,47,122,0,0],
+    [-34,54,118,0,0],[-6,54,128,-1,0],[22,52,134,-2,0],[42,50,128,-3,0],
+    [63,51,116,-3,0],[84,53,102,-2,0],[105,56,89,0,0],[126,59,80,2,0],
+    [147,60,74,3,0],[168,57,69,2,1],[187,50,65,0,3],[202,38,58,-4,6],
+    [211,24,52,-9,10],[215,0,45,-11,14]];
+   function vertex(x,y,z,c){
+    p.push(x*ws*.001,(y-81)*sy*.001,z*ws*.001);
+    rgb.push(palette[c].r,palette[c].g,palette[c].b);
+   }
+   function connect(base,count){
+    for(let i=0;i<count;i++){
+     const a=base+i,b=base+(i+1)%count;
+     idx.push(a,a+count,b,b,a+count,b+count);
+    }
+   }
+   for(let j=0;j<slices.length;j++){
+    const [z,w,h,c,lift]=slices[j],center=c*out;
+    const heel=z<-34,toe=z>=168,top=heel||toe?5:3;
+    const sideWall=heel?3:toe?4:z<63?5:4;
+    const left=[[-.88,0,0],[-.98,2,0],[-1,7,0],[-1.01,8,2],[-1.02,13,1],
+     [-1.025,20,1],[-1.02,23,2],[-1.01,24,1],[-.97,27,1],[-.945,28,3],
+     [-.965,31,sideWall],[-.925,31+.32*(h-31),z>0&&z<=105?4:sideWall],[-.82,31+.67*(h-31),z>0&&z<=105?8:sideWall],
+     [-.60,31+.883*(h-31),heel?7:3],[-.53,31+.923*(h-31),heel?7:4],[-.48,31+.937*(h-31),top]];
+    const count=2*left.length+1,base=p.length/3;
+    for(const [a,y,k] of left)vertex(center+w*a,y+lift,z,k);
+    vertex(center,h+lift,z,top);
+    for(let i=left.length-1;i>=0;i--){
+     const [a,y,k]=left[i];vertex(center-w*a,y+lift,z,k);
+    }
+    if(j)connect(base-count,count);
+   }
+   for(let j=7;j<12;j++)for(const turn of [-1,1]){
+    const [z,w,h,c]=slices[j],[z2,w2,h2,c2]=slices[j+1];
+    for(let k=0;k<=6;k++){
+     const t=k/6,u=turn*(2*t-1);
+     const x=out*mix(c,c2,t)+.535*u*mix(w,w2,t);
+     const y=mix(h,h2,t)+3.6+turn*1.65-u*u*8.2;
+     const depth=mix(z,z2,t),base=p.length/3;
+     vertex(x,y-1.6,depth-3,8);vertex(x,y+1.6,depth-3,6);
+     vertex(x,y+1.6,depth+3,6);vertex(x,y-1.6,depth+3,8);
+     if(k)connect(base-4,4);
+    }
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   g.setIndex(idx);g.computeVertexNormals();return g
+  })
  }
  function shoeGeometry(variant,side,ws=1,sy=1){
   const scaled=Math.abs(ws-1)>=1e-4||Math.abs(sy-1)>=1e-4;
@@ -423,6 +755,26 @@
    g.setIndex(faces);return g;
   })
  }
+ function collarGeometry(variant,ws,sy){
+  return geo('collar:'+variant+':'+ws+':'+sy,()=>{
+   const p=[],idx=[],sp=data.variants[variant].joints.spine,n=40;
+   // Ribbed binding follows the neckline and covers the low-poly seam.
+   for(let j=0;j<n;j++){
+    const a=2*Math.PI*j/n,x=Math.sin(a),z=Math.cos(a);
+    for(const [w,r,h] of [[.154,.077,-.018],[.14,.074,-.005],[.11,.068,.005],[.092,.063,.008],[.078,.045,-.004]]){
+     const y=1.506-.022*z+.021*x*x-.003*z*z;
+     p.push((x*w-sp[0])*ws,(y+h-sp[1])*sy,(z*r+.023-sp[2])*ws);
+    }
+    for(let i=0;i<4;i++){
+     const a0=j*5+i,b0=(j+1)%n*5+i;
+     idx.push(a0,b0,a0+1,a0+1,b0,b0+1);
+    }
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setIndex(idx);g.computeVertexNormals();return g
+  })
+ }
  function necklaceGeometry(variant,ws=1,sy=1){
   return geo('necklace:'+variant+':'+ws+':'+sy,()=>{
    // The front arc clears the shirt of both male builds. Bake all interlinked
@@ -430,8 +782,8 @@
    const sp=data.variants[variant].joints.spine,slim=variant==='male0'?.004:0;
    const path=[
     [0,1.39,.141-slim],[.023,1.40,.136-slim],[.044,1.42,.125-slim],
-    [.057,1.45,.109-slim],[.071,1.48,.089-slim],[.079,1.50,.065],
-    [.082,1.515,.014],[.070,1.523,-.042],[0,1.53,-.061]
+    [.057,1.45,.109-slim],[.071,1.48,.096-slim],[.079,1.51,.079],
+    [.082,1.537,.014],[.070,1.538,-.042],[0,1.533,-.061]
    ];
    for(let i=path.length-2;i>0;i--)path.push([-path[i][0],path[i][1],path[i][2]]);
    const pts=path.map(([x,y,z])=>v((x-sp[0])*ws,(y-sp[1])*sy,(z-sp[2])*ws));
@@ -482,7 +834,8 @@
   const female=!zombie&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
-   backEagle:!!settings.backEagle,goldChain:!!settings.goldChain};
+   backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
+   hero:!zombie&&!female&&['edo','salo','aaron'].includes(settings.id)?settings.id:null};
   const scaleY=zombie?1:clamp(Number(settings.scaleY)||1,.78,1.25);
   const widthScale=zombie?1:clamp(Number(settings.widthScale)||1,.75,1.25);
   const sex=female?'female':'male',variant=sex+look.build,d=scaledVariant(variant,widthScale,scaleY),root=new T.Group(),model=new T.Group();
@@ -513,7 +866,7 @@
   }
   const col=look.shirtColor||colors[look.shirt];
   const clothMats=zombie?zombieMaterial(boss?.outfitId||boss?.id||code):
-   [fabric(col),fabric('#334554'),fabric(new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
+   [fabric(col),fabric('#334554',false,female?0:widthScale,scaleY),fabric(new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
   const bodyMat=zombie?[clothMats,portrait]:skinMaterial(sex,look.skin);
   for(const [type,material] of [['body',bodyMat],['cloth',clothMats]]){
    const g=partGeometry(variant,type,zombie,widthScale,scaleY),m=new T.SkinnedMesh(g,material);m.name=type;
@@ -534,17 +887,21 @@
    decal.name='eagle-decal';model.add(decal);decal.bind(skeleton);decal.receiveShadow=true;
    decal.boundingSphere=new T.Sphere(v(0,.82,0),1.52);
   }
+  if(look.hero)bones.spine.add(new T.Mesh(collarGeometry(variant,widthScale,scaleY),plain('#84111a',.91)));
   if(!zombie&&look.goldChain){
    const goldMat=mat('gold-chain-mat',()=>new T.MeshStandardMaterial({color:0xffcf40,emissive:0x301b01,metalness:.91,roughness:.215}));
    const chain=new T.Mesh(necklaceGeometry(variant,widthScale,scaleY),goldMat);
    chain.name='gold-chain';chain.castShadow=true;bones.spine.add(chain);
   }
   const hair=attachHead(bones.head,variant,look,d,widthScale,scaleY,portrait);
+  const tail=hair?.getObjectByName('ponytail');
+  let tailLift=0,tailSwing=0;
   const mouthWeights=!zombie&&!female?model.getObjectByName('body').morphTargetInfluences:null;
-  const mouthRig=mouthWeights?attachMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
+  const mouthRig=mouthWeights?speechMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
+  const mouthDepth=mouthRig?.position.z;
   const shoeMat=zombie?plain(boss?.footwear==='white_adidas_3stripes'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
-  for(const side of ['L','R']){const shoe=new T.Mesh(shoeGeometry(variant,side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
+  for(const side of ['L','R']){const shoe=new T.Mesh(zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
@@ -675,15 +1032,30 @@
   let tauntTimer=-1,tauntHold=0,tauntWeight=0,tauntSign=0,tauntYaw=-2.65,tauntPitch=0;
   const TAUNT_IN=.14,TAUNT_OUT=.18;
   let tauntClock=null,voiceStart=0,lipCues=LIP_CUES[0];
-  function setMouth(amount){
+  let articulation=null;
+  function setMouth(amount,round=0){
    if(!mouthRig)return;
-   mouthRig.visible=amount>.001;mouthRig.scale.y=mouthWeights[1]=amount;
+   mouthRig.visible=amount>.028;mouthRig.scale.y=mouthWeights[1]=amount;
+   mouthWeights[2]=round;
+   mouthRig.scale.x=1-.23*round;
+   mouthRig.position.z=mouthDepth+(.0027*round-.001*amount)*widthScale;
+  }
+  function speakAt(time){
+   const progress=time/tauntHold;
+   if(progress<=0||progress>=1)return setMouth(0);
+   const vowel=lipAmount(lipCues,progress);
+   if(!articulation)return setMouth(vowel,.32*vowel);
+   const frame=progress*(articulation.length/2-1),i=Math.floor(frame)*2,u=frame-i*.5;
+   const jaw=mix(articulation[i],articulation[i+2],u);
+   const round=mix(articulation[i+1],articulation[i+3],u);
+   setMouth(jaw*(.75+.25*vowel),round*.82);
   }
   function stopTaunt(){
-   tauntClock=null;tauntTimer=-1;tauntWeight=0;tauntSign=0;setMouth(0)
+   articulation=null;tauntClock=null;tauntTimer=-1;tauntWeight=0;tauntSign=0;setMouth(0)
   }
-  function playTaunt(duration,context,clipIndex=0){
+  function playTaunt(duration,context,clipIndex=0,buffer=null){
    stopTaunt();
+   articulation=speechTrack(buffer);
    lipCues=LIP_CUES[clipIndex]||LIP_CUES[0];
    tauntHold=Math.max(.001,duration);tauntTimer=0;tauntClock=context;
    // Schedule the first sample when the face has finished turning.
@@ -691,7 +1063,7 @@
    return voiceStart
   }
   function finishTaunt(){
-   setMouth(0);tauntClock=null;
+   setMouth(0);tauntClock=null;articulation=null;
    if(tauntTimer>=0)tauntTimer=Math.max(tauntTimer,TAUNT_IN+tauntHold);
   }
   const upper={x:0,y:0,z:0,yaw:0,swing:0,drive:0,idle:0};
@@ -847,9 +1219,9 @@
    const back=where.set(0,.047*scaleY,-.057*widthScale).applyMatrix4(bones.head.matrixWorld);
    lowest=Math.min(lowest,back.y-.063*widthScale);
    if(hair&&look.hair>=2){
-    const strands=hair.geometry.attributes.position;
+    const tips=tail||hair,strands=tips.geometry.attributes.position;
     for(let i=strands.count-49;i<strands.count;i+=2){
-     lowest=Math.min(lowest,where.fromBufferAttribute(strands,i).applyMatrix4(hair.matrixWorld).y);
+     lowest=Math.min(lowest,where.fromBufferAttribute(strands,i).applyMatrix4(tips.matrixWorld).y);
     }
    }
    for(const side of SIDES){
@@ -1161,8 +1533,7 @@
     if(tauntClock){
      const elapsedVoice=tauntClock.currentTime-voiceStart;
      tauntTimer=Math.max(0,TAUNT_IN+elapsedVoice);
-     const progress=elapsedVoice/tauntHold;
-     setMouth(lipAmount(lipCues,progress));
+     speakAt(elapsedVoice);
     }else tauntTimer+=dt;
     if(tauntTimer<TAUNT_IN)tauntWeight=smooth(tauntTimer/TAUNT_IN);
     else if(tauntTimer<TAUNT_IN+tauntHold)tauntWeight=1;
@@ -1255,7 +1626,17 @@
      bones.neck.rotation.x+=-.08*cock+.12*slash;bones.head.rotation.x+=-.14*cock+.2*slash;
     }
    }
-   if(hair&&look.hair>=2){hair.rotation.x=.025*effort*Math.cos(walkPhase-.65);hair.rotation.z=-bones.head.rotation.z*.32}
+   if(tail){
+    // Damped swing about the tie, driven by the step and change of heading.
+    const step=Math.min(.04,dt),drag=Math.exp(-14*step);
+    const lift=.12+.15*effort*(1+Math.cos(walkPhase*2-.65))+.38*tuck;
+    const swing=.28*effort*Math.sin(walkPhase-.52)-.4*bones.head.rotation.z;
+    const turn=Number.isFinite(lastX)?clamp(shortest(yaw-lastYaw),-.22,.22):0;
+    tailLift=tailLift*drag+(lift-tail.rotation.x)*152*step;
+    tailSwing=tailSwing*drag+(swing-tail.rotation.z)*125*step+turn*4;
+    tail.rotation.x=clamp(tail.rotation.x+tailLift*step,.06,.75);
+    tail.rotation.z=clamp(tail.rotation.z+tailSwing*step,-.67,.67);
+   }else if(hair&&look.hair>=2){hair.rotation.x=.025*effort*Math.cos(walkPhase-.65);hair.rotation.z=-bones.head.rotation.z*.32}
    if(risingPose&&state.rise>=0&&state.rise<1)risePose(state.rise,ground*actorScale);
    if(rolling)rollPose(roll,Number.isFinite(state.rollYaw)?shortest(state.rollYaw-yaw):0,tuck,ground*actorScale);
    for(const [helper,driver] of blended){helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
@@ -1341,7 +1722,8 @@
     }
    }
    for(const [helper,driver] of blended){helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
-   if(hair&&look.hair>=2){hair.rotation.x=0;hair.rotation.z=0}
+   if(tail){tail.rotation.set(.12,0,0);tailLift=tailSwing=0}
+   else if(hair&&look.hair>=2){hair.rotation.x=0;hair.rotation.z=0}
    // One soft blot under the trunk; the footprints go.
    const ground=Number.isFinite(floorY)?floorY-P[1]+.018:-.13;
    shadow.patch(0,(rn[0].x+rn[1].x)*.5,ground,(rn[0].z+rn[1].z)*.5,.46,.46,.17);

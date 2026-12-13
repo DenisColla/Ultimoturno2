@@ -30,7 +30,7 @@ import javax.crypto.spec.SecretKeySpec;
 final class LanTransport {
     static final int MAX_BYTES = 128 * 1024;
     private static final int PORT = 38471, SLOTS = 16, HELLO_MS = 5000, IDLE_MS = 100000;
-    private static final byte[] VERSION = "UT/1.4.0/1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] VERSION = "UT/1.5.0/2".getBytes(StandardCharsets.US_ASCII);
     private static final String LOST = "Connessione interrotta. Controlla il Wi-Fi e ricrea la stanza.";
     private static final String ACCESS = "Verifica il codice, la rete e la versione del gioco.";
     private static final String NO_LAN = "Usa la stessa rete Wi-Fi o lo stesso hotspot e controlla l’IP.";

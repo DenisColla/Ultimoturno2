@@ -176,6 +176,7 @@ assert.deepEqual([...kindsOfWake].sort(),['floor','wall']);
     assert(game.liveBoss?.isBoss);
     assert.equal(game.state().bossName,'Il Collettore di Mazzette');
     assert.equal(game.state().kills,10);
+    assert(!events.some(e=>e.type==='spawn'&&e.data.elite),'no elite on first Villa stage');
     assert.equal(events.filter(e=>e.type==='spawn').length,10);
     assert.equal(events.filter(e=>e.type==='bossEnter').length,1);
     assert.equal(game.state().wave,2);
@@ -185,7 +186,7 @@ assert.deepEqual([...kindsOfWake].sort(),['floor','wall']);
 
 // The tenth scheduled actor stays rooted, keeps its face and can still be killed.
 for(const interrupted of [false,true]){
-  const {game,player,tick,events,dispose}=fixture('empty',1,918,'training');
+  const {game,player,tick,events,dispose}=fixture('empty',2,918,'training');
   try{
     player.invulnerable=true;
     for(let i=0;i<4;i++)assert(game.addEnemies());

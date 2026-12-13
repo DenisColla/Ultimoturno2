@@ -69,7 +69,8 @@ function phone(){
  p.link=ctx.UTCoop.create({
   status(kind,data){
    if(kind==='waiting')p.waiting=clean(data);
-   if(kind==='connected')p.role=data;
+   if(kind==='connected'){p.role=data.host?'host':'guest';p.stage=data.level}
+   if(kind==='ready')p.vote=clean(data);
   },
   async load(meta){p.setup=clean(meta);if(!meta.host)await sleep(70)},
   begin(){p.begun++},
@@ -81,8 +82,8 @@ function phone(){
  });
  return p;
 }
-async function connect(a,b){
- assert(a.link.host('salo',a.relay));
+async function connect(a,b,level=1){
+ assert(a.link.host('salo',a.relay,level));
  await until(()=>a.waiting||a.errors.length,'waiting for room code');
  assert.deepEqual(a.errors,[]);
  const {online,code,ip}=a.waiting;
@@ -93,6 +94,7 @@ async function connect(a,b){
  assert.deepEqual([a.role,b.role,a.begun,b.begun],['host','guest',1,1]);
  assert(a.link.playing&&b.link.playing);
  assert(a.setup.host&&!b.setup.host);
+ assert.deepEqual([a.stage,b.stage,a.setup.level,b.setup.level],[level,level,level,level]);
  assert(Number.isInteger(a.setup.seed)&&a.setup.seed===b.setup.seed);
  assert.deepEqual([a.setup.mateId,b.setup.mateId],['aaron','salo']);
  assert.deepEqual([a.addresses,b.addresses],[[endpoint],[endpoint]]);
@@ -106,8 +108,8 @@ async function run(){
   await connect(a,b);
   const inputs=[],frames=[];
   for(let i=0;i<6;i++){
-   const input=[i/10,0,.25,0,1,0,0,0,0,0,1,4];
-   const frame={s:[i,10],entities:{t:i+1,v:1,b:[1,3],a:Array(20).fill(Array(40).fill(100+i))}};
+   const input=[i/10,0,.25,0,1,0,0,0,0,0,1,4,0];
+   const frame={s:[i,12],entities:{t:i+1,v:2,b:[1,3],a:Array(20).fill(Array(40).fill(100+i))}};
    inputs.push(input);frames.push(frame);
    assert(b.link.sendInput(input));assert(a.link.sendFrame(frame));
    await sleep(50);
@@ -121,17 +123,50 @@ async function run(){
   assert(a.link.setPaused(false));
   await until(()=>!b.link.paused,'host resume');
   assert.deepEqual(a.pauses,[true,false]);assert.deepEqual(b.pauses,a.pauses);
-  const stats={kills:10,score:0,level:1,mode:'coop'};
+  const stats={kills:12,score:0,level:1,mode:'coop'};
   assert(!b.link.end(true,stats));assert(a.link.end(true,stats));
   await until(()=>b.results.length,'shared result');
   assert.deepEqual(a.results,[[true,stats]]);assert.deepEqual(a.results,b.results);
+  const players=[a,b];
+  const quotas=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+  // Defeat, then retry aboard the ship. Keep the same two sockets throughout.
+  const stages=[2,3,4,5,6,6,7,8,9,10,11,12,13];
+  for(const [i,stage] of stages.entries()){
+   const first=players[i%2],other=players[1-i%2],retry=stage===stages[i-1];
+   const previous=a.setup.seed;
+   assert(first.link.next()&&!first.link.next());
+   await until(()=>other.vote?.peer&&!other.vote.local,'peer confirmation');
+   assert(!first.link.playing&&!other.link.playing);
+   assert(other.link.next());
+   await until(()=>a.begun===i+2&&b.begun===i+2,'next ready barrier');
+   assert(a.link.playing&&b.link.playing&&a.setup.seed===b.setup.seed&&a.setup.seed!==previous);
+   for(const p of players){
+    assert.equal(p.stage,stage);assert.equal(p.setup.level,stage);
+    assert.equal(p.setup.continuing,!retry);assert.equal(p.addresses.length,1);
+    assert(!p.errors.length);p.vote=null;
+   }
+   const won=stage!==stages[i+1];
+   assert(a.link.end(won,{...stats,level:stage,kills:won?quotas[stage-1]:2}));
+   await until(()=>b.results.length===i+2,'level '+stage+' result');
+   assert.deepEqual(a.results,b.results);
+  }
+  assert(!a.link.next()&&!b.link.next());
   b.link.leave();await until(()=>!a.link.active,'room closed at end');
   assert(!a.errors.length&&!b.errors.length);
   const c=phone(),d=phone();peers.push(c,d);
-  await connect(c,d);c.link.leave();
+  await connect(c,d,10);c.link.leave();
   await until(()=>d.errors.length,'partner leaves during play');
   assert.equal(d.errors.length,1);assert(!d.link.active&&!d.link.playing);
-  console.log('OK · real loopback WebSockets, WSS endpoint selection, two rooms, input, frames, pause, finish and disconnect');
+  const e=phone(),f=phone();peers.push(e,f);
+  await connect(e,f,12);
+  assert(e.link.end(true,{...stats,level:12,kills:quotas[11]}));
+  await until(()=>f.results.length,'penultimate level result');
+  assert(f.link.next());
+  await until(()=>e.vote?.peer,'ready at result');
+  e.link.leave();
+  await until(()=>f.errors.length,'partner leaves at result');
+  assert(!f.link.active&&!f.link.next());
+  console.log('OK · real loopback WebSockets, WSS endpoint selection, 13 levels in one room, retry, input, frames, pause, finish and disconnect');
  }finally{
   for(const p of peers)p.link.leave();
   for(const ws of sockets)ws.close();

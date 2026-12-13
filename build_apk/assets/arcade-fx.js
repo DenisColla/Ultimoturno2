@@ -694,30 +694,53 @@
     const cap=600,geo=new T.LatheGeometry([[0,-1],[.24,-.45],[.75,.1],[.86,.45],[.54,.79],[0,.92]].map(([x,y])=>new T.Vector2(x,y)),6);
     const mesh=new T.InstancedMesh(geo,material,cap);mesh.name='Gocce';mesh.count=0;mesh.frustumCulled=false;mesh.visible=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    const tones=[0x5e0a10,0x780c14,0x4a070c,0x8a1118,0x660b12,0x3f0609].map(c=>new T.Color(c));
+    const tones=[0x930814,0xb40e1e,0x70060f,0xcb101c,0x920615,0x580509].map(c=>new T.Color(c));
     for(let i=0;i<cap;i++)mesh.setColorAt(i,tones[i%tones.length]);
     group.add(mesh);
-    const P=new Float32Array(cap*3),V=new Float32Array(cap*3),F=new Float32Array(cap),C=new Float32Array(cap),A=new Float32Array(cap),S=new Float32Array(cap),L=new Float32Array(cap),G=new Uint8Array(cap);
+    const P=new Float32Array(cap*3),V=new Float32Array(cap*3),F=new Float32Array(cap),A=new Float32Array(cap),S=new Float32Array(cap),L=new Float32Array(cap),G=new Uint8Array(cap);
     let n=0,dirty=false;
-    const m=mesh.instanceMatrix.array,flat=new T.Vector3(),main=new T.Vector3();
+    const m=mesh.instanceMatrix.array,main=new T.Vector3();
     const tangent=new T.Vector3(),side=new T.Vector3(),jet=new T.Vector3(),mark=new T.Vector3();
+    // Flight and rebound share the same pool as the smaller secondary drops.
+    const from=new T.Vector3(),direction=new T.Vector3(),jitter=fxRandom(0x97e305);
+    const WET=1,LEAD=4,JET=8;
     let recycle=0;
     function kill(i){
       const j=--n;if(i===j)return;
       P[i*3]=P[j*3];P[i*3+1]=P[j*3+1];P[i*3+2]=P[j*3+2];V[i*3]=V[j*3];V[i*3+1]=V[j*3+1];V[i*3+2]=V[j*3+2];
-      F[i]=F[j];C[i]=C[j];A[i]=A[j];S[i]=S[j];L[i]=L[j];G[i]=G[j];
+      F[i]=F[j];A[i]=A[j];S[i]=S[j];L[i]=L[j];G[i]=G[j];
     }
-    // count drops leave `at` along `dir` inside a cone of `spread`, at about `speed` m/s.
+    // Each live contact emits a forward fan and a complete ring of side jets.
+    // Use a separate stream from gore/burst, which can differ on the guest.
+    function impact(at,dir,normal){
+      if(!world?.bloodProbe||!world.bloodMark||!at||!Number.isFinite(at.x+at.y+at.z))return;
+      main.set(dir?.x||0,dir?.y||0,dir?.z||0);
+      if(main.lengthSq()<1e-6&&normal)main.copy(normal).negate();
+      if(!(main.lengthSq()>1e-6))main.set(0,0,1);
+      main.normalize();
+      const heading=Math.atan2(main.z,main.x),horizontal=Math.hypot(main.x,main.z),low=host.UTQuality?.low;
+      const fan=low?3:6,ring=low?8:16,phase=jitter()*.25;
+      for(let k=0;k<fan+ring;k++){
+        const i=n<cap?n++:recycle++%cap,o=i*3,forward=k<fan;
+        const yaw=heading+(forward?(k===0?0:(jitter()-.5)*.95):phase+(k-fan+(jitter()-.5)*.45)*Math.PI*2/ring);
+        const speed=forward?9.8+jitter()*2.8:5.7+jitter()*4.1;
+        const planar=forward?horizontal*speed:speed;
+        V[o]=Math.cos(yaw)*planar;V[o+2]=Math.sin(yaw)*planar;
+        V[o+1]=forward?main.y*speed+(k===0?.8:(jitter()-.33)*4.7):jitter()*6.1-1.6;
+        P[o]=at.x;P[o+1]=at.y;P[o+2]=at.z;
+        F[i]=-Infinity;G[i]=JET;A[i]=0;L[i]=1.25;
+        S[i]=forward?.034+jitter()*.017:.019+jitter()*.015;
+      }
+      dirty=true;
+    }
     function spray(at,dir,count,speed=2.6,spread=.55,floor=-Infinity,radial=false){
       if(!at||!Number.isFinite(at.x+at.y+at.z))return 0;
-      count=Math.max(0,Math.min(60,Math.round(count)));
+      count=Math.max(0,Math.min(60,Math.round(count*(host.UTQuality?.low ? .55 : 1))));
       main.set(dir?.x||0,dir?.y||0,dir?.z||0);if(main.lengthSq()<1e-6)main.set(0,.3,1);main.normalize();
-      // One obstruction query per burst along its horizontal heading.
-      let clear=Infinity;const hs=Math.hypot(main.x,main.z);
       if(radial){
         tangent.set(Math.abs(main.y)>.9?1:0,Math.abs(main.y)>.9?0:1,0).cross(main).normalize();
         side.crossVectors(main,tangent);
-      }else if(world?.bloodDistance&&hs>.05){flat.set(main.x/hs,0,main.z/hs);const r=world.bloodDistance(at,flat,5.5);if(Number.isFinite(r)&&r<5.49)clear=Math.max(0,r-.02)}
+      }
       for(let k=0;k<count;k++){
         // At the cap the oldest airborne slot is reused.
         const i=n<cap?n++:recycle++%cap;
@@ -733,50 +756,70 @@
             jet.copy(tangent).multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle))
                .addScaledVector(main,random()*1.4-.75).normalize().multiplyScalar(speed*(.73+random()*.47));
             jet.y+=.56;
-            const horizontal=Math.hypot(jet.x,jet.z);
-            clear=Infinity;
-            if(world?.bloodDistance&&horizontal>.05){
-              flat.set(jet.x/horizontal,0,jet.z/horizontal);
-              const distance=world.bloodDistance(at,flat,5.5);if(distance<5.49)clear=Math.max(0,distance-.02);
-            }
           }
           const scale=1-lane*.13;
           vx=jet.x*scale+.14*(random()-.5);vy=jet.y*scale+.14*(random()-.5);vz=jet.z*scale+.14*(random()-.5);
         }
         P[i*3]=at.x+(random()-.5)*.06;P[i*3+1]=at.y+(random()-.5)*.06;P[i*3+2]=at.z+(random()-.5)*.06;
         V[i*3]=vx;V[i*3+1]=vy;V[i*3+2]=vz;
-        F[i]=Number.isFinite(floor)?floor:-Infinity;G[i]=0;A[i]=0;L[i]=2.6;
-        if(radial&&k%5===0)G[i]=4;
+        F[i]=Number.isFinite(floor)?floor:-Infinity;G[i]=k%5===0?LEAD:0;A[i]=0;L[i]=2.6;
         S[i]=radial?(G[i]?.010+random()*.004:.003+random()*.005):.005+random()*.011;
-        // Clearance along this drop's own heading, estimated from the burst probe.
-        const h=Math.hypot(vx,vz),along=h>1e-4?(vx*flat.x+vz*flat.z)/h:0;
-        C[i]=clear===Infinity?Infinity:along>.25?clear/along:1.3;
       }
       dirty=true;return count;
     }
+    function land(i,hit){
+      const n=hit.normal,p=hit.point,o=i*3;
+      if(!n||!p||hit.kind==='door'||(!n.x&&!n.y&&!n.z))return false;
+      const primary=G[i]===JET;
+      if(!primary&&G[i]!==LEAD)return false;
+      const dot=V[o]*n.x+V[o+1]*n.y+V[o+2]*n.z;
+      // Faster, heavier impacts make broader stains. Grazing hits elongate
+      // along the dominant tangent, and the long runs always point downhill.
+      const size=S[i]*(primary?36:20)*(.68+Math.min(.5,-dot*.047))*(1-.38*Math.min(1,A[i]));
+      const vertical=Math.abs(n.y)<.2;
+      const aspect=vertical?Math.max(.5,Math.min(1.6,1+(.53-Math.abs(direction.y))*(1+direction.dot(n))*1.6)):1;
+      if(!world.bloodMark?.(hit,size,aspect)||!primary||dot>=-1.2)return false;
+      if(vertical&&size>.87)world.bloodStreak?.(hit,size*.28,size*.76);
+      // A low-energy satellite peels off the splash and may land once more.
+      P[o]=p.x+n.x*.006;P[o+1]=p.y+n.y*.006;P[o+2]=p.z+n.z*.006;
+      V[o]=(V[o]-1.6*dot*n.x)*.22;V[o+1]=(V[o+1]-1.6*dot*n.y)*.22+.24;V[o+2]=(V[o+2]-1.6*dot*n.z)*.22;
+      G[i]=LEAD;S[i]*=.31;A[i]=0;L[i]=.86;
+      return true;
+    }
     function step(dt){
       if(!n&&!dirty)return;
+      const steps=Math.max(1,Math.ceil(dt/.05)),h=dt/steps;
       for(let i=n-1;i>=0;i--){
         A[i]+=dt;
         if(A[i]>=L[i]){kill(i);continue}
+        if(G[i]===WET||dt<=0)continue;
         const o=i*3;
-        if(G[i]===1)continue;
-        V[o+1]-=9.4*dt;
-        const hx=V[o]*dt,hz=V[o+2]*dt,h=Math.hypot(hx,hz);
-        if(h>0){const f=Math.min(1,C[i]/h);P[o]+=hx*f;P[o+2]+=hz*f;C[i]=Math.max(0,C[i]-h);if(f<1){V[o]*=.1;V[o+2]*=.1;C[i]=0}}
-        P[o+1]+=V[o+1]*dt;
-        if(V[o+1]<0&&!(G[i]&2)&&Number.isFinite(F[i])&&P[o+1]<F[i]+.5){
-          F[i]=world?.bloodFloor?.(P[o],P[o+2],F[i])??F[i];G[i]|=2;
+        // Sweep short chords of the ballistic arc, including on slow frames.
+        // Consume bloodProbe's shared record now, before the next grid query.
+        let stopped=false;
+        for(let j=0;j<steps;j++){
+          from.fromArray(P,o);
+          direction.set(V[o],V[o+1]-4.905*h,V[o+2]);
+          const speed=direction.length();
+          V[o+1]-=9.81*h;
+          const hit=speed>0&&world?.bloodProbe?.(from,direction.multiplyScalar(1/speed),speed*h);
+          if(hit){
+            if(!land(i,hit))kill(i);
+            stopped=true;break;
+          }
+          P[o]+=V[o]*h;P[o+1]+=(V[o+1]+4.905*h)*h;P[o+2]+=V[o+2]*h;
         }
+        if(stopped||world?.bloodProbe)continue;
+        // The isolated FX preview supplies a floor but no world grid.
         if(P[o+1]<=F[i]+.006){
           P[o+1]=F[i]+.006;L[i]=A[i]+.45+random()*.3;
-          if((G[i]&4)||random()<.2)world?.bloodStain?.(mark.set(P[o],F[i],P[o+2]),.036+S[i]*3*(.7+random()*.6));
-          G[i]=1;
-        }else if(P[o+1]<F[i]-3)L[i]=0;
+          if(G[i]===LEAD)world?.bloodStain?.(mark.set(P[o],F[i],P[o+2]),.036+S[i]*3);
+          G[i]=WET;
+        }
       }
       for(let i=0;i<n;i++){
         const o=i*3,b=i*16,s=S[i];
-        if(G[i]===1){
+        if(G[i]===WET){
           // Flattened on the floor: a short-lived wet dot.
           const fade=Math.min(1,(L[i]-A[i])/.2);
           m[b]=s*1.9*fade;m[b+1]=0;m[b+2]=0;m[b+3]=0;m[b+4]=0;m[b+5]=.0015;m[b+6]=0;m[b+7]=0;m[b+8]=0;m[b+9]=0;m[b+10]=s*1.9*fade;m[b+11]=0;
@@ -787,7 +830,7 @@
           let ax=vy*0-vz*1,az=vx*1-vy*0,ay=0;
           if(Math.abs(vy)>.98){ax=1;ay=0;az=0}
           let al=Math.hypot(ax,ay,az)||1;ax/=al;ay/=al;az/=al;
-          const cx=ay*vz-az*vy,cy=az*vx-ax*vz,cz=ax*vy-ay*vx,st=s*(1.1+Math.min(6,sp*((G[i]&4)?1.4:.69)));
+          const cx=ay*vz-az*vy,cy=az*vx-ax*vz,cz=ax*vy-ay*vx,st=s*(1.1+Math.min(6,sp*(G[i]===LEAD?1.4:.69)));
           m[b]=ax*s;m[b+1]=ay*s;m[b+2]=az*s;m[b+3]=0;
           m[b+4]=vx*st;m[b+5]=vy*st;m[b+6]=vz*st;m[b+7]=0;
           m[b+8]=cx*s;m[b+9]=cy*s;m[b+10]=cz*s;m[b+11]=0;
@@ -796,7 +839,7 @@
       }
       mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=n>0||dirty;dirty=false;
     }
-    return {spray,step,get count(){return n},dispose(){mesh.dispose();geo.dispose()}};
+    return {spray,impact,step,get count(){return n},dispose(){mesh.dispose();geo.dispose()}};
   }
   // A local sequence keeps cosmetic variation out of the encounter RNG.
   function fxRandom(seed){
@@ -1232,9 +1275,13 @@
     const group=new T.Group();group.name='Effetti arcade';scene.add(group);
     const glints=billboardBatch(group,190,true),haze=billboardBatch(group,150,false),flames=muzzleFlames(group);
     const random=fxRandom(0x47e1bd),mist=arterialMist(group,random);
-    const impactMist=createImpactMist(haze,world);
+    const puff=createImpactMist(haze,world);
     const liquid=liquidSplashes(group,world,haze,random);
     const drops=bloodDroplets(group,world,liquid.material,random);
+    function impactMist(at,incoming,normal){
+      puff(at,incoming,normal);
+      drops.impact(at,incoming,normal);
+    }
     const gibs=OrganicGibsPool(group,world,random);
     const propFrags=createPropFragmentPool(group,world,glints);
     const traceGeo=new T.CylinderGeometry(1,1,1,5,1,true);
@@ -1483,9 +1530,8 @@
         p.mesh.scale.set(Math.max(.001,s),Math.max(.001,s*p.stretch),1);
       }
     }
-    // Gore. A hit throws droplets along the shot and paints the surface behind the
-    // body (solid walls and floors only), up to 5.5 m away.
-    const goreDir=new T.Vector3(),goreSide=new T.Vector3(),gorePoint=new T.Vector3(),goreV=new T.Vector3();
+    // Instant projection remains available for stationary environmental marks.
+    const goreDir=new T.Vector3(),gorePoint=new T.Vector3(),goreV=new T.Vector3();
     function splatter(at,dir,size,range=5.5){
       if(!world?.bloodProbe||!world.bloodMark)return null;
       const hit=world.bloodProbe(at,dir,range);if(!hit)return null;
@@ -1496,10 +1542,7 @@
       if(!at||!Number.isFinite(at.x+at.y+at.z))return;
       goreDir.set(dir?.x||0,dir?.y||0,dir?.z??1);if(goreDir.lengthSq()<1e-6)goreDir.set(0,0,1);goreDir.normalize();
       drops.spray(at,goreDir,Math.min(60,26*intensity),2.2+Math.min(3,intensity*.55),.42+Math.min(.5,intensity*.06),floor);
-      goreDir.y-=.22;goreDir.normalize();
-      splatter(at,goreDir,(.55+.35*Math.min(2.2,intensity))*(.82+random()*.3));
     }
-    const fan=[[1,0,-.12],[.55,.83,-.2],[.55,-.83,-.2],[-.5,.85,-.1],[-.5,-.85,-.1]];
     const fragments=[0,1,3,0,2,1,3,0,1,4,3,1,0,3,2];
     let fragmentCursor=0;
     function burst(at,dir,floor,count=22,partial=false){
@@ -1512,7 +1555,6 @@
       drops.step(0);
       liquid.splash(at,goreDir,null,partial?'ak':'launcher',floor,partial?'armR':'torso',true);
       goreDir.y=0;if(goreDir.lengthSq()<1e-6)goreDir.set(0,0,1);goreDir.normalize();
-      goreSide.set(-goreDir.z,0,goreDir.x);
       const spread=partial?.10:.32;
       for(let i=0;i<count;i++){
         const kind=fragments[fragmentCursor++%fragments.length],a=random()*6.283;
@@ -1521,13 +1563,7 @@
         gorePoint.set(at.x+(random()-.5)*spread,at.y+(random()-.5)*spread,at.z+(random()-.5)*spread);
         gibs.add(kind,gorePoint,goreV,(partial?.51:1)*(.045+random()*.07),floor);
       }
-      for(let i=0;i<(partial?1:fan.length);i++){
-        const ray=fan[i];
-        gorePoint.copy(goreDir).multiplyScalar(ray[0]).addScaledVector(goreSide,ray[1]);gorePoint.y=ray[2];gorePoint.normalize();
-        splatter(at,gorePoint,partial?.63:1.15+random()*.45);
-      }
       if(partial)return;
-      gorePoint.set(0,-1,0);splatter(at,gorePoint,1.4,3);
       if(Number.isFinite(floor))pool(at.x,floor,at.z,1.05+random()*.3,3.5);
     }
     const blastNormal=new T.Vector3(),side1=new T.Vector3(),side2=new T.Vector3();

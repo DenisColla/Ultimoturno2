@@ -54,7 +54,8 @@ public final class GameActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
-        final boolean coop = "it.atelier.ultimoturno.coop".equals(getPackageName());
+        final boolean coop = "it.atelier.ultimoturno.coop".equals(getPackageName())
+                || "it.atelier.ultimoturno.online".equals(getPackageName());
         final String relay = coop ? configuredRelay() : "";
         settings.setBlockNetworkLoads(relay.isEmpty());
         final Map<String, String> pageHeaders = new HashMap<>();

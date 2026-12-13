@@ -36,7 +36,7 @@ let save={unlocked:9,completed:true,best:{9:11111}};
 global.localStorage={getItem:k=>k==='ultimo-turno.progress.1'?JSON.stringify(save):null,setItem:noop};
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const run=source.replace('  boot();',`
-  window.testLoop={progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
+  window.testLoop={coopProgress,progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
     bind(map,sessionCombat){
       world=map;combat=sessionCombat;horror=true;section='playing';
       atmosphere.setWorld(world);atmosphere.setHorror(true);
@@ -114,5 +114,48 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   assert.equal(shows,0);assert(!started);
   result(true,2);const done=next();await next();assert.equal(shows,1);assert(!started);
   complete();await done;assert.deepEqual(started,{mode:'arcade',level:3});
+  // Both roles persist the same campaign locally. Joining a later stage never
+  // clamps the guest to the local unlock, nor does it change the solo profile.
+  const store=new Map(),lobby=[],unlocks=[],solo={unlocked:1,completed:false,best:{1:43}};
+  let transport,callbacks;
+  store.set('ultimo-turno.progress.1',JSON.stringify(solo));
+  global.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  global.TurnoLAN={};global.UTRelay={available:()=>true};
+  const link={active:true,host(...args){lobby.push(args)},next(){return true}};
+  global.UTCoop={create(cb){transport=cb;return link}};
+  Object.assign(ArcUI,{init(cb){callbacks=cb},setCoopProgress:n=>unlocks.push(n),finish:noop});
+  init(noop);
+  assert.equal(unlocks.at(-1),1);
+  testLoop.nextAction(req=>started=req);
+  callbacks.coopHostOnline(13);assert.deepEqual(lobby.pop(),['edo',UTRelay,1]);
+  callbacks.coopHost(0);assert.deepEqual(lobby.pop(),['edo',undefined,1]);
+  assert(callbacks.coopNext());
+  await transport.load({level:8,host:false,continuing:false});
+  assert.equal(started.level,8);assert.equal(started.mode,'coop');
+  const end=(level,won)=>{
+    testLoop.result(false,level,'coop');testLoop.phase('playing');
+    transport.finish(won,{level,mode:'coop',kills:won?12:0,score:0});
+  };
+  end(1,false);assert.equal(unlocks.at(-1),1);
+  for(let n=1;n<=13;n++){
+    end(n,true);
+    assert.equal(unlocks.at(-1),Math.min(13,n+1));
+    assert.deepEqual(testLoop.heroStates().map(h=>h.unlocked),[true,n>=3,n>=6]);
+    assert.equal(testLoop.coopProgress.completed,n===13);
+    if(n===13)break;
+    started=null;
+    const pending=transport.load({level:n+1,host:true,continuing:true});
+    assert.equal(started,null);complete();await pending;
+    assert.equal(started.level,n+1);assert.equal(started.mode,'coop');
+  }
+  assert.equal(shows,13);
+  assert.deepEqual(JSON.parse(store.get('ultimo-turno.progress.1')),solo);
+  init(noop);assert.equal(unlocks.at(-1),13);assert(testLoop.coopProgress.completed);
+  callbacks.coopHostOnline(13);assert.deepEqual(lobby.pop(),['edo',UTRelay,13]);
+  callbacks.coopHost(8);assert.deepEqual(lobby.pop(),['edo',undefined,8]);
+  started=null;testLoop.nextAction(req=>started=req);
+  const cancelled=transport.load({level:3,continuing:true});
+  link.active=false;complete();assert.equal(await cancelled,false);assert.equal(started,null);
+  console.log('OK · independent co-op progress, hosting, guest loading, 12 transitions and cancellation');
   console.log('OK · display presets, 6/1 render calls, adaptation, lighting, nameplate and level flow');
 })().catch(err=>{console.error(err);process.exitCode=1});

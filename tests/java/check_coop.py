@@ -19,9 +19,13 @@ with tempfile.TemporaryDirectory() as work:
         manifest = ElementTree.parse(descriptor).getroot()
         assert manifest.get("package") == package
         assert manifest.find("application").get(key + "label") == label
-        assert manifest.find("application/meta-data") is None
+        relay = manifest.find("application/meta-data")
+        if variant == "online":
+            assert relay.get(key + "value") == "wss://ultimo-turno-coop.onrender.com/room"
+        else:
+            assert relay is None
         permissions = [e.get(key + "name") for e in manifest.findall("uses-permission")]
-        assert permissions == (["android.permission.INTERNET"] if variant == "coop" else [])
+        assert permissions == (["android.permission.INTERNET"] if variant in ("coop", "online") else [])
         assert manifest.find("application").get(key + "usesCleartextTraffic") == "false"
     for suffix in ("", "/"):
         android.variant_manifest("coop", descriptor, "https://turno-123.onrender.com" + suffix)
@@ -47,7 +51,7 @@ with tempfile.TemporaryDirectory() as work:
             raise AssertionError(invalid)
         except ArgumentTypeError:
             pass
-    print("OK · 4 manifest e relay WSS opzionale", flush=True)
+    print("OK · 5 manifest, relay WSS online e LAN", flush=True)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8",
                     "-source", "8", "-target", "8", "-Xlint:-options", "-d", temp,
                     root / "native/src/it/atelier/ultimoturno/LanTransport.java",

@@ -1,18 +1,31 @@
-# Ultimo Turno 1.4 · Co-op per due giocatori
+# Ultimo Turno 1.5 · Campagna a due
 
-La prima sfida cooperativa si gioca al livello 1 della Villa. Si installa con la [variante Android Co-op](build/COOP.md). La campagna dei 13 livelli resta in singolo. Ogni telefono usa il proprio personaggio selezionato e il proprio profilo grafico.
+I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.5.0/2` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
-## Entrare in partita
+## Entrare e proseguire
 
-Per giocare su reti diverse, segui la [configurazione da telefono](build/COOP.md). Il gioco attende fino a 90 secondi per la prima apertura online e ritenta solo prima di inviare la richiesta di stanza. È possibile annullare in ogni momento.
+1. Scegli il personaggio e apri **Co-op**. Seleziona **Internet** oppure **Wi-Fi locale**. La [variante Online](build/COOP.md) include entrambe le possibilità.
+2. Chi ospita può cambiare il livello tra quelli già raggiunti in co-op. Sceglie **Crea stanza** e condivide il codice di otto cifre, compresi gli zeri iniziali. In Wi-Fi locale comunica anche l’IP mostrato. Il codice in attesa scade dopo dieci minuti.
+3. Il compagno sceglie **Entra con codice**. Può partecipare anche se ha raggiunto un livello diverso. Entrambi caricano lo stesso mondo, lo stesso settore del Parlamento e la stessa disposizione iniziale. Il gioco parte dopo che entrambi hanno completato il caricamento.
+4. Se il compagno cade, rimani entro due metri sullo stesso piano, senza ostacoli, per due secondi. Il compagno si rialza con metà vita. Se entrambi cadete la squadra perde.
+5. Nei livelli 3, 6, 9 e 13 raggiungete l’uscita insieme dopo lo scontro. In caso di vittoria entrambi confermate **Continua** per il livello successivo. In caso di sconfitta selezionate **Riprova**. La stanza rimane aperta. «BRAVO SHQIPE» compare una sola volta tra due livelli diversi.
 
-1. Dal menu principale scegli il personaggio, poi apri **Co-op**. Se nella versione installata è configurato un server pubblico, il gioco propone **Internet**. Altrimenti è disponibile **Wi-Fi locale**.
-2. Scegli **Crea stanza** e invia al compagno il codice di otto cifre, compresi eventuali zeri iniziali. Sulla rete locale comunica anche l’indirizzo IP mostrato. Il primo compagno che entra occupa l’unico posto. Il codice in attesa scade dopo dieci minuti.
-3. Sul secondo dispositivo scegli la stessa modalità e premi **Entra con codice**. Il gioco verifica la compatibilità del protocollo, carica la Villa e disegna la prima scena su entrambi i dispositivi prima di iniziare. Per il caricamento sono disponibili 90 secondi.
-4. Si gioca in squadra. Il primo passaggio si apre a cinque eliminazioni regolari. Alla decima arriva il boss. Gli agguati sono extra. Ciascuno conserva la propria salute e gestisce i propri comandi e le ricariche.
-5. Se il compagno cade, rimani entro due metri sullo stesso piano, senza ostacoli, per due secondi. Il compagno si rialza con metà vita. Se entrambi cadete la sfida finisce.
+## Regole e salvataggio
 
-La partita usa un equipaggiamento iniziale uguale per entrambi, senza negozio, Bullet Cam o acquisti della campagna. Le eliminazioni valgono una sola volta per la squadra. La partita non modifica saldo, record o progressi della campagna.
+| Mondo | Livelli | Zombie in singolo | Zombie in co-op | Livelli con Élite |
+| --- | --- | --- | --- | --- |
+| Villa | 1–3 | 10, 20, 30 | 12, 24, 36 | 2, 3 |
+| Nave | 4–6 | 35, 40, 45 | 42, 48, 54 | 5, 6 |
+| Uffici | 7–9 | 50, 55, 60 | 60, 66, 72 | 8, 9 |
+| Parlamento | 10–13 | 65, 70, 75, 80 | 78, 84, 90, 96 | 11, 12 |
+
+La squadra divide la quota di eliminazioni. I risvegli restano extra. Le soglie dei settori e dei piani usano la quota maggiorata del 20%. L’ascensore attende entrambi i giocatori per la salita ordinaria. Chi cade attraverso un solaio può tornare da solo al piano della squadra.
+
+Ogni boss ha il 20% di vita in più. Baal cambia fase a metà vita, senza ricominciare da capo. Nel finale Idramo e Saliveriscia hanno 5.100 punti vita ciascuno, contro 4.250 a testa in singolo. Occorre sconfiggerli entrambi.
+
+Le due dotazioni sono indipendenti. L’arsenale comune sblocca MP5, M870, Python, SCAR, Barrett e M249 ai livelli 2, 4, 6, 8, 10 e 12. Cinque eliminazioni regolari di squadra con la pistola sbloccano l’AK per entrambi con 50 colpi ciascuno. La soglia riparte da zero a ogni livello. Il bonus lanciagranate dura 15 secondi ogni 60. Cibo e munizioni vanno a chi li raccoglie. Ognuno parla ogni tre eliminazioni personali.
+
+Ogni vittoria aggiorna `ultimo-turno.coop.progress.1` su entrambi i dispositivi. Gli eroi si possono sbloccare anche in co-op. La campagna singola conserva livelli, record e saldo separati. La co-op esclude gli acquisti del negozio e il rallentamento individuale della Bullet Cam.
 
 ## Come funziona
 
@@ -36,8 +49,10 @@ Dalla radice del progetto esegui i test di simulazione e trasporto. Le due prove
 node tests/coop_ui.cjs
 node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
+node tests/coop_levels.cjs --solo
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game
+node tests/coop_link.cjs --game --lan
 python3 tests/java/check_coop.py
 python3 -B relay/test_relay.py -v
 node tests/coop_online.cjs
@@ -45,6 +60,4 @@ node tests/coop_online.cjs
 
 Per collaudare un rilascio, usare lo stesso APK su due telefoni. Provare prima sulla stessa rete e poi con un telefono su rete mobile e l’altro in Wi-Fi. Invertire i ruoli, controllare la rianimazione, distruggere un tavolo, superare il passaggio, vincere la sfida e verificare i salvataggi. Ripetere con una chiamata, una perdita di rete e un terzo tentativo di ingresso. Misurare il tempo dei fotogrammi, il traffico e la memoria per dieci minuti anche su un modello di fascia media.
 
-## Estensioni successive
-
-La ripresa dopo una disconnessione richiederà un invito temporaneo di rientro e un ripristino completo dello stato. Prima di estendere la co-op ad altri livelli servono prove sulle traversate, sull’ascensore, sulle fasi di Baal e sui due boss del Parlamento. Un’eventuale progressione cooperativa dovrà conservare premi separati e impedire accrediti doppi.
+Verificare anche la traversata della Nave, il recupero su piani diversi, il passaggio alla seconda fase di Baal e l’uscita dal Parlamento. Dopo una disconnessione creare una nuova stanza e ripartire dall’ultimo livello sbloccato. Lo stato di una partita interrotta non viene salvato.

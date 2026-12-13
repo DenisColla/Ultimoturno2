@@ -16,7 +16,7 @@ La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il 
 
 ## Sezione 3 · Protagonisti
 
-Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sbloccano ai livelli 1, 4 e 7. Rispetto a Edo, velocità di camminata e corsa e danni aumentano del 3% con Salo e del 6% con Aaron. La capriola resta identica. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe standard. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. L’ottava frase, più lunga, usa una sequenza estesa.
+Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sbloccano ai livelli 1, 4 e 7. Rispetto a Edo, velocità di camminata e corsa e danni aumentano del 3% con Salo e del 6% con Aaron. La capriola resta identica. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe con suola, lacci e cuciture. Definire braccia e spalle, modellare le pieghe dei jeans e distinguere il taglio militare sfumato di Edo, il brizzolato di Salo e il codino di Aaron. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. Analizzare energia e spettro di ciascuna registrazione, con curve di riserva quando il buffer audio manca.
 
 ## Sezione 4 · Progressione e controlli
 
@@ -31,8 +31,8 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sblocca
 
 ## Sezione 5 · Nemici e boss
 
-- Effetti organici PBR e audio gore_splash. Evitare cubi. Escludere porte e scale dalle 600 decal di sangue con verifiche a costo costante.
-- Un runner ogni quattro o cinque nemici programmati. Ogni decimo nemico parte come zombie comune e si trasforma sul posto in 1,35 s. Conservare il volto e i danni subiti. Solo a mutazione completa attivare l’inseguimento, la barra Élite, la salute massima ×2,8 e il danno ×1,3.
+- Effetti organici PBR e audio gore_splash. A ogni impatto aggiungere uno spruzzo balistico. Calcolare il primo contatto con pareti e arredi lungo il tratto percorso dalla goccia, poi orientare la macchia e gli eventuali rimbalzi. Evitare cubi. Escludere porte e scale dalle 600 decal di sangue con verifiche a costo costante.
+- Un runner ogni quattro o cinque nemici programmati. Solo al secondo e al terzo livello di ogni mondo, ogni decimo nemico parte come zombie comune e si trasforma sul posto in 1,35 s. Conservare il volto e i danni subiti. Solo a mutazione completa attivare l’inseguimento, la barra Élite, la salute massima ×2,8 e il danno ×1,3.
 - Distribuire otto corpi a terra o appesi già durante il caricamento. Selezionare a sorte metà dei corpi per settore. Gli altri restano morti. Il risveglio si attiva entro 3,4 m sullo stesso piano con visuale libera oppure per colpo diretto. Accompagnarlo con stridio e impatto direzionali.
 - I risvegli sono extra. Tenere separati i conteggi delle ondate e della progressione, inclusi uscite, boss, runner, Élite, sblocchi da eliminazioni, battute e Bullet Cam. Lasciare punti e bottino.
 - Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
@@ -43,11 +43,11 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sblocca
 
 ## Quarto mondo e co-op
 
-Il Parlamento occupa i livelli 10–13. Prima si apre l’emiciclo, poi le sale e i corridoi, infine la strada. Il quarto livello conserva tutti gli accessi. Le quote sono 65, 70, 75 e 80. Nel finale Idramo e Saliveriscia entrano insieme. Mostrare entrambe le barre vita e attivare l’uscita soltanto alla sconfitta di entrambi. Riutilizzare i ritratti, gli abiti e l’audio tramite i riferimenti del roster. I salvataggi che hanno completato il nono livello prima della 1.4 accedono al decimo.
+Il Parlamento occupa i livelli 10–13. Prima si apre l’emiciclo, poi le sale e i corridoi, infine la strada. Il quarto livello conserva tutti gli accessi. Le quote in singolo sono 65, 70, 75 e 80. Nel finale Idramo e Saliveriscia entrano insieme. Mostrare entrambe le barre vita e attivare l’uscita soltanto alla sconfitta di entrambi. Riutilizzare i ritratti, gli abiti e l’audio tramite i riferimenti del roster. I salvataggi che hanno completato il nono livello prima della 1.4 accedono al decimo.
 
 La bandiera sopra KUVENDI è vulnerabile in Training e nei quattro livelli. Gli impatti sulla stoffa producono fori e fiamme locali. Le esplosioni raggiungono il tessuto solo in assenza di ostacoli. Il 25% di danno cumulativo innesca la propagazione dall’ultimo impatto a tutta la bandiera. Il fuoco persiste anche cambiando qualità e si azzera caricando un nuovo ambiente.
 
-La prima versione della co-op usa la Villa e un salvataggio separato dalla campagna. Vedi [regole e test](SPEC_COOP.md).
+La campagna co-op comprende i livelli 1–13 sia in Internet sia in Wi-Fi locale. Rispetto al singolo, aumentare del 20% la quota di zombie regolari a ogni livello e del 20% la salute di ciascun boss. Conservare separatamente i progressi co-op su ogni dispositivo. Vedi [regole e test](SPEC_COOP.md).
 
 ## Altri frammenti disponibili
 

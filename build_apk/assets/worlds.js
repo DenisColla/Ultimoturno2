@@ -66,7 +66,12 @@ function create(kind,scene,options={}){
  if(!['house','ship','office','empty','parliament'].includes(kind))kind='empty';
  const parliament=kind==='parliament';
  const parliamentStage=parliament?Math.max(1,Math.min(4,Math.trunc(options.stage)||4)):0;
- let chamber=null;
+ let chamber=null,coopPartner=null,replicating=false;
+ function bindCoopPartner(p){
+  coopPartner=p;
+  chamber?.presidencyFlag.record(p?recordFire:null);
+ }
+ function bindReplica(on){replicating=on}
  const house=kind==='house',ship=kind==='ship',office=kind==='office',bare=kind==='empty';
  const W=parliament?35:bare?37:ship?11:office?17:22,D=parliament?33:bare?37:ship?28:office?19:22;
  const count=office?3:ship?2:1,H=parliament?10.6:house?3.7:ship?3.45:3.85;
@@ -119,8 +124,60 @@ function create(kind,scene,options={}){
   for(const r of stairZones)voidOpeningBounds.push({...r,y1:r.k*H,y2:(r.k+1)*H});
   if(lift)voidOpeningBounds.push({x1:-2.1,x2:2.1,z1:-15.1,z2:stopZ+.2,y1:0,y2:count*H});
   for(const b of voidOpeningBounds)indexBounds(openingGrid,b,b,maxMarkRadius,H);
-  for(const b of solids)indexBounds(bloodGrid,{box:b,slab:false,seen:0},b,.001,.001);
+  // Navigation uses a single coarse box around a piece of furniture.
+  // Drops must pass under desks and between the rotated seats in Parliament.
+  for(const prop of destructibleProps)indexBloodParts(prop);
+  for(const b of solids)if(!b.prop?.bloodParts)indexBounds(bloodGrid,{box:b,slab:false,seen:0},b,.001,.001);
   for(const b of slabs)indexBounds(bloodGrid,{box:b,slab:true,seen:0},b,.001,.001);
+ }
+ // Register rigid parts once in the same grid as walls. Local x/z bounds
+ // stay axis-aligned, even if the visual instance is rotated around y.
+ function bloodPart(prop,x,y,z,w,h,d,c=1,s=0){
+  const u=(Math.abs(c*w)+Math.abs(s*d))*.5,v=(Math.abs(s*w)+Math.abs(c*d))*.5;
+  const box={x1:-w*.5,x2:w*.5,z1:-d*.5,z2:d*.5,y1:y-h*.5,y2:y+h*.5,x,z,c,s,prop,exact:true,local:true};
+  indexBounds(bloodGrid,{box,seen:0},{x1:x-u,x2:x+u,z1:z-v,z2:z+v,y1:box.y1,y2:box.y2},.002,.002);
+  prop.bloodParts=true;
+ }
+ function indexBloodParts(prop){
+  if(prop.kind==='glass')return; // Glass already has its exact box.
+  for(const ref of prop.instanceRefs){
+   const m=batches[ref.k].get(ref.key)[ref.index][0].elements;
+   const w=Math.hypot(m[0],m[2]),h=m[5],d=Math.hypot(m[8],m[10]);
+   if(h<.015||Math.abs(m[4])+Math.abs(m[6])>.001||Math.max(w,h,d)<.18)continue;
+   if(ref.key.startsWith('box:')&&w>.001&&d>.001){
+    bloodPart(prop,m[12],m[13],m[14],w,h,d,m[0]/w,-m[2]/w);
+   }else if(prop.kind==='vase'&&ref.key.startsWith('cyl:')){
+    // Twelve flat facets match the pot mesh. Never stamp the empty volume
+    // of the leaves above it or project a large square across its corners.
+    const a=Math.PI/12,r=Math.cos(a)*w*.5-.006;
+    for(let i=0;i<12;i++){
+     const c=Math.cos((2*i+1)*a),s=Math.sin((2*i+1)*a);
+     bloodPart(prop,m[12]+s*r,m[13],m[14]+c*r,w*Math.sin(a),h,.012,c,s);
+    }
+    bloodPart(prop,m[12],m[13],m[14],r*Math.SQRT2,h,r*Math.SQRT2);
+   }
+  }
+ }
+ // Local bounds of the broad surfaces on the imported villa furniture.
+ // Built once using the same transform as the model, not its walk blocker.
+ function indexBloodModel(prop,id,x,y,z,scale,yaw){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const part=(dx,dy,dz,w,h,d)=>bloodPart(prop,x+(c*dx+s*dz)*scale,y+dy*scale,z+(c*dz-s*dx)*scale,
+   w*scale,h*scale,d*scale,c,s);
+  if(id==='m099'){ // Table, clear space under the top.
+   part(0,.768,-.026,2.03,.11,1.10);
+   for(const a of [-.815,.815])for(const b of [-.39,.39])part(a,.36,b,.08,.72,.08);
+  }else if(id==='m026'){ // Sofa
+   part(0,.20,.064,1.54,.373,.51);part(0,.437,-.247,1.46,.65,.13);
+  }else if(id==='m000'){ // Upholstered chair
+   part(0,.29,.069,.57,.42,.49);part(0,.63,-.32,.57,.74,.10);
+   for(const a of [-.33,.33])part(a,.44,.03,.13,.61,.56);
+  }else if(id==='m027')part(0,.234,0,.595,.45,.43);
+  else if(id==='m011'){ // Shelves
+   part(0,.696,0,.54,.028,.41);part(0,.194,0,.55,.02,.41);part(0,.439,-.18,.49,.48,.015);
+  }else if(id==='m098'){ // Dining chair
+   part(0,.375,.045,.41,.153,.38);part(0,.59,-.143,.38,.54,.118);
+  }
  }
  function overlapsOpening(p,r,halfHeight){
   const x=gridX(p.x),z=gridZ(p.z);
@@ -438,6 +495,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  function point(x,y,z){return{x,y,z}}
  function location(label,x,y,z,spawnable=true){const v={label,x,y,z};landmarks.push(v);if(spawnable)spawns.push(v);return v}
  function originals(k,id,x,y,z,scale=1,yaw=0,prop=null){
+  if(prop)indexBloodModel(prop,id,x,y,z,scale,yaw);
   if(!img)return;
   getModel(id).then(source=>{
    if(disposed||prop?.destroyed)return;
@@ -1182,7 +1240,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    stops.push({leaves,interlock,button,call:point(0,y,-9.65),entry:point(0,y,-12.55),isPerimeterSafe:true});
   }
   lift={car,stops,floor:0,top:0,to:0,phase:'locked',time:0,deltaY:0,riding:false,training:false,
-   surface:surface(-2,2,-15,stopZ,0),isPerimeterSafe:true,signal:0,playedSignal:0,armed:true};
+   surface:surface(-2,2,-15,stopZ,0),isPerimeterSafe:true,signal:0,playedSignal:0,armed:true,waitingMate:false,hostRiding:false,partnerRiding:false};
   lift.surface.isPerimeterSafe=true;
  }
  function unlockLift(k){
@@ -1196,24 +1254,47 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const k=nearestStorey(p.y),stop=lift.stops[k];
   return lift.floor===k&&lift.phase==='open'?stop.entry:stop.call;
  }
- function trip(k,p){
+ function trip(k,p,m=null){
   const l=lift;
-  l.to=k;l.riding=!!p;l.phase=l.phase==='locked'?'moving':'closing';l.time=0;l.armed=false;
-  if(p){l.x=p.x;l.z=p.z}
+  l.to=k;l.riding=!!(p||m);l.phase=l.phase==='locked'?'moving':'closing';l.time=0;l.armed=false;
+  l.hostRiding=!!p;l.partnerRiding=!!m;
+  if(p){l.x=p.hp===0?-.48:p.x;l.z=p.hp===0?carZ:p.z}
+  if(m){l.mx=m.hp===0?.48:m.x;l.mz=m.hp===0?carZ:m.z}
   l.stops[l.floor].interlock.destroyed=false;
+ }
+ function calling(p,k){
+  return p.hp!==0&&k<lift.floor&&Math.abs(p.y-k*H)<.06&&Math.abs(p.x)<=2&&p.z>stopZ&&p.z< -8.5;
+ }
+ function insideCar(p){
+  return Math.abs(p.y-lift.floor*H)<.06&&Math.abs(p.x)<1.65&&p.z<stopZ-.48&&p.z>-15;
  }
  function updateLift(dt,p){
   const l=lift,k=nearestStorey(p.y),stop=l.stops[l.floor];
-  l.deltaY=0;
-  const atFloor=Math.abs(p.y-k*H)<.06;
+  l.deltaY=0;l.waitingMate=false;
+  const m=coopPartner;
+  if(m&&!l.riding){
+   // A downed player cannot call the lift from a breached lower storey.
+   // Return them to the call pad without healing; the teammate must still revive them.
+   const down=p.hp===0?p:m.hp===0?m:null,other=down===p?m:p;
+   if(down&&!down.vy&&!other.vy&&down.y<other.y-H+.05){
+    const floor=nearestStorey(other.y),pad=l.stops[floor].call;
+    down.x=pad.x;down.y=pad.y;down.z=pad.z;down.currentFloorIndex=floor;
+   }
+  }
   if(l.phase==='open'||l.phase==='locked'){
-   if(atFloor&&p.z>stopZ+.35)l.armed=true;
-   if(atFloor&&k<l.floor&&Math.abs(p.x)<=2&&p.z>stopZ&&p.z< -8.5){
-    trip(k,null);l.signal++;
+   const mk=m?nearestStorey(m.y):-1;
+   if(Math.abs(p.y-k*H)<.06&&p.z>stopZ+.35||m&&Math.abs(m.y-mk*H)<.06&&m.z>stopZ+.35)l.armed=true;
+   if(calling(p,k)||m&&calling(m,mk)){
+    trip(calling(p,k)?k:mk,null);l.signal++;
    }else if(l.phase==='locked')return;
-   else if(atFloor&&k===l.floor&&l.armed&&Math.abs(p.x)<1.65&&p.z<stopZ-.48&&p.z>-15&&(k<l.top||l.training)){
-    trip(l.training?(k+1)%count:l.top,p);
-   }else if(!l.training&&k===l.top&&l.floor===k&&p.z>stopZ+1.5){
+   else if(l.armed&&(l.floor<l.top||l.training)&&(insideCar(p)||m&&insideCar(m))){
+    // A fallen player can return alone after a breach. For an ordinary
+    // ascent both living players must be inside before the doors close.
+    const hostAboard=insideCar(p)||p.hp===0&&k===l.floor,guestAboard=m&&(insideCar(m)||m.hp===0&&mk===l.floor);
+    if(!hostAboard&&k<=l.floor||m&&!guestAboard&&mk<=l.floor){l.waitingMate=true;return}
+    const destination=l.training?(k+1)%count:l.top;
+    trip(destination,hostAboard?p:null,guestAboard?m:null);
+   }else if(!l.training&&l.floor===l.top&&(k!==l.top||p.z>stopZ+1.5)&&(!m||mk!==l.top||m.z>stopZ+1.5)){
     // Close only after the rider clears the threshold. A lower-floor
     // call remains available even when the next quota is still locked.
     l.phase='sealing';l.time=0;stop.interlock.destroyed=false;
@@ -1230,19 +1311,21 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   }else{
    const opening=l.phase==='opening',dx=.65+1.31*(opening?t:1-t);
    stop.leaves[0].position.x=-dx;stop.leaves[1].position.x=dx;
-   if(l.riding&&!opening){p.x=l.x*(1-t);p.z=l.z+(carZ-l.z)*t}
+   if(l.hostRiding&&!opening){p.x=l.x*(1-t)-(l.partnerRiding?.48:0)*t;p.z=l.z+(carZ-l.z)*t}
+   if(l.partnerRiding&&!opening){m.x=l.mx*(1-t)+(l.hostRiding?.48:0)*t;m.z=l.mz+(carZ-l.mz)*t}
    if(f>=1){
     l.time=0;
     if(opening){
      stop.interlock.destroyed=true;stop.button.material.color.setHex(0x4af7c6);
      if(l.riding){
-      activeStage=l.floor;activeSpawns=spawnBanks[activeStage];l.riding=false;
+      activeStage=l.floor;activeSpawns=spawnBanks[activeStage];l.riding=l.hostRiding=l.partnerRiding=false;
      }else l.armed=true;
      l.phase='open';
     }else{stop.button.material.color.setHex(0xffad45);l.phase=l.phase==='sealing'?'locked':'moving'}
    }
   }
-  if(l.riding){p.y=l.surface.y1;p.vx=p.vy=p.vz=p.speed=0}
+  if(l.hostRiding){p.y=l.surface.y1;p.vx=p.vy=p.vz=p.speed=0}
+  if(l.partnerRiding){m.y=l.surface.y1;m.vx=m.vy=m.vz=m.speed=0}
  }
  function recoverLanding(p){
   if(!lift)return;
@@ -1547,7 +1630,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const feet=actors||noSurfaces;
   const primary=feet[0];
   if(primary){
-   if(lift)updateLift(dt,primary);
+   if(lift&&!replicating)updateLift(dt,primary);
    currentFloor.value=nearestStorey(primary.y);
    const cf=currentFloor.value;
    for(let k=0;k<count;k++)layers[k].visible=k===cf||
@@ -1557,6 +1640,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
     (k===cf+1&&brokenCoreByStorey[k]>0);
    for(const p of nearbyModels)p.m.visible=layers[p.k].visible&&(p.x-primary.x)**2+(p.z-primary.z)**2<34*34;
   }
+  if(replicating)return;
   for(const d of doors){
    const approaching=feet.some(p=>Math.abs(p.y-d.y)<.9&&Math.hypot(p.x-d.x,p.z-d.z)<(Math.abs(d.angle)>.1?3.5:3.25));
    if(approaching&&Math.abs(d.angle)<.00001){
@@ -1713,8 +1797,14 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
       continue;
      }
      const box=item.box;
-     if(box.destroyed||box.broken)continue;
-     const t=boxEntry(a,b,box);
+     if(box.destroyed||box.broken||box.prop?.destroyed)continue;
+     let t;
+     if(box.local){
+      const c=box.c,s=box.s;
+      leafA.x=(a.x-box.x)*c-(a.z-box.z)*s;leafA.z=(a.x-box.x)*s+(a.z-box.z)*c;leafA.y=a.y;
+      leafB.x=leafA.x+dx*c-dz*s;leafB.z=leafA.z+dx*s+dz*c;leafB.y=b.y;
+      t=boxEntry(leafA,leafB,box);
+     }else t=boxEntry(a,b,box);
      if(t>=nearest)continue;
      const hx=a.x+dx*t,hz=a.z+dz*t,P=box.panel;
      if(P?.lost&&!P.alive[cellAt(P,(P.along?hx:hz)-P.a,a.y+dy*t-P.y0)])continue;
@@ -1731,6 +1821,11 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const p=bloodHit.point,n=bloodHit.normal;
   p.x=a.x+dx*nearest;p.y=a.y+dy*nearest;p.z=a.z+dz*nearest;
   n.x=axis===0?side:0;n.y=axis===1?side:0;n.z=axis===2?side:0;
+  const part=bloodHit.solid;
+  if(part?.local){
+   const nx=n.x;
+   n.x=nx*part.c+n.z*part.s;n.z=n.z*part.c-nx*part.s;
+  }
   bloodHit.distance=nearest*range;
   return bloodHit;
  }
@@ -2088,6 +2183,13 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    g.fillStyle=core;g.beginPath();g.arc(c,c,drop?30:26,0,Math.PI*2);g.fill();
    for(let i=0;i<(drop?9:16);i++){const a=R()*Math.PI*2,r=(drop?8:10)+R()*(drop?18:22);blob(c+Math.cos(a)*r,c+Math.sin(a)*r,(drop?5:7)+R()*(drop?9:11),col(.8+R()*.18))}
    for(let i=0;i<(drop?12:46);i++){const a=R()*Math.PI*2,r=(drop?30:28)+Math.pow(R(),.7)*(drop?26:34);blob(c+Math.cos(a)*r,c+Math.sin(a)*r,.8+R()*(drop?2.6:3.6)*(1-r/66),col(.65+R()*.3))}
+   // Thin radial spikes, each ending in a heavier bead of liquid.
+   if(!drop)for(let i=0;i<18;i++){
+    const a=R()*Math.PI*2,r=38+R()*22,x=Math.cos(a),y=Math.sin(a),w=.7+R()*2;
+    g.fillStyle=col(.84);g.beginPath();g.moveTo(c+x*16-y*w,c+y*16+x*w);
+    g.lineTo(c+x*r,c+y*r);g.lineTo(c+x*16+y*w,c+y*16-x*w);g.fill();
+    blob(c+x*r,c+y*r,.5+w*.55,col(.94));
+   }
    if(!drop)for(let i=0;i<5;i++){
     const x=c-22+R()*44,len=16+R()*40,w=1.6+R()*3;g.fillStyle=col(.82);g.fillRect(x-w/2,c+8,w,len);blob(x,c+8+len,w*.9,col(.9));
    }
@@ -2137,7 +2239,10 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    // Texture +y stays world-up on a wall, so drips always run down.
    uprightX.crossVectors(worldUp,nTmp).normalize();uprightY.crossVectors(nTmp,uprightX);
    decal.quaternion.setFromRotationMatrix(uprightM.makeBasis(uprightX,uprightY,nTmp));
-  }else{decal.quaternion.setFromUnitVectors(zAxis,nTmp);decal.rotateZ(spin?markRandom()*Math.PI*2:markRandom()<.5?0:Math.PI)}
+  }else{
+   decal.quaternion.setFromUnitVectors(zAxis,nTmp);
+   decal.rotateZ(typeof spin==='number'?spin:spin?markRandom()*Math.PI*2:markRandom()<.5?0:Math.PI);
+  }
   decal.scale.set(size,tall,1);decal.updateMatrix();return decal.matrix;
  }
  // Intrusive slot in each surface's list. Ring-buffer recycling unlinks
@@ -2183,6 +2288,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(!img||bloodSplats)return;
   bloodSplats=decalSet('blood',600,root);bloodStains=decalSet('bloodDrop',140,root);
   bloodRuns=decalSet('streak',24,root);
+  bloodSplats.mesh.name='Sangue sulle superfici';bloodStains.mesh.name='Gocce sulle superfici';
+  bloodRuns.mesh.name='Colature';
  }
  function wallBlood(set,hit,p,width,height){
   const b=hit.solid,n=hit.normal;
@@ -2252,19 +2359,48 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   }
   return Math.max(0,r);
  }
- function bloodMark(hit,size){
-  if(!img||!hit?.point||!hit.normal||hit.kind==='door'||hit.solid?.sectorGate||hit.solid?.glass)return false;
+ // Clip to the actual face in the same coordinates used by bloodProbe.
+ // Destructible surfaces own these slots, so breaking e.g. a pane of
+ // glass retires all of its splashes through the normal forgetMarks path.
+ function objectBlood(set,hit,p,width,height){
+  const b=hit.solid,n=hit.normal,prop=b.prop;
+  if(!b.exact||prop?.destroyed||b.panel||b.wallAlong!==undefined)return false;
+  const c=b.local?b.c:1,s=b.local?b.s:0;
+  const x=b.local?(p.x-b.x)*c-(p.z-b.z)*s:p.x,z=b.local?(p.x-b.x)*s+(p.z-b.z)*c:p.z;
+  const dx=Math.min(x-b.x1,b.x2-x),dy=Math.min(p.y-b.y1,b.y2-p.y),dz=Math.min(z-b.z1,b.z2-z);
+  const flat=Math.abs(n.y)>.99,along=Math.abs(n.x*s+n.z*c)>.99;
+  if(!flat&&!along&&Math.abs(n.x*c-n.z*s)<.99)return false;
+  if(Math.abs(flat?dy:along?dz:dx)>.008)return false;
+  width=Math.min(width,2*(flat||along?dx:dz)-.004);
+  height=Math.min(height,2*(flat?dz:dy)-.004);
+  if(width<.02||height<.02||overlapsOpening(p,flat?Math.hypot(width,height)*.5:width*.5,flat?.03:height*.5))return false;
+  stamp(set,p,n,width,bloodTint,prop||null,0,.004,flat?Math.atan2(s,c)*n.y:'upright',height);
+  return true;
+ }
+ function bloodMark(hit,size,aspect=1){
+  const b=hit?.solid;
+  if(!img||!b||!hit.point||!hit.normal||hit.kind==='door'||b.sectorGate||b.destroyed||b.broken)return false;
   const p=hit.point,n=hit.normal,s=Math.max(.05,size||.6);
+  if(!Number.isFinite(p.x+p.y+p.z+s+aspect))return false;
   bloodTint.setRGB(1,1,1).multiplyScalar(.72+markRandom()*.28);
-  if(Math.abs(n.y)<.7)return wallBlood(bloodSplats,hit,p,s,s);
-  const b=hit.solid;
-  if(hit.kind!=='slab'||!b||Math.abs(n.y)<.999||Math.abs(p.y-(n.y>0?b.y2:b.y1))>.008)return false;
-  return flatBlood(bloodSplats,p,n,s,b,hit.coreCell);
+  const set=s<.25?bloodStains:bloodSplats;
+  if(hit.kind==='slab'){
+   if(Math.abs(n.y)<.999||Math.abs(p.y-(n.y>0?b.y2:b.y1))>.008)return false;
+   return flatBlood(set,p,n,s,b,hit.coreCell);
+  }
+  const scale=Math.sqrt(clamp(aspect,.5,1.6));
+  if(!b.panel&&b.wallAlong===undefined)return objectBlood(set,hit,p,s*scale,s/scale);
+  return wallBlood(set,hit,p,s*scale,s/scale);
  }
  function bloodStreak(hit,width=.45,length=1.6){
-  if(!img||!hit?.point||!hit.normal||Math.abs(hit.normal.y)>.3)return false;
-  const p=hit.point;runPoint.x=p.x;runPoint.y=p.y-length/2+.1;runPoint.z=p.z;
+  const b=hit?.solid;
+  if(!img||!b||!hit.point||!hit.normal||Math.abs(hit.normal.y)>.3||b.sectorGate||b.destroyed||b.broken)return false;
+  const p=hit.point;
+  length=Math.min(length,(p.y-b.y1-.01)/.9,(b.y2-p.y-.01)/.1);
+  if(length<.12)return false;
+  runPoint.x=p.x;runPoint.y=p.y-length*.4;runPoint.z=p.z;
   bloodTint.setRGB(1,1,1).multiplyScalar(.75+markRandom()*.25);
+  if(!b.panel&&b.wallAlong===undefined)return objectBlood(bloodRuns,hit,runPoint,width,length);
   return wallBlood(bloodRuns,hit,runPoint,width,length);
  }
  function bloodStain(p,size){
@@ -2521,6 +2657,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  function breakFloorCell(cell,out){
   if(!cell||cell.isBroken||cell.k===0||!cell.isDestructibleCore)return false;
+  if(coopPartner)breaches.push(cell.id);
   cell.isBroken=true;cell.broken=true;cell.alive[0]=0;
   cell.fSlab.broken=true;cell.cSlab.broken=true;
   brokenCoreByStorey[cell.k]++;floorRevision++;
@@ -2554,7 +2691,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  function finishPanel(P,dead,out,burnt=false){
   if(!dead.length)return;
-  collapse(P,dead,false,.88);rebuildPanel(P);forgetMarks(P);panelChips(P,dead,burnt?26:dead.length>30?24:9,burnt);
+  collapse(P,dead,false,.88);recordDamage(P);rebuildPanel(P);forgetMarks(P);panelChips(P,dead,burnt?26:dead.length>30?24:9,burnt);
   report(out,dead,panelCell,P,P.color,false,P.y0);
   // Structural cascade: destroy wall-mounted props whose backing panel cell broke
   for(const prop of destructibleProps){
@@ -2566,7 +2703,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  function finishLeaf(leaf,dead,out){
   if(!dead.length||leaf.broken)return;
   const total=leaf.cols*leaf.rows;
-  collapse(leaf,dead,true,.6);
+  collapse(leaf,dead,true,.6);recordDamage(leaf);
   if(leaf.lost>=total){leaf.broken=true;out.doors++}
   rebuildLeaf(leaf);
   if(!leaf.broken){forgetMarks(leaf);leafChips(leaf,dead,leaf.wood?22:14)}
@@ -2696,7 +2833,100 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  const spawn=chamber?.spawn||{x:0,y:0,z:bare?-3:ship?-7.5:-8,yaw:0};
  update(0,[spawn]);
  const exit=chamber?.exit||point(0,(count-1)*H,bare?60:house?18:ship?24:13);
- return {spawn,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},sectorGate,openSectorGate,sectorAt,foodSites,
+ // Co-op sends cumulative changes. A dropped or coalesced frame must not
+ // leave a solid panel, floor, closed door or lift behind on one phone.
+ const grids=panels.concat(doors.flatMap(d=>d.leaves)),damage=new Map(),breaches=[],fire=[];
+ const liftStates=['locked','opening','open','sealing','closing','moving'];
+ const bits='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+ const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+ let contact=0;
+ function recordFire(p,amount,radius){
+  if(fire.length>=32)fire.shift();
+  fire.push([++contact,p.x,p.y,amount,radius]);
+ }
+ function recordDamage(g){
+  if(!coopPartner)return;
+  // Six cells per character, cached until the next impact on this panel.
+  let s='',start=0,end=0;
+  for(let i=0;i<g.alive.length;i+=6){
+   let n=0;
+   for(let j=0;j<6&&i+j<g.alive.length;j++)n|=(1-g.alive[i+j])<<j;
+   if(!n&&!s){start++;continue}
+   s+=bits[n];if(n)end=s.length;
+  }
+  const i=grids.indexOf(g);
+  damage.set(i,[i,start,s.slice(0,end)]);
+ }
+ function sceneFrame(){
+  const l=lift;
+  return [doors.map(d=>Math.round(d.angle*1000)),[...damage.values()],breaches.slice(),fire.slice(),
+   l?[activeStage,l.floor,l.top,l.to,liftStates.indexOf(l.phase),Math.round(l.surface.y1*1000),l.signal,
+    +l.hostRiding,+l.partnerRiding,+l.waitingMate,Math.round(l.stops[l.floor].leaves[1].position.x*1000)]:null];
+ }
+ function validScene(f){
+  if(!Array.isArray(f)||f.length!==5)return false;
+  const [angles,holes,broken,flames,l]=f;
+  if(!Array.isArray(angles)||angles.length!==doors.length||!angles.every(a=>integer(a,-1500,1500))||
+   !Array.isArray(holes)||holes.length>grids.length||!Array.isArray(broken)||broken.length>floorCells.length||
+   !broken.every(id=>integer(id,0,floorCells.length-1))||!Array.isArray(flames)||flames.length>(chamber?32:0))return false;
+  for(const a of holes){
+   if(!Array.isArray(a)||a.length!==3||!integer(a[0],0,grids.length-1))return false;
+   const size=Math.ceil(grids[a[0]].alive.length/6);
+   if(!integer(a[1],0,size-1)||typeof a[2]!=='string'||a[2].length>size-a[1]||!/^[0-9A-Za-z_-]+$/.test(a[2]))return false;
+  }
+  for(const a of flames)if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||
+    !integer(a[0],1,2147483647)||Math.abs(a[1])>5||a[2]<3||a[2]>10||a[3]<=0||a[3]>18||a[4]<=0||a[4]>.42)return false;
+  if(!lift)return l===null;
+  return Array.isArray(l)&&l.length===11&&l.every(Number.isInteger)&&l.every(v=>v>=0)&&
+    l[0]<count&&l[1]<count&&l[2]<count&&l[3]<count&&l[4]<liftStates.length&&l[5]<=H*2000&&l[6]<2147483647&&
+    l[7]<=1&&l[8]<=1&&l[9]<=1&&l[10]>=650&&l[10]<=1960;
+ }
+ function applyScene([angles,holes,broken,flames,state],fx){
+  if(lift){
+   const l=lift;
+   activeStage=state[0];activeSpawns=spawnBanks[activeStage];
+   l.floor=state[1];l.top=state[2];l.to=state[3];l.phase=liftStates[state[4]];
+   l.deltaY=state[5]/1000-l.surface.y1;l.surface.y1=l.surface.y2=l.car.position.y=state[5]/1000;
+   l.signal=state[6];l.hostRiding=!!state[7];l.partnerRiding=!!state[8];l.riding=l.hostRiding||l.partnerRiding;
+   l.waitingMate=!!state[9];
+   for(let i=0;i<count;i++){
+    const stop=l.stops[i],dx=i===l.floor?state[10]/1000:.65;
+    stop.leaves[0].position.x=-dx;stop.leaves[1].position.x=dx;
+    stop.interlock.destroyed=i===l.floor&&l.phase==='open';
+    stop.button.material.color.setHex(stop.interlock.destroyed?0x4af7c6:0xffad45);
+   }
+  }
+  for(let i=0;i<doors.length;i++){
+   const d=doors[i];d.angle=angles[i]/1000;
+   for(const l of d.leaves)l.pivot.rotation.y=l.base+l.dir*d.angle;
+  }
+  for(const [id,x,y,amount,radius] of flames)if(id>contact){
+   chamber.presidencyFlag.mark({x,y,z:12.17},amount,radius);contact=id;
+  }
+  let out=null;
+  for(const a of holes){
+   const [id,start,mask]=a,old=damage.get(id);
+   if(old&&old[1]===start&&old[2]===mask)continue;
+   damage.set(id,a);
+   const g=grids[id],dead=[];
+   for(let i=0;i<mask.length;i++){
+    const n=bits.indexOf(mask[i]);if(!n)continue;
+    for(let j=0;j<6;j++){
+     const idx=(i+start)*6+j;
+     if((n&(1<<j))&&g.alive[idx]){g.alive[idx]=0;g.lost++;dead.push(idx)}
+    }
+   }
+   if(!dead.length)continue;
+   if(!out)out=blank();
+   if(g.door)finishLeaf(g,dead,out);else finishPanel(g,dead,out);
+  }
+  for(const id of broken)if(!floorCells[id].isBroken){
+   if(!out)out=blank();
+   breakFloorCell(floorCells[id],out);
+  }
+  if(out?.cells.length)fx.debris(out,out.cells[0]);
+ }
+ return {spawn,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},sectorGate,openSectorGate,sectorAt,foodSites,
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return floorRevision},
   walkableTileMask,tile,hasCeiling,isPerimeterSafe,safeZones,lift,unlockLift,liftTarget,recoverLanding,get activeStage(){return activeStage},

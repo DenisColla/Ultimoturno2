@@ -1,4 +1,4 @@
-/* Ultimo Turno · Offline arcade scene, camera and fixed-timestep player controller. */
+/* Ultimo Turno · Arcade and co-op scene, camera and fixed-timestep player controller. */
 (() => {
   'use strict';
   const T = window.THREE;
@@ -31,6 +31,15 @@
     progress.completed = saved.completed===true&&progress.unlocked===LEVELS.length;
     if (saved.best && typeof saved.best === 'object') progress.best = saved.best;
   } catch (_) { /* A fresh profile can always start the first encounter. */ }
+  const COOP_SAVE = 'ultimo-turno.coop.progress.1';
+  const coopProgress = {unlocked:1,best:{},completed:false};
+  try {
+    const saved=JSON.parse(localStorage.getItem(COOP_SAVE)||'{}');
+    coopProgress.unlocked=clamp(Math.trunc(Number(saved.unlocked)||1),1,LEVELS.length);
+    coopProgress.completed=saved.completed===true&&coopProgress.unlocked===LEVELS.length;
+    if(saved.best&&typeof saved.best==='object'&&!Array.isArray(saved.best))coopProgress.best=saved.best;
+  } catch (_) {}
+  const hostedLevel=n=>clamp(Math.trunc(Number(n)||1),1,coopProgress.unlocked);
   const unlockedHeroes = new Set(['edo']);
   try {
     const rawList = JSON.parse(localStorage.getItem(HEROES_SAVE) || '[]');
@@ -39,7 +48,7 @@
   function syncHeroUnlocks(notify = false) {
     const newly = [];
     for (const h of HEROES) {
-      if (progress.unlocked >= h.unlockLevel && !unlockedHeroes.has(h.id)) {
+      if (Math.max(progress.unlocked,coopProgress.unlocked) >= h.unlockLevel && !unlockedHeroes.has(h.id)) {
         unlockedHeroes.add(h.id);
         newly.push(h);
       }
@@ -614,7 +623,8 @@
   }
   const clips=new Map(),mechanisms=new Set();
   const subtitle=document.getElementById('bossSpeech');
-  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,pendingTaunts=0,tauntTimer=0;
+  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false;
+  const pendingTaunts=[];
   function decodeClip(entry){
     if(!audio||!entry.raw||entry.pending||entry.buffer)return;
     entry.pending=true;
@@ -734,12 +744,12 @@
     bossTimer=setTimeout(silenceBoss,Math.max(1450,duration*1000+230));
   }
   function stopTauntAudio(pausing=false){
-    tauntGeneration++;hero?.stopTaunt();clearTimeout(tauntTimer);tauntTimer=0;
-    if(!pausing)pendingTaunts=0;
+    tauntGeneration++;hero?.stopTaunt();combat?.mateActor?.stopTaunt();clearTimeout(tauntTimer);tauntTimer=0;
+    if(!pausing)pendingTaunts.length=0;
     else if(activeTauntSource&&audio.currentTime<activeTauntStart){
       // A pause during the head turn precedes the first audible sample.
       tauntIndex=(tauntIndex+TAUNT_URLS.length-1)%TAUNT_URLS.length;
-      pendingTaunts++;
+      pendingTaunts.unshift(tauntFromMate);
     }
     if(activeTauntSource){try{activeTauntSource.onended=null;activeTauntSource.stop();activeTauntSource.disconnect();}catch(_){}activeTauntSource=null;}
     if(activeTauntGain){try{activeTauntGain.disconnect();}catch(_){}activeTauntGain=null;}
@@ -748,7 +758,7 @@
     mechanisms.clear();
   }
   function playTauntCue(){
-    if(!pendingTaunts||activeTauntSource||tauntTimer||combat?.bulletCam.active||section!=='playing'||defeat||!hero)return;
+    if(!pendingTaunts.length||activeTauntSource||tauntTimer||combat?.bulletCam.active||section!=='playing'||defeat||!hero)return;
     if(!TAUNT_URLS.length||(audio&&audio.state!=='running'&&audio.state!=='closed'))return;
     let idx=tauntIndex;
     if(audio?.state==='running'){
@@ -759,10 +769,11 @@
       }
       if(tauntBuffers[idx]===undefined)return;
     }
-    const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=hero;
+    tauntFromMate=pendingTaunts.shift()&&!!combat?.mateActor;
+    const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=tauntFromMate?combat.mateActor:hero;
     const next=()=>{
       if(generation!==tauntGeneration)return;
-      if(hero===speaker)speaker.finishTaunt();
+      if(hero===speaker||combat?.mateActor===speaker)speaker.finishTaunt();
       duck();
       tauntTimer=setTimeout(()=>{
         if(generation!==tauntGeneration)return;
@@ -771,21 +782,23 @@
     };
     if(audio?.state==='running'&&buf){
       const src=audio.createBufferSource(),gain=audio.createGain();
-      src.buffer=buf;gain.gain.value=.92;src.connect(gain);gain.connect(audio.destination);
+      const mate=tauntFromMate&&combat.partner;
+      const distance=mate?Math.hypot(mate.x-player.x,mate.y-player.y,mate.z-player.z):0;
+      src.buffer=buf;gain.gain.value=.92/(1+distance*.13);src.connect(gain);gain.connect(audio.destination);
       activeTauntSource=src;activeTauntGain=gain;
       src.onended=()=>{
         src.disconnect();gain.disconnect();
         if(activeTauntSource!==src)return;
         activeTauntSource=activeTauntGain=null;next();
       };
-      activeTauntStart=speaker.playTaunt(buf.duration,audio,idx);
+      activeTauntStart=speaker.playTaunt(buf.duration,audio,idx,buf);
       src.start(activeTauntStart);duck();
     }else{
       const duration=window.UTRoster.speechSeconds[TAUNT_URLS[idx]]||1;
       speaker.playTaunt(duration,{get currentTime(){return performance.now()/1000}},idx);
       tauntTimer=setTimeout(next,1000*duration+140);
     }
-    pendingTaunts--;tauntIndex=(idx+1)%TAUNT_URLS.length;
+    tauntIndex=(idx+1)%TAUNT_URLS.length;
   }
   function enableAudio(gesture) {
     try {
@@ -821,7 +834,7 @@
       restoreShoulder();ui.setBulletCam(false);resetInput();aimLayoutDirty=true;hudClock=1;
       playTauntCue();return;
     }
-    if(type==='taunt'){pendingTaunts++;playTauntCue();return;}
+    if(type==='taunt'){pendingTaunts.push(!!data?.partner);playTauntCue();return;}
     if(type==='bossSpeech'){speakBoss(data);return;}
     if(type==='bossSilence'){if(!data.actor||bossActor===data.actor)silenceBoss();return;}
     if(type==='reload'&&playMechanism(data.weapon,data.duration))return;
@@ -979,7 +992,15 @@
   let loadingId=0;
   const coopLink=(window.TurnoLAN||window.UTRelay?.available())?window.UTCoop.create({
     status:(kind,data)=>ui.coopStatus(kind,data),
-    load(info){return start({mode:'coop',world:'house',info})},
+    async load(info){
+      if(info.continuing){
+        const previous=session;
+        section='interlude';resetInput();
+        await ui.showInterlude();
+        if(section!=='interlude'||session!==previous||!coopLink.active)return false;
+      }
+      return start({mode:'coop',level:info.level,info});
+    },
     begin(){
       if(section!=='loading'||session?.mode!=='coop'||!combat)return;
       beginPlay();
@@ -1000,7 +1021,6 @@
       stopZombieAudio();stopAmbience();finish(won,stats);
     },
     closed(message){
-      if(section==='result'&&session?.mode==='coop')return;
       menu();ui.coopStatus('closed',message);
     }
   }):null;
@@ -1039,9 +1059,10 @@
     if(section==='loading'||section==='boot')return;
     const id=++loadingId,coop=request?.mode==='coop'&&!!request.info&&!!coopLink;
     const mode=coop?'coop':request?.mode==='arcade'?'arcade':'training';
-    const level=mode==='arcade'?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
-    const kind=mode==='arcade'?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
     const arcade=mode==='arcade'||coop;
+    // The host chooses from their co-op save. Both devices load that exact map.
+    const level=coop?request.info.level:arcade?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
+    const kind=arcade?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
     const deadline=performance.now()+LEVEL_LOAD_MS;
     section='loading';resetInput();stopTauntAudio();stopZombieAudio();stopAmbience();
     if(arcade){
@@ -1115,14 +1136,16 @@
     if(section!=='playing'||!session)return;
     stopTauntAudio();
     session.won=won;section='result';resetInput();cue(won?'win':'lose');
-    if(won&&session.mode==='arcade') {
-      progress.best[session.level]=Math.max(progress.best[session.level]||0,Number(stats?.score)||0);
-      progress.unlocked=Math.max(progress.unlocked,Math.min(LEVELS.length,session.level+1));
-      if(session.level===LEVELS.length)progress.completed=true;
-      try{localStorage.setItem(SAVE,JSON.stringify(progress));}catch(_){}
+    if(won&&(session.mode==='arcade'||session.mode==='coop')) {
+      const pair=session.mode==='coop',save=pair?coopProgress:progress;
+      save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
+      save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,session.level+1));
+      if(session.level===LEVELS.length)save.completed=true;
+      try{localStorage.setItem(pair?COOP_SAVE:SAVE,JSON.stringify(save));}catch(_){}
       syncHeroUnlocks(true);
       ui.setHeroes?.(heroStates());
-      ui.setProgress(progress.unlocked);
+      if(pair)ui.setCoopProgress(save.unlocked);
+      else ui.setProgress(save.unlocked);
     }
     ui.finish(won,{...stats,level:session.level,mode:session.mode});
   }
@@ -1214,6 +1237,10 @@
     yaw=shortest(yaw+yawStep);pitch+=pitchStep;
     pendingYaw-=yawStep;pendingPitch-=pitchStep;
   }
+  function onLift(){
+    const lift=world?.lift;
+    return session?.mode==='coop'?(combat?.guest?lift?.partnerRiding:lift?.hostRiding):lift?.riding;
+  }
   function tick(dt) {
     hurtAge=Math.min(HURT_TIME,hurtAge+dt);blastAge=Math.min(9,blastAge+dt);
     if(defeat){
@@ -1226,6 +1253,9 @@
     const input=ui.input;Object.assign(prior,{x:player.x,y:player.y,z:player.z,yaw:player.yaw});
     if(combat.guest){
       combat.guestStep(dt,input,yaw,pitch,impact);
+      const lift=world.lift;
+      if(lift?.partnerRiding)camera.position.y+=player.y-prior.y;
+      if(lift&&lift.signal!==lift.playedSignal){lift.playedSignal=lift.signal;cue('lift')}
       kick*=Math.exp(-dt*12.5);
       hudClock+=dt;if(hudClock>=.09){hudClock=0;sendHUD()}
       return;
@@ -1236,14 +1266,15 @@
       combat.hostStep(dt,yaw,pitch);
     }else world.update(dt,[player,...combat.actors()]);
     const lift=world.lift;
-    if(lift?.riding&&!cinematic)camera.position.y+=lift.deltaY;
+    const riding=lift&&(session.mode==='coop'?lift.hostRiding:lift.riding);
+    if(riding&&!cinematic)camera.position.y+=lift.deltaY;
     if(lift&&lift.signal!==lift.playedSignal){lift.playedSignal=lift.signal;cue('lift')}
-    const next=lift?.riding?player:world.move(player,vx*dt,vz*dt,.28,true);
+    const next=riding?player:world.move(player,vx*dt,vz*dt,.28,true);
     player.vx=(next.x-player.x)/dt;player.vz=(next.z-player.z)/dt;
     player.speed=Math.hypot(player.vx,player.vz);
     if(rolling)player.vx=player.vz=0;
     player.x=next.x;player.z=next.z;
-    if(lift?.riding){
+    if(riding){
       player.y=lift.surface.y1;player.vy=0;
     }else if(player.vy<0||next.y>=.5){
       const groundY=world.support(player.x,player.z,next.y);
@@ -1328,7 +1359,7 @@
     forward.set(sn*cp,Math.sin(pitch),cs*cp);
     // A fire tick only refreshes aim. Count occlusion once per rendered frame.
     if(dt>0||snap){
-      const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=world.lift?.riding;
+      const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=onLift();
       const falling=player.vy<0;
       if(snap)blockedFrames=0;
       const rise=.51*(1-T.MathUtils.smoothstep(cameraDistance,.38,1.58));
@@ -1689,7 +1720,7 @@
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;
       smooth.x=prior.x+(player.x-prior.x)*blend;
-      smooth.y=world.lift?.riding||player.vy<0?player.y:prior.y+(player.y-prior.y)*blend;
+      smooth.y=onLift()||player.vy<0?player.y:prior.y+(player.y-prior.y)*blend;
       smooth.z=prior.z+(player.z-prior.z)*blend;
       smooth.yaw=prior.yaw+shortest(player.yaw-prior.yaw)*blend;
       if(cine.active)restoreShoulder();
@@ -1707,7 +1738,7 @@
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
       parliamentStage:world?.parliamentStage,hero:selectedHeroId,
-      quality:quality.low?'low':'high',renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,
+      quality:quality.low?'low':'high',renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
       resources:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
@@ -1728,8 +1759,9 @@
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
   ui.init({start,selectHero,
-    coopHost(){coopLink?.host(selectedHeroId)},
-    coopHostOnline(){coopLink?.host(selectedHeroId,window.UTRelay)},
+    coopHost(level){return coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
+    coopHostOnline(level){return coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},
+    coopNext(){return coopLink?.next()},
     coopJoinOnline(code){coopLink?.join('',code,selectedHeroId,window.UTRelay)},
     coopJoin(ip,code){coopLink?.join(ip,code,selectedHeroId)},
     coopLeave:menu,
@@ -1745,7 +1777,7 @@
       applyQuality(options.quality==='low');
     }});
   ui.setHeroes?.(heroStates());
-  ui.setProgress(progress.unlocked);resize(true);
+  ui.setProgress(progress.unlocked);ui.setCoopProgress?.(coopProgress.unlocked);resize(true);
   async function startVideo(){
     // Preload in HTML, then start autoplay only once the curtain can animate.
     introVideo.muted=true;introVideo.autoplay=true;

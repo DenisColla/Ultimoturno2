@@ -205,18 +205,24 @@
           for(let j=0;j<6;j++)mesh(root,ball,smog,Math.sin(j*2.1)*.76,.36+j*.13,Math.cos(j*2.1)*.76,.93,.58,.93);
           mesh(root,cone,hot,0,.55,0,.46,1.1,.46);
         }
-        fields.push({root,halo,left:0,time:0,damageDone:false});
+        fields.push({root,halo,left:0,time:0,damageDone:0});
       }
     }
     const wave=second?circle(glow(0xff510b)):null;
-    let fieldCursor=0,waveTime=-1,waveHit=false;
+    // The guest builds identical encounter meshes but never runs targeting or damage.
+    const visuals=[ring,telegraph,center];
+    if(wave)visuals.push(wave);
+    for(const f of fields)visuals.push(f.root,f.halo);
+    for(const s of shots)if(s.warning)visuals.push(s.warning);
+    const victims=partner?[host,partner]:[host];
+    let fieldCursor=0,waveTime=-1,waveHit=0;
     function zone(x,y,z,isGas){
       const h=world.support(x,z,y);
       if(!Number.isFinite(h)||Math.abs(h-y)>.4)return;
       const f=fields[fieldCursor++%fields.length];
       f.root.position.set(x,h+.025,z);f.halo.position.copy(f.root.position);
       f.time=isGas?.14:.78;f.left=isGas?2.45:.73;f.r=isGas?1.69:.92;
-      f.halo.visible=true;f.root.visible=false;f.damageDone=false;
+      f.halo.visible=true;f.root.visible=false;f.damageDone=0;
     }
     function strikeAt(at,damage,dir=null,victim=player){
       if(victim.invulnerable||victim.hp<=0||e.hp<=0)return;
@@ -225,10 +231,10 @@
       impact.normal.copy(impact.direction).negate();
       hit(impact,damage,at,victim);
     }
-    function samePlane(a,range){
-      if(Math.abs(a.y-player.y)>.67)return false;
-      const d=Math.hypot(a.x-player.x,a.z-player.z);
-      return d<=range&&world.clearLine(eye.set(a.x,a.y+.56,a.z),to.set(player.x,player.y+.62,player.z));
+    function samePlane(a,range,victim=player){
+      if(Math.abs(a.y-victim.y)>.67)return false;
+      const d=Math.hypot(a.x-victim.x,a.z-victim.z);
+      return d<=range&&world.clearLine(eye.set(a.x,a.y+.56,a.z),to.set(victim.x,victim.y+.62,victim.z));
     }
     function stepZones(dt){
       for(const f of fields){
@@ -239,8 +245,10 @@
         f.root.visible=f.halo.visible=f.left>0;
         f.root.rotation.y+=dt*2.8;
         f.root.scale.y=Math.max(.04,Math.min(1,-f.time*8,f.left*6))*(1+.12*Math.sin(f.left*19));
-        if(!f.damageDone&&f.left>0&&samePlane(f.root.position,f.r)){
-          f.damageDone=true;strikeAt(f.root.position,Math.round(e.meleeDamage*.88));
+        if(f.left>0)for(let i=0;i<victims.length;i++){
+          const v=victims[i],bit=1<<i;
+          if(f.damageDone&bit||v.hp<=0||!samePlane(f.root.position,f.r,v))continue;
+          f.damageDone|=bit;strikeAt(f.root.position,Math.round(e.meleeDamage*.88),null,v);
         }
       }
       if(waveTime<0)return;
@@ -249,8 +257,10 @@
       wave.scale.setScalar(r);
       wave.material.opacity=Math.min(1,(2.25-waveTime)*2);
       if(waveTime>2.25){wave.visible=false;waveTime=-1;return}
-      if(!waveHit&&Math.hypot(player.x-wave.position.x,player.z-wave.position.z)>r*.91-.30&&samePlane(wave.position,r+.26)){
-        waveHit=true;strikeAt(wave.position,e.meleeDamage);
+      for(let i=0;i<victims.length;i++){
+        const v=victims[i],bit=1<<i;
+        if(waveHit&bit||v.hp<=0||Math.hypot(v.x-wave.position.x,v.z-wave.position.z)<=r*.91-.30||!samePlane(wave.position,r+.26,v))continue;
+        waveHit|=bit;strikeAt(wave.position,e.meleeDamage,null,v);
       }
     }
     function hide(o){
@@ -261,13 +271,13 @@
       const pos=o.root.position,type=o.kind;
       hide(o);
       if(type==='blade'||type==='spark'){
-        if(direct)strikeAt(pos,Math.round(e.meleeDamage*(type==='spark'?.52:.9)),o.dir);
+        if(direct)strikeAt(pos,Math.round(e.meleeDamage*(type==='spark'?.52:.9)),o.dir,victim);
         else fx?.dust?.(pos,2);
         return;
       }
       if(type==='gas')zone(pos.x,world.support(pos.x,pos.z,pos.y),pos.z,true);
       if(type==='cash'||type==='case'||type==='gold')flutter(pos);
-      fx?.explode?.(pos,direct?null:normal);emit('burst',{at:pos});
+      fx?.explode?.(pos,direct?null:normal);emit('burst',{at:pos,slot:e.slot,notes:type==='cash'||type==='case'||type==='gold'});
       splashAt(o,host,direct&&victim===host);
       if(partner)splashAt(o,partner,direct&&victim===partner);
     }
@@ -370,7 +380,7 @@
         }
       }else if(type==='inferno'){
         wave.position.set(e.p.x,e.p.y+.075,e.p.z);wave.scale.setScalar(.7);wave.visible=true;
-        waveTime=0;waveHit=false;
+        waveTime=0;waveHit=0;
       }else if(name==='burst'){
         launch('spark',0);lateShots=n-1;lateAt=clock+.165;
       }else{
@@ -463,7 +473,7 @@
       for(const g of geos)g.dispose();
       for(const m of mats)m.dispose();
     }
-    return {ring,shots,land,transform,update,enrage,stop,dispose};
+    return {ring,shots,visuals,flutter,stepNotes,land,transform,update,enrage,stop,dispose};
   }
   window.UTEncounters={create,eliteBars};
 })();

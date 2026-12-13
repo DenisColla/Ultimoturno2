@@ -20,7 +20,10 @@ VARIANTS = {
     'test': (BASE_PACKAGE + '.assettest', 'Ultimo Turno Test'),
     'cloud': (BASE_PACKAGE + '.cloud', 'Ultimo Turno Cloud'),
     'coop': (BASE_PACKAGE + '.coop', 'Ultimo Turno Co-op'),
+    'online': (BASE_PACKAGE + '.online', 'Ultimo Turno Online'),
 }
+NETWORK_VARIANTS = ('coop', 'online')
+ONLINE_RELAY = 'wss://ultimo-turno-coop.onrender.com/room'
 
 
 def relay_endpoint(value):
@@ -47,9 +50,11 @@ def variant_manifest(variant, destination, relay_url=''):
     package, label = VARIANTS[variant]
     if app.findall('uses-permission'):
         raise ValueError('Il manifest di base deve restare offline')
-    if relay_url and variant != 'coop':
-        raise ValueError('Il relay richiede la variante coop')
-    if variant == 'coop':
+    if relay_url and variant not in NETWORK_VARIANTS:
+        raise ValueError('Il relay richiede la variante coop oppure online')
+    if variant == 'online' and not relay_url:
+        relay_url = ONLINE_RELAY
+    if variant in NETWORK_VARIANTS:
         permission = ElementTree.Element('uses-permission', {ANDROID + 'name': 'android.permission.INTERNET'})
         app.insert(1, permission)
         if relay_url:
@@ -97,7 +102,7 @@ def verify(apk, args):
     assert {"sdkVersion:'29'", "minSdkVersion:'29'"}.intersection(badging.splitlines()), badging
     assert "targetSdkVersion:'35'" in badging, badging
     permissions = re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE)
-    assert permissions == (['android.permission.INTERNET'] if args.variant == 'coop' else []), badging
+    assert permissions == (['android.permission.INTERNET'] if args.variant in NETWORK_VARIANTS else []), badging
     print(identity)
     with zipfile.ZipFile(apk) as archive, apk.open('rb') as binary:
         assert archive.testzip() is None
@@ -124,12 +129,12 @@ def main():
     parser.add_argument('--keystore', type=require_file, required=True)
     parser.add_argument('--password-file', type=require_file, required=True)
     parser.add_argument('--variant', default='standard', choices=VARIANTS)
-    parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Solo coop. URL fisso wss://nome.dominio/room')
+    parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Per coop e online. URL fisso wss://nome.dominio/room')
     parser.add_argument('--assets', type=Path, default=ROOT / 'build_apk' / 'assets')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    if args.relay_url and args.variant != 'coop':
-        parser.error('Il relay richiede --variant coop')
+    if args.relay_url and args.variant not in NETWORK_VARIANTS:
+        parser.error('Il relay richiede --variant coop oppure online')
     if not __debug__:
         parser.error('Avvia Python senza ottimizzazioni per mantenere attive le verifiche')
     args.assets = args.assets.resolve()

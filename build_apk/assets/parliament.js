@@ -159,10 +159,11 @@ function presidencyFire(T,cloth,resources){
  flame.position.set(x,bottom-padY+spanY/2,z);flame.rotation.y=Math.PI;
  flame.visible=false;cloth.parent.add(flame);
  resources.push(map,grain,geo,flameMat);
- let score=0,holes=0;
+ let score=0,holes=0,record=null;
  const threshold=25,scale=W/spanX;
  function mark(p,amount,radius){
   if(!Number.isFinite(p.x+p.y+p.z)||!(amount>0))return;
+  if(record)record(p,amount,radius);
   const u=clamp(left+w-p.x,0,w),v=clamp(p.y-bottom,0,h);
   const cx=(u+padX)*scale,cy=(v+padY)*scale;
   const prior=pixels[4*(Math.floor(cy)*W+Math.floor(cx))];
@@ -209,7 +210,7 @@ function presidencyFire(T,cloth,resources){
   uniforms.uTime.value+=dt;
   if(score>=threshold)uniforms.uSpread.value=Math.min(10,uniforms.uSpread.value+dt*6.4);
  }
- return {intersect,normal,hit,blast,update,setLow(on){uniforms.uSimple.value=on},
+ return {intersect,normal,hit,blast,update,mark,record(fn){record=fn},setLow(on){uniforms.uSimple.value=on},
   get damage(){return score/100},get holes(){return holes},get burning(){return score>=threshold}};
 }
 

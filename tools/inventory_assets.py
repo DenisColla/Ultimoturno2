@@ -6,7 +6,7 @@ from PIL import Image
 from asset_common import ROOT, ASSETS, apk_path
 
 ROLES = {
-    "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli e animazioni",
+    "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli, abiti, capelli e labiale",
     "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
     "damage-look.js": "Aspetto dei danni", "loose-hand.js": "Mano separata",
     "combat.js": "Combattimento", "ragdoll.js": "Cadute e articolazioni",
@@ -15,26 +15,26 @@ ROLES = {
     "voice-space.js": "Posizione delle voci e riverbero dei boss",
     "ui.js": "Menu e HUD", "worlds.js": "Ambienti e distruzione",
     "parliament.js": "Emiciclo, ali laterali e strada",
-    "coop-game.js": "Controlli e simulazione a due nella Villa",
+    "coop-game.js": "Simulazione e comandi di squadra nei quattro mondi",
     "coop-link.js": "Stanza e protocollo co-op",
     "coop-relay.js": "Client WebSocket per le stanze Internet",
     "coop-replica.js": "Replica della scena sul secondo telefono",
 }
 SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
-    'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry risePose',
+    'actors.js': 'zombieGeometry zombieMaterial heroHair speechTrack playTaunt shoeGeometry attachHead eagleDecalGeometry risePose',
     'main.js': 'makeWorld applyQuality placeBossTag nextLevel decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
     'voice-space.js': 'locate distanceMix impulse openRoom priority',
-    'ui.js': 'openCoop coopStatus coopHUD fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
+    'ui.js': 'openCoop coopSetup setCoopProgress coopStatus coopHUD fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
     'parliament.js': 'build presidencyFire intersect mark terraces portals dais hall office wing street',
-    'coop-game.js': 'create input frame guestStep hostStep update',
-    'coop-link.js': 'create heartbeat load packet receive open',
+    'coop-game.js': 'create pack validStatus unpack input frame guestStep hostStep update',
+    'coop-link.js': 'create heartbeat load readiness advance packet receive open',
     'coop-relay.js': 'endpoint open connect disconnect close fail',
     'coop-replica.js': 'capture snapshot valid prepareStage replay apply update',
-    'worlds.js': 'glassPane destroyProp breakProp setLowQuality loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
-    'combat.js': 'nextArchetype placePropsJob wake mutationEntrance mutate bodyImpact bossCaption prepareBoss enterBoss stepBoss startReload',
+    'worlds.js': 'sceneFrame applyScene updateLift bloodProbe bloodMark glassPane destroyProp breakProp setLowQuality loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
+    'combat.js': 'coopQuota hasElite createPickupReplica nextArchetype placePropsJob wake mutationEntrance mutate bodyImpact bossCaption prepareBoss enterBoss stepBoss startReload',
     'enemy-rigs.js': 'create muscle vessel setEliteProgress transform speak',
-    'arcade-fx.js': 'createPropFragmentPool OrganicGibsPool createWorldFX createImpactMist createAtmosphere setLowQuality setHorror audioBank',
+    'arcade-fx.js': 'createPropFragmentPool OrganicGibsPool createWorldFX bloodDroplets createImpactMist createAtmosphere setLowQuality setHorror audioBank',
     'ragdoll.js': 'createSystem impulseAt sampleFloor separate',
     'damage-look.js': 'surfaceGrid prepareInfluences pigmentMaterial setHealth removePart',
     'loose-hand.js': 'topology capGeometry shellMaterial shardMeshes clearActor'

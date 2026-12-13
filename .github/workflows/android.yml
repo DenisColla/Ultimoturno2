@@ -10,8 +10,9 @@ name: APK Android Cloud
         options:
           - cloud
           - coop
+          - online
       relay_url:
-        description: Indirizzo HTTPS di Render o WSS del server (solo co-op)
+        description: Indirizzo HTTPS di Render o WSS del server (coop e online)
         type: string
         required: false
 
@@ -53,11 +54,12 @@ jobs:
           relay_args=()
           case "$VARIANT" in
             cloud) artifact=Ultimo-Turno-Cloud ;;
-            coop)
+            coop|online)
               artifact=Ultimo-Turno-Coop
+              if [[ "$VARIANT" == online ]]; then artifact=Ultimo-Turno-Online; fi
               if [[ -n "$COOP_RELAY_URL" ]]; then
                 relay_args=(--relay-url "$COOP_RELAY_URL")
-              else
+              elif [[ "$VARIANT" == coop ]]; then
                 echo "Co-op disponibile sulla rete locale. Relay Internet non configurato."
               fi
               ;;

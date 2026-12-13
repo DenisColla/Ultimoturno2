@@ -1,10 +1,12 @@
 # Ultimo Turno Co-op per Android
 
-La variante `coop` si installa come **Ultimo Turno Co-op** (`it.atelier.ultimoturno.coop`). I salvataggi appartengono a questa installazione. Solo il suo manifest generato richiede `android.permission.INTERNET`. Le varianti `standard`, `test` e `cloud` restano offline, senza interfaccia di rete JavaScript.
+La variante `online` usa il pacchetto `it.atelier.ultimoturno.online` e il nome **Ultimo Turno Online**. Include il server `wss://ultimo-turno-coop.onrender.com/room` e la modalità Wi-Fi locale. La variante `coop` si installa come **Ultimo Turno Co-op** (`it.atelier.ultimoturno.coop`) e richiede un indirizzo esplicito per Internet. Solo queste due varianti richiedono `android.permission.INTERNET`. Le altre restano offline. Ogni pacchetto conserva i propri salvataggi.
 
 ## Giocare da due case diverse
 
-È sufficiente configurare un solo servizio per entrambi i telefoni. Il computer di casa può rimanere spento. La sfida a due si svolge nel primo livello della Villa.
+In [APK Android Cloud](https://github.com/Deno95/Ultimo-Turno1/actions/workflows/android.yml) usa **Run workflow → main → online**. Installa lo stesso APK **Ultimo-Turno-Online** su entrambi i telefoni. Apri **Co-op → Internet** e scegli il livello. Uno crea la stanza, l’altro entra con le otto cifre. La [campagna](../SPEC_COOP.md) comprende tredici livelli. Il computer di casa può rimanere spento.
+
+## Configurare un server alternativo
 
 1. Apri [Configura su Render](https://render.com/deploy?repo=https://github.com/Deno95/Ultimo-Turno1) e accedi. Verifica che il repository sia **Deno95/Ultimo-Turno1**, il piano **Free** e la regione **Frankfurt**. Controlla le [quote del piano](https://render.com/docs/free) prima di confermare. Per una prova evita di aggiungere metodi di pagamento. Il file [render.yaml](../render.yaml) configura una singola istanza del server, senza database. Gli aggiornamenti del codice richiedono un nuovo deploy manuale.
 2. Quando il servizio risulta attivo, copia il suo indirizzo pubblico HTTPS, per esempio `https://nome-assegnato.onrender.com`. Nel browser aggiungi `/healthz` alla fine dell’indirizzo per verificare che risponda `ok`. Copia solo l’indirizzo di base, senza `/healthz`, link al pannello, token o password.
@@ -18,16 +20,16 @@ La firma segue la [procedura Cloud](COMPILAZIONE.md). Una chiave temporanea nuov
 
 ## Come preparare le due modalità
 
-Seguire la [guida Android](COMPILAZIONE.md) usando `--variant coop` e un nome APK distinto. Entrambi i telefoni devono avere la stessa versione del gioco.
+Seguire la [guida Android](COMPILAZIONE.md) usando `--variant online` oppure `--variant coop` e un nome APK distinto. Entrambi i telefoni devono avere la stessa versione del gioco.
 
 - **Wi-Fi locale** è disponibile anche senza configurare un servizio. Collegare i due telefoni alla stessa sottorete IPv4 privata. Nel menu Co-op, uno crea la stanza e comunica all’altro l’indirizzo visualizzato e il codice di otto cifre, inclusi eventuali zeri iniziali. Anche un hotspot può funzionare se consente il traffico tra i dispositivi. Le reti ospiti con isolamento dei client possono impedire la connessione.
-- **Internet** richiede un relay già pubblicato e raggiungibile da entrambi. Aggiungere alla compilazione `--relay-url wss://relay.example/room` usando il dominio reale del servizio. È ammessa anche una porta esplicita, per esempio `wss://relay.example:8443/room`. L’indirizzo è pubblico nel pacchetto, fisso e senza credenziali. Questa opzione non avvia il server. Senza configurazione la modalità Internet resta disabilitata.
+- **Internet** richiede un relay già pubblicato e raggiungibile da entrambi. Aggiungere alla compilazione `--relay-url wss://relay.example/room` usando il dominio reale del servizio. È ammessa anche una porta esplicita, per esempio `wss://relay.example:8443/room`. L’indirizzo è pubblico nel pacchetto, fisso e senza credenziali. Questa opzione non avvia il server. Per `online` il parametro sostituisce il server di serie. Per `coop` abilita la modalità Internet.
 
 Il codice della stanza locale dura fino a dieci minuti e si consuma al primo ingresso. Il telefono che ospita accetta un solo compagno sulla porta TCP 38471. Dopo cinque tentativi non riusciti occorre aprire una nuova stanza. Usare una rete fidata. Il controllo versione e la verifica reciproca del codice usano due sfide casuali e HMAC-SHA256. I messaggi di gioco successivi sulla LAN viaggiano in chiaro. La modalità Internet usa WebSocket su TLS attraverso il relay.
 
 ## Collegamento con il gioco
 
-Il bridge `window.TurnoLAN` è disponibile solo nella variante dedicata. L’Activity abilita le sessioni dopo la verifica della pagina del gioco. Le risorse web sono locali. Con un relay configurato, la politica della pagina consente la connessione WSS al solo endpoint indicato durante la compilazione.
+Il bridge `window.TurnoLAN` è disponibile nelle due varianti di rete. L’Activity abilita le sessioni dopo la verifica della pagina del gioco. Le risorse web sono locali. Con un relay configurato, la politica della pagina consente la connessione WSS al solo endpoint indicato durante la compilazione.
 
 | Metodo | Utilizzo |
 | --- | --- |

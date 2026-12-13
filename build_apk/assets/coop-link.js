@@ -2,7 +2,13 @@
  * in FIFO order and provide their own room code. No dependency on Three. */
 (function(host){
  'use strict';
- const VERSION='UT/1.4.0/1',MAX_BYTES=128*1024;
+ const VERSION='UT/1.5.0/2',MAX_BYTES=128*1024;
+ // Standalone WebViews and tests can establish a link before loading Three.
+ const quotas=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+ const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=quotas.length;
+ const validSeed=n=>Number.isInteger(n)&&n>=1&&n<=0x7fffffff;
+ // Shape at the transport boundary, control ranges in UTCoopGame.input.
+ const controls=p=>Array.isArray(p)&&p.length===13&&p.every(Number.isFinite);
  const INVALID='Messaggio co-op non valido. Ricreate la stanza.';
  const FAILED='Connessione interrotta. Controlla la rete e riprova.';
  const TIMEOUT='Il compagno non risponde. Ricreate la stanza.';
@@ -64,7 +70,7 @@
   }
   function stop(s,message){
    if(session!==s)return false;
-   const show=s.phase!=='ended';
+   const show=s.phase!=='complete';
    leave();
    if(show)cb.closed?.(message);
    return false;
@@ -94,7 +100,11 @@
   function send(s,type,value=null,important=true){
    if(!s||s!==session||!s.connected||(!important&&s.pending.length))return false;
    let text;
-   try{text=JSON.stringify([type,++s.outgoing,value])}catch(_){return stop(s,INVALID)}
+   // Preserve the legacy hello envelope so an old app can explain the
+   // version mismatch. Subsequent packets belong to one level attempt.
+   const message=[type,++s.outgoing,value];
+   if(type!=='hello')message.push(s.round);
+   try{text=JSON.stringify(message)}catch(_){return stop(s,INVALID)}
    if(!fits(text))return stop(s,'Dati di gioco troppo grandi. Ricreate la stanza.');
    if(!s.pending.length&&write(s,text))return true;
    if(!important||s!==session)return false;
@@ -118,13 +128,15 @@
    if(s.host&&!send(s,'go'))return;
    cb.begin?.();
   }
-  async function load(s,mateId){
+  async function load(s,continuing){
    try{
+    const round=s.round;
+    s.localReady=s.peerReady=s.paused=false;
     s.phase='loading';s.deadline=now()+90000;
-    cb.status?.('connected',s.host?'host':'guest');
+    cb.status?.('connected',{level:s.level,host:s.host});
     if(session!==s)return;
-    const ok=await cb.load?.({host:s.host,mateId,seed:s.seed});
-    if(session!==s)return; // A cancelled or superseded level must not start.
+    const ok=await cb.load?.({host:s.host,mateId:s.mateId,seed:s.seed,level:s.level,continuing});
+    if(session!==s||s.round!==round)return; // Never revive a superseded load.
     if(ok===false)throw Error();
     s.localReady=true;
     if(send(s,'ready')&&s.host&&s.peerReady&&s.phase==='loading')begin(s);
@@ -136,28 +148,74 @@
    if(s.host&&!send(s,'pause',on))return false;
    cb.pause?.(on);return true;
   }
+  function validResult(s,won,stats){
+   const quota=host.ArcCombat?.coopQuota?.(s.level)??quotas[s.level-1];
+   return typeof won==='boolean'&&record(stats)&&stats.mode==='coop'&&stats.level===s.level&&
+    Number.isInteger(stats.kills)&&stats.kills>=0&&stats.kills<=quota&&(!won||stats.kills===quota)&&
+    Number.isSafeInteger(stats.score)&&stats.score>=0&&Object.keys(stats).length===4;
+  }
   function finish(s,won,stats){
+   if(!validResult(s,won,stats))return stop(s,INVALID);
    if(s.host&&!send(s,'end',[won,stats]))return false;
-   s.phase='ended';s.paused=false;
+   s.phase=won&&s.level===quotas.length?'complete':'result';
+   s.won=won;s.paused=s.localReady=s.peerReady=false;
    cb.finish?.(won,stats);return true;
+  }
+  function advance(s,level,seed){
+   s.level=level;s.seed=seed;s.round++;
+   load(s,s.won);
+  }
+  function readiness(s){
+   cb.status?.('ready',{local:s.localReady,peer:s.peerReady});
+   if(session!==s||s.phase!=='result'||!s.host||!s.peerReady||!s.localReady)return;
+   // The host chooses only the next random seed. Both phones independently
+   // derive the destination, including a retry of the final encounter.
+   const level=s.level+Number(s.won);
+   let seed=chooseSeed();
+   if(seed===s.seed)seed=seed%0x7fffffff+1;
+   if(send(s,'advance',[level,seed]))advance(s,level,seed);
+  }
+  function next(){
+   const s=session;
+   if(s?.phase!=='result'||s.localReady||!send(s,'next'))return false;
+   s.localReady=true;readiness(s);return session===s;
   }
   function packet(s,text){
    if(!fits(text))return stop(s,INVALID);
    const p=JSON.parse(text);
-   if(!Array.isArray(p)||p.length!==3)return stop(s,INVALID);
-   const [key,seq,data]=p;
+   if(!Array.isArray(p))return stop(s,INVALID);
+   const [key,seq,data,round]=p;
    if(!Number.isSafeInteger(seq)||seq<1||typeof key!=='string')return stop(s,INVALID);
    if(seq<=s.incoming)return; // late or repeated sample
-   s.incoming=seq;s.lastReceived=now();
-   if(key==='ping'&&data===null)return;
-   if(s.phase==='ended')return;
    if(s.phase==='hello'){
-    if(key!=='hello'||!Array.isArray(data)||data.length!==3)return stop(s,INVALID);
+    if(key!=='hello'||p.length!==3||!Array.isArray(data)||data.length!==3)return stop(s,INVALID);
     if(data[0]!==VERSION)return stop(s,'Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.');
-    const [,mateId,seed]=data;
-    if(!hero(mateId)||(s.host?seed!==null:!Number.isInteger(seed)||seed<1||seed>0x7fffffff))return stop(s,INVALID);
-    if(!s.host)s.seed=seed;
-    load(s,mateId);return;
+    const [,mateId,choice]=data;
+    if(!hero(mateId))return stop(s,INVALID);
+    if(s.host){
+     if(choice!==null)return stop(s,INVALID);
+    }else{
+     if(!Array.isArray(choice)||choice.length!==2||!validLevel(choice[0])||!validSeed(choice[1]))return stop(s,INVALID);
+     [s.level,s.seed]=choice;
+    }
+    s.mateId=mateId;s.incoming=seq;s.lastReceived=now();
+    load(s,false);return;
+   }
+   if(p.length!==4||!Number.isSafeInteger(round)||round<1||round>s.round)return stop(s,INVALID);
+   if(round<s.round)return; // delayed controls from a finished attempt
+   s.incoming=seq;s.lastReceived=now();
+   if(key==='ping'&&data===null||s.phase==='complete')return;
+   if(s.phase==='result'){
+    // A guest may still be playing when the host sends the result.
+    if(s.host&&(key==='input'||key==='askPause')&&!s.peerReady)return;
+    if(key==='next'&&data===null&&!s.peerReady){
+     s.peerReady=true;readiness(s);return;
+    }
+    if(!s.host&&key==='advance'&&s.localReady&&s.peerReady&&Array.isArray(data)&&data.length===2&&
+       data[0]===s.level+Number(s.won)&&validLevel(data[0])&&validSeed(data[1])&&data[1]!==s.seed){
+     advance(s,data[0],data[1]);return;
+    }
+    return stop(s,INVALID);
    }
    if(s.phase==='loading'){
     if(key==='ready'&&data===null&&!s.peerReady){
@@ -172,12 +230,12 @@
    if(key===(s.host?'askPause':'pause')&&typeof data==='boolean'){
     pause(s,data);return;
    }
-   if(!s.host&&key==='end'&&Array.isArray(data)&&data.length===2&&typeof data[0]==='boolean'&&record(data[1])&&safe(data[1])){
+   if(!s.host&&key==='end'&&Array.isArray(data)&&data.length===2){
     finish(s,data[0],data[1]);return;
    }
    // The game samples controls and snapshots at 20 Hz. TCP may deliver a batch
    // together, so order is based on the sequence, never the arrival timestamp.
-   if(s.host&&key==='input'&&Array.isArray(data)&&data.length<=128&&safe(data)){
+   if(s.host&&key==='input'&&controls(data)){
     if(!s.paused&&cb.input?.(data)===false)stop(s,INVALID);
     return;
    }
@@ -207,14 +265,15 @@
     }
     if(kind==='connected'&&s.phase==='opening'&&text===(s.host?'host':'guest')){
      s.connected=true;s.phase='hello';s.lastReceived=now();s.deadline=s.lastReceived+16000;
-     send(s,'hello',[VERSION,s.local,s.seed]);return;
+     send(s,'hello',[VERSION,s.local,s.host?[s.level,s.seed]:null]);return;
     }
     if(kind==='data'&&s.connected){packet(s,text);return}
     stop(s,INVALID);
    }catch(_){stop(s,INVALID)}
   }
-  function open(leader,id,ip,code,lan=host.TurnoLAN){
+  function open(leader,id,ip,code,lan=host.TurnoLAN,level=1){
    leave();
+   if(leader&&!validLevel(level)){cb.closed?.('Scegli un livello disponibile.');return false}
    const online=lan!==host.TurnoLAN;
    if(!lan){cb.closed?.('La co-op locale richiede la versione Android con rete locale.');return false}
    if(!leader&&(!(online?ip==='':privateIP(ip))||!codeOK(code))){
@@ -223,7 +282,7 @@
    }
    recipient?.leave();
    const s=session=recipient={lan,online,host:leader,local:hero(id)?id:'edo',seed:leader?chooseSeed():null,
-    phase:'opening',connected:false,localReady:false,peerReady:false,paused:false,
+    level:leader?level:0,round:1,phase:'opening',connected:false,localReady:false,peerReady:false,paused:false,
     incoming:0,outgoing:0,lastReceived:0,lastSent:0,deadline:now()+(online?90000:leader?600000:16000),
     retry:null,blocked:null,pending:[],receive,leave};
    try{
@@ -235,15 +294,16 @@
    }catch(_){return stop(s,FAILED)}
   }
   return {
-   host:(id,transport)=>open(true,id,'','',transport),
-   join:(ip,code,id,transport)=>open(false,id,ip,code,transport),leave,
+   host:(id,transport,level)=>open(true,id,'','',transport,level),
+   join:(ip,code,id,transport)=>open(false,id,ip,code,transport),leave,next,
+   get level(){return session?.level||0},
    get active(){return !!session?.connected},
    get isHost(){return !!session?.host},
    get playing(){return session?.phase==='live'},
    get paused(){return !!session?.paused},
    sendInput(value){
     const s=session;
-    return !!(s?.phase==='live'&&!s.host&&!s.paused&&Array.isArray(value)&&value.length<=128&&send(s,'input',value,false));
+    return !!(s?.phase==='live'&&!s.host&&!s.paused&&controls(value)&&send(s,'input',value,false));
    },
    sendFrame(value){
     const s=session;
@@ -257,7 +317,7 @@
    },
    end(won,stats){
     const s=session;
-    return !!(s?.phase==='live'&&s.host&&typeof won==='boolean'&&record(stats)&&finish(s,won,stats));
+    return !!(s?.phase==='live'&&s.host&&finish(s,won,stats));
    }
   };
  }

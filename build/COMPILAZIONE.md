@@ -2,7 +2,7 @@
 
 ## Dal telefono
 
-Per le stanze a due vedi la [guida Co-op](COOP.md). La procedura seguente riguarda la variante Cloud predefinita.
+Per la campagna a due tramite Internet e Wi-Fi locale scegli la variante **online**. Vedi la [guida Co-op](COOP.md). La procedura seguente riguarda la variante Cloud predefinita.
 
 1. Apri **Actions → APK Android Cloud → Run workflow** su GitHub e scegli il ramo da compilare.
 2. Avvia il flusso. Dopo i controlli, apri l’esecuzione conclusa e scarica **Ultimo-Turno-Cloud** da **Artifacts**.
@@ -30,6 +30,8 @@ python3 build/android.py --variant standard \
 | `standard` (predefinita) | `it.atelier.ultimoturno` |
 | `test` | `it.atelier.ultimoturno.assettest` |
 | `cloud` | `it.atelier.ultimoturno.cloud` |
+| `coop` | `it.atelier.ultimoturno.coop` |
+| `online` | `it.atelier.ultimoturno.online` |
 
 Per aggiornare un’installazione esistente, mantieni il pacchetto e la chiave originali e aumenta `android:versionCode` in `native/AndroidManifest.xml`. Conserva keystore e file della password fuori dal progetto. Lo script legge la password dalla prima riga del file.
 

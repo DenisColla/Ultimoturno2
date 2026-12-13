@@ -25,14 +25,15 @@ ArcEconomy.grantUpgrade('speed');ArcEconomy.grantUpgrade('laser');ArcEconomy.set
 writes.length=0;
 const dt=1/60,near=(v,n)=>assert(Math.abs(v-n)<1e-6,v+' != '+n);
 const point=(x,y,z)=>new T.Vector3(x,y,z);
-function fixture(villa=false){
+function fixture(villa=false,level=1){
  const scene=new T.Scene(),events=[],results=[];
  const world=villa?ArcWorld.create('house',scene):{
-  kind:'house',spawns:[{x:0,y:0,z:6}],spawn:{x:0,y:0,z:0,yaw:0},
+  kind:level>=10?'parliament':'house',spawns:[{x:0,y:0,z:6}],spawn:{x:0,y:0,z:0,yaw:0},
+  foodSites:level>=10?[[{x:0,y:0,z:-5}]]:[],canSpawnAt:()=>true,
   support:()=>0,move:p=>({...p}),route:(a,b)=>[{...b}],sectorAt:()=>'A',clearLine:()=>true
  };
  const player={...world.spawn,vx:0,vz:0,vy:0,speed:0},partner={...player,x:player.x+.8,heroBonus:.06};
- const game=ArcCombat.create({scene,player,partner,world,mode:'coop',level:1,ambushSeed:42,
+ const game=ArcCombat.create({scene,player,partner,world,mode:'coop',level,ambushSeed:42,
   effect(type,data){if(type!=='spawn')events.push({type,data})},onFinish(won,s){results.push([won,s.kills])}});
  assert(game.prepareStage());
  const find=key=>events.filter(e=>e.type===key).map(e=>e.data);
@@ -51,7 +52,7 @@ function hit(game,e){
  const f=fixture(),{game,player,partner,tick,find}=f;
  try{
   const a=game.state();
-  assert.equal(a.mode,'coop');assert.deepEqual(a.weapons,['pistol']);assert.deepEqual(game.pickups(),[]);
+  assert.equal(a.mode,'coop');assert.deepEqual(a.weapons,['pistol']);assert.deepEqual(game.pickups().map(x=>x.kind),['shotgun']);assert.equal(a.total,12);
   assert.equal(a.mateHp,100);assert.equal(a.mateAmmo,12);assert.equal(a.mateReload,-1);
   assert(!a.laser&&!a.points&&!a.adrenaline&&!game.useAdrenaline());
   assert(!game.buy('kevlar').ok&&!game.equip('mp5')&&!game.equip('launcher'));
@@ -83,8 +84,61 @@ function hit(game,e){
   assert(game.firePartner(point(partner.x,1.3,0),point(-1,0,0)));
   assert.equal(player.hp,100,'no friendly fire');
   game._setPlayTime(60);tick(5);
-  assert.equal(game.state().weapon,'pistol');assert(!game.state().overdrive);
+  assert.equal(game.state().weapon,'launcher');assert.equal(game.partnerState().weapon,'launcher');assert(game.state().overdrive>14);
+  assert(!game.equip('pistol')&&!game.equipPartner('pistol'));assert.equal(game.bolts.length,16);
+  assert(game.firePartner(point(partner.x,1.3,0),point(-1,0,0)));
+  assert.equal(game.partnerState().ammo,2);assert.equal(game.state().ammo,3);
+  assert(game.bolts[0].guest);near(game.bolts[0].factor,1.06);
+  game._setOverdrive(.1);tick(10);
+  assert.equal(game.weapon,'pistol');assert.equal(game.mateWeapon,'pistol');
+  assert.equal(game.state().ammo,11);assert.equal(game.partnerState().ammo,11);
  }finally{f.dispose()}
+}
+// A guest with no campaign progress uses its own magazines, earned taunts,
+// food and shared floor supplies. Only a host may remove world pickups.
+{
+ const f=fixture(false,12),{game,player,partner,world,tick,find}=f;
+ const group=new T.Group(),replica=ArcCombat.createPickupReplica(world,group,12);
+ const sync=()=>{
+  const packet=JSON.parse(JSON.stringify(game.pickupFrame()));
+  assert(replica.apply(packet));replica.update(dt);
+  assert.equal(replica.list().length,game.pickups().length);
+  assert.equal(replica.ammo().length,game._ammoDrops().length);
+ };
+ try{
+  sync();assert(!replica.apply([[0,0],[],[]]));assert(!replica.apply([[],[[0,0,0,-1,0]],[]]));
+  assert(!replica.apply([[],[],[[0,99,0,40,0]]]));assert.equal(replica.list().length,game.pickups().length);
+  assert(game.equipPartner('barrett'));assert.equal(game.weapon,'pistol');
+  player.invulnerable=partner.invulnerable=true;
+  tick(30);
+  for(let i=1;i<=3;i++){
+   const npc=game._npcs.find(e=>e.hp>0);
+   assert(npc);
+   const torso=npc.model.contactBody().find(c=>c.zone==='torso');
+   const from=point(partner.x,partner.y+1.25,partner.z);
+   assert(game.firePartner(from,point(0,0,0).lerpVectors(torso.a,torso.b,.5).sub(from).normalize()));
+   assert.equal(game.partnerState().personalKills,i);
+   assert.equal(game.state().mateKills,i);
+   assert.equal(game.state().personalKills,0);
+   assert.equal(game.state().ammo,12);assert.equal(game.state().mateAmmo,5-i);
+   tick(80);sync();
+  }
+  assert.deepEqual(find('taunt').map(e=>[e.partner,e.kills]),[[true,3]]);
+  assert(game.reloadPartner());tick(190);
+  assert.deepEqual(game.partnerState().ammoTable.barrett,[5,12]);
+  assert.deepEqual(game.state().ammoTable.barrett,[5,15]);
+  Object.assign(partner,{x:0,z:-5,hp:70});tick();
+  assert(partner.hp>70&&partner.hp<=73.5);assert.equal(player.hp,100);
+  assert.equal(game.partnerState().lastPickup,'health');assert.equal(game.state().pickupSerial,0);
+  sync();game._dropAmmo(partner);sync();tick();
+  assert.equal(game.partnerState().lastPickup,'ammo');
+  assert(game.partnerState().ammoTable.barrett[1]>12);
+  assert.equal(game.state().pickupSerial,0);
+  Object.assign(partner,{x:0,z:6});tick();sync();
+  assert.equal(game.mateWeapon,'shotgun');assert.equal(game.weapon,'pistol');
+  assert.equal(game.partnerState().specialAmmo,3);assert.equal(game.state().specialAmmo,0);
+  assert(!game.pickups().some(i=>i.kind==='lek'));
+ }finally{replica.dispose();assert.equal(group.children.length,0);f.dispose()}
 }
 // Both players can be revived. Leaving the radius or breaking line of sight
 // resets the full two-second timer; no movement or firing while down.
@@ -130,11 +184,11 @@ for(const guest of [true,false]){
    tick();
    for(const e of game._npcs)if(e.hp>0&&!e.isBoss&&!e.isExtra)hit(game,e);
    if(world.sectorGate.open&&!crossed){
-    assert.equal(game.state().kills,5);player.hp=0;
+    assert.equal(game.state().kills,6);player.hp=0;
     Object.assign(partner,world.sectorGate.targets[0]);crossed=true;
    }
   }
-  assert(crossed&&game.liveBoss);assert.equal(game.state().kills,10);
+  assert(crossed&&game.liveBoss);assert.equal(game.state().kills,12);
   assert.equal(find('bossEnter').length,1);assert(!game.bulletCam.active);
   tick(170);const b=game.liveBoss;
   assert.equal(b.prey,partner);assert(b.encounter.shots.length>0);
@@ -146,9 +200,14 @@ for(const guest of [true,false]){
   partner.invulnerable=false;tick(3);partner.invulnerable=true;
   assert(partner.hp<hp&&!shot.active);assert.equal(find('hurt').at(-1).partner,true);
   assert.equal(game.state().points,0);assert.equal(game.state().score,0);
-  assert.equal(game.state().weapon,'pistol');assert(!game.state().akUnlocked);
-  assert.equal(find('taunt').length+find('pickup').length+find('bulletCamStart').length,0);
-  hit(game,b);tick(100);assert.deepEqual(results,[[true,10]]);
+  assert.equal(game.state().weapon,'pistol');assert(game.state().akUnlocked);
+  assert.deepEqual(game.state().ammoTable.ak,[25,25]);assert.deepEqual(game.partnerState().ammoTable.ak,[25,25]);
+  assert(game.equipPartner('ak'));assert.equal(game.mateWeapon,'ak');assert.equal(game.weapon,'pistol');
+  assert.equal(game.state().bossMaxHp,Math.round(34*65*1.2));
+  assert.deepEqual(find('taunt').map(e=>[e.partner,e.kills]),[[false,3],[false,6],[false,9],[false,12]]);
+  assert.equal(find('eliteMutation').length,0);
+  assert.equal(find('bulletCamStart').length,0);
+  hit(game,b);tick(100);assert.deepEqual(results,[[true,12]]);
  }finally{f.dispose()}
 }
 assert.equal(ArcEconomy.points,2000000);assert.equal(ArcEconomy.adrenaline,2);assert.deepEqual(writes,[]);

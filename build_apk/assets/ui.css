@@ -346,7 +346,7 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  #bossMeter.duel:not([hidden])~#topCenter .odRail{display:none}
 }
 
-/* Co-op appears only in the LAN build. Keep the four solo destinations unchanged. */
+/* Keep the solo destinations in reach when a co-op transport is available. */
 #homeCoop{color:#8fddca}
 #homeCoop>i:first-child{color:inherit}
 #homeCoop small{margin-left:auto;font-size:12px;letter-spacing:.07em;color:#a6bbb9}
@@ -362,15 +362,26 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(7vw,12vh);line-height:1;white-space:nowrap;min-height:44px}
  .homeWrap:has(#homeCoop:not([hidden])) .wordmark>*{display:inline}
 }
-@media(orientation:landscape) and (max-height:286px){
+@media(orientation:landscape) and (max-height:320px){
  .homeWrap:has(#homeCoop:not([hidden])){width:min(85%,420px)}
  .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
  .homeWrap:has(#homeCoop:not([hidden])) .menuAction{font-size:15px;gap:6px;padding:0 6px}
  .homeWrap:has(#homeCoop:not([hidden])) #homeArcade{grid-column:span 2}
+ .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}
 }
-.coopBrief{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-left:3px solid #ef424d;background:#291a21;color:#ffeadd;border-radius:2px}
+.coopBrief{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-left:3px solid #ef424d;background:#291a21;color:#ffeadd;border-radius:3px;text-align:left}
 .coopBrief strong,.coopSignal,.coopTicket small{font:700 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.045em;text-transform:uppercase}
-.coopBrief span{color:#ffcb83;font-size:13px;font-weight:600}
+.coopBrief span{margin-left:auto;color:#ffcb83;font-size:13px;font-weight:600}
+.coopBrief i:last-child{font-size:12px;color:#ffcb83}
+.coopRules{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap;font-size:13px;color:#ffdca5}
+.coopRules strong{color:#f3f1e7}
+.coopRules b{color:#ff989d;font:700 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase}
+#drawer .coopWorlds button:disabled{background:#191a1f;color:#92939c;border-color:#ffffff18}
+#coopReadyNote{font-size:16px}
+@media(max-height:360px) and (orientation:landscape){
+ body:is([data-screen="coop"],[data-screen="coopSetup"],[data-screen="coopResult"]) .drawerBody{gap:7px}
+ .coopRules{font-size:12px}
+}
 .coopField{display:grid;gap:5px;color:#cfd3d4;font-size:13px;font-weight:600}
 .coopField input{min-width:0;width:100%;background:#090b10;color:#fff;padding:9px 13px;border:1px solid #ffffff3d;border-radius:5px;font:600 17px/1.2 monospace;letter-spacing:.075em;min-height:44px;user-select:text;-webkit-user-select:text}
 .coopField input:focus{border-color:#93e5d7}
@@ -388,8 +399,17 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 #mateInfo{font-size:11px;white-space:nowrap;color:#f6fff8;font-weight:600}
 #mateMeter .mateTrack{height:3px;background:#ffffff30;overflow:hidden;margin-top:3px}
 #mateBar{display:block;height:100%;background:currentColor;transform-origin:left}
-#hud.coop .roomRead,#hud.coop .ptsRead,#hud.coop .armorRead{display:none}
+#hud.coop .ptsRead,#hud.coop .armorRead{display:none}
+#hud.coop .roomRead{min-width:0;max-width:min(26vw,280px)}
+#hud.coop .roomRead>*{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hud.coop #objective{max-width:40%}
+#hud.coop #weaponPanel{bottom:auto;top:50%;transform:translateY(-50%);width:min(230px,70%);max-height:96%;display:flex;flex-direction:column}
+#hud.coop #weaponOptions{min-height:0;max-height:306px;touch-action:pan-y}
+#hud.coop #weaponOptions button{padding-inline:7px;gap:5px}
+#hud.coop #weaponOptions .choice span{font-size:13px}
+#hud.coop:has(#overdrive:not([hidden]),#banner:not([hidden])) #akTracker{display:none}
 #hud.coop.down :is(.gunControls,#moveActions,#joy,#reticle){visibility:hidden;pointer-events:none}
+@media(max-width:720px),(orientation:portrait){#hud.coop .roomRead{display:none}}
 @media(orientation:landscape) and (min-width:780px){
  #hud.coop #mateMeter{width:min(16vw,160px)}
 }
@@ -401,7 +421,33 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  #hud.coop #mateInfo{font-size:10px}
  #hud.coop #mateName{font-size:13px}
 }
+@media(orientation:landscape) and (max-width:595px){
+ #hud.coop #vitals{padding:4px;gap:4px}
+ #hud.coop #vitals i{display:none}
+ #hud.coop #vitals .hpRail{width:45px}
+ #hud.coop #vitals .ammoRead{font-size:11px;padding-left:4px}
+}
+@media(orientation:landscape) and (max-width:450px){
+ #hud.coop .gunSide :is(#armsBtn,#reloadBtn){padding:0;justify-content:center}
+ #hud.coop .gunSide :is(#armsBtn,#reloadBtn) span:not(.moveTrack){display:none}
+}
+@media(max-height:300px) and (orientation:landscape){
+ #hud.coop:has(#bossMeter.duel:not([hidden])) #mateMeter{position:absolute;top:46px;left:0;padding:1px 5px;width:103px;min-height:32px}
+ #hud.coop:has(#bossMeter.duel:not([hidden])) #mateMeter .mateTrack{margin-top:0}
+ #hud.coop:has(#bossMeter.duel:not([hidden])) #mateInfo{font-size:10px}
+ #hud.coop:has(#bossMeter.duel:not([hidden])) #mateName{font-size:12px}
+ #hud.coop #bossMeter.duel{right:calc(50% + 3px);width:calc(50% - 60px)}
+ #hud.coop #rivalMeter{left:calc(50% + 3px);width:calc(50% - 60px)}
+}
 @media(orientation:portrait){
+ #hud.coop #joy,#hud.coop .gunControls{bottom:max(46px,5.4vh)}
+ #hud.coop #joy{width:min(41%,165px);height:auto;aspect-ratio:1}
+ #hud.coop .gunSide{flex-direction:column;align-items:stretch}
+ #hud.coop #fire{width:min(28vw,108px);height:auto;aspect-ratio:1}
+ #hud.coop #moveActions{bottom:calc(max(46px,5.4vh) + min(41vw,165px) + 8px)}
+ #hud.coop #vitals{width:max-content}
+ #hud.coop #objective{max-width:none;min-width:0;flex-wrap:wrap;justify-content:center}
+ #hud.coop .objectiveText{min-width:0;overflow-wrap:anywhere}
  .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,8vh);line-height:1;min-height:44px}
  .homeWrap:has(#homeCoop:not([hidden])) .menuAction{min-height:clamp(44px,7.6vh,72px)}
  .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}

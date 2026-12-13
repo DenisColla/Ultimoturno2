@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.4.1** (codice 9). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. La [variante Co-op](build/COOP.md) aggiunge le stanze per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.0** (codice 10). La copia pubblica include 322 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
 
 ## Riprendere il lavoro da telefono
 
@@ -10,7 +10,7 @@ Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run wor
 
 ## Giocare da due reti diverse
 
-[Configura il server su Render](https://render.com/deploy?repo=https://github.com/Deno95/Ultimo-Turno1) e segui la [guida per i due telefoni](build/COOP.md). Il file [render.yaml](render.yaml) propone una singola istanza Free in Europa. Il servizio si attiva solo confermando il deploy sul proprio account. L’APK Co-op senza server rimane utilizzabile in Wi-Fi locale.
+Installa la stessa versione **Online** sui due telefoni. Il relay è già configurato. Apri **Co-op → Internet**, scegli il livello e crea una stanza. L’altra persona sceglie **Entra con codice** e inserisce le otto cifre. Con **Wi-Fi locale** serve anche l’IP mostrato da chi ospita. Per configurare un altro server vedi la [guida Android](build/COOP.md).
 
 ## Come orientarsi
 
@@ -22,7 +22,7 @@ Per ottenere un APK su richiesta usa **Actions → APK Android Cloud → Run wor
 | [politician_roster.json](politician_roster.json) | Dati originali di protagonisti, nemici e boss |
 | [ASSET_MANIFEST.json](ASSET_MANIFEST.json) | Dimensioni e impronte delle 151 risorse incluse nel controllo |
 | [tests](tests) | Controlli di gioco e test storici della 1.3.0 |
-| [SPEC_COOP.md](SPEC_COOP.md) | Prima sfida a due nella Villa e limiti attuali |
+| [SPEC_COOP.md](SPEC_COOP.md) | Campagna a due, progressione, bilanciamento e protocollo |
 | [relay](relay/README.md) | Servizio per le stanze Internet e test di connessione |
 | [docs](docs) | Mappa storica, provenienza e controlli della migrazione |
 
@@ -41,6 +41,8 @@ node tests/interlude_settings.cjs
 node tests/game_presets.cjs
 node tests/quality_worlds.cjs
 node tests/hero_bonuses.cjs
+node tests/hero_detail.cjs
+node tests/splatter.cjs
 node tests/destruction.cjs
 node tests/fragments.cjs
 node tests/parliament.cjs
@@ -49,6 +51,7 @@ node tests/parliament_bosses.cjs --maps
 node tests/coop_ui.cjs
 node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
+node tests/coop_levels.cjs --solo
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game
 python3 tests/java/check_coop.py
@@ -76,11 +79,11 @@ I boss dei livelli 3, 6 e 9 usano rispettivamente `audio-boss/world_1.wav`, `wor
 
 ## Mutazioni e agguati
 
-Ogni decimo zombie programmato nel livello entra con il suo aspetto normale. Il gioco cerca un punto visibile e raggiungibile, poi usa un ingresso ordinario se manca lo spazio. Lo zombie si contrae, il braccio destro si gonfia, spuntano spine e artigli. Durante la trasformazione di 1,35 s resta fermo e può morire. Se sopravvive, conserva i danni subiti, raggiunge 2,8 volte la salute massima e infligge il 30% di danni in più.
+Solo nei livelli 2 e 3 di ciascun mondo, ogni decimo zombie programmato entra con il suo aspetto normale. Il gioco cerca un punto visibile e raggiungibile, poi usa un ingresso ordinario se manca lo spazio. Lo zombie si contrae, il braccio destro si gonfia, spuntano spine e artigli. Durante la trasformazione di 1,35 s resta fermo e può morire. Se sopravvive, conserva i danni subiti, raggiunge 2,8 volte la salute massima e infligge il 30% di danni in più.
 
 All’avvio il gioco distribuisce otto corpi fra i settori. Possono essere a terra o appesi alle pareti. A ogni partita estrae a sorte metà dei corpi di ciascun settore. Entro 3,4 m sullo stesso piano, senza muri in mezzo, questi nemici si rialzano in 0,45 s da terra o si staccano in 0,36 s dalla parete. Un colpo diretto può anticipare il risveglio. Uno stridio metallico e un colpo sordo accompagnano il balzo. Il crepitio della mutazione segue la crescita del braccio. Entrambi gli effetti usano la posizione stereo e la distanza.
 
-Gli agguati assegnano punti e bottino. Restano esclusi dal conteggio delle eliminazioni, dalle soglie delle ondate, dagli sblocchi, dalle battute del protagonista e dalla Bullet Cam. Un nemico risvegliato ancora vivo lascia proseguire il livello. Per ripetere una disposizione nei test, passare un intero come `ambushSeed` ad `ArcCombat.create`.
+In singolo gli agguati assegnano punti e bottino. Restano esclusi dal conteggio delle eliminazioni, dalle soglie delle ondate, dagli sblocchi, dalle battute del protagonista e dalla Bullet Cam. Un nemico risvegliato ancora vivo lascia proseguire il livello. Per ripetere una disposizione nei test, passare un intero come `ambushSeed` ad `ArcCombat.create`.
 
 ## Grafica e passaggio di livello
 
@@ -88,17 +91,19 @@ In **Impostazioni → Qualità grafica**, dal menu o durante la pausa, scegliere
 
 In Bassa la scena viene disegnata una volta, senza passaggio per il riflesso del pavimento, ombre dinamiche o bagliore in postproduzione. Restano la torcia e le due plafoniere più vicine. Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della villa, poi una scena affollata sulla nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
 
-Ogni colpo che toglie vita a uno zombie emette una nube rossa nel punto d’impatto. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–12, **Livello successivo** mostra una sola scritta rossa su nero, **BRAVO SHQIPE**. La cornice rossa e le bande della Bullet Cam occupano lo schermo fino ai bordi. I margini di sicurezza valgono per pulsanti e indicatori.
+Ogni impatto su uno zombie solleva una nube e proietta gocce che seguono la gravità. L’angolo d’urto modifica la forma delle macchie su pareti, vetri, pavimenti e arredi. Le gocce possono rimbalzare o lasciare colature. Il nome e la barra della vita seguono la testa del boss. Se manca spazio o un muro lo nasconde, il cartello torna in alto. Dopo una vittoria nei livelli 1–12, **Livello successivo** mostra una sola scritta rossa su nero, **BRAVO SHQIPE**. La cornice rossa e le bande della Bullet Cam occupano lo schermo fino ai bordi. I margini di sicurezza valgono per pulsanti e indicatori.
 
 ## Campagna e Parlamento
 
 Edo Ramo parte con i valori base. Rispetto a Edo, Salo Beriso ha il 3% in più di velocità e danno e Aaron Velai il 6%. I bonus valgono per camminata, corsa e danni. La capriola ha la stessa durata e distanza per tutti. Le statistiche sono visibili nella scelta del personaggio.
 
+I tre modelli hanno spalle e braccia più definite, pieghe sul denim e scarpe con suola e lacci. Edo porta un taglio corto sfumato, Salo ha capelli brizzolati e Aaron ha un codino con inerzia. L’apertura e la forma della bocca seguono le otto voci registrate. In co-op ogni giocatore parla dopo tre eliminazioni personali valide.
+
 I vasi si rompono in frammenti curvi, i tavoli in sezioni del piano, gambe e schegge. I vetri reagiscono agli impatti e alle esplosioni. I pezzi rimbalzano e restano a terra finché il gioco riutilizza i posti più vecchi per mantenere un limite di memoria. Il profilo Bassa riduce i frammenti.
 
 Il quarto mondo estende la campagna a 13 livelli. Una partita salvata con il nono livello già completato accede direttamente al decimo nella stessa installazione.
 
-| Livello | Aree aperte | Quota prima dello scontro |
+| Livello | Aree aperte | Quota in singolo prima dello scontro |
 | --- | --- | --- |
 | 10 | Emiciclo con tribuna, 70 seggi e sei gradoni | 65 |
 | 11 | Anche corridoi e sei sale laterali | 70 |
@@ -109,4 +114,4 @@ Nell’Emiciclo, anche in Training, la bandiera sopra KUVENDI si fora nei punti 
 
 Nella finale compaiono insieme Idramo e Saliveriscia. Ognuno ha una barra vita. Per completare la campagna bisogna sconfiggerli entrambi e raggiungere l’uscita.
 
-La prima sfida co-op è separata dalla campagna e si svolge nella Villa. Per le stanze Internet occorre pubblicare il [server delle stanze](relay/README.md) e indicarne l’indirizzo nella [configurazione Android](build/COOP.md).
+La [campagna co-op](SPEC_COOP.md) attraversa tutti e quattro i mondi con il 20% di zombie regolari in più e il 20% di salute in più per ogni boss. I progressi si salvano su entrambi i telefoni. Il livello 13 richiede 96 eliminazioni, la sconfitta di entrambi i boss e l’arrivo di entrambi i giocatori all’uscita.
