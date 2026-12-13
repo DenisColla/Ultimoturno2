@@ -61,23 +61,64 @@
     g.remove(...list);g.add(new T.Mesh(merged,m));
    }
   }
+  const upper=!level&&group('armR','elite-deltoid'),fore=!level&&group('foreR','elite-forearm');
+  const claws=!level&&group('handR','elite-claws'),spine=!level&&group('spine','elite-spines');
   if(!level){
    const hide=skin('mutation',0x76343d,.37,.06),pulse=skin('vein',0xb92133,.22,0,0x621022);
-   const upper=group('armR','elite-deltoid'),fore=group('foreR','elite-forearm');
-   const claws=group('handR','elite-claws'),spine=group('spine','elite-spines');
-   put(upper,ball,hide,-.019,-.017,0,.135,.14,.132);
-   put(upper,ball,hide,-.02,-.158,.006,.097,.149,.095);
-   put(fore,ball,hide,-.008,-.103,0,.088,.155,.091);
+   // Bone-local muscle cross-sections with a twisting ridge. Build these
+   // shared shapes once. The spines follow the seams between them.
+   function muscle(key,rings){
+    return geo('rig/'+key,()=>{
+     const pos=[],idx=[],sides=18;
+     for(let j=0;j<rings.length;j++){
+      const [y,rx,rz,x,z]=rings[j];
+      for(let i=0;i<sides;i++){
+       const a=2*Math.PI*i/sides;
+       const ridge=1+.088*Math.sin(5*a+j*.59)+.042*Math.cos(3*a-j*.79);
+       pos.push(x+rx*ridge*Math.cos(a),y,z+rz*ridge*Math.sin(a));
+       if(!j)continue;
+       const l=(j-1)*sides+i,r=(j-1)*sides+(i+1)%sides;
+       idx.push(l,r,l+sides,r,r+sides,l+sides);
+      }
+     }
+     const g=new T.BufferGeometry();
+     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+     g.setIndex(idx);g.computeVertexNormals();return g;
+    });
+   }
+   put(upper,muscle('shoulder',[
+    [.14,0,0,-.05,-.03],[.111,.086,.084,-.037,-.014],[.044,.147,.129,-.03,.004],
+    [-.038,.14,.133,-.031,.02],[-.094,.109,.094,-.028,.01],[-.16,.101,.109,-.025,.016],
+    [-.218,.08,.08,-.027,-.004],[-.27,.064,.071,-.032,-.009],[-.31,0,0,-.034,-.01]
+   ]),hide,0,0,0,1,1,1);
+   put(fore,muscle('forearm',[
+    [.046,0,0,-.008,0],[.008,.076,.073,0,-.012],[-.057,.096,.105,-.015,.007],
+    [-.117,.102,.099,-.026,.018],[-.178,.079,.084,-.024,.018],
+    [-.236,.055,.064,-.018,.017],[-.288,.045,.052,-.014,.012],[-.318,0,0,-.009,.008]
+   ]),hide,0,0,0,1,1,1);
+   function vessel(g,key,coords,r){
+    const path=geo('rig/vein'+key,()=>new T.TubeGeometry(
+     new T.CatmullRomCurve3(coords.map(p=>new T.Vector3(...p))),14,r,5,false));
+    veins.push(put(g,path,pulse,0,0,0,1,1,1));
+   }
+   vessel(upper,'a',[[-.064,.095,.03],[-.081,.04,.127],[-.052,-.025,.157],[-.071,-.082,.103],[-.032,-.148,.125],[-.044,-.23,.046]],.006);
+   vessel(upper,'b',[[-.064,.03,.107],[-.145,.017,.089],[-.18,-.012,.013],[-.139,-.086,-.013],[-.123,-.141,.054],[-.051,-.169,.087]],.005);
+   vessel(fore,'c',[[0,.013,.041],[-.052,-.058,.107],[-.026,-.125,.117],[-.06,-.18,.098],[-.024,-.256,.077],[-.016,-.292,.028]],.005);
+   // Curve the tips away from the shoulder and fingers, with a darker root.
+   const hook=geo('rig/hook',()=>{
+    const g=new T.ConeGeometry(1,1,8,5),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+     const v=p.getY(i)+.5;
+     p.setZ(i,p.getZ(i)+1.55*v*v);
+    }
+    g.computeVertexNormals();return g;
+   });
    for(let i=0;i<3;i++){
-    put(upper,cone,bone,-.08-i*.031,.083-i*.036,-.032,.04,.16,.036,-.4,0,.48+.4*i);
-    put(fore,cone,bone,-.077,-.055-i*.052,-.014,.024,.104,.026,-.3,0,1.04);
+    put(upper,hook,bone,-.088-i*.055,.12-i*.066,-.017,.043,.19-i*.016,.042,-.61,0,.4+.53*i);
+    put(fore,hook,bone,-.12+i*.012,-.048-i*.059,-.015,.026,.13-i*.014,.024,-.72,0,1.08);
    }
-   for(let i=-1;i<=1;i++)put(claws,cone,bone,i*.032,-.122,.05,.023,.20,.021,2.7,0,i*.16);
-   for(let i=0;i<5;i++)put(spine,cone,bone,0,.145+i*.062,-.148,.044,.19+.022*i,.04,-1.03);
-   for(const [g,r,y] of [[upper,.132,-.013],[upper,.096,-.157],[fore,.089,-.098]]){
-    const a=put(g,loop,pulse,-.017,y,.003,r,r,r,1.18,.27,.11);
-    a.userData.radius=r;veins.push(a);
-   }
+   for(let i=-1;i<=1;i++)put(claws,hook,bone,.023,-.192,.039*i,.018,.161-.02*Math.abs(i),.021,2.95+i*.20,.52,.24);
+   for(let i=0;i<5;i++)put(spine,hook,bone,-.007,.145+i*.062,-.148,.044,.19+.022*i,.04,-1.34);
   }
   function mask(m,glow){
    const g=group('head','ceremonial-mask');
@@ -211,10 +252,23 @@
   // The head's local lip surface reaches z=.11744. Match the portrait mouth
   // at v=.30, leaving the top edge fixed while the jaw opens below it.
   if(mouth){mouth.position.z=.119;mouth.position.y=-.029;mouth.scale.x=1.22}
-  function setElite(on){
+  // The swelling travels down the right arm. Keep each muscle centred along its
+  // bone and push the dorsal spines out of the back at their original heights.
+  const growth={upper:0,fore:0};
+  function setEliteProgress(t,damage){
    if(level)return;
-   elite=!!on;
-   for(const part of parts)part.g.visible=elite;
+   const ramp=T.MathUtils.smoothstep;
+   elite=t>0;
+   const throb=1+.09*(ramp(t,.40,.52)-ramp(t,.52,.70));
+   growth.upper=ramp(t,.22,.46)*throb;
+   growth.fore=ramp(t,.34,.58)*throb;
+   const talons=ramp(t,.54,.75),dorsal=ramp(t,.41,.62);
+   const arm=Math.max(.001,growth.upper),wrist=Math.max(.001,growth.fore);
+   upper.scale.set(arm,1,arm);fore.scale.set(wrist,1,wrist);
+   claws.scale.setScalar(Math.max(.001,talons));
+   spine.scale.set(Math.max(.001,dorsal),1,Math.max(.001,dorsal));
+   for(const p of parts)p.g.visible=p.g.scale.x>.001&&!damage?.missing(p.parent);
+   return growth;
   }
   function stopSpeaking(){voice=null;audio=null;if(mouth)mouth.visible=false}
   function speak(clip,ctx){
@@ -228,9 +282,9 @@
   }
   function update(t,damage){
    if(!level&&!elite&&!voice)return;
-   if((level||elite)&&damage?.cutCount)for(const p of parts)p.g.visible=(second?p.phase===2:p.phase===1)&&!damage.missing(p.parent);
+   if((level||elite)&&damage?.cutCount)for(const p of parts)if(damage.missing(p.parent))p.g.visible=false;
    if(elite){
-    for(let i=0;i<veins.length;i++)veins[i].scale.setScalar(veins[i].userData.radius*(1.015+.044*Math.sin(t*7-i*.78)));
+    for(let i=0;i<veins.length;i++)veins[i].scale.setScalar(1.008+.025*Math.sin(t*7-i*.78));
    }
    if(second)for(let i=0;i<flames.length;i++)flames[i].scale.y=.155+.047*Math.sin(16*t+3*i)+.018*Math.cos(23*t);
    if(!voice)return;
@@ -240,7 +294,7 @@
    mouth.visible=value>.065;
    mouth.scale.y=.12+1.53*value;
   }
-  return {setElite,update,transform,speak,stopSpeaking};
+  return {setEliteProgress,update,transform,speak,stopSpeaking};
  }
  host.UTEnemyRigs={create};
 })(window);

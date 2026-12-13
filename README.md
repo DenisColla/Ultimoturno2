@@ -28,6 +28,7 @@ Servono Python 3.11 o successivo, Node.js 20 o successivo e JDK 17 o 21. Esegui 
 python3 tools/check_project.py
 node tests/worlds.cjs
 node tests/enemy_voices.cjs
+node tests/ambushes.cjs
 ```
 
 Per aggiornare la mappa o verificare texture e audio nel dettaglio, usa un ambiente Python con le dipendenze aggiuntive.
@@ -49,3 +50,11 @@ I cinque file `audio-zombie/zombie_1.wav` … `zombie_5.wav` corrispondono in or
 I boss dei livelli 3, 6 e 9 usano rispettivamente `audio-boss/world_1.wav`, `world_2.wav` e `world_3.wav` all’atterraggio. Baal mantiene la voce del livello 6. Gli altri sei boss conservano i dialoghi precedenti.
 
 `voice-space.js` aggiorna volume, direzione stereo e filtro in base alla posizione della testa rispetto al giocatore. I WAV contengono già l’equalizzazione e la distorsione. Il gioco aggiunge il riverbero stereo dei boss in funzione della distanza. Il manifesto protegge 39 WAV di dialoghi, incluse le vecchie battute. La sintesi lascia inalterate le registrazioni anche con `--force`.
+
+## Mutazioni e agguati
+
+Ogni decimo zombie programmato nel livello entra con il suo aspetto normale. Il gioco cerca un punto visibile e raggiungibile, poi usa un ingresso ordinario se manca lo spazio. Lo zombie si contrae, il braccio destro si gonfia, spuntano spine e artigli. Durante la trasformazione di 1,35 s resta fermo e può morire. Se sopravvive, conserva i danni subiti, raggiunge 2,8 volte la salute massima e infligge il 30% di danni in più.
+
+All’avvio il gioco distribuisce otto corpi fra i settori. Possono essere a terra o appesi alle pareti. A ogni partita estrae a sorte metà dei corpi di ciascun settore. Entro 3,4 m sullo stesso piano, senza muri in mezzo, questi nemici si rialzano in 0,45 s da terra o si staccano in 0,36 s dalla parete. Un colpo diretto può anticipare il risveglio. Uno stridio metallico e un colpo sordo accompagnano il balzo. Il crepitio della mutazione segue la crescita del braccio. Entrambi gli effetti usano la posizione stereo e la distanza.
+
+Gli agguati assegnano punti e bottino. Restano esclusi dal conteggio delle eliminazioni, dalle soglie delle ondate, dagli sblocchi, dalle battute del protagonista e dalla Bullet Cam. Un nemico risvegliato ancora vivo lascia proseguire il livello. Per ripetere una disposizione nei test, passare un intero come `ambushSeed` ad `ArcCombat.create`.

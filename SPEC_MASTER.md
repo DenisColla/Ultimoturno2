@@ -28,7 +28,9 @@ Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. La version
 ## Sezione 5 · Nemici e boss
 
 - Effetti organici PBR e audio gore_splash. Evitare cubi. Escludere porte e scale dalle 600 decal di sangue con verifiche a costo costante.
-- Un runner ogni quattro o cinque nemici. Un mutato élite ogni dieci, mantenendo il volto intatto.
+- Un runner ogni quattro o cinque nemici programmati. Ogni decimo nemico parte come zombie comune e si trasforma sul posto in 1,35 s. Conservare il volto e i danni subiti. Solo a mutazione completa attivare l’inseguimento, la barra Élite, la salute massima ×2,8 e il danno ×1,3.
+- Distribuire otto corpi a terra o appesi già durante il caricamento. Selezionare a sorte metà dei corpi per settore. Gli altri restano morti. Il risveglio si attiva entro 3,4 m sullo stesso piano con visuale libera oppure per colpo diretto. Accompagnarlo con stridio e impatto direzionali.
+- I risvegli sono extra. Tenere separati i conteggi delle ondate e della progressione, inclusi uscite, boss, runner, Élite, sblocchi da eliminazioni, battute e Bullet Cam. Lasciare punti e bottino.
 - Assegnare le registrazioni 1–5 a z1–z5. Lasciare muti gli altri tre archetipi comuni. All'apparizione e al risveglio inizializzare il volume in base alla distanza. Aggiornare le voci in corso a 20 Hz, con attenuazione progressiva fino a 40 m, direzione stereo e labiale sincronizzato.
 - All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
 - Nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Boss finale z8 al livello 9.

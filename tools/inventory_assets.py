@@ -17,12 +17,13 @@ ROLES = {
 }
 SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
-    'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry',
-    'main.js': 'makeWorld decodeTaunt playTauntCue warmAmbience playDistantCry',
+    'actors.js': 'zombieGeometry zombieMaterial shoeGeometry attachHead eagleDecalGeometry risePose',
+    'main.js': 'makeWorld decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
     'voice-space.js': 'locate distanceMix impulse openRoom priority',
     'ui.js': 'fadeBoot revealMenu showLoading renderHeroGrid updateHUD',
     'worlds.js': 'loadPBRTex applyWetFloorShader applyWetWallShader buildFloors isHoleAt',
-    'combat.js': 'nextArchetype prepareBoss enterBoss stepBoss startReload',
+    'combat.js': 'nextArchetype placePropsJob wake mutationEntrance mutate prepareBoss enterBoss stepBoss startReload',
+    'enemy-rigs.js': 'create muscle vessel setEliteProgress transform speak',
     'arcade-fx.js': 'OrganicGibsPool createWorldFX createAtmosphere setHorror audioBank',
     'ragdoll.js': 'createSystem impulseAt sampleFloor separate',
     'damage-look.js': 'surfaceGrid prepareInfluences pigmentMaterial setHealth removePart',
@@ -30,7 +31,7 @@ FOCUS = {
 }
 MESH = re.compile(r'm\d{3}\.js$',re.I)
 PBR = re.compile(r'(.+?)[-_](albedo|ao|normal|roughness|metalness|metallic|height|displacement|orm|arm|bump|emissive)\.(?:png|webp|jpe?g)$',re.I)
-SYMBOLS = re.compile(r'(?:\b(?:async\s+)?function\s+|\bclass\s+)([A-Za-z_$][\w$]*)\b|\b(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]{0,180}\)|\w+)\s*=>')
+SYMBOLS = re.compile(r'(?:\b(?:async\s+)?function\*?\s+|\bclass\s+)([A-Za-z_$][\w$]*)\b|\b(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]{0,180}\)|\w+)\s*=>')
 def inventory(legacy=False):
     if legacy:
         with ZipFile(apk_path()) as z:

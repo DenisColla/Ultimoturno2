@@ -1,6 +1,7 @@
 /* Ultimo Turno. All timings, ranges, and effects below are arcade game rules. */
 (function () {
   'use strict';
+  const MAX_PROPS=8, AMBUSH_RANGE=3.4, RISE=.45, WALL_RISE=.36, MUTATION=1.35;
   const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60];
   // Base guns keep an endless reserve. Purchased guns (price>0) carry a finite
   // reserve; pen = how many zombies one round can pass through and still hurt.
@@ -121,7 +122,7 @@
   // Capsule endpoints are provided by the animated skeleton. Tests without a skinned model
   // use the same body envelope in a standing pose.
   // Keep the winning fallback capsule valid throughout a ray query, even
-  // when every actor lacks a rig (60 enemies + boss, 30 bodies, 9 props).
+  // when every actor lacks a rig (60 enemies + boss, 30 bodies, 8 props).
   const standingPool=Array.from({length:128},()=>[
     {zone:'torso',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.24},
     {zone:'head',a:new THREE.Vector3(),b:new THREE.Vector3(),r:.15}]);
@@ -270,7 +271,7 @@
     };
     const from=new THREE.Vector3(),to=new THREE.Vector3();
     const accessible=(p,player)=>world.clearLine(from.set(player.x,player.y+.72,player.z),to.set(p.x,p.y+.28,p.z));
-    const cap=64,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
+    const cap=Math.max(...levels)+1+MAX_PROPS/2,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
     const batches=foods.concat({id:'lek',label:'Mazzette di Lek'}).map((type,i)=>{
       const geo=geometries[type.id]=foodGeometry(i);
       const batch=new THREE.InstancedMesh(geo,materials.food,cap);
@@ -280,7 +281,7 @@
     let cursor=0;
     function drop(enemy,value){
       // One slot per defeated foe, including both items. A normal stage never
-      // wraps (at most 60 regular enemies plus a boss).
+      // wraps (at most 60 regular enemies, four ambushes and a boss).
       const slot=slots[cursor],p=enemy.p;
       if(slot.value)economy.addPoints(slot.value);
       cursor=(cursor+1)%cap;
@@ -449,7 +450,7 @@
       dispose(){for(const m of meshes){group.remove(m);m.dispose()}caseGeo.dispose();bandGeo.dispose();caseMat.dispose();bandMat.dispose()}};
   }
 
-  function create({scene, world, player, getPlayerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish}) {
+  function create({scene, world, player, getPlayerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed}) {
     level = clamp(Math.floor(level) || 1, 1, levels.length);
     const training = mode === 'training';
     const cosmetic=seeded(level*1867+41),dispersion=seeded(level*983+313);
@@ -551,8 +552,8 @@
     // A single shot can hit several actors. Keep their original hit order
     // across the cut, including any impacts following the milestone kill.
     // Queued data outlives the ray, the pellet batch and the projectile slot.
-    // Each enemy can only be pending once, plus one final boss.
-    const pendingHits=Array.from({length:total+1},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
+    // Include independent ambushes in simultaneous contacts, never in the quota.
+    const pendingHits=Array.from({length:total+1+MAX_PROPS/2},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
     const pendingBurst={active:false,at:new THREE.Vector3(),flight:new THREE.Vector3(),hasFlight:false};
     let pendingCount=0,advancingCam=false;
     player.invulnerable=false;
@@ -653,7 +654,8 @@
     const finishAtExit=finalLevel&&!!exitPoint;
     const groundFoot=(x,z,y)=>typeof world.footHeight==='function' ? world.footHeight(x,z,y) : world.support(x,z,y);
     const canSee=(a,b)=>world.clearLine(a,b);
-    const liveCount=()=>npcs.reduce((n,e)=>n+(e.hp>0?1:0),0);
+    // The HUD, wave size and spawn cap only consider scheduled enemies.
+    const liveCount=()=>npcs.reduce((n,e)=>n+(e.hp>0&&!e.isExtra?1:0),0);
     const emit=(type,payload={})=>{ if(effect)effect(type,payload) };
     const enemyVoices=seeded(level*31103+37),entryDraw=seeded(level*13591+(training?11:53));
     const propOrigin=new THREE.Vector3(),propDir=new THREE.Vector3(),propEdge=new THREE.Vector3();
@@ -988,7 +990,7 @@
       if(opts.wounds)oldWounds(model,{x:at.x+nx*.16,y:standY,z:at.z+nz*.16},yaw,opts.wounds);
       const e={p,model,lookIndex:i,archetypeId:model.archetypeId,hp:0,deadTime:1,corpse:true,pinned:true,prop:!!opts.prop,anchor:{x:at.x,y:at.y,z:at.z,nx,nz},yaw,id:-1-corpses.length,zones:{},impactDir:{x:-nx,z:-nz},impactHeight:.7};
       const rag=rags.add(model,{floor:p.y,where:null,owner:e,onSleep:settled});
-      if(!rag){model.dispose();return null}
+      if(!rag){model.root.removeFromParent();model.dispose();return null}
       e.rag=rag;
       const pins=opts.pins||'chest';
       const lx=nz,lz=-nx; // the body's left, seen from the wall
@@ -1014,14 +1016,10 @@
       return e;
     }
     // ---------------------------------------------------------------------------
-    // Horror props, placed once per level from a seed (the same level always looks
-    // the same): bodies lying in rooms with their pools, bodies impaled on walls with
-    // a rusty rebar and a run of blood below, and blood runs on a few walls. About
-    // 15% of the lying bodies are sleeping zombies: they rise when the player comes
-    // within 3.4 m (or shoots them) and only then join the level as extra enemies.
-    // Props have their own cap and never count toward the corpse cap.
-    const props=[],MAX_PROPS=9,AMBUSH_RANGE=3.4,RISE=1.05;
-    let rebar=null,rebarCount=0,propClock=0,ambushSerial=0,ambushWoken=0;
+    // Map bodies are separate from regular waves. Roll after placement so
+    // failed wall probes cannot bias the true/dormant split.
+    const props=[];
+    let rebar=null,rebarCount=0,propClock=0,ambushWoken=0;
     const REBARS=12,rebarObj=new THREE.Object3D(),rebarAxis=new THREE.Vector3(0,1,0),rebarDir=new THREE.Vector3(),zeroMatrix=new THREE.Matrix4().makeScale(0,0,0);
     function seeded(seed){let x=(Math.abs(Math.floor(seed))%2147483646)+1;return ()=>{x=x*16807%2147483647;return (x-1)/2147483646}}
     // Old wounds on a prop body: torn chest, sometimes the head or an arm.
@@ -1055,17 +1053,14 @@
       rebar.setMatrixAt(rebarCount,rebarObj.matrix);(e.rebars||(e.rebars=[])).push(rebarCount);
       rebarCount++;rebar.count=rebarCount;rebar.instanceMatrix.needsUpdate=true;
     }
-    function lyingProp(p,yaw,look,rng,sleeper){
+    function lyingProp(p,yaw,look,rng){
       const i=Math.abs(look)%library.length,saved=pools.get(i)?.pop(),model=saved||ArcActors.create(library[i],true);
       if(saved){model.damageLook?.reset();model.setElite?.(false)}
       model.update(0,{x:p.x,y:p.y,z:p.z,yaw,speed:0,vx:0,vz:0,moving:false,dead:0,footHeight:()=>p.y});
       model.root.visible=true;group.add(model.root);
-      if(!sleeper){
-        oldWounds(model,p,yaw,rng);
-        // Some of the dead are missing a part.
-        const cut=rng();if(cut<.22)model.damageLook?.removePart('armL');else if(cut<.36)model.damageLook?.removePart('head');
-      }
-      const e={p:{x:p.x,y:p.y,z:p.z},model,lookIndex:i,archetypeId:model.archetypeId,hp:0,deadTime:1,corpse:true,prop:true,ambush:!!sleeper,place:{x:p.x,y:p.y,z:p.z},
+      // Identical wound treatment before the draw, so appearances give no hint.
+      oldWounds(model,p,yaw,rng);
+      const e={p:{x:p.x,y:p.y,z:p.z},model,lookIndex:i,archetypeId:model.archetypeId,hp:0,deadTime:1,corpse:true,prop:true,ambush:false,place:{x:p.x,y:p.y,z:p.z},
         yaw,id:-200-props.length,zones:{},impactDir:{x:Math.sin(yaw),z:Math.cos(yaw)},impactHeight:.5};
       const rag=rags.add(model,{floor:p.y,where:e.p,owner:e,onSleep:settled});
       if(!rag){model.root.removeFromParent();model.dispose();return null}
@@ -1081,10 +1076,15 @@
     // Placed as a job, one body per frame, so a level start never freezes on them all at once.
     function* placePropsJob(){
       if(!rags||!Array.isArray(world.rooms)||!world.rooms.length||typeof world.probe!=='function')return;
-      const H=world.storeyHeight||3.6,rng=seeded((training?977:level*7919)+String(world.kind||'').length*131+world.rooms.length*17);
+      // Private stream per run. A supplied seed replays a layout in tests.
+      const seed=Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646);
+      const H=world.storeyHeight||3.6,rng=seeded(seed+level*7919+world.rooms.length*17);
       const rooms=world.rooms.filter(z=>z.sector!=='corridor'&&z.x2-z.x1>=3&&z.z2-z.z1>=3),doors=world.doors||[],pads=[],taken=[];
       if(!rooms.length)return;
-      if(world.spawnSites)for(const site of world.spawnSites())for(const q of site.pads)pads.push(q);
+      if(world.spawnSites){
+        for(const site of world.spawnSites())pads.push(...site.pads);
+        for(const bank of world.foodSites||[])for(const site of world.spawnSites(bank))pads.push(...site.pads);
+      }
       const start=world.spawn,exit=world.exit;
       // Never on the start, the exit, a doorway, a spawn pad or another prop.
       function clearOf(p,gap){
@@ -1096,46 +1096,82 @@
         return true;
       }
       const onFloor=(x,z,y)=>{const f=groundFoot(x,z,y);return Number.isFinite(f)&&Math.abs(f-y)<.03};
-      const lying=3+Math.floor(rng()*3);
-      for(let n=0,tries=0;n<lying&&tries<90&&props.length<MAX_PROPS;tries++){
-        const z=rooms[Math.floor(rng()*rooms.length)],y=z.k*H;
-        const p={x:z.x1+1.1+rng()*(z.x2-z.x1-2.2),y,z:z.z1+1.1+rng()*(z.z2-z.z1-2.2)};
-        const yaw=rng()*Math.PI*2,ax=Math.sin(yaw)*.9,az=Math.cos(yaw)*.9,sleeper=rng()<.15,look=Math.floor(rng()*97);
-        if(!onFloor(p.x,p.z,y)||!clearOf(p,2.2))continue;
-        if(!world.canSpawnAt(p)||!world.canSpawnAt({x:p.x+ax,y,z:p.z+az})||!world.canSpawnAt({x:p.x-ax,y,z:p.z-az}))continue;
-        if(!onFloor(p.x+ax,p.z+az,y)||!onFloor(p.x-ax,p.z-az,y))continue;
-        if(sleeper&&start&&flat(start,p)<AMBUSH_RANGE+3)continue;
-        const e=lyingProp(p,yaw,look,rng,sleeper);
-        if(e){taken.push(p);n++;yield}
+      const bySector=new Map(sectors.map(key=>[key,rooms.filter(z=>z.sector===key)]));
+      const banks=sectors.filter(key=>bySector.get(key).length);
+      if(!banks.length)return;
+      function chooseRoom(key){
+        const eligible=bySector.get(key);
+        return eligible[Math.floor(rng()*eligible.length)];
       }
-      // Impaled bodies: a wall panel at chest height, clear floor below, away from doors.
-      const impaled=2+Math.floor(rng()*3);
-      for(let n=0,tries=0;n<impaled&&tries<140&&props.length<MAX_PROPS;tries++){
-        const z=rooms[Math.floor(rng()*rooms.length)],y=z.k*H;
-        const o=propOrigin.set(z.x1+1+rng()*(z.x2-z.x1-2),y+1.78,z.z1+1+rng()*(z.z2-z.z1-2));
-        const a=Math.floor(rng()*4)*Math.PI/2,dir=propDir.set(Math.round(Math.sin(a)),0,Math.round(Math.cos(a)));
-        const pins=['chest','chest','both','arms'][Math.floor(rng()*4)],look=Math.floor(rng()*97);
-        const hit=world.probe(o,dir,9);
-        if(!hit||hit.kind!=='panel'||hit.distance<.9||Math.abs(hit.normal.y)>.1)continue;
-        const P=hit.solid?.panel;if(P&&P.y0+P.h<o.y+.4)continue;
-        const nx=hit.normal.x,nz=hit.normal.z,at={x:hit.point.x,y:o.y,z:hit.point.z};
-        const feet={x:at.x+nx*.5,y,z:at.z+nz*.5};
-        if(!onFloor(feet.x,feet.z,y)||!world.canSpawnAt(feet)||!clearOf(feet,2.4))continue;
-        // The wall must continue on both sides (arms spread to 0.8 m), not open into a doorway.
-        let solid=true;
-        for(const side of [-.85,.85]){
-          const q=propEdge.set(o.x+nz*side,o.y+.3,o.z-nx*side),h=world.probe(q,dir,hit.distance+.3);
-          if(!h||h.kind!=='panel'||Math.abs(h.distance-hit.distance)>.05){solid=false;break}
+      function floorBody(key,tries){
+        for(let i=0;i<tries;i++){
+          const z=chooseRoom(key),y=z.k*H;
+          const p={x:z.x1+1.1+rng()*(z.x2-z.x1-2.2),y,z:z.z1+1.1+rng()*(z.z2-z.z1-2.2)};
+          const yaw=rng()*Math.PI*2,ax=Math.sin(yaw)*.9,az=Math.cos(yaw)*.9;
+          if(world.sectorAt(p)!==key||!onFloor(p.x,p.z,y)||!clearOf(p,i<tries*.65?6:3))continue;
+          if(!world.canSpawnAt(p)||!world.canSpawnAt({x:p.x+ax,y,z:p.z+az})||!world.canSpawnAt({x:p.x-ax,y,z:p.z-az}))continue;
+          if(!onFloor(p.x+ax,p.z+az,y)||!onFloor(p.x-ax,p.z-az,y))continue;
+          return lyingProp(p,yaw,Math.floor(rng()*library.length),rng);
         }
-        if(!solid)continue;
-        const e=pinCorpse(at,{x:nx,y:0,z:nz},{pins,look,prop:true,wounds:rng});
-        if(!e)continue;
-        rags.settle(e.rag);
-        const lx=nz,lz=-nx;
-        if(pins!=='arms')addRebar(e,at.x,at.y-.07,at.z,nx,nz);
-        if(pins==='arms'||pins==='both')for(const s of [.78,-.78])addRebar(e,at.x+lx*s,at.y+.32,at.z+lz*s,nx,nz,.42);
-        world.bloodStreak?.({...hit,point:{x:at.x,y:at.y-.12,z:at.z}},.52,Math.max(.6,at.y-.12-y));
-        taken.push(feet);n++;yield;
+        return null;
+      }
+      function wallBody(key){
+        for(let i=0;i<48;i++){
+          const z=chooseRoom(key),y=z.k*H;
+          const o=propOrigin.set(z.x1+1+rng()*(z.x2-z.x1-2),y+1.78,z.z1+1+rng()*(z.z2-z.z1-2));
+          const a=Math.floor(rng()*4)*Math.PI/2,dir=propDir.set(Math.round(Math.sin(a)),0,Math.round(Math.cos(a)));
+          const hit=world.probe(o,dir,9);
+          if(!hit||hit.kind!=='panel'||hit.distance<.9||Math.abs(hit.normal.y)>.1)continue;
+          const panel=hit.solid?.panel;if(panel&&panel.y0+panel.h<o.y+.4)continue;
+          const nx=hit.normal.x,nz=hit.normal.z,at={x:hit.point.x,y:o.y,z:hit.point.z};
+          const feet={x:at.x+nx*.56,y,z:at.z+nz*.56};
+          if(world.sectorAt(feet)!==key||!onFloor(feet.x,feet.z,y)||!world.canSpawnAt(feet)||!clearOf(feet,i<32?6:3))continue;
+          let solid=true;
+          for(const side of [-.85,.85]){
+            const q=propEdge.set(o.x+nz*side,o.y+.3,o.z-nx*side),h=world.probe(q,dir,hit.distance+.3);
+            if(!h||h.kind!=='panel'||Math.abs(h.distance-hit.distance)>.05){solid=false;break}
+          }
+          if(!solid)continue;
+          const pins=['chest','chest','both','arms'][Math.floor(rng()*4)],look=Math.floor(rng()*library.length);
+          const e=pinCorpse(at,{x:nx,y:0,z:nz},{pins,look,prop:true,wounds:rng});
+          if(!e)return null;
+          e.place=feet;e.p.y=y;
+          rags.settle(e.rag);
+          if(pins!=='arms')addRebar(e,at.x,at.y-.07,at.z,nx,nz);
+          if(pins==='arms'||pins==='both')for(const s of [.78,-.78])addRebar(e,at.x+nz*s,at.y+.32,at.z-nx*s,nx,nz,.42);
+          world.bloodStreak?.({...hit,point:{x:at.x,y:at.y-.12,z:at.z}},.52,Math.max(.6,at.y-.12-y));
+          return e;
+        }
+        return null;
+      }
+      // Draw pairs across sectors, including locked decks. Both poses can
+      // wake, and bare rooms simply receive more floor bodies.
+      const groups=banks.map(()=>[]);
+      for(let pair=0;pair<MAX_PROPS/2;pair++){
+        const bank=pair%banks.length,key=banks[bank];
+        for(let n=0;n<2;n++){
+          const e=(n===0&&world.kind!=='empty'&&wallBody(key))||floorBody(key,100);
+          if(!e)continue;
+          e.id=-200-props.length;
+          taken.push(e.place);groups[bank].push(e);yield;
+        }
+      }
+      // On a very restricted layout keep only an even set of placed bodies.
+      for(const group of groups)if(group.length%2){
+        const e=group.pop();props.splice(props.indexOf(e),1);
+        hideRebar(e);recycle(e);
+      }
+      const draw=seeded(seed*17+level*233+37);
+      const candidates=[];
+      for(const group of groups){
+        for(let j=group.length-1;j>0;j--){
+          const k=Math.floor(draw()*(j+1)),temp=group[k];group[k]=group[j];group[j]=temp;
+        }
+        candidates.push(...group);
+      }
+      for(let i=0;i<candidates.length;i++){
+        const e=candidates[i];e.ambush=i%2===0;
+        if(e.ambush)e.model.prepareRise?.();
       }
       // A few more old runs of blood on the walls.
       for(let n=0,tries=0;n<5&&tries<40;tries++){
@@ -1147,30 +1183,31 @@
         if(world.bloodStreak?.(hit,.3+rng()*.25,Math.min(o.y-y-.05,.9+rng()*.9)))n++;
       }
     }
-    // A sleeping zombie gets up: the ragdoll hands back to the rig, lying where the body
-    // is (feet at the ankles, head toward the ragdoll's head), then rises before it hunts.
+    // Keep the fallen pose until the first frame of the rise. Wall bodies
+    // land at the clear foothold in front of the panel, never inside it.
     function wake(e,shot){
-      if(!e.ambush||finished||(!training&&cleared))return false;
-      if(!training&&(spawned>=spawnLimit()||world.sectorAt(e.place)!==sectors[stage]))return false;
-      const r=e.rag,pos=r?.pos;e.ambush=false;
+      if(!e.ambush||finished||cleared||lift?.riding)return false;
+      const r=e.rag,pos=r?.pos,wall=!!(e.pinned&&r?.pins.length);
+      const p={...e.place};
+      if(!wall&&pos){
+        const feet={x:(pos[30]+pos[36])*.5,y:e.p.y,z:(pos[32]+pos[38])*.5};
+        if(world.canSpawnAt(feet))Object.assign(p,feet);
+        else if(world.canSpawnAt(e.p))Object.assign(p,e.p);
+      }
+      const hp=training?45:44+(level-1)*7;
+      e.model.beginRise?.(wall);
+      e.ambush=false;
       const i=props.indexOf(e);if(i>=0)props.splice(i,1);
-      let fx=e.p.x,fz=e.p.z,dx=Math.sin(e.yaw),dz=Math.cos(e.yaw);
-      if(pos){fx=(pos[30]+pos[36])/2;fz=(pos[32]+pos[38])/2;dx=pos[6]-fx;dz=pos[8]-fz;const l=Math.hypot(dx,dz);if(l>.05){dx/=l;dz/=l}else{dx=0;dz=1}}
-      if(r){rags.remove(r);e.rag=null}
-      const y=e.place.y;let p={x:fx,y,z:fz};
-      if(!world.canSpawnAt||!world.canSpawnAt(p)){const pl={x:pos?pos[0]:e.p.x,y,z:pos?pos[2]:e.p.z};p=world.canSpawnAt&&world.canSpawnAt(pl)?pl:{...e.place}}
-      Object.assign(e,{p,hp:training?45:44+(level-1)*7,corpse:false,prop:false,path:[],goal:{...player},navTimer:.2,attackTimer:1.1,swing:0,swingSide:0,
-        hitTime:0,deadTime:.69,rising:RISE,nextTouch:0,contactUntil:0,impulse:0,impactDir:{x:dx,z:dz},impactHeight:.6,stuck:0,attempts:0,
-        lastProgress:{...p},progressClock:0,id:9000+(ambushSerial++),zones:{},limp:null,woke:age,vy:0});
+      hideRebar(e);rags.remove(r);
+      Object.assign(e,enemyRecord(e.model,e.lookIndex,p,[],hp,9000+ambushWoken++),{
+        isExtra:true,corpse:false,prop:false,pinned:false,anchor:null,rag:null,charge:0,
+        rising:wall?WALL_RISE:RISE,riseDuration:wall?WALL_RISE:RISE,
+        attackTimer:.36,zones:{},limp:null,woke:age,navTimer:0
+      });
       enemyTraits(e);
-      e.yaw=Math.atan2(player.x-p.x,player.z-p.z);
-      e.model.root.visible=true;
-      npcs.push(e);
-      // Arcade ambushers consume a scheduled slot, never change the quota.
-      if(training){total++;waveEnd++}
-      spawned++;ambushWoken++;
+      e.model.root.visible=true;npcs.push(e);
       animate(e,0,0,0,0);
-      emit('ambush',{at:{...p},shot:!!shot,runner:e.isRunner,elite:e.isElite});notify();
+      emit('ambush',{at:{...p},shot:!!shot,wall,runner:false,elite:false});notify();
       return true;
     }
     function stepProps(dt){
@@ -1179,7 +1216,8 @@
       const H=world.storeyHeight||3.6;
       for(let i=props.length-1;i>=0;i--){
         const e=props[i];
-        if(e.ambush&&!finished&&(training||!cleared)&&Math.abs(e.place.y-player.y)<1.2&&flat(e.p,player)<AMBUSH_RANGE){wake(e,false);continue}
+        if(e.ambush&&!cleared&&!lift?.riding&&Math.abs(e.p.y-player.y)<.85&&flat(e.p,player)<AMBUSH_RANGE&&
+           visibleAt(e.p,player,1.08)&&wake(e,false))continue;
         if(!check)continue;
         // Only bodies on the player's storey and inside the fog's reach are drawn.
         const show=!e.gibbed&&Math.abs(e.p.y-player.y)<H*.8&&flat(e.p,player)<15;
@@ -1188,7 +1226,10 @@
         if(e.pinned&&e.anchor&&e.rag&&e.rag.pins.length){
           const A=e.anchor;spurtAt.set(A.x+A.nx*.35,A.y,A.z+A.nz*.35);spurtDir.set(-A.nx,0,-A.nz);
           const h=world.probe(spurtAt,spurtDir,.6);
-          if(!h||h.distance>.5){for(const pin of e.rag.pins.slice())e.rag.unpin(pin.i);hideRebar(e)}
+          if(!h||h.distance>.5){
+            for(const pin of e.rag.pins.slice())e.rag.unpin(pin.i);
+            hideRebar(e);e.pinned=false;e.rag.where=e.p;
+          }
         }
       }
     }
@@ -1196,7 +1237,38 @@
       if(flat(a,b)<.5 && Math.abs(a.y-b.y)<.45)return [b];
       return world.route(a,b)||[];
     }
+    // A stationary transformation needs a shorter sightline than a moving
+    // wave in the fog. Sample a small arc once per tenth entrance. Prefer a
+    // clear view of both the face and the shoulder, in the current sector.
+    const revealAngles=[-.24,.26,-.46,.48,0,-.69,.67];
+    const revealRanges=[10.4,8.5,12.25];
+    function mutationEntrance(){
+      if(!world.canSpawnAt||!world.room||!world.floorIndexAt||!world.storeyHeight||player.vy||lift?.riding)return null;
+      const sector=world.sectorAt(player);
+      if(!training&&sector!==sectors[stage])return null;
+      const origin=scratchA.set(player.x,player.y+1.4,player.z);
+      const floor=world.floorIndexAt(player.y),y=floor*world.storeyHeight;
+      if(Math.abs(y-player.y)>.1)return null;
+      const side=(spawned+1)%20===0?-1:1;
+      for(const d of revealRanges)for(const angle of revealAngles){
+        const yaw=player.yaw+angle*side;
+        const p={x:player.x+d*Math.sin(yaw),y,z:player.z+d*Math.cos(yaw)};
+        if(world.sectorAt(p)!==sector||!world.canSpawnAt(p))continue;
+        if(npcs.some(e=>e.hp>0&&Math.abs(e.p.y-y)<1.70&&flat(e.p,p)<1.65))continue;
+        if(props.some(e=>Math.abs(e.p.y-y)<1&&flat(e.p,p)<1.6))continue;
+        if(world.doors?.some(door=>Math.abs(door.y-y)<1&&flat(p,door)<2.1))continue;
+        if(!canSee(origin,scratchB.set(p.x,y+1.54,p.z))||!canSee(origin,scratchB.set(p.x,y+.94,p.z)))continue;
+        const path=pathBetween(p,player);
+        if(path.length)return {p,path,site:{label:world.room(p),floor,sector}};
+      }
+      return null;
+    }
     function pickSpawn(forRelocation) {
+      const reveal=!forRelocation&&(spawned+1)%10===0;
+      if(reveal){
+        const entry=mutationEntrance();
+        if(entry)return entry;
+      }
       if(previousAnchors!==world.spawns){
         previousAnchors=world.spawns;
         const anchors=(previousAnchors||[]).filter(validPoint);
@@ -1251,11 +1323,13 @@
           // maps this usually means entering behind a real door or corner.
           if(world.spawnSites && visible&&d<(inFront?12:6.5))continue;
           if(forRelocation&&visible&&(inFront||d<12))continue;
-          pads.push({p,visible,order:entryDraw()+(visible?0:.45)});
+          // Prefer a safe in-view entrance for a transformation.
+          const show=reveal&&visible&&inFront&&Math.abs(p.y-player.y)<1.8&&d<19;
+          pads.push({p,visible,show,order:entryDraw()+(show?2:visible?0:.45)});
         }
         if(pads.length){
           pads.sort((a,b)=>b.order-a.order);
-          ranked.push({site,pads,score:score+(pads[0].visible?0:3)});
+          ranked.push({site,pads,score:score+(pads[0].show?160:pads[0].visible?0:3)});
         }
       }
       ranked.sort((a,b)=>b.score-a.score);
@@ -1274,17 +1348,44 @@
       }
       return null;
     }
-    // Both the regular entrance and a waking ambusher consume exactly one
-    // scheduled slot. The runner bag and every tenth slot are independent.
+    // Only the scheduled deck advances the runner draw and the tenth slot.
     function enemyTraits(e){
-      e.isRunner=runnerBag.next();
+      e.isRunner=!e.isExtra&&runnerBag.next();
       e.speedFactor=e.isRunner?1.55:1;e.animRate=e.isRunner?1.43:1;
-      e.elite=e.isElite=(spawned+1)%10===0;
-      e.hp=e.maxHp=e.isElite?e.hp*2.8:e.hp;
-      e.meleeDamage=clawDamage*(e.isElite?1.3:1);
-      // Only z1–z5 have a recorded voice. Both spawn and ambush use this path.
+      e.elite=!e.isExtra&&(spawned+1)%10===0;
+      e.isElite=false;e.mutation=0;e.waiting=0;e.sightCheck=0;
+      e.meleeDamage=clawDamage;
       e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
-      e.model.setElite?.(e.isElite);
+      e.model.setElite?.(false);
+    }
+    function mutate(e,dt){
+      if(!e.mutation){
+        e.waiting+=dt;e.sightCheck-=dt;
+        // A short, still silhouette before the convulsion. Give an offscreen
+        // arrival time to come into view, but never stall a wave behind a wall.
+        if(e.waiting<.50)return;
+        if(e.waiting<1.95){
+          if(e.sightCheck>0)return;
+          e.sightCheck=.10;
+          const dx=e.p.x-player.x,dz=e.p.z-player.z;
+          if(dx*Math.sin(player.yaw)+dz*Math.cos(player.yaw)<.35*Math.hypot(dx,dz)||
+             !visibleAt(e.p,player,1.28))return;
+        }
+      }
+      const old=e.mutation,next=old+dt/MUTATION;
+      const t=e.mutation=next>1-1e-8?1:next;
+      e.model.setEliteProgress?.(t);
+      if(old<.23&&t>=.23)emit('eliteMutation',{at:{...e.p},archetypeId:e.archetypeId});
+      if(old<.51&&t>=.51){
+        const p=propOrigin.set(e.p.x,e.p.y+1.28,e.p.z);
+        fx?.light?.(p,2.1,0xe6462c,2.4,12);
+        fx?.dust?.(p,2,0x6a2b28);
+      }
+      if(t<1)return;
+      // Preserve every point of damage taken while changing. No resurrection.
+      const lost=e.maxHp-e.hp;e.maxHp*=2.8;e.hp=e.maxHp-lost;
+      e.isElite=true;e.meleeDamage=clawDamage*1.3;
+      e.navTimer=0;e.attackTimer=.3;e.model.setElite?.(true);
     }
     function spawn() {
       const entry=pickSpawn(false);if(!entry)return false;
@@ -1303,7 +1404,7 @@
       const e=enemyRecord(model,i,p,entry.path,vitality,spawned);
       enemyTraits(e);
       model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
-      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.isElite,archetypeId});notify();return true;
+      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.elite,archetypeId});notify();return true;
     }
     function enemyRecord(model,i,p,path,hp,id){
       return {p,model,lookIndex:i,archetypeId:library[i].archetypeId,hp,maxHp:hp,id,
@@ -1317,7 +1418,7 @@
         firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
         hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,footHeight:e.falling?null:groundFoot,
         airborne:e.falling,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
-        isElite:e.isElite,bossPhase:e.phase||0});
+        isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
     }
     // The global stage selects the encounter.
     function prepareBoss(){
@@ -1454,7 +1555,7 @@
       const data={...contact,source,victim,targetId:e?e.id:'player',actor:e?e.model:null,
         bone:boneForZone[contact.zone]||contact.zone,damage:amount*(torn?1.4:1),hp:life,killed:lethal,lethal,
         heavy:source==='launcher'||source==='shotgun'||!!kit[source]?.heavy||torn&&cosmetic()<.4,...extra};
-      if(e&&(!(e.isBoss||e.isElite)||lethal)){
+      if(e&&(!(e.isBoss||e.elite)||lethal)){
         if(!data.burst)e.model.damageLook?.hit(data);
         data.detached=!!bodyPieces?.detach(e.model,data,e.p.y);
         if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
@@ -1599,7 +1700,7 @@
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow?1.4:1);
       const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
-      const protectedBody=e.isBoss||e.isElite;
+      const protectedBody=e.isBoss||e.elite;
       const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&power>=e.hp);
       const sever=canFinish&&(key==='head'||limb&&after>=ZONE_LIMIT[kind]);
       const torsoBurst=canFinish&&kind==='torso'&&after>=ZONE_LIMIT.torso&&source!=='launcher';
@@ -1607,7 +1708,7 @@
       // its head or a severed leg is removed from the animated rig.
       const knockout=!protectedBody&&(key==='head'||kind==='thigh'&&sever||torsoBurst);
       const lost=knockout?e.hp:Math.min(e.hp-phaseGate,power);
-      if(lost===e.hp&&muzzle&&!training&&!finished&&!bulletCam.active&&!boss?.falling&&
+      if(!e.isExtra&&lost===e.hp&&muzzle&&!training&&!finished&&!bulletCam.active&&!boss?.falling&&
          (e.isBoss||(kills+1)%bulletCam.interval===0)){
         queueImpact(e,power,source,contact,opts);beginBulletCam(e,muzzle,contact);return;
       }
@@ -1647,20 +1748,22 @@
       e.impulse=(e.hp===0?3.5:e.isBoss?0:1.55)*(hollow?1.35:1)*(obliterate?1.6:1);
       if(e.hp===0){
         e.deadTime=.001;
-        lastFallUntil=Math.max(lastFallUntil,age+(detail.detached?1.12:.72));
-        if(e.isBoss)e.encounter.stop();else kills++;
+        if(!e.isExtra){
+          lastFallUntil=Math.max(lastFallUntil,age+(detail.detached?1.12:.72));
+          if(e.isBoss)e.encounter.stop();else kills++;
+          if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
+        }
         score+=100+level*5;
-        if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
         // A banknote bundle is counted once, at pickup or when the level is won.
         const head=contact.zone==='head';
         pointsGain=((head?150:100)+(head&&economy.has('laser')?50:0))*LEK;
         loot.drop(e,pointsGain);
-        if(source==='pistol'&&!ak47UnlockedInStage){
+        if(!e.isExtra&&source==='pistol'&&!ak47UnlockedInStage){
           stagePistolKills++;
           if(stagePistolKills===5)unlockAk();
         }
         maybeDropAmmo(e);
-        emit('kill',{...detail,at:{...e.p},impactAt:at,points:pointsGain,headshot:head,ragdoll:!burst&&!!rags,boss:!!e.isBoss});
+        emit('kill',{...detail,at:{...e.p},impactAt:at,points:pointsGain,headshot:head,ragdoll:!burst&&!!rags,boss:!!e.isBoss,extra:!!e.isExtra});
         flushTaunt();
         if(burst)gib(e,direction,detail.cinematic);
         else{
@@ -1702,6 +1805,10 @@
     }
     function track(e,dt) {
       const radius=e.radius||.27;
+      if(e.hp>0&&e.elite&&!e.isElite){
+        e.impulse=0;e.hitTime=Math.max(0,e.hitTime-3*dt);
+        mutate(e,dt);animate(e,dt,0,0,0);return;
+      }
       if(e.impulse>.035&&!e.rag){
         const moved=world.move(e.p,e.impactDir.x*e.impulse*dt,e.impactDir.z*e.impulse*dt,radius,false,e.height);
         if(validPoint(moved))e.p=moved;
@@ -1709,16 +1816,14 @@
       }
       if(e.hp<=0){e.deadTime+=dt;if(!e.rag)animate(e,dt,0,0,0);return}
       if(e.charge>0){animate(e,dt,0,0,0);return}
+      if(e.rising>0){
+        e.rising=e.rising<=dt+1e-8?0:e.rising-dt;
+        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
+      }
       if(!e.isBoss&&playZombieVoice&&age>=e.nextVoiceAt){
         const dx=e.p.x-player.x,dy=e.p.y-player.y,dz=e.p.z-player.z;
         const audible=dx*dx+dy*dy+dz*dz<40*40;
         e.nextVoiceAt=age+(audible&&playZombieVoice(e)?14+enemyVoices()*7:.27);
-      }
-      if(e.rising>0){
-        // Rising from the floor: the fall played backwards, turning to face the player.
-        e.rising=Math.max(0,e.rising-dt);e.deadTime=e.rising>0?.69*e.rising/RISE:0;
-        const a=Math.atan2(player.x-e.p.x,player.z-e.p.z)-e.yaw;e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*2);
-        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
       }
       e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
       const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
@@ -1796,8 +1901,8 @@
         e.progressClock=0;e.lastProgress={...e.p};
         if(e.stuck>3.5 && e.progressClock===0){e.path=[];e.navTimer=0;}
         const stranded=lift&&!training&&world.sectorAt(e.p)!==sectors[stage]&&world.sectorAt(player)===sectors[stage];
-        if(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
-          scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13)) {
+        if(!e.isExtra&&(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
+          scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13))) {
           const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height):null;
           const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):pickSpawn(!stranded);
           if(alt){e.p={x:alt.p.x,y:alt.p.y,z:alt.p.z};e.path=alt.path;e.stuck=0;e.lastProgress={...e.p}}
@@ -2028,7 +2133,7 @@
       return ends;
     }
     const fan=[[-.43,.08],[-.26,-.12],[-.11,.20],[.10,-.18],[.28,.15],[.45,-.04],[0,0]];
-    const fanSlots=Array.from({length:fan.length+Math.max(total+1,capacity*2+MAX_PROPS)},()=>new THREE.Vector3());
+    const fanSlots=Array.from({length:fan.length+Math.max(total+1,capacity*2)+MAX_PROPS/2},()=>new THREE.Vector3());
     const fanUp=new THREE.Vector3(),fanRight=new THREE.Vector3(),fanEnds=[],fanBodies=[];
     function shotgun(start,ray) {
       const reach=10,cos=Math.cos(.52);
@@ -2264,11 +2369,11 @@
     const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
     return {prepareStage,_npcs:npcs,_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
       _ragdolls:()=>rags?rags.stats():null,_propsList:props,
-      _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned&&!e.ambush).length,pinned:props.filter(e=>e.pinned).length,
+      _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned).length,pinned:props.filter(e=>e.pinned).length,
         ambush:props.filter(e=>e.ambush).length,woken:ambushWoken,rebars:rebarCount,
-        list:props.map(e=>({kind:e.pinned?'pinned':e.ambush?'ambush':'lying',x:+e.p.x.toFixed(2),y:+e.p.y.toFixed(2),z:+e.p.z.toFixed(2),
+        list:props.map(e=>({kind:e.pinned?'pinned':'lying',ambush:!!e.ambush,x:+e.p.x.toFixed(2),y:+e.p.y.toFixed(2),z:+e.p.z.toFixed(2),
           sleeping:!!e.rag?.sleeping,pins:e.rag?.pins.length||0,visible:e.model.root.visible}))}),
-      _makeAmbusher(i){const e=props.filter(q=>!q.pinned&&!q.model.damageLook?.missing?.('head'))[i];if(e){e.ambush=true;return true}return false},
+      _makeAmbusher(i){const e=props.filter(q=>!q.pinned&&!q.model.damageLook?.missing?.('head'))[i];if(e){e.model.prepareRise?.();e.ambush=true;return true}return false},
       _wake(i){const e=props.filter(q=>q.ambush)[i];return e?wake(e,false):false},_rags:rags,pinCorpse,_hitCorpse:(e,power,c,src)=>hitCorpse(e,power,src||'ak',c),
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
       _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot.list,equip,addEnemies,endTrainingEnemies,toggleTargets,state,

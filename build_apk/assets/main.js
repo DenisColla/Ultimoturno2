@@ -463,9 +463,63 @@
       if(audio.state!=='closed')primeVoice(slot);
     };
   }
+  // Bake both impacts once on audio unlock. A separate noise seed keeps level
+  // generation and the ambient calls independent of these effects.
+  function scareBuffer(mutation){
+    const rate=24000,n=Math.round((mutation?1.02:.67)*rate);
+    const buffer=audio.createBuffer(1,n,rate),out=buffer.getChannelData(0);
+    let seed=mutation?525181:317149,low=0,sub=0,mid=0,air=0,grain=0,ring=0,prev=0,scrape=0,last=0,crunch=0;
+    for(let i=0;i<n;i++){
+      seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+      const t=i/rate,white=(seed>>>0)/2147483648-1;
+      sub+=.012*(white-sub);low+=.052*(white-low);
+      mid+=.21*(white-mid);air+=.73*(white-air);
+      const body=5*(low-sub),tear=2*(mid-low),edge=air-mid;
+      grain=white>.994?1:grain*.975;
+      let sound;
+      if(mutation){
+        // Tension, the main joint snap at the arm expansion, then smaller cracks.
+        const s=t-.38,tension=s<0 ? .12+.75*t/.38 : .87*Math.exp(-s*4.2);
+        const crack=(s<0?0:Math.exp(-s*33))+(s<.115?0:.34*Math.exp(-42*(s-.115)));
+        crunch=white>.9987?1:crunch*.989;
+        const wet=.19*tear+(1.968-.081*crunch)*ring-.981*prev;
+        prev=ring;ring=wet;
+        sound=.113*ring*(.68+crunch)*tension
+          +body*((.20+.94*crunch)*tension+1.42*crack)
+          +tear*(.04+crunch*.94)*tension+edge*(.55*crack+.18*grain*tension);
+      }else{
+        // Metal scrape over a low impact, diffuse inharmonic resonances driven by noise.
+        const next=.067*edge+(1.557+.012*grain)*ring-.996*prev;
+        const rough=.078*edge+(.77+.3*grain)*scrape-.985*last;
+        prev=ring;ring=next;last=scrape;scrape=rough;
+        sound=(2.0*body+.48*edge)*Math.exp(-t*18)+(ring*.67+scrape*.64)*Math.exp(-t*5.7);
+      }
+      const echo=(i>751?out[i-751]*.17:0)-(i>1407?out[i-1407]*.12:0);
+      const fade=Math.min(1,t/.003,(n-i-1)/(.044*rate));
+      out[i]=fade*(mutation ? .48 : .61)*Math.tanh(sound+echo);
+    }
+    return buffer;
+  }
+  // One spatial channel per effect, shared compressor and dialogue priority.
+  // Simultaneous awakenings share a single hit.
+  const scareSlots=[];
+  function playScare(type,at){
+    const hit=scareSlots[type==='eliteMutation'?1:0];
+    if(!hit||!at||hit.active||audio.state!=='running'||section!=='playing'||devicePaused||defeat)return;
+    const source=audio.createBufferSource();
+    hit.point.copy(at);hit.point.y+=1.2;
+    hit.channel.position(hit.point,player,yaw,true);
+    source.buffer=hit.buffer;source.connect(hit.channel.input);hit.active=source;
+    source.onended=()=>{source.disconnect();if(hit.active===source)hit.active=null};
+    source.start();
+  }
   function warmZombieVoices(){
     for(const file of voiceFiles.values())decodePCM(file);
     voiceSpace=window.UTVoiceSpace.create(audio);
+    for(const mutation of [false,true]){
+      const channel=voiceSpace.regular(),buffer=scareBuffer(mutation);
+      scareSlots.push({buffer,channel,point:new T.Vector3(),active:null});
+    }
     if(worldLine)voiceSpace.openRoom();
     for(let i=0;i<MAX_ACTIVE_ZOMBIE_VOICES;i++){
       const slot={channel:voiceSpace.regular(),point:new T.Vector3(),source:null,owner:null,next:null};
@@ -523,11 +577,15 @@
   function stopZombieAudio(){
     for(const slot of voiceSlots)releaseVoice(slot);
     for(const slot of splashSlots)stopSplash(slot);
+    for(const hit of scareSlots){
+      if(hit.active){hit.active.stop();hit.active.disconnect();hit.active=null}
+    }
     silenceBoss();voiceSpace?.closeRoom();
   }
   function updateZombieVoices(dt){
     voiceTick-=dt;if(voiceTick>1e-6)return;voiceTick=Math.max(0,voiceTick+.05);
     for(const slot of splashSlots)if(slot.active&&!slot.cinematic)positionSplash(slot,audio.currentTime,false);
+    for(const hit of scareSlots)if(hit.active)hit.channel.position(hit.point,player,yaw,false);
     for(const slot of voiceSlots){
       const e=slot.owner;if(!e)continue;
       if(!canSpeak(e))releaseVoice(slot);
@@ -782,8 +840,9 @@
       if(audio?.state==='running')noiseCue('swing',data);
       return;
     }
+    if(type==='eliteMutation'){playScare(type,data.at);return}
     if(type==='ambush'){
-      // The waking actor uses the same capped voice pool as regular spawns.
+      playScare(type,data.at);
       if(data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z);const power=clamp(.75-d/12,.15,.6);if(power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}}
       return;
     }

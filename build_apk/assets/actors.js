@@ -859,6 +859,63 @@
    model.position.y+=(groundY-lowest)/actorScale;
    contactsFresh=false;
   }
+  // Store only the pose of bodies that can get up. Capture the actual pose
+  // at wake time, including any movement since the map was loaded.
+  let risingPose=null;
+  function prepareRise(){
+   if(risingPose)return;
+   const joints=[bones.hips,bones.spine,bones.neck,bones.head];
+   for(const side of SIDES)for(const name of ['arm','fore','hand','thigh','shin','foot'])joints.push(bones[name+side]);
+   risingPose={p:v(),q:new T.Quaternion(),hips:v(),wall:false,joints,rot:joints.map(()=>new T.Quaternion())};
+  }
+  function beginRise(wall){
+   const r=risingPose;if(!r||!ragActive)return;
+   r.wall=wall;r.p.copy(root.position);r.q.copy(root.quaternion);r.hips.copy(bones.hips.position);
+   for(let i=0;i<r.joints.length;i++)r.rot[i].copy(r.joints[i].quaternion);
+  }
+  function risePose(t,groundY){
+   const r=risingPose,ramp=T.MathUtils.smoothstep;
+   // Pull the knees in before extending. A suspended body drops onto its
+   // feet first, then recoils. Lead the movement with the head and arms.
+   const brace=ramp(t,.04,.48)-ramp(t,.5,.88),reach=ramp(t,0,.32)-ramp(t,.55,1);
+   const thrust=ramp(t,.44,.74)-ramp(t,.76,1);
+   const bend=brace*(r.wall?.54:1);
+   bones.hips.position.y-=.26*bend;
+   bones.hips.position.z-=.105*bend;
+   bones.spine.rotation.x+=.66*brace-.23*thrust;
+   bones.spine.rotation.z+=.14*brace;
+   bones.head.rotation.x-=.37*reach;
+   for(const side of SIDES){
+    const sign=side==='L'?1:-1;
+    bones['arm'+side].rotation.x-=reach*(.96+sign*.26);
+    bones['arm'+side].rotation.z+=sign*.32*reach;
+    bones['fore'+side].rotation.x-=.57*brace;
+    bones['thigh'+side].rotation.x-=(.99+sign*.16)*bend;
+    bones['shin'+side].rotation.x+=(1.62+sign*.12)*bend;
+    bones['foot'+side].rotation.x-=.48*bend;
+   }
+   const body=ramp(t,.04,r.wall?.52:.76),lead=ramp(t,0,.54),turn=ramp(t,.18,.91);
+   root.position.lerp(r.p,1-body);root.quaternion.slerp(r.q,1-turn);
+   bones.hips.position.lerp(r.hips,1-body);
+   for(let i=0;i<r.joints.length;i++){
+    const u=i===0||i>=4&&(i-4)%6>=3?body:lead;
+    r.joints[i].quaternion.slerp(r.rot[i],1-u);
+   }
+   // Find the lowest support as the body rolls onto its feet. The root
+   // started at the ragdoll pelvis, so move the contact shadow separately.
+   root.updateWorldMatrix(true,true);
+   let low=Infinity;
+   for(let i=0;i<capsuleAnchors.length;i++){
+    const anchor=capsuleAnchors[i],cap=bodyCapsules[i];
+    const y0=where.copy(anchor.start).applyMatrix4(anchor.from.matrixWorld).y;
+    const y1=where.copy(anchor.end).applyMatrix4(anchor.to.matrixWorld).y;
+    low=Math.min(low,Math.min(y0,y1)-cap.r);
+   }
+   model.position.y+=(groundY-low)*ramp(t,0,r.wall?.4:.16)*(1-ramp(t,.8,1));
+   shadow.patch(0,0,groundY-root.position.y+.018,0,.46,.53,.18);
+   for(let i=1;i<=2;i++)shadow.patch(i,0,0,0,.01,.01,0);
+   contactsFresh=false;
+  }
   function update(dt,state){
    if(ragActive)ragdollRelease();
    dt=clamp(Number.isFinite(dt)?dt:0,0,.12);
@@ -1049,6 +1106,20 @@
    const lift=zombie?.021*walkBounce*(1-run)+.048*runBounce*run:.007*walkBounce*(1-run)+.011*runBounce*run;
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
    bones.hips.position.x+=swing*(zombie?.018:.007)*effort+(zombie?.005:.001)*idle;
+   // The feet stay planted. Shift the pelvis before leg IK, then let the upper
+   // body snap back as the shoulder swells and recoil into the first stride.
+   const mutation=zombie&&!boss&&!dead?state.mutation:0;
+   let coil=0,burst=0,recoil=0,tremor=0;
+   if(mutation>0&&mutation<1){
+    const ramp=T.MathUtils.smoothstep;
+    coil=ramp(mutation,.07,.32)-ramp(mutation,.40,.53);
+    burst=ramp(mutation,.42,.55)-ramp(mutation,.56,.77);
+    recoil=ramp(mutation,.63,.77)-ramp(mutation,.77,.99);
+    tremor=(coil+.65*burst)*Math.sin(mutation*55+variation);
+    bones.hips.position.y-=.15*coil+.066*recoil;
+    bones.hips.position.z-=.096*coil+.04*recoil;
+    bones.hips.position.x+=.028*(burst-coil);
+   }
    if(limp&&travelling){
     const lp=(gaitPhase+(limp==='L'?0:.5))%1,load=lp<stance?Math.sin(Math.PI*lp/stance):0,sign=limp==='L'?1:-1;
     const k=load*(.6+.4*effort);bones.hips.position.y-=.07*k;bones.hips.rotation.z+=sign*.14*k;bones.hips.position.x+=sign*.03*k;
@@ -1162,12 +1233,30 @@
      bones['fore'+side].rotation.set(fx,sign*.06,0);
      bones['hand'+side].rotation.set(hx,0,sign*.03);
     }
+    if(coil||burst||recoil){
+     const spine=bones.spine.rotation,head=bones.head.rotation;
+     spine.x+=.48*coil-.49*burst+.22*recoil;
+     spine.y+=.35*coil-.40*burst+.15*recoil;
+     spine.z+=.20*coil-.18*burst+.038*tremor;
+     bones.neck.rotation.x+=.15*coil-.16*burst;
+     head.x+=.22*coil-.25*burst+.11*recoil;
+     head.y-=.46*coil-.19*burst;
+     head.z+=.09*tremor-.21*coil;
+     bones.armR.rotation.x+=.35*coil-.82*burst-.24*recoil;
+     bones.armR.rotation.z-=.28*coil+1.05*burst+.38*recoil+.046*tremor;
+     bones.foreR.rotation.x-=.93*coil+.24*burst;
+     bones.handR.rotation.x+=.45*coil-.49*burst+.16*tremor;
+     bones.armL.rotation.x-=.66*coil+.19*burst+.36*recoil;
+     bones.armL.rotation.z+=.18*coil+.69*burst;
+     bones.foreL.rotation.x-=.43*coil;
+    }
     if(claw>0){
      bones.spine.rotation.x+=-.24*cock+.52*slash;bones.spine.rotation.y+=leadSign*(.42*cock-.36*slash);
      bones.neck.rotation.x+=-.08*cock+.12*slash;bones.head.rotation.x+=-.14*cock+.2*slash;
     }
    }
    if(hair&&look.hair>=2){hair.rotation.x=.025*effort*Math.cos(walkPhase-.65);hair.rotation.z=-bones.head.rotation.z*.32}
+   if(risingPose&&state.rise>=0&&state.rise<1)risePose(state.rise,ground*actorScale);
    if(rolling)rollPose(roll,Number.isFinite(state.rollYaw)?shortest(state.rollYaw-yaw):0,tuck,ground*actorScale);
    for(const [helper,driver] of blended){helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
    lastX=x;lastZ=z;lastYaw=yaw
@@ -1283,13 +1372,17 @@
    get ragdollActive(){return ragActive}};
   damageLook=window.ArcDamageLook?.attach(actor,zombie);
   if(enemyRig){
-   actor.setElite=on=>{
-    enemyRig.setElite(on);damageLook?.protectFace(!!on);
-    for(const c of bodyCapsules){
-     if(c.zone==='armR')c.r=(on ? .114 : .056)*actorScale;
-     if(c.zone==='foreR')c.r=(on ? .082 : .046)*actorScale;
-    }
+   const armR=bodyCapsules.find(c=>c.zone==='armR'),foreR=bodyCapsules.find(c=>c.zone==='foreR');
+   let mutating=false;
+   actor.setEliteProgress=t=>{
+    if(boss)return;
+    const growth=enemyRig.setEliteProgress(t,damageLook);
+    if(mutating!==(t>0)){mutating=t>0;damageLook?.protectFace(mutating)}
+    armR.r=mix(.056,.114,growth.upper)*actorScale;
+    foreR.r=mix(.046,.082,growth.fore)*actorScale;
    };
+   actor.setElite=on=>actor.setEliteProgress(on?1:0);
+   actor.prepareRise=prepareRise;actor.beginRise=beginRise;
    actor.speak=enemyRig.speak;actor.stopSpeaking=enemyRig.stopSpeaking;
    actor.setBossPhase=phase=>{
     if(!boss?.phase2||phase!==2||actorScale===2.35)return;

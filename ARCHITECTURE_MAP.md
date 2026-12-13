@@ -9,14 +9,14 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | Modulo | KiB | Ruolo | Simboli individuati |
 |---|---:|---|---|
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
-| `actors.js` | 74.0 | Modelli e animazioni | 71 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry` |
+| `actors.js` | 78.6 | Modelli e animazioni | 74 · `zombieGeometry`, `zombieMaterial`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
 | `arcade-fx.js` | 97.6 | Effetti arcade | 82 · `OrganicGibsPool`, `createWorldFX`, `createAtmosphere`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 19.6 | Fasi e ingressi dei boss | 30 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
-| `combat.js` | 128.3 | Combattimento | 148 · `nextArchetype`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
+| `combat.js` | 132.3 | Combattimento | 154 · `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
-| `enemy-rigs.js` | 11.1 | Scheletri dei nemici | 13 · `create`, `skin`, `group`, `put`, `rod` |
+| `enemy-rigs.js` | 13.9 | Scheletri dei nemici | 15 · `create`, `muscle`, `vessel`, `setEliteProgress`, `transform`, `speak` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 77.4 | Avvio, ciclo di gioco, audio | 103 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry` |
+| `main.js` | 80.4 | Avvio, ciclo di gioco, audio | 105 · `makeWorld`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 11.9 | Roster usato dal gioco | Dati o proprietà |
