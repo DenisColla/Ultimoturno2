@@ -62,6 +62,8 @@ def variant_manifest(variant, destination, relay_url=''):
                 ANDROID + 'name': BASE_PACKAGE + '.RELAY', ANDROID + 'value': relay_endpoint(relay_url)})
     app.set('package', package)
     app.find('application').set(ANDROID + 'label', label)
+    if variant == 'online':
+        app.find('application').set(ANDROID + 'icon', '@drawable/online_icon')
     app.find('application/activity').set(ANDROID + 'name', BASE_PACKAGE + '.GameActivity')
     ElementTree.register_namespace('android', ANDROID[1:-1])
     tree.write(destination, encoding='utf-8', xml_declaration=True)
