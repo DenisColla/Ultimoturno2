@@ -479,3 +479,110 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 #coopNoInternet{color:#b4bdc4;font-size:12px}
 #coopJoin,#coopHost{padding-inline:6px;min-width:0;font:700 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
 #coopJoin{background:#242730;border-color:#45505d}
+
+/* Four heroes share the same selection state in the lobby and solo pause. */
+#pauseHeroes .heroGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pauseHeroes .heroCard{min-height:60px;padding:7px;gap:6px}
+#pauseHeroes .heroCard strong{font-size:13px}
+#heroChoices .heroCard{padding-inline:11px;gap:7px}
+#heroChoices .heroHead{gap:7px}
+#heroChoices .heroStats{font-size:12px}
+#heroChoices .heroHead strong{font:700 19px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#heroChoices .heroDetails{flex-shrink:0;max-width:51%}
+#drawer .heroCard.legend:not(.chosen){border-color:#9c7248;background:linear-gradient(112deg,#3b281c,#211d1c 76%)}
+#drawer .heroCard.legend:not(.chosen) .heroHead i,#drawer .heroCard.legend:not(.chosen) .heroStats{color:#ffd58f}
+#drawer .heroCard.legend.forSale .heroStatus{color:#fff3dc;font-weight:700}
+.heroCard.legend.forSale .heroDetails{grid-template-columns:1fr auto;column-gap:5px}
+.heroCard.legend.forSale .heroDetails>i{font-size:13px;grid-area:1/2/3/3;color:#ffca76}
+.heroCard.legend .heroStatus{white-space:nowrap}
+#heroChoices .heroCard.legend .heroHead i{font-size:18px}
+@media(orientation:landscape) and (max-height:405px){
+ #heroChoices .heroGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #heroChoices .heroCard{flex-direction:column;align-items:flex-start;justify-content:center;min-height:70px;padding:8px;gap:6px}
+ #heroChoices .heroDetails{text-align:left;max-width:none;gap:4px;width:100%}
+ #heroChoices .heroHead strong{font-size:17px}
+ #heroChoices .heroStats{font-size:11px}
+ #heroChoices .heroStatus{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:297px){
+ body[data-screen="heroes"] #drawer{gap:3px;padding-block:3px}
+ #heroChoices .heroCard{padding:5px;gap:4px;min-height:55px}
+ #heroChoices .heroDetails{gap:1px}
+}
+@media(max-width:350px){
+ #heroChoices .heroCard{padding-inline:7px}
+ #heroChoices .heroHead strong{font-size:16px}
+ #heroChoices .heroStats{font-size:11px}
+ #heroChoices .heroDetails{max-width:49%}
+}
+.swordOffer{padding:12px;border:1px solid #a87d4a9e;border-radius:4px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;color:#ffedc8;background:linear-gradient(117deg,#422919,#241e1b 65%)}
+.swordOffer i{grid-row:span 2;font-size:30px;color:#ffcc78}
+.swordOffer strong{font:700 22px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.swordOffer span{font-size:12px;line-height:1.25;color:#dec8b3}
+.heroBill{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:baseline;color:#c9c7ce;font:500 14px/1.2 Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+.heroBill strong{color:#f7f5eb;text-align:right}
+.heroBill>:nth-last-child(-n+2){color:#9df0c0;padding-top:8px;border-top:1px solid #ffffff25}
+.heroBill.short>:nth-last-child(-n+2){color:#ffd396}
+#drawer #buyHero{min-width:0;white-space:nowrap;font:700 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.015em;padding-inline:5px}
+#drawer #cancelHero{flex:0 0 auto;color:#e4e6ed;background:#24252c;padding-inline:10px;font-size:13px}
+@media(orientation:landscape) and (max-height:395px){
+ .swordOffer{padding:7px;gap:3px 8px}
+ .swordOffer i{font-size:25px}
+ .swordOffer strong{font-size:18px}
+ .heroBill{font-size:13px;gap:5px}
+ .heroBill>:nth-last-child(-n+2){padding-top:5px}
+ body[data-screen="heroOffer"] .sceneNote{line-height:1.3}
+}
+
+/* Sword strikes use the same touch target as fire. The marks indicate
+   the next attack in the three-hit sequence. */
+#hud[data-sword="1"] .gunSide:not(:has(#adrenalineBtn:not([hidden]))){display:none}
+#hud[data-sword="1"] #fire{background:#351b12ca;color:#ffdea3;border-color:#ffc579}
+#hud[data-sword="1"] #fire.held{background:#96532ee6}
+#hud[data-sword="1"] #attackIcon{font-size:clamp(21px,5vh,30px)}
+#hud[data-sword="1"] #fireLabel{font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em}
+#slashOrder{display:flex;gap:3px;margin-top:1px}
+#slashOrder b{width:7px;height:3px;transform:skewX(-18deg);background:currentColor;opacity:.34}
+#fire[data-strike="0"] b:nth-child(1),#fire[data-strike="1"] b:nth-child(2),#fire[data-strike="2"] b:nth-child(3){opacity:1}
+#swordCharge{display:inline-flex;gap:3px;align-items:center;color:#ffd69a;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+#hud[data-flame="1"] #fire{color:#fff3c7;border-color:#ffe8a6;background:radial-gradient(circle at 50% 30%,#782313e6 23%,#de450de6 80%);box-shadow:inset 0 0 10px #ffae46,0 0 15px #fd651a99}
+#hud[data-flame="1"] #fire.held{background:#de500e}
+#hud[data-flame="1"] #overdrive{background:#341309f5;color:#ffde9e;border-color:#ff8b399e;box-shadow:0 0 14px #df4d193a}
+#hud[data-flame="1"] .odRail{background:#5e2818}
+#hud[data-flame="1"] #overdriveBar{background:linear-gradient(90deg,#ff4a1f,#ffd16a)}
+#hud[data-flame="1"] #swordCharge{color:#ff994c}
+@media(orientation:landscape) and (max-width:595px){
+ #hud[data-sword="1"] #vitals #swordCharge i{display:inline-flex}
+}
+#hud[data-sword="1"] #vitals{width:max-content;white-space:nowrap}
+@media(orientation:portrait) and (max-width:350px){
+ body:is([data-screen="heroOffer"],[data-screen="heroes"]) #drawer{padding-inline:10px}
+ #heroChoices .heroHead{gap:4px}
+ #heroChoices .heroHead i{font-size:12px}
+ #heroChoices .heroCard.legend .heroHead i{font-size:14px}
+ #heroChoices .heroCard{padding-inline:5px}
+ #drawer #buyHero{font-size:15px}
+ #drawer #cancelHero{font-size:12px;padding-inline:5px}
+ #pauseHeroes .heroCard{padding-inline:5px}
+ #pauseHeroes .heroCard strong{font:700 15px/1 'Barlow Condensed',sans-serif}
+ #pauseHeroes .heroCard.legend.forSale .heroDetails>i{display:none}
+}
+@media(max-width:800px){
+ #hud[data-sword="1"]:not(.coop) #vitals{padding:5px 7px;gap:6px}
+ #hud[data-sword="1"]:not(.coop) :is(.ammoRead,.ptsRead){padding-left:6px}
+ #hud[data-sword="1"]:not(.coop) :is(.hpRead,.armorRead,.ptsRead){gap:4px}
+ #hud[data-sword="1"]:not(.coop) .hpRail{width:53px}
+ #hud[data-sword="1"]:not(.coop) .armorRail{width:37px}
+ #hud[data-sword="1"]:not(.coop) .ptsRead strong{font-size:11px}
+}
+@media(max-width:720px),(orientation:portrait){
+ #hud[data-sword="1"]:not(.coop) #vitals{bottom:6px;padding:5px;gap:5px}
+ #hud[data-sword="1"]:not(.coop) :is(#joy,.gunControls){bottom:max(43px,5.4vh)}
+ #hud[data-sword="1"]:not(.coop) :is(.hpRead,.armorRead,.ptsRead)>i{display:none}
+ #hud[data-sword="1"]:not(.coop) #swordCharge{font-size:11px}
+ #hud[data-sword="1"]:not(.coop) .hpRail{width:46px}
+ #hud[data-sword="1"]:not(.coop) .armorRail{width:32px}
+}
+@media(orientation:portrait){
+ #hud[data-sword="1"]:not(.coop) #moveActions{bottom:calc(max(43px,5.4vh) + clamp(112px,23vh,165px) + 8px)}
+}

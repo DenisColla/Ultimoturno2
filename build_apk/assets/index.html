@@ -17,12 +17,15 @@
 <script defer src="actor-data.js"></script>
 <script defer src="damage-look.js"></script>
 <script defer src="enemy-rigs.js"></script>
+<script defer src="sword-pose.js"></script>
+<script defer src="skanderbeg.js"></script>
 <script defer src="actors.js"></script>
 <script defer src="parliament.js"></script>
 <script defer src="worlds.js"></script>
 <script defer src="loose-hand.js"></script>
 <script defer src="ragdoll.js"></script>
 <script defer src="boss-encounters.js"></script>
+<script defer src="sword-fx.js"></script>
 <script defer src="combat.js"></script>
 <script defer src="graphics.js"></script>
 <script defer src="ui.js"></script>
@@ -124,7 +127,10 @@
     <button id="reloadBtn" class="hudButton hudPill" aria-label="Ricarica"><i data-icon="retry"></i><span>Ricarica</span><span class="moveTrack" hidden><b id="reloadBar"></b></span></button>
     <button id="armsBtn" class="hudButton" aria-haspopup="dialog"><i data-icon="loadout"></i><span>Armi</span></button>
    </div>
-   <button id="fire" aria-label="Fuoco e mira"><i data-icon="aim"></i><span>Fuoco</span></button>
+   <button id="fire" aria-label="Fuoco e mira">
+    <i id="attackIcon" data-icon="aim"></i><span id="fireLabel">Fuoco</span>
+    <span id="slashOrder" aria-hidden="true" hidden><b></b><b></b><b></b></span>
+   </button>
   </div>
   <div id="vitals">
    <span class="hpRead" id="healthMeter" role="progressbar" aria-label="Vita" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -133,7 +139,10 @@
    <span class="armorRead" id="armorMeter" role="progressbar" aria-label="Armatura" aria-valuemin="0" aria-valuemax="100" hidden>
     <i data-icon="shield" aria-hidden="true"></i><span class="hpRail armorRail" aria-hidden="true"><b id="armorBar"></b></span>
    </span>
-   <span class="ammoRead"><i data-icon="ammo"></i><strong id="ammoValue">∞</strong><span id="weaponName">Pistola</span></span>
+   <span class="ammoRead">
+    <i id="ammoIcon" data-icon="ammo"></i><strong id="ammoValue">∞</strong><span id="weaponName">Pistola</span>
+    <span id="swordCharge" hidden><i data-icon="flame"></i><strong id="swordTimer"></strong></span>
+   </span>
    <span class="ptsRead" aria-label="Saldo in Lek"><i data-icon="coin" aria-hidden="true"></i><strong id="pointsValue">0 Lek</strong></span>
   </div>
   <div id="pickupMessage" role="status" aria-live="polite" aria-atomic="true" hidden>

@@ -96,8 +96,10 @@ const closeDamage=explosiveDamage(.012),edgeDamage=explosiveDamage(1.65);
 assert(closeDamage>edgeDamage&&edgeDamage>0,'falloff within explosion radius');
 
 global.ArcActors={create:()=>({root:new T.Group(),dispose(){},update(){},contactBody(){return []}})};
-for(const id of ArcCombat.order)ArcEconomy.grantWeapon(id);
-for(const id of ArcCombat.order)chamber(4,(world,flag,scene)=>{
+// The high banner cannot be reached by the fourth hero's melee animation.
+const ranged=ArcCombat.order.filter(id=>id!=='sword');
+for(const id of ranged)ArcEconomy.grantWeapon(id);
+for(const id of ranged)chamber(4,(world,flag,scene)=>{
   const player={...world.spawn};
   const game=ArcCombat.create({world,scene,player,mode:'training',level:1});
   function tick(n=1){
@@ -181,4 +183,4 @@ for(const id of ArcCombat.order)chamber(4,(world,flag,scene)=>{
   assert.equal(released.length,7);
   assert.equal(new Set(released).size,7);
 }
-console.log('OK · local and radial fire, reset, all',ArcCombat.order.length,'training weapon profiles');
+console.log('OK · local and radial fire, reset, all',ranged.length,'ranged training profiles');

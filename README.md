@@ -1,6 +1,12 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.2** (codice 12). La copia pubblica include 323 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.6.0** (codice 13). La copia pubblica include 326 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+
+## Skanderbeg
+
+Apri **Personaggio → Skanderbeg** e conferma la spesa di **7.000.000 Lek**. Il gioco scala il costo una volta e conserva lo sblocco sul dispositivo. Puoi usarlo in Training, in Arcade e in co-op. Per la co-op scegli il personaggio prima di entrare nella stanza e installa la 1.6.0 su entrambi i telefoni.
+
+Tocca **Attacca** per un fendente o tieni premuto per ripetere il ciclo. Il primo colpo scende a sinistra, il secondo a destra, il terzo attraversa il centro da sinistra a destra. Il comando mostra il prossimo colpo. Avvicinati ai nemici per raggiungerli con la lama. Ogni 60 secondi la spada si infiamma per 15 secondi al posto del lanciagranate. Gli altri personaggi conservano la propria dotazione.
 
 ## Riprendere il lavoro da telefono
 
@@ -47,6 +53,10 @@ node tests/garden.cjs
 node tests/parliament_street.cjs
 node tests/hero_bonuses.cjs
 node tests/hero_detail.cjs
+node tests/skanderbeg_actor.cjs
+node tests/sword_combat.cjs --baal
+node tests/sword_fx.cjs
+node tests/coop_sword.cjs
 node tests/splatter.cjs
 node tests/destruction.cjs
 node tests/fragments.cjs

@@ -14,7 +14,7 @@ function deferred(){
  const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
  return {promise,resolve,reject};
 }
-function pair(online=false){
+function pair(online=false,leader='salo',partner='aaron'){
  let clock=0,id=0;
  const jobs=new Map(),queue=[];
  function later(fn,ms,repeat=false){
@@ -75,9 +75,9 @@ function pair(online=false){
   while(queue.length){assert(--limit>0);const [to,text]=queue.shift();peers[to].receive('data',text)}
  }
  function open(level){
-  assert(a.link.host('salo',a.transport,level));
+  assert(a.link.host(leader,a.transport,level));
   a.receive('waiting',JSON.stringify(online?{online:true,ip:'',code}:{ip,code}));
-  assert(b.link.join(online?'':ip,code,'aaron',b.transport));
+  assert(b.link.join(online?'':ip,code,partner,b.transport));
   assert.deepEqual(b.calls,[[online?'':ip,code]]);
   assert.equal(a.entries('waiting')[0][1].code,code);
   assert(!a.link.active&&!b.link.playing);
@@ -148,6 +148,13 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   a.receive('waiting',JSON.stringify({code,ip}));a.receive('connected','host');
   assert.equal(a.entries('waiting').length,1);assert(!a.link.active&&a.calls.at(-1)==='close');shut();
  }
+ for(const online of [true,false]){
+  for(const [leader,partner] of [['skanderbeg','skanderbeg'],['edo','skanderbeg'],['skanderbeg','salo']]){
+   const {a,b,live,shut}=pair(online,leader,partner);await live();
+   assert.equal(a.entries('load')[0][1].mateId,partner);
+   assert.equal(b.entries('load')[0][1].mateId,leader);shut();
+  }
+ }
  for(const addr of ['','::1','127.0.0.1','172.32.0.1','8.8.8.8','192.168.4.256','010.0.0.1']){
   const {b,shut}=pair();
   assert(!b.link.join(addr,code,'edo'));assert(!b.link.join(ip,'123','edo'));assert(!b.calls.length);shut();
@@ -156,8 +163,8 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   const {a,b,connect,queue,flush,shut}=pair();
   connect();
   const p=JSON.parse(queue[0][1]);
-  assert.equal(p[2][0],'UT/1.5.0/2');
-  p[2]=['UT/1.4.0/1','salo',2741922];queue[0][1]=JSON.stringify(p);
+  assert.equal(p[2][0],'UT/1.6.0/3');
+  p[2]=['UT/1.5.0/2','salo',2741922];queue[0][1]=JSON.stringify(p);
   flush();assert(!b.link.active&&!b.entries('load').length);
   assert.match(b.entries('closed')[0][1],/incompatibili/);
   a.link.leave();a.loaded.resolve();await turn();assert(!a.entries('begin').length);shut();
@@ -351,6 +358,7 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
 
 // --game exercises a full campaign in one room, including a defeat and retry.
 // --lan switches the bridge. --from=7 --until=9 limits a run to the office.
+// --sword gives the guest Skanderbeg. Add --sword-host for a pair of swords.
 // Use real maps, actors, motion, combat, events and partner controls. Skip
 // image loading and screen rendering.
 async function campaign(){
@@ -358,8 +366,10 @@ async function campaign(){
  global.window=globalThis;
  const T=global.THREE=require(path.join(src,'three.js'));
  T.TextureLoader.prototype.load=()=>new T.Texture();
+ const hostSword=process.argv.includes('--sword-host'),guestSword=process.argv.includes('--sword');
+ const extra=hostSword||guestSword?['sword-pose','skanderbeg','sword-fx']:[];
  for(const name of ['roster','reload-rig','actor-data','parliament','worlds','arcade-fx','damage-look',
-   'enemy-rigs','actors','ragdoll','boss-encounters','combat','coop-replica','coop-game'])
+   'enemy-rigs',...extra,'actors','ragdoll','boss-encounters','combat','coop-replica','coop-game'])
   require(path.join(src,name+'.js'));
  const factory=ArcActors.create;
  ArcActors.create=(...args)=>{
@@ -373,14 +383,16 @@ async function campaign(){
  const first=Number(process.argv.find(arg=>arg.startsWith('--from='))?.slice(7)??1);
  const last=Number(process.argv.find(arg=>arg.startsWith('--until='))?.slice(8)??13);
  assert(Number.isInteger(first)&&Number.isInteger(last)&&first>=1&&last>=first&&last<=13);
- const {a,b,live,flush,advance,shut}=pair(!process.argv.includes('--lan'));
+ const looks=[heroes[hostSword?3:1],heroes[guestSword?3:2]];
+ const {a,b,live,flush,advance,shut}=pair(!process.argv.includes('--lan'),looks[0].id,looks[1].id);
  for(const p of [a,b]){
   p.onLoad=info=>{
    p.game?.dispose();p.world?.dispose();
    const {level}=info;
    const kind=level<=3?'house':level<=6?'ship':level<=9?'office':'parliament';
    const scene=new T.Scene(),world=p.world=ArcWorld.create(kind,scene,{stage:level>=10?level-9:4});
-   const player=p.player={...world.spawn,heroBonus:heroes[p.side+1].bonus,vx:0,vz:0,vy:0,speed:0};
+   assert.equal(info.mateId,looks[1-p.side].id);
+   const player=p.player={...world.spawn,heroBonus:looks[p.side].bonus,sword:!!looks[p.side].sword,vx:0,vz:0,vy:0,speed:0};
    p.game=UTCoopGame.create({...info,scene,player,world,link:p.link,mateLook:heroes.find(h=>h.id===info.mateId),
     effect(){},onChange(){},playZombieVoice:()=>true,onFinish:(won,s)=>p.link.end(won,s)});
    assert(p.game.prepareStage());
@@ -400,6 +412,7 @@ async function campaign(){
   p.vx=rolling?0:(next.x-p.x)/dt;p.vz=rolling?0:(next.z-p.z)/dt;
   Object.assign(p,next,{yaw:rolling?rollYaw:yaw,speed:Math.hypot(p.vx,p.vz)});
   p.currentFloorIndex=a.world.floorIndexAt(p.y);
+  if(p.sword&&input.fire&&g.canFire())g.fire(p,{x:Math.sin(yaw),y:0,z:Math.cos(yaw)});
   g.update(dt);advance(dt*1000);flush();
   for(const endpoint of [a,b])if(!endpoint.link.active)
    assert.fail('L'+g.state().level+' tick '+j+' side '+endpoint.side+' '+endpoint.entries('closed').at(-1));
@@ -419,7 +432,7 @@ async function campaign(){
     a.link.setPaused(false);flush();assert(!a.link.paused&&!b.link.paused);
    }
    if(i===95&&prop)w.breakProp(prop.id);
-   if(i===150&&level>1){
+   if(i===150&&level>1&&!b.player.sword){
     const id=b.game.state().weapons[1];
     assert(id&&b.game.equip(id));changed=id;
    }
@@ -427,6 +440,10 @@ async function campaign(){
    if(!a.link.playing)break;
    if(i===155&&changed)assert.equal(b.game.state().weapon,changed);
    const remote=b.game.state();
+   for(const phone of [a,b])if(phone.player.sword){
+    const status=phone.game.state();assert.equal(status.weapon,'sword');
+    assert.deepEqual(status.weapons,['sword']);assert(!phone.game.equip('pistol'));
+   }
    for(const id of [remote.bossId,remote.rivalId])if(id)bosses.add(id);
    if(remote.bossPhase===2)seen.add('second phase');
    if(remote.waitingMate)seen.add('waiting');

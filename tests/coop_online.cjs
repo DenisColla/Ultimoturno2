@@ -82,13 +82,13 @@ function phone(){
  });
  return p;
 }
-async function connect(a,b,level=1){
- assert(a.link.host('salo',a.relay,level));
+async function connect(a,b,level=1,leader='salo',partner='aaron'){
+ assert(a.link.host(leader,a.relay,level));
  await until(()=>a.waiting||a.errors.length,'waiting for room code');
  assert.deepEqual(a.errors,[]);
  const {online,code,ip}=a.waiting;
  assert.equal(online,true);assert.match(code,/^\d{8}$/);assert.equal(ip,'');
- assert(b.link.join('',code,'aaron',b.relay));
+ assert(b.link.join('',code,partner,b.relay));
  await until(()=>a.begun&&b.begun||a.errors.length||b.errors.length,'handshake and ready barrier');
  assert.deepEqual([a.errors,b.errors],[[],[]]);
  assert.deepEqual([a.role,b.role,a.begun,b.begun],['host','guest',1,1]);
@@ -96,7 +96,7 @@ async function connect(a,b,level=1){
  assert(a.setup.host&&!b.setup.host);
  assert.deepEqual([a.stage,b.stage,a.setup.level,b.setup.level],[level,level,level,level]);
  assert(Number.isInteger(a.setup.seed)&&a.setup.seed===b.setup.seed);
- assert.deepEqual([a.setup.mateId,b.setup.mateId],['aaron','salo']);
+ assert.deepEqual([a.setup.mateId,b.setup.mateId],[partner,leader]);
  assert.deepEqual([a.addresses,b.addresses],[[endpoint],[endpoint]]);
 }
 async function run(){
@@ -154,11 +154,11 @@ async function run(){
   b.link.leave();await until(()=>!a.link.active,'room closed at end');
   assert(!a.errors.length&&!b.errors.length);
   const c=phone(),d=phone();peers.push(c,d);
-  await connect(c,d,10);c.link.leave();
+  await connect(c,d,10,'skanderbeg','salo');c.link.leave();
   await until(()=>d.errors.length,'partner leaves during play');
   assert.equal(d.errors.length,1);assert(!d.link.active&&!d.link.playing);
   const e=phone(),f=phone();peers.push(e,f);
-  await connect(e,f,12);
+  await connect(e,f,12,'edo','skanderbeg');
   assert(e.link.end(true,{...stats,level:12,kills:quotas[11]}));
   await until(()=>f.results.length,'penultimate level result');
   assert(f.link.next());

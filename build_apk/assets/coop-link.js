@@ -2,7 +2,7 @@
  * in FIFO order and provide their own room code. No dependency on Three. */
 (function(host){
  'use strict';
- const VERSION='UT/1.5.0/2',MAX_BYTES=128*1024;
+ const VERSION='UT/1.6.0/3',MAX_BYTES=128*1024;
  // Standalone WebViews and tests can establish a link before loading Three.
  const quotas=[12,24,36,42,48,54,60,66,72,78,84,90,96];
  const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=quotas.length;
@@ -13,7 +13,7 @@
  const FAILED='Connessione interrotta. Controlla la rete e riprova.';
  const TIMEOUT='Il compagno non risponde. Ricreate la stanza.';
  const now=()=>host.performance?.now?.()??Date.now();
- const hero=id=>id==='edo'||id==='salo'||id==='aaron';
+ const hero=id=>id==='edo'||id==='salo'||id==='aaron'||id==='skanderbeg';
  const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  const codeOK=v=>typeof v==='string'&&/^\d{8}$/.test(v);
  function privateIP(ip){

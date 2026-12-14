@@ -9,12 +9,20 @@
  const arms=host.ArcCombat.order;
  const inputValid=p=>packet(p,13)&&Math.abs(p[0])<=1&&Math.abs(p[1])<=1&&Math.abs(p[2])<=3.142&&
   Math.abs(p[3])<=.8&&p.slice(4,9).every(n=>n===0||n===1)&&p.slice(9,12).every(n=>Math.abs(n)<128)&&Number.isInteger(p[12])&&p[12]>=0&&p[12]<=arms.length;
- const poseValid=p=>packet(p,15)&&p.slice(0,3).every(n=>Math.abs(n)<45)&&p[6]>=0&&p[6]<=100&&
+ // A pose carries the stroke number, normalized phase and fire state.
+ // Only the simulation can set them. Inputs still carry a single action bit.
+ const poseValid=p=>packet(p,18)&&p.slice(0,3).every(n=>Math.abs(n)<45)&&p[6]>=0&&p[6]<=100&&
   Math.abs(p[3])<3.15&&Math.abs(p[4])<=12&&Math.abs(p[5])<=12&&p[7]>=-1&&p[7]<=1&&
   p[8]>=0&&p[8]<=1&&p[9]>=0&&p[9]<=6&&p[10]>=0&&p[10]<=1.16&&
-  (p[11]===1||p[11]===0)&&Math.abs(p[12])<3.15&&Math.abs(p[13])<=.8&&Math.abs(p[14])<=32;
- const pose=(a,m,reload,yaw,pitch)=>[a.x,a.y,a.z,short(a.yaw),clamp(a.vx,-12,12),clamp(a.vz,-12,12),
-  a.hp,reload,m.rollProgress,m.stamina,m.rollCooldown,+m.sprinting,short(yaw),pitch,a.vy||0].map(scale);
+  (p[11]===1||p[11]===0)&&Math.abs(p[12])<3.15&&Math.abs(p[13])<=.8&&Math.abs(p[14])<=32&&
+  Number.isInteger(p[15])&&p[15]>=0&&p[15]<=2&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&(p[17]===0||p[17]===1);
+ const pose=(a,m,reload,yaw,pitch,stroke,progress,heading,flaming)=>[
+  a.x,a.y,a.z,short(a.yaw),clamp(a.vx,-12,12),clamp(a.vz,-12,12),a.hp,reload,
+  m.rollProgress,m.stamina,m.rollCooldown,+m.sprinting,
+  short(a.sword&&progress>=0?heading:yaw),pitch,a.vy||0,
+  a.sword?stroke:0,a.sword?progress:-1,+(!!a.sword&&!!flaming)
+ ].map(scale);
+ const matches=(p,id,sword)=>sword?id==='sword'&&p[7]===-1:id!=='sword'&&p[16]===-1&&p[17]===0;
  // Fixed lists keep the HUD small at 20 Hz and prevent arbitrary network
  // properties reaching the UI. -1 is the only encoding for an endless reserve.
  const numbers=('level total kills personalKills mateKills wave waves score alive remaining ammo mateAmmo capacity '+
@@ -29,7 +37,7 @@
    l:labels.map(k=>s[k]||'').concat(s.pickupFood?.label||''),d:d?[d.x,d.y,d.z].map(scale):null,
    w:[s.weapon,s.mateWeapon],m:s.weapons.map(id=>{
     const a=s.ammoTable[id];
-    return [id,a?a[0]:s.specialAmmo,a?reserve(a[1]):0];
+    return id==='sword'?[id,0,0]:[id,a?a[0]:s.specialAmmo,a?reserve(a[1]):0];
    })};
  }
  const labelOK=v=>typeof v==='string'&&v.length<=120&&!/[\x00-\x1f]/.test(v);
@@ -54,7 +62,11 @@
     !Number.isInteger(row[1])||row[1]<0||row[1]>10000||!Number.isInteger(row[2])||row[2]<-1||row[2]>10000)return false;
    seen.add(row[0]);
   }
-  return seen.has('pistol')&&(seen.has(s.w[0])||s.w[0]==='launcher');
+  if(s.w[0]==='sword'){
+   return seen.size===1&&seen.has('sword')&&s.m[0][1]===0&&s.m[0][2]===0&&
+    ['ammo','capacity','specialAmmo','reserve'].every(key=>n[numbers.indexOf(key)]===0);
+  }
+  return !seen.has('sword')&&seen.has('pistol')&&(seen.has(s.w[0])||s.w[0]==='launcher');
  }
  function unpack(view,s){
   numbers.forEach((key,i)=>{view[key]=s.n[i]});
@@ -66,7 +78,7 @@
   view.weapon=s.w[0];view.mateWeapon=s.w[1];view.ammoTable={};view.weapons=[];
   for(const [id,count,stock] of s.m){
    view.weapons.push(id);
-   if(id!=='shotgun')view.ammoTable[id]=[count,stock===-1?Infinity:stock];
+   if(id!=='shotgun'&&id!=='sword')view.ammoTable[id]=[count,stock===-1?Infinity:stock];
   }
   // Keep the previous destination reference to reuse the pathfinding cache.
   const d=s.d,t=view.destination;
@@ -76,10 +88,11 @@
  const emptyInput=()=>({x:0,y:0,sprint:false,joystickEdge:false,fire:false,roll:false,reload:false});
  function create({scene,world,player,mateLook,host:authority,seed,level=1,link,effect,playZombieVoice,releaseZombieVoice,getPlayerBody,onChange,onFinish}){
   const origin=world.spawn,other=host.ArcActors.create(mateLook,false);
-  const partner={...origin,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus};
+  const partner={...origin,sword:!!mateLook.sword,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);
-  other.equip('pistol');other.damageLook.prepare();scene.add(other.root);
+  const first=partner.sword?'sword':'pistol';
+  other.equip(first);other.damageLook.prepare();scene.add(other.root);
   const fireAt=new T.Vector3(),forward=new T.Vector3(),aim=new T.Vector3(),start=new T.Vector3(),dir=new T.Vector3();
   const idle={active:false,phase:'off'},remote=emptyInput();
   const movement={rolling:false,rollProgress:0,stamina:6,sprinting:false,rollYaw:0,rollCooldown:0};
@@ -89,12 +102,16 @@
    score:0,kills:0,personalKills:0,mateKills:0,total,remaining:total,wave:1,hp:100,maxHp:100,mateHp:100,mateName:mateLook.name,
    revive:0,mateRevive:0,down:false,mateDown:false,armor:0,specialAmmo:0,overdrive:0,adrenaline:0,
    bossHp:0,bossMaxHp:0,bossPhase:1,zoneName:'',crossing:false,sectorHalf:null,reloadProgress:-1};
+  Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:2,slashProgress:-1,slashYaw:0,flaming:false,
+   mateSlash:2,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false});
+  if(player.sword)Object.assign(view,{weapon:'sword',weapons:['sword'],ammoTable:{},capacity:0,ammo:0,reserve:0});
+  let lastPose=0;
   let active=true,age=0,sendClock=0,lastInput=-1,aimYaw=0,aimPitch=0,flash=0,otherHp=100,
    selfYaw=0,selfPitch=0,gotFrame=false,requestedReload=false,requestedRoll=false,tap=false,ended=false;
-  let game=null,replica=null,allyReload=-1,allyRoll=0,held='pistol',request=0,fireEdge=false;
+  let game=null,replica=null,allyReload=-1,allyRoll=0,held=first,request=0,fireEdge=false;
   let previousKills=0,previousMateKills=0;
   function equip(id){
-   if(!active||ended||player.hp<=0||!arms.includes(id)||id==='launcher')return false;
+   if(!active||ended||player.hp<=0||player.sword||id==='sword'||!arms.includes(id)||id==='launcher')return false;
    if(game)return game.equip(id);
    if(view.overdrive>0||!view.weapons.includes(id))return false;
    request=arms.indexOf(id)+1;return true;
@@ -111,7 +128,7 @@
    }
    if(authority&&data.partner){
     if(type==='bodyImpact'&&data.victim==='player')other.damageLook.hit(data);
-    if(type!=='goreSplash'&&type!=='burst'&&type!=='gore')return;
+    if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing')return;
    }
    effect(type,data);
   }
@@ -120,16 +137,23 @@
    onFinish(won,s){
     if(!ended){ended=true;onFinish(won,{kills:s.kills,score:s.score,level,mode:'coop'})}
    }});
-  else replica=host.UTReplica.create({scene,world,player,level,effect:actorEffect,playZombieVoice,releaseZombieVoice});
+  else replica=host.UTReplica.create({scene,world,player,level,mateSword:partner.sword,effect:actorEffect,playZombieVoice,releaseZombieVoice});
   const foot=(x,z,y)=>world.footHeight(x,z,y);
   const listener={x:0,y:0,z:0};
+  // Blend between 20 Hz poses, never advancing past the next expected snapshot.
+  function interpolated(t){
+   return t<0?-1:Math.min(1,t+Math.min(.05,age-lastPose)/host.UTSword.duration);
+  }
   function animateMate(dt){
    const p=partner;
    if(p.hp!==otherHp){other.damageLook.health(p.hp);otherHp=p.hp}
    flash*=Math.exp(-dt*12.5);
    listener.x=player.x;listener.y=player.y+1.55;listener.z=player.z;
-   other.update(dt,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,vx:p.vx,vz:p.vz,speed:p.speed,moving:p.speed>.035,
-    aiming:p.hp>0&&!allyRoll,aimYaw,aimPitch,aimTarget:aim,cameraPos:listener,footHeight:foot,reloadProgress:allyReload,
+   const state=game||view,slashProgress=p.hp<=0?-1:game?game.mateSlashProgress:interpolated(view.mateSlashProgress);
+   const swing=p.sword&&slashProgress>=0,heading=swing?state.mateSlashYaw:aimYaw;
+   other.update(dt,{x:p.x,y:p.y,z:p.z,yaw:swing?heading:p.yaw,vx:p.vx,vz:p.vz,speed:p.speed,moving:p.speed>.035,
+    slash:state.mateSlash,slashProgress,flaming:p.hp>0&&state.mateFlaming,
+    aiming:!p.sword&&p.hp>0&&!allyRoll,aimYaw:heading,aimPitch,aimTarget:p.sword?null:aim,cameraPos:listener,footHeight:foot,reloadProgress:allyReload,
     rollProgress:allyRoll,rollYaw:p.yaw,dead:p.hp>0?0:1,firing:flash});
   }
   function direct(){
@@ -142,8 +166,8 @@
    if(!authority||!active||ended||!inputValid(p))return false;
    remote.x=p[0];remote.y=p[1];aimYaw=p[2];aimPitch=p[3];
    remote.sprint=!!p[4];remote.joystickEdge=!!p[5];remote.fire=!!p[6];fireEdge=fireEdge||remote.fire;
-   if(p[12])game.equipPartner(arms[p[12]-1]);
-   remote.roll=remote.roll||!!p[7];remote.reload=remote.reload||!!p[8];
+   if(!partner.sword&&p[12]&&arms[p[12]-1]!=='sword')game.equipPartner(arms[p[12]-1]);
+   remote.roll=remote.roll||!!p[7];remote.reload=!partner.sword&&(remote.reload||!!p[8]);
    direct();
    // Only an aim point close to the given view direction is used. Physical
    // occlusion is always evaluated again on the host's current world.
@@ -165,7 +189,12 @@
   function frame(packet){
    if(authority||!active||!packet||!poseValid(packet.a)||!poseValid(packet.b)||!validStatus(packet.s,level))return false;
    const {a,b,s}=packet;
-   if(s.n[3]<previousKills||s.n[4]<previousMateKills||!replica.apply(packet.entities))return false;
+   if(!matches(a,s.w[1],partner.sword)||!matches(b,s.w[0],player.sword)||
+      s.n[3]<previousKills||s.n[4]<previousMateKills||!replica.apply(packet.entities))return false;
+   lastPose=age;
+   const wasFlaming=view.flaming;
+   view.slash=b[15];view.slashProgress=b[16];view.slashYaw=b[12];view.flaming=!!b[17];
+   view.mateSlash=a[15];view.mateSlashProgress=a[16];view.mateSlashYaw=a[12];view.mateFlaming=!!a[17];
    acceptPose(sourcePose,b);acceptPose(allyPose,a);
    if(!gotFrame){smooth(player,sourcePose,1);smooth(partner,allyPose,1);gotFrame=true}
    player.hp=b[6];partner.hp=a[6];
@@ -176,7 +205,8 @@
    unpack(view,s);carry(view.mateWeapon);
    Object.assign(view,movement,{hp:b[6],mateHp:a[6],down:b[6]<=0,mateDown:a[6]<=0,reloading:b[7]>=0,
     reloadProgress:b[7],mateReload:a[7],bossPosition:replica.liveBoss?.p||null,rivalPosition:replica.liveRival?.p||null});
-   if(helping!==(view.mateRevive>0))onChange?.();
+   if(wasFlaming!==view.flaming)effect('banner',{text:view.flaming?'SPADA INFUOCATA · 15 s':'La fiamma si è spenta'});
+   if(helping!==(view.mateRevive>0)||wasFlaming!==view.flaming)onChange?.();
    // The counters survive a dropped frame. Play each line once per speaker.
    while(previousKills+3<=view.personalKills)effect('taunt',{partner:false,kills:previousKills+=3});
    while(previousMateKills+3<=view.mateKills)effect('taunt',{partner:true,kills:previousMateKills+=3});
@@ -190,7 +220,7 @@
   function guestStep(dt,controls,yaw,pitch,point){
    age+=dt;
    requestedRoll=requestedRoll||controls.roll;controls.roll=false;
-   tap=tap||controls.fire;
+   tap=tap||controls.fire||!!(player.sword&&controls.swordTap);controls.swordTap=false;
    if(due(dt)){
     const sent=link.sendInput([scale(controls.x||0),scale(controls.y||0),scale(short(yaw)),scale(pitch),+!!controls.sprint,+!!controls.joystickEdge,
      +!!tap,+!!requestedRoll,+!!requestedReload,scale(point.x),scale(point.y),scale(point.z),request]);
@@ -223,16 +253,21 @@
    carry(game.mateWeapon);allyRoll=m.rollProgress;animateMate(dt);
    const firing=remote.fire||fireEdge;fireEdge=false;
    if(firing&&!m.rolling&&p.hp>0&&game.canFirePartner()){
-    other.pointAt(aim);
-    if(other.getMuzzleWorld(start,dir))game.firePartner(start,dir);
+    if(p.sword)game.firePartner(p,forward);
+    else{
+     other.pointAt(aim);
+     if(other.getMuzzleWorld(start,dir))game.firePartner(start,dir);
+    }
    }
   }
   function update(dt){
    game.update(dt);
    if(!active||ended||!due(dt))return;
    const s=game.partnerState();allyReload=s.reloadProgress;
-   link.sendFrame({a:pose(player,game.motion,game.reloadProgress,selfYaw,selfPitch),
-    b:pose(partner,game.mateMotion,s.reloadProgress,aimYaw,aimPitch),s:pack(s),
+   link.sendFrame({
+    a:pose(player,game.motion,game.reloadProgress,selfYaw,selfPitch,game.slash,game.slashProgress,game.slashYaw,game.flaming),
+    b:pose(partner,game.mateMotion,s.reloadProgress,aimYaw,aimPitch,game.mateSlash,game.mateSlashProgress,game.mateSlashYaw,game.mateFlaming),
+    s:pack(s),
     entities:host.UTReplica.snapshot(game,world)});
   }
   return {
@@ -243,12 +278,18 @@
    get mateActor(){return other},get liveRival(){return (game||replica).liveRival},
    get liveBoss(){return (game||replica).liveBoss},get bulletCam(){return game?.bulletCam||idle},
    get motion(){return game?.motion||movement},get reloadProgress(){return game?game.reloadProgress:view.reloadProgress},
+   get slash(){return (game||view).slash},get slashYaw(){return (game||view).slashYaw},
+   get slashProgress(){return game?game.slashProgress:interpolated(view.slashProgress)},
+   get flaming(){return (game||view).flaming},
+   get mateSlash(){return (game||view).mateSlash},get mateSlashYaw(){return (game||view).mateSlashYaw},
+   get mateSlashProgress(){return game?game.mateSlashProgress:interpolated(view.mateSlashProgress)},
+   get mateFlaming(){return (game||view).mateFlaming},
    get simulation(){return game},
    actors(){return (game||replica).actors()},pickups(){return (game||replica).pickups?.()||[]},
    aimDistance(o,d,n){return (game||replica).aimDistance(o,d,n)},
    movePlayer(dt,controls,yaw){return game.movePlayer(dt,controls,yaw)},
    fire(o,d){return game.fire(o,d)},canFire(){return !!game&&game.canFire()},
-   reload(){if(player.hp>0){if(game)game.reload();else requestedReload=true}},
+   reload(){if(!player.sword&&player.hp>0){if(game)game.reload();else requestedReload=true}},
    refreshBodies(){game?.refreshBodies()},equip,buy(){return {ok:false}},shopStatus(){return {}},useAdrenaline(){return false},
    dispose(){if(!active)return;active=false;(game||replica).dispose();other.root.removeFromParent();other.dispose()}
   };

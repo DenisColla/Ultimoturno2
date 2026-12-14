@@ -831,7 +831,8 @@
  }
  function create(settings={},zombie=false,actorScale=1,options={}){
   const pick=(key,lo,hi,def)=>clamp(Math.round(Number.isFinite(+settings[key])?+settings[key]:def),lo,hi);
-  const female=!zombie&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:pick('hair',0,3,female?3:1),
+  const knight=!zombie&&(settings.sword===true||settings.id==='skanderbeg');
+  const female=!zombie&&!knight&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:knight?0:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
    backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
@@ -866,6 +867,7 @@
   }
   const col=look.shirtColor||colors[look.shirt];
   const clothMats=zombie?zombieMaterial(boss?.outfitId||boss?.id||code):
+   knight?[fabric('#421823'),fabric('#30272a'),fabric('#2c1e19',true),fabric('#221c1b',true)]:
    [fabric(col),fabric('#334554',false,female?0:widthScale,scaleY),fabric(new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
   const bodyMat=zombie?[clothMats,portrait]:skinMaterial(sex,look.skin);
   for(const [type,material] of [['body',bodyMat],['cloth',clothMats]]){
@@ -899,9 +901,9 @@
   const mouthWeights=!zombie&&!female?model.getObjectByName('body').morphTargetInfluences:null;
   const mouthRig=mouthWeights?speechMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
   const mouthDepth=mouthRig?.position.z;
-  const shoeMat=zombie?plain(boss?.footwear==='white_adidas_3stripes'?'#ffffff':'#211f21',.54):
+  const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_adidas_3stripes'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
-  for(const side of ['L','R']){const shoe=new T.Mesh(zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
+  for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
@@ -911,7 +913,7 @@
    const chain=(a,b,c)=>{const first=bones[a+side],mid=bones[b+side],end=bones[c+side];return {
     first,mid,end,u:mid.position.clone().normalize(),l:end.position.clone().normalize(),a:mid.position.length(),b:end.position.length()}};
    arms[side]=chain('arm','fore','hand');legs[side]=chain('thigh','shin','foot');
-   shapeHand(side,restHand);
+   shapeHand(side,knight?gripHand:restHand);
   }
   function shapeHand(side,profile){
    const sign=side==='L'?1:-1,rad=Math.PI/180;
@@ -937,7 +939,7 @@
   }
   let weapon=null,device=null,heldId=null;
   const heldDevices=new Map(), jointWorld=new T.Quaternion(), inverseChest=new T.Quaternion();
-  const reloadRig=zombie?null:window.ArcReloadRig.create(root,heldDevices);
+  const reloadRig=zombie||knight?null:window.ArcReloadRig.create(root,heldDevices);
   const reloadGrip=v();
   // The supporting hand relaxes between contacts. Cache the small finger
   // curves here so the animation tick never looks up bones by string.
@@ -993,6 +995,7 @@
    return damageLook?.cutCount?bodyCapsules.filter(s=>!damageLook.missing(s.zone)):bodyCapsules;
   }
   function equip(id){
+   if(knight)return id==='sword';
    if(!(window.ArcFX.hasWeapon?window.ArcFX.hasWeapon(id):['pistol','ak','launcher','shotgun'].includes(id)))id=null;
    if(heldId===id)return;
    if(device)bones.spine.remove(device);
@@ -1010,6 +1013,7 @@
    shapeHand('R',id?gripHand:restHand);shapeHand('L',id?gripHand:restHand);
    contactsFresh=false;
   }
+  const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve}):null;
   const feet={};
   for(const side of ['L','R'])feet[side]={position:v(),start:v(),goal:v(),pitch:0,wing:0,swinging:false,fromPitch:0,heading:0,fromHeading:0};
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
@@ -1216,6 +1220,14 @@
    }
    const crown=where.set(0,.085*scaleY,-.018*widthScale).applyMatrix4(bones.head.matrixWorld);
    lowest=Math.min(lowest,crown.y-.097*(scaleY+widthScale)*.5);
+   if(regalia){
+    for(const s of [-1,1]){
+     const crest=where.set(s*.085,.353,-.122).applyMatrix4(bones.head.matrixWorld);
+     lowest=Math.min(lowest,crest.y-.007);
+    }
+    const brow=where.set(0,.242,.112).applyMatrix4(bones.head.matrixWorld);
+    lowest=Math.min(lowest,brow.y-.028);
+   }
    const back=where.set(0,.047*scaleY,-.057*widthScale).applyMatrix4(bones.head.matrixWorld);
    lowest=Math.min(lowest,back.y-.063*widthScale);
    if(hair&&look.hair>=2){
@@ -1496,6 +1508,7 @@
     const lp=(gaitPhase+(limp==='L'?0:.5))%1,load=lp<stance?Math.sin(Math.PI*lp/stance):0,sign=limp==='L'?1:-1;
     const k=load*(.6+.4*effort);bones.hips.position.y-=.07*k;bones.hips.rotation.z+=sign*.14*k;bones.hips.position.x+=sign*.03*k;
    }
+   if(regalia)regalia.step(dt,state,elapsed,drive,fall,tuck);
    hipQInv.copy(bones.hips.quaternion).invert();
    // Lower the pelvis when a downhill footprint sits below the smooth body ramp.
    let drop=0;
@@ -1518,10 +1531,18 @@
    const ground=surface(x,z);shadow.patch(0,0,ground-y+.018,-.015,.43,.55,.18*(1-.55*fall));
    for(const side of ['L','R']){
     const f=feet[side],dx=f.position.x-x,dz=f.position.z-z;
-    const localX=c*dx-s*dz,localZ=s*dx+c*dz,under=surface(f.position.x,f.position.z),air=Math.max(0,f.position.y-under);
+    let localX=c*dx-s*dz,localZ=s*dx+c*dz,under=surface(f.position.x,f.position.z),floor=f.position.y;
+    if(regalia&&regalia.stepSize){
+     const reach=regalia.stepSize*(side==='L'?1:-.21);
+     localZ+=reach;localX+=(side==='L'?.09:-.105)*regalia.stepSize;
+     const sx=x+c*localX+s*localZ,sz=z-s*localX+c*localZ;
+     floor+=tread(sx,sz,f.heading)-tread(f.position.x,f.position.z,f.heading)+(side==='L'?regalia.lift:0);
+     under=surface(sx,sz);
+    }
+    const air=Math.max(0,floor-under);
     shadow.patch(side==='L'?1:2,localX,under-y+.020,localZ+.044,.134+air*.12,.201+air*.12,.46*Math.exp(-air*9)*(1-fall)*(1-tuck));
     const heading=f.heading-yaw,advance=ankleTravel(f.pitch);
-    target.set(localX+Math.sin(heading)*advance,f.position.y-y+ankleLift(f.pitch)+(fall?.045*fall:0),localZ+Math.cos(heading)*advance);
+    target.set(localX+Math.sin(heading)*advance,floor-y+ankleLift(f.pitch)+(fall?.045*fall:0),localZ+Math.cos(heading)*advance);
     target.sub(bones.hips.position).applyQuaternion(hipQInv);
     normalPole.set(side==='L'?.08:-.08,0,1).applyQuaternion(hipQInv);
     soleQ.setFromAxisAngle(up,heading).multiply(endQ.setFromAxisAngle(right,f.pitch));
@@ -1557,7 +1578,9 @@
     hurtFront:!zombie?(Number(state.hurtWave)||0)*(Number(state.hurtFront)||0):0});
    lastUpper=upper;
    reloadRig?.step(dt,state);
-   if(weapon){
+   if(regalia){
+    regalia.pose(upper,applyHeadTaunt);
+   }else if(weapon){
     if(state.aimTarget&&Number.isFinite(state.aimTarget.x+state.aimTarget.y+state.aimTarget.z))aimPoint.copy(state.aimTarget);
     else defaultAim(state,aimPoint);
     placeArms(aimPoint,deviceKick);
@@ -1736,7 +1759,7 @@
    for(const name of ['spine','neck','head','handL','handR','footL','footR'])bones[name].quaternion.identity();
    lastX=NaN;
   }
-  const dispose=()=>{reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
+  const dispose=()=>{regalia?.dispose();reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
   function voicePosition(out){
    bones.head.updateWorldMatrix(true,false);
    return out.setFromMatrixPosition(bones.head.matrixWorld)
@@ -1752,6 +1775,10 @@
   const actor={root,archetypeId,eyeHeight:d.eyes[0][1]*actorScale,eyePosition,voicePosition,equip,cycleShot,update,pointAt,getMuzzleWorld,contactBody,dispose,playTaunt,finishTaunt,stopTaunt,ragdollCapture,ragdollPose,ragdollRelease,
    ragdollRest:actorScale===1?ragRest:ragRest.map(n=>n*actorScale),
    get ragdollActive(){return ragActive}};
+  if(regalia){
+   actor.getBladeWorld=regalia.getBladeWorld;
+   actor.getTorchWorld=regalia.getTorchWorld;
+  }
   damageLook=window.ArcDamageLook?.attach(actor,zombie);
   if(enemyRig){
    const armR=bodyCapsules.find(c=>c.zone==='armR'),foreR=bodyCapsules.find(c=>c.zone==='foreR');

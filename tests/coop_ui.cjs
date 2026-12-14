@@ -26,7 +26,7 @@ class Element extends EventTarget{
  }
  click(){this.onclick?.();this.dispatchEvent(new Event('click'))}
 }
-function start(lan,online=false){
+function start(lan,online=false,heroes={}){
  const document=new EventTarget(),body=document.body=new Element('body');
  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))body.append(new Element(id));
  const $=document.getElementById=id=>body.find(id);
@@ -41,10 +41,10 @@ function start(lan,online=false){
  ui.init({coopHostOnline:level=>events.push(['host-online',level]),coopJoinOnline:code=>events.push(['online',code]),
   coopHost:level=>events.push(['host',level]),coopNext:()=>events.push('next'),coopJoin:(ip,code)=>events.push([ip,code]),
   coopLeave(){events.push('leave');ui.openMenu()},pause:()=>events.push('pause'),resume:()=>events.push('resume'),
-  equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload')});
+  equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload'),...heroes});
  ui.openMenu();
- const key=code=>window.dispatchEvent(Object.assign(new Event('keydown'),{code}));
- return {$,ui,events,key}
+ const key=(code,type='keydown')=>window.dispatchEvent(Object.assign(new Event(type),{code}));
+ return {$,ui,events,key,eco:window.ArcEconomy}
 }
 for(const online of [true,false]){
  const {$,ui,events}=start(true,online);
@@ -251,4 +251,95 @@ for(const online of [true,false]){
  assert.match(text($('panelBody')),/Aaron Velai · MP5-SD/);$('leaveBtn').click();
  assert.match(text($('coopStage')),/Livello 3/);
 }
+// Paid hero. A card tap only opens an offer, regardless of available funds.
+// The game owns the transaction and returns the authoritative roster.
+for(const inPause of [false,true]){
+ const roster=[
+  {id:'edo',active:true,name:'Edo Ramo',unlocked:true},
+  {id:'salo',name:'Salo Beriso',unlocked:false,world:2,bonus:.03},
+  {id:'aaron',name:'Aaron Velai',unlocked:false,world:3,bonus:.06},
+  {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,unlocked:false}
+ ];
+ let count=0;
+ const {ui,$,eco,events,key}=start(true,true,{
+  buyHero(id){
+   assert.equal(id,'skanderbeg');count++;
+   if(count===1)return {ok:false,message:'Saldo non disponibile'};
+   eco.points-=roster[3].price;roster[3].unlocked=true;
+   this.selectHero(id);return {ok:true};
+  },
+  selectHero(id){
+   for(const h of roster)h.active=h.id===id;
+   ui.setHeroes(roster);
+  }
+ });
+ eco.format=n=>n.toLocaleString('it-IT')+' Lek';
+ eco.points=6750000;
+ const panel=inPause?'pauseHeroes':'heroChoices',grid=()=>$(panel).children[0].children;
+ const card=()=>grid().find(c=>c.dataset.hero==='skanderbeg');
+ ui.setHeroes(roster);
+ if(inPause){ui.showGame();ui.openPause()}else $('homeHeroes').click();
+ assert.equal(grid().length,4);assert(!card().disabled&&grid()[1].disabled);
+ assert.match(text(card()),/7\.000\.000 Lek/);
+ card().click();assert.equal(ui.screen,'heroOffer');assert($('buyHero').disabled);
+ assert.match(text($('panelBody')),/Ti mancano 250\.000 Lek/);
+ $('buyHero').click();assert.equal(count,0);
+ ui.back();assert.equal(ui.screen,inPause?'pause':'heroes');
+ eco.points=8100000;card().click();
+ assert.match(text($('panelBody')),/Saldo residuo 1\.100\.000 Lek/);
+ $('cancelHero').click();assert.equal(count,0);
+ card().click();const confirm=$('buyHero');
+ confirm.click();assert.equal(count,1);assert.equal(ui.screen,'heroOffer');
+ assert(!confirm.disabled);assert.equal($('notice').textContent,'Saldo non disponibile');
+ confirm.click();confirm.click();assert.equal(count,2);assert.equal(eco.points,1100000);
+ assert.equal(ui.screen,inPause?'pause':'heroes');assert.match(text(card()),/In uso/);
+ assert.equal($('heroName').textContent,'Skanderbeg');assert($('homeStore').hidden);
+ if(inPause)assert($('pauseStore').hidden);
+ grid()[0].click();assert(!$('homeStore').hidden);if(inPause)assert(!$('pauseStore').hidden);
+ card().click();assert.equal(count,2);assert.equal($('heroName').textContent,'Skanderbeg');
+
+ for(const mode of ['training','arcade','coop']){
+  ui.openMenu();
+  if(mode==='coop')ui.coopStatus('connected',{level:1,host:false});
+  ui.showLoading('house',1,500);ui.showGame();
+  ui.updateHUD({mode,weapon:'sword',weapons:['sword'],ammo:0,capacity:0,reserve:0,
+   overdrive:0,overdriveIn:41.5,flaming:false,slash:2,slashProgress:-1,akUnlocked:false});
+  assert.equal($('fireLabel').textContent,'Attacca');
+  assert.equal($('weaponName').textContent,'Spada');
+  assert.equal($('swordTimer').textContent,'42 s');
+  assert.equal($('fire').dataset.strike,'0');
+  for(const id of ['reloadBtn','ammoValue','armsBtn','storeBtn','weaponPanel','akTracker'])assert($(id).hidden,id);
+  events.length=0;
+  for(const k of ['Digit1','Digit3','Digit0','KeyQ','KeyR','KeyB'])key(k);
+  for(const id of ['armsBtn','reloadBtn','storeBtn'])$(id).click();
+  assert.equal(ui.screen,'play');assert($('weaponPanel').hidden);assert.deepEqual(events,[]);
+  key('Space');assert(ui.input.fire);
+  key('Space','keyup');
+  assert(!ui.input.fire&&ui.input.swordTap);
+  ui.resetInput();assert(!ui.input.fire&&!ui.input.swordTap);
+  for(const slash of [0,1,2,0]){
+   ui.updateHUD({slash,slashProgress:.5});
+   assert.equal($('fire').dataset.strike,String(slash));
+   ui.updateHUD({slash,slashProgress:-1});
+   assert.equal($('fire').dataset.strike,String((slash+1)%3));
+  }
+  ui.updateHUD({overdrive:7.5,flaming:true});
+  assert.equal($('hud').dataset.flame,'1');
+  assert.equal($('overdriveBar').style.transform,'scaleX(0.500)');
+  assert.match($('overdriveText').textContent,/SPADA INFUOCATA/);
+  ui.updateHUD({overdrive:0,flaming:false,overdriveIn:45});
+  assert($('overdrive').hidden);assert.equal($('hud').dataset.flame,'0');
+  if(mode==='coop'){
+   ui.updateHUD({mateWeapon:'sword',mateName:'Skanderbeg',mateDown:true,mateRevive:.4});
+   assert(!$('reviveMeter').hidden);
+   ui.openPause();assert.match(text($('panelBody')),/Skanderbeg · Spada/);
+   assert(!$('pauseHeroes'));ui.showGame()
+  }
+  ui.updateHUD({weapon:'pistol',weapons:['pistol','ak'],mateDown:false});
+  assert.equal($('fireLabel').textContent,'Fuoco');assert($('swordCharge').hidden);
+  assert(!$('reloadBtn').hidden&&!$('armsBtn').hidden&&!$('ammoValue').hidden);
+  assert.equal($('storeBtn').hidden,mode==='coop')
+ }
+}
+console.log('OK · Skanderbeg offer, wallet, sword-only HUD, three swings and bonus in all modes');
 console.log('OK · Both transports, 13 levels, independent co-op progress, guest, ready, exit, revive, arms, duo and finale');

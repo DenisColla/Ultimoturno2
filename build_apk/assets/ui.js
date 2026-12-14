@@ -2,6 +2,9 @@
  'use strict';
  const $ = id => document.getElementById(id);
  const icons = {
+  sword:'<path d="M7.3 13.7 17.8 3.2l3.7-.7-.7 3.7L10.3 16.7m-5-5 7 7M8.8 15.2 4.5 19.5M2.8 18.5l2.7 2.7"/>',
+  helm:'<path d="M5 14c0-4.4 3.1-7 7-7s7 2.6 7 7v5l-3.5 2-1.6-5.8M5 19l3.5 2 1.6-5.8M4 13h16M8 3l2.8 1.2L12 7l1.2-2.8L16 3M5 14l5 1 2-1 2 1 5-1M12 14v4"/>',
+  flame:'<path d="M12 22c-4 0-7.5-2.9-7.5-7.3 0-3.1 1.8-6.1 3.7-7.8-.2 2.2.6 3.2 1.8 3.7 2.5-2.2 3.1-5.9 1.1-9.1C17 4.3 20 9.6 19.5 15c-.4 3.8-3.4 7-7.5 7Z"/><path d="M10 21c-1.5-3.2 1.3-4.8 2.2-7.2 2 2.2 3.1 4.6 1.8 7.2"/>',
   sprint:'<circle cx="15" cy="4" r="2"/><path d="m3 11 4-4 5 1 4 5 5-1M12 8l-3 6 6 2 2 5M9 14l-3 5H2"/>',
   roll:'<path d="M5 10a8 8 0 1 1 1.4 7M2 6l3 5 5-3M8 16l2-3 3 2 3-4"/><circle cx="11" cy="9" r="1.6"/>',
   arcade:'<path d="M5 8h14l2 11-2 1-4-4H9l-4 4-2-1 2-11Z"/><path d="M7 11v4m-2-2h4"/><circle cx="15" cy="12" r="1"/><circle cx="18" cy="15" r="1"/>',
@@ -41,9 +44,9 @@
  const maps=['house','ship','office','parliament'],firstLevel=[1,4,7,10];
  const totals=window.ArcCombat?.levels||[10,20,30,35,40,45,50,55,60,65,70,75,80];
  const chambers=['Aula e tribuna','Aule interne e corridoi','Strada e ingressi esterni','La seduta finale'];
- const gunNames={pistol:'Pistola',ak:'AK-47',launcher:'Lanciagranate',shotgun:'Shotgun',
+ const gunNames={sword:'Spada',pistol:'Pistola',ak:'AK-47',launcher:'Lanciagranate',shotgun:'Shotgun',
   mp5:'MP5-SD',m870:'M870',python:'Python .44',scar:'SCAR-H',barrett:'Barrett M82',m249:'M249 SAW'};
- const gunOrder=window.ArcCombat?.order||Object.keys(gunNames);
+ const gunOrder=(window.ArcCombat?.order||Object.keys(gunNames)).filter(id=>id!=='sword');
  const fmt=n=>window.ArcEconomy.format(Number(n)||0);
  const copy = o => ({...o});
  const limit = (v,lo,hi) => Math.min(hi,Math.max(lo,v));
@@ -66,7 +69,11 @@
   {id:'salo',name:'Salo Beriso',world:2,unlocked:false,active:false,lockText:'Sblocca al Mondo 2'},
   {id:'aaron',name:'Aaron Velai',world:3,unlocked:false,active:false,lockText:'Sblocca al Mondo 3'}
  ];
- const input={x:0,y:0,lookX:0,lookY:0,fire:false,sprint:false,joystickEdge:false,roll:false}, keys=new Set();
+ const selectedHero=()=>heroRoster.find(h=>h.active);
+ const swordSelected=()=>!!selectedHero()?.sword;
+ const swordReady=()=>game.weapon==='sword';
+ let buyFrom='heroes';
+ const input={x:0,y:0,lookX:0,lookY:0,fire:false,swordTap:false,sprint:false,joystickEdge:false,roll:false}, keys=new Set();
  const sprintTouch={id:null},rollTouch={id:null};
  const joyState={id:null,x:0,y:0}, drag={id:null,x:0,y:0}, fireTouch={id:null,x:0,y:0};
  let fireKey=false,armed=false,persistControls=false,bulletCam=false;
@@ -113,7 +120,7 @@
   $('fire').classList.toggle('held',input.fire)
  }
  function clearInput(){
-  sprintTouch.id=rollTouch.id=null;input.roll=false;
+  sprintTouch.id=rollTouch.id=null;input.roll=input.swordTap=false;
   keys.clear();joyState.id=drag.id=fireTouch.id=null;joyState.x=joyState.y=input.lookX=input.lookY=0;fireKey=false;
   $('knob').style.transform='';movement()
  }
@@ -133,7 +140,8 @@
    game.revive=game.mateRevive=0;game.down=game.mateDown=false;
    game.bossHp=game.rivalHp=0;$('bossMeter').hidden=$('rivalMeter').hidden=true;
    $('duelGold').hidden=$('duelSilver').hidden=true;
-   Object.assign(game,{hp:100,maxHp:100,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,weapons:['pistol'],weapon:'pistol',akUnlocked:false,akKills:0});
+   Object.assign(game,{hp:100,maxHp:100,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,akUnlocked:false,akKills:0,
+    weapons:[swordSelected()?'sword':'pistol'],weapon:swordSelected()?'sword':'pistol',flaming:false,overdriveIn:60,slash:2,slashProgress:-1});
    const meter=$('healthMeter');meter.removeAttribute('data-condition');meter.setAttribute('aria-valuenow','100');
    $('hpBar').style.transform='scaleX(1)';$('hpTrail').style.transform='scaleX(1)';
   }
@@ -238,8 +246,8 @@
    const note=el('p','sceneNote','Stanze Internet non configurate per questa versione.');
    note.id='coopNoInternet';body().append(note)
   }
-  const hero=heroRoster.find(h=>h.active);
-  if(hero)body().append(el('p','sceneNote','Giochi come '+hero.name+'. Puoi cambiare personaggio dal menu principale.'));
+  const hero=selectedHero();
+  if(hero)body().append(el('p','sceneNote','Giochi come '+hero.name+(hero.sword?' con la sola spada':'')+'. Puoi cambiare personaggio dal menu principale.'));
   footer('Crea stanza',()=>{
    if(screen!=='coop')return;
    coopStatus('joining',{hosting:true});
@@ -363,15 +371,16 @@
   const coop=game.mode==='coop',meter=$('mateMeter');
   if(meter.hidden===coop){
    $('hud').classList.toggle('coop',coop);
-   $('storeBtn').hidden=coop;
-   if(!coop)$('armsBtn').hidden=false;
    meter.hidden=!coop;
   }
-  if(!coop){showRevive(0);return}
-  const down=!!game.down,help=down||game.mateDown;
-  const locked=down||game.weapons.length<2||game.overdrive>0;
+  const down=coop&&!!game.down,help=down||game.mateDown;
+  const sword=swordReady();
+  const locked=sword||coop&&(down||game.weapons.length<2||game.overdrive>0);
+  if($('storeBtn').hidden!==(coop||sword))$('storeBtn').hidden=coop||sword;
+  if($('reloadBtn').hidden!==sword)$('reloadBtn').hidden=sword;
   if($('armsBtn').hidden!==locked)$('armsBtn').hidden=locked;
   if(armed&&locked)closeArms();
+  if(!coop){showRevive(0);return}
   const hp=limit(Math.ceil(Number(game.mateHp)||0),0,100);
   const progress=limit(Number(down?game.revive:game.mateRevive)||0,0,1);
   showRevive(!down&&game.mateDown?progress:0);
@@ -449,10 +458,11 @@
    level>=12?'Tutti gli accessi sono aperti.':datasets[world][1];
   note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':
    setupMode==='arcade'?totals[level-1]+' zombie. '+briefing+' '+access+fury:
-   datasets[world][1]+' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.'));
+   datasets[world][1]+(swordSelected()?' Solo spada. La lama si infiamma per 15 s ogni minuto.':
+    ' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.')));
   body().append(note);
   const launch=footer(setupMode==='training'?'Entra nel Training':'Gioca il livello '+level,()=>{
-   const p={mode:setupMode,world,level};game={...game,...p,weapon:'pistol',remaining:0,room:datasets[world][0],hp:100};
+   const p={mode:setupMode,world,level};game={...game,...p,weapon:swordSelected()?'sword':'pistol',remaining:0,room:datasets[world][0],hp:100};
    cb.start?.(p)
   },'startBtn');launch.disabled=locked;launch.append(icon('arrow'))
  }
@@ -488,11 +498,17 @@
   slide.oninput=()=>{config.sensitivity=Number(slide.value);out.textContent=pct();syncSettings()};slide.onchange=saveSettings;
   ln.append(slide,out);aim.append(ln);
   const label=el('label','checkRow');label.append(el('span','','Comandi per mancini'));const ck=el('input');ck.id='southpaw';ck.type='checkbox';ck.checked=config.leftHanded;ck.onchange=()=>{config.leftHanded=ck.checked;saveSettings();syncSettings()};label.append(ck);body().append(label);
-  const help=section('Comandi');help.append(el('p','hint','Spingi il joypad fino al bordo o tieni premuto CORRI per scattare fino a 6 s. ROTOLA schiva nella direzione del movimento. Trascina per mirare anche durante il fuoco.'));
+  const help=section('Comandi');help.append(el('p','hint','Spingi il joypad fino al bordo o tieni premuto CORRI per scattare fino a 6 s. ROTOLA schiva nella direzione del movimento. '+
+   (swordSelected()?'Trascina per orientare lo sguardo.':'Trascina per mirare anche durante il fuoco.')));
   help.append(el('p','hint','I bocconi ripristinano una parte della vita massima. Sarma +1%, formaggio di capra +2%, agnello +2,5%, Byrek +3,5%. Gli élite lasciano sempre cibo.'));
-  help.append(el('p','hint','Cerca lo shotgun contrassegnato in ambra per raccogliere le sue cariche.'));
-  help.append(el('p','hint','Raccogli le mazzette di Lek e spendile nell’Armeria. In ogni livello 5 eliminazioni con la pistola sbloccano l’AK-47 con 50 colpi. Il lanciagranate si attiva automaticamente per 15 s ogni minuto.'));
-  if(window.matchMedia('(pointer:fine)').matches){help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per sparare, 1–0 per cambiare arma, R per ricaricare, B per l’Armeria e F per l’adrenalina.'))}
+  if(swordSelected()){
+   help.append(el('p','hint','Skanderbeg combatte solo con la spada. Tocca ATTACCA per un colpo o tieni premuto per alternare i tre fendenti. La lama si infiamma per 15 s ogni minuto.'));
+   if(window.matchMedia('(pointer:fine)').matches)help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per attaccare.'))
+  }else{
+   help.append(el('p','hint','Cerca lo shotgun contrassegnato in ambra per raccogliere le sue cariche.'));
+   help.append(el('p','hint','Raccogli le mazzette di Lek e spendile nell’Armeria. In ogni livello 5 eliminazioni con la pistola sbloccano l’AK-47 con 50 colpi. Il lanciagranate si attiva automaticamente per 15 s ogni minuto.'));
+   if(window.matchMedia('(pointer:fine)').matches){help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per sparare, 1–0 per cambiare arma, R per ricaricare, B per l’Armeria e F per l’adrenalina.'))}
+  }
   footer('Fatto',back)
  }
  let interlude=null;
@@ -518,22 +534,57 @@
   setScreen('loading')
  }
  function showGame(){setScreen('play');closeArms();updateHUD(game)}
+ function closeOffer(){if(buyFrom==='pause')openPause();else heroPanel()}
+ function heroOffer(h){
+  if(screen!=='heroes'&&!(screen==='pause'&&game.mode!=='coop'))return;
+  buyFrom=screen;
+  panel('heroOffer',h.name);
+  const balance=Number(window.ArcEconomy?.points)||0,can=balance>=h.price;
+  const intro=el('div','swordOffer');
+  intro.append(icon('helm'),el('strong','','Solo spada'),el('span','','Sblocco permanente in questo salvataggio'));
+  const detail=el('p','sceneNote','Tre fendenti in sequenza. Un colpo elimina gli zombie normali e gli Élite. Ogni minuto la lama si infiamma per 15 secondi.');
+  const bill=el('div','heroBill');
+  for(const [label,value] of [['Saldo',balance],['Costo',h.price],[can?'Saldo residuo':'Ti mancano',Math.abs(balance-h.price)]]){
+   bill.append(el('span','',label),el('strong','',fmt(value)));
+  }
+  bill.classList.toggle('short',!can);
+  body().append(intro,detail,bill);
+  const confirm=footer('Sblocca · '+fmt(h.price),()=>{
+   if(screen!=='heroOffer'||confirm.disabled||h.unlocked)return;
+   confirm.disabled=true;
+   const result=cb.buyHero?.(h.id);
+   if(result?.ok)closeOffer();
+   else confirm.disabled=false;
+   notice(result?.message||(result?.ok?h.name+' sbloccato':'Acquisto non riuscito'))
+  },'buyHero');
+  confirm.disabled=!can;
+  foot().prepend(button(can?'Annulla':'Indietro','soft',back,'cancelHero'))
+ }
  function renderHeroGrid(container){
   if(!container)return;
   const grid=el('div','heroGrid');
   for(const h of heroRoster){
-   const stateText=h.unlocked?'Sbloccato':(h.lockText||'Sblocca al Mondo '+h.world);
-   const b=button('','heroCard',()=>{if(!h.unlocked){notice(stateText);return}cb.selectHero?.(h.id)});
+   const purchasable=!h.unlocked&&h.price>0;
+   const stateText=h.unlocked?'Sbloccato':purchasable?fmt(h.price):(h.lockText||'Sblocca al Mondo '+h.world);
+   const b=button('','heroCard',()=>{
+    if(screen==='pause'&&bulletCam&&!!h.sword!==swordSelected()){notice('Riprova al termine della scena.');return}
+    if(purchasable){heroOffer(h);return}
+    if(!h.unlocked){notice(stateText);return}
+    if(cb.selectHero?.(h.id)===false)notice('Riprova al termine della scena.')
+   });
    b.dataset.hero=h.id;
-   if(!h.unlocked){b.disabled=true;b.classList.add('locked')}
-   selected(b,h.unlocked&&!!h.active);
+   if(h.sword)b.classList.add('legend');
+   if(purchasable)b.classList.add('forSale');
+   else if(!h.unlocked){b.disabled=true;b.classList.add('locked')}
+   if(!purchasable)selected(b,!!h.unlocked&&!!h.active);
    const head=el('div','heroHead');
-   head.append(icon(h.unlocked?(h.active?'check':'figure'):'lock'),el('strong','',h.name));
-   const stats=h.bonus?'+'+Math.round(h.bonus*100)+'% velocità e danni':'Velocità e danni base';
+   head.append(icon(h.active?'check':h.sword?'helm':h.unlocked?'figure':'lock'),el('strong','',h.name));
+   const stats=h.sword?'Solo spada':h.bonus?'+'+Math.round(h.bonus*100)+'% velocità e danni':'Velocità e danni base';
    const details=el('span','heroDetails');
    details.append(el('span','heroStats',stats),el('span','heroStatus',h.active?'In uso':stateText));
+   if(purchasable)details.append(icon('arrow'));
    b.append(head,details);
-   b.setAttribute('aria-label',h.name+', '+stats+', '+stateText+(h.active?' (attivo)':''));
+   b.setAttribute('aria-label',(purchasable?'Acquista ':'')+h.name+', '+stats+', '+stateText+(h.active?' (attivo)':''));
    grid.append(b)
   }
   container.replaceChildren(grid)
@@ -545,7 +596,9 @@
   footer('Indietro',back,'heroesDone').prepend(icon('back'))
  }
  function renderHeroes(){
-  $('heroName').textContent=heroRoster.find(h=>h.active)?.name||'';
+  $('heroName').textContent=selectedHero()?.name||'';
+  $('homeStore').hidden=swordSelected();
+  if($('pauseStore'))$('pauseStore').hidden=swordSelected();
   renderHeroGrid($('heroChoices'));
   renderHeroGrid($('pauseHeroes'))
  }
@@ -576,7 +629,8 @@
   panel('pause','In pausa');
   const wallet=el('div','stageCard walletCard');
   wallet.append(icon('coin'),el('strong','',fmt(window.ArcEconomy?.points??game.points)));
-  body().append(wallet,optsRow('Armeria','cart',()=>storePanel('pause'),'pauseStore'));
+  const shop=optsRow('Armeria','cart',()=>storePanel('pause'),'pauseStore');
+  shop.hidden=swordSelected();body().append(wallet,shop);
   const heroBox=section('Personaggio'),heroSlot=el('div','','');heroSlot.id='pauseHeroes';
   heroBox.append(heroSlot);renderHeroGrid(heroSlot);
   if(game.mode==='training'){
@@ -590,8 +644,9 @@
  }
  function pause(){if(screen!=='play')return;if(game.mode!=='coop')openPause();cb.pause?.()}
  // ARMERIA: buying pauses the game. From the HUD, closing resumes play directly.
- function openStore(){if(screen!=='play'||game.mode==='coop')return;closeArms();cb.pause?.();storePanel('hud')}
+ function openStore(){if(screen!=='play'||game.mode==='coop'||swordReady())return;closeArms();cb.pause?.();storePanel('hud')}
  function storePanel(from){
+  if(swordSelected())return;
   if(from)storeFrom=from;
   panel('store','Armeria',true);
   const status=cb.shopStatus?.()||{},eco=window.ArcEconomy,cat=window.ArcCombat?.catalog||{weapons:[],accessories:[]};
@@ -671,6 +726,7 @@
   body().append(optsRow('Menu principale','exit',exitToMenu))
  }
  function back(){
+  if(screen==='heroOffer'){closeOffer();return true}
   if(screen==='coop'){leaveCoop(true);return true}
   if(screen==='coopJoin'||screen==='coopSetup'){openCoop(onlineRoom);return true}
   if(screen==='coopLink'||screen==='coopClosed'||screen==='coopResult'){leaveCoop();return true}
@@ -710,6 +766,7 @@
   }
   if(type!=='pickup')return;
   const kind=data.lastPickup,medical=kind==='health',akAmmo=kind==='akAmmo';
+  if(swordReady()&&!medical&&kind!=='lek')return;
   if(!medical&&kind!=='shotgun'&&!akAmmo&&kind!=='lek'&&kind!=='ammo')return;
   const note=$('pickupMessage');note.dataset.kind=akAmmo?'shotgun':kind;
   $('pickupHealthIcon').hidden=!medical;$('pickupWeaponIcon').hidden=medical||kind==='lek';
@@ -723,6 +780,26 @@
   note.hidden=false;clearTimeout(pickupTimer);
   pickupTimer=setTimeout(()=>{note.hidden=true},2300);
   if(medical)pulse($('healthMeter'),[{filter:'brightness(1.7)'},{filter:'brightness(1)'}],400)
+ }
+ function swordHUD(sword,flaming,seconds){
+  const hud=$('hud'),action=$('fire');
+  if((hud.dataset.sword==='1')!==sword){
+   hud.dataset.sword=sword?'1':'0';
+   action.setAttribute('aria-label',sword?'Attacca con la spada':'Fuoco e mira');
+   textIf('fireLabel',sword?'Attacca':'Fuoco');
+   const symbol=$('attackIcon');symbol.dataset.icon=sword?'sword':'aim';makeIcon(symbol);
+   $('slashOrder').hidden=$('swordCharge').hidden=!sword;
+   $('ammoIcon').hidden=$('ammoValue').hidden=sword;
+   $('pickupMessage').hidden=true
+  }
+  if((hud.dataset.flame==='1')!==flaming)hud.dataset.flame=flaming?'1':'0';
+  if(!sword)return;
+  // Highlight the current swing, then the next one after recovery.
+  const strike=Number.isInteger(game.slash)?game.slash:2;
+  const index=String(game.slashProgress>=0?strike:(strike+1)%3);
+  if(action.dataset.strike!==index)action.dataset.strike=index;
+  const countdown=flaming?seconds:game.overdriveIn??60;
+  textIf('swordTimer',Math.ceil(Math.max(0,countdown))+' s')
  }
  function updateHUD(state){
   game=Object.assign(game,state);
@@ -789,10 +866,16 @@
   $('reloadBtn').classList.toggle('dim',!canReload);
   const shots=game.mode==='coop'?0:Number(game.adrenaline)||0;$('adrenalineBtn').hidden=shots<=0;
   if(shots>0)textIf('adrenalineText','Adrenalina ('+shots+')');
-  const od=Number(game.overdrive)||0,odNode=$('overdrive');odNode.hidden=!(od>0);
-  if(od>0){textIf('overdriveText','LANCIAGRANATE  '+od.toFixed(1)+' / 15.0 s');fill('overdriveBar',od/15)}
+  const od=Number(game.overdrive)||0,odNode=$('overdrive'),sword=swordReady();
+  const flaming=sword&&(game.flaming===true||od>0);
+  swordHUD(sword,flaming,od);
+  odNode.hidden=!(od>0||flaming);
+  if(!odNode.hidden){
+   textIf('overdriveText',flaming?'SPADA INFUOCATA · '+od.toFixed(1).replace('.',',')+' s':'LANCIAGRANATE  '+od.toFixed(1)+' / 15.0 s');
+   fill('overdriveBar',od/15)
+  }
   // AK-47 unlocks per stage after 5 pistol kills in the current level.
-  const tracker=$('akTracker');tracker.hidden=game.akUnlocked!==false||(game.weapons||[]).includes('ak');
+  const tracker=$('akTracker');tracker.hidden=sword||game.akUnlocked!==false||(game.weapons||[]).includes('ak');
   if(!tracker.hidden)textIf('akTracker','AK-47: '+Math.min(5,Number(game.akKills)||0)+'/5 kill pistola');
   document.body.classList.toggle('slowmo',(Number(game.bulletTime)||0)>0);
   textIf('weaponName',gunNames[game.weapon]||'Pistola');
@@ -824,7 +907,7 @@
   if(hint)textIf('exitFloor',hint)
  }
  function equip(id){
-  if(game.mode==='coop'&&$('armsBtn').hidden)return;
+  if(swordReady()||id==='sword'||game.mode==='coop'&&$('armsBtn').hidden)return;
   if(id==='launcher'){
    if(game.overdrive>0&&game.weapon==='launcher'){closeArms();return}
    notice('Lanciagranate disponibile solo durante il power-up (15s/60s)');
@@ -856,7 +939,7 @@
   }
  }
  function openArms(){
-  if(game.mode==='coop'&&$('armsBtn').hidden)return;
+  if(swordReady()||game.mode==='coop'&&$('armsBtn').hidden)return;
   if(armed){closeArms();return}
   clearInput();armed=true;$('armsBtn').setAttribute('aria-expanded','true');$('weaponPanel').hidden=false;renderWeaponOptions()
  }
@@ -892,7 +975,9 @@
   const addLook=(e,dx,dy)=>{input.lookX+=dx;input.lookY+=dy};
   dragControl($('joy'),joyState,positionJoy,positionJoy,()=>{joyState.x=joyState.y=0;$('knob').style.transform='';movement()});
   dragControl($('lookzone'),drag,null,addLook,null);
-  dragControl($('fire'),fireTouch,movement,addLook,movement);
+  // Keep quick taps even if touch down and up both fall between simulation ticks.
+  const touchAttack=()=>{if(swordReady())input.swordTap=true;movement()};
+  dragControl($('fire'),fireTouch,touchAttack,addLook,movement);
   const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed&&!(game.mode==='coop'&&game.down))input.roll=true};
   dragControl($('sprintBtn'),sprintTouch,movement,()=>{},movement);
   dragControl($('rollBtn'),rollTouch,startRoll,()=>{},null);
@@ -903,10 +988,10 @@
    if(screen!=='play'||bulletCam||game.mode==='coop'&&game.down||e.ctrlKey||e.altKey||e.metaKey)return;
    if(moveCodes.includes(e.code)){
     keys.add(e.code);movement();e.preventDefault()
-   }else if(e.code==='Space'){fireKey=true;movement();e.preventDefault()}
+   }else if(e.code==='Space'){if(!fireKey&&swordReady())input.swordTap=true;fireKey=true;movement();e.preventDefault()}
    else if(/^Digit[0-9]$/.test(e.code)){if(!e.repeat){const n=Number(e.code[5]);equip(gunOrder[(n+9)%10])}e.preventDefault()}
    else if(e.code==='KeyC'&&!e.repeat){startRoll();e.preventDefault()}
-   else if(e.code==='KeyR'&&!e.repeat){cb.reload?.();e.preventDefault()}
+   else if(e.code==='KeyR'&&!e.repeat&&!swordReady()){cb.reload?.();e.preventDefault()}
    else if(e.code==='KeyB'&&!e.repeat){openStore();e.preventDefault()}
    else if(e.code==='KeyF'&&game.mode!=='coop'&&!e.repeat){cb.adrenaline?.();e.preventDefault()}
    else if(e.code==='KeyQ'&&!e.repeat){openArms();e.preventDefault()}
@@ -919,7 +1004,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(screen==='play')pause()}});
   $('hud').addEventListener('contextmenu',e=>e.preventDefault());
   $('backBtn').onclick=back;$('pauseBtn').onclick=pause;$('armsBtn').onclick=openArms;$('closeArms').onclick=closeArms;
-  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{if(game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
+  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{if(swordReady()||game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
   $('adrenalineBtn').onclick=()=>{if(game.mode==='coop')return;closeArms();cb.adrenaline?.()};
   $('homeCoop').onclick=()=>openCoop();
   $('homeTraining').onclick=()=>enterSetup('training');$('homeArcade').onclick=()=>enterSetup('arcade');

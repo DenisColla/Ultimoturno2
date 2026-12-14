@@ -18,7 +18,8 @@
   const HEROES = [
    {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
    {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'}
+   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
+   {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'}
   ];
   const clamp = (v,lo,hi) => Math.min(hi, Math.max(lo,v));
   const shortest = a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -43,12 +44,13 @@
   const unlockedHeroes = new Set(['edo']);
   try {
     const rawList = JSON.parse(localStorage.getItem(HEROES_SAVE) || '[]');
-    if (Array.isArray(rawList)) for (const id of rawList) if (HEROES.some(h => h.id === id)) unlockedHeroes.add(id);
+    if (Array.isArray(rawList)) for (const id of rawList) if (HEROES.some(h => h.id === id && !h.price)) unlockedHeroes.add(id);
   } catch (_) {}
   function syncHeroUnlocks(notify = false) {
     const newly = [];
     for (const h of HEROES) {
-      if (Math.max(progress.unlocked,coopProgress.unlocked) >= h.unlockLevel && !unlockedHeroes.has(h.id)) {
+      const eligible=h.price?window.ArcEconomy?.ownsHero?.(h.id):Math.max(progress.unlocked,coopProgress.unlocked)>=h.unlockLevel;
+      if (eligible && !unlockedHeroes.has(h.id)) {
         unlockedHeroes.add(h.id);
         newly.push(h);
       }
@@ -69,7 +71,8 @@
   const activeHero = () => HEROES.find(h => h.id === selectedHeroId) || HEROES[0];
   const heroStates = () => HEROES.map(h => ({
     id: h.id, name: h.name, bonus: h.bonus, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
-    lockText: h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
+    sword:!!h.sword,price:h.price||0,
+    lockText: h.price ? window.ArcEconomy?.format(h.price)||'7.000.000 Lek' : h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
   }));
 
   // One preference for rendering only. Game rules, clocks and input use CSS coordinates.
@@ -847,6 +850,14 @@
   document.addEventListener('pointerdown', enableAudio, {capture:true,passive:true});
   document.addEventListener('keydown', enableAudio, {capture:true});
   function cue(type, data={}) {
+    if(type==='swordSwing'){
+      if(audio?.state==='running')noiseCue('sword',data);
+      return;
+    }
+    if(type==='swordHit'){
+      if(!data.partner&&(blastAge>=.9||blastPower<.21)){blastPower=.21;blastAge=0}
+      return;
+    }
     if(type==='mateShot'){
       if(audio?.state==='running')window.ArcFX.playAudio(audio,'shot',data);
       return;
@@ -944,14 +955,20 @@
   function noiseCue(type,data){
     const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3;
     const near=clamp(1.2-d/14,.08,1);
-    const t=audio.currentTime,src=audio.createBufferSource(),band=audio.createBiquadFilter(),volume=audio.createGain();
+    const blade=type==='sword';
+    const t=audio.currentTime+(blade ? .245 : 0),src=audio.createBufferSource(),band=audio.createBiquadFilter(),volume=audio.createGain();
     src.buffer=noise;src.loop=true;
     const big=type==='crumble'&&(data.blast||data.count>40);
     const length=type==='crumble'?(big?.55:.16+Math.min(.18,(data.count||0)*.01)):.26;
     band.type=type==='crumble'?'lowpass':'bandpass';band.Q.value=type==='crumble'?.7:1.6;
     if(type==='crumble'){band.frequency.setValueAtTime(data.wood?1700:big?650:1100,t);band.frequency.exponentialRampToValueAtTime(big?140:320,t+length)}
     else{band.frequency.setValueAtTime(380,t);band.frequency.exponentialRampToValueAtTime(type==='miss'?900:1500,t+length*.8)}
-    const gain=(type==='crumble'?(big?.5:.16):type==='miss'?.05:.07)*near;
+    if(blade){
+      band.Q.value=.85;
+      band.frequency.setValueAtTime(data.flaming?3150:2350,t+.13);
+      band.frequency.exponentialRampToValueAtTime(460,t+length);
+    }
+    const gain=(type==='crumble'?(big?.5:.16):blade?(data.partner ? .072 : .14):type==='miss'?.05:.07)*near;
     volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(gain,t+(type==='crumble'?.008:.09));
     volume.gain.exponentialRampToValueAtTime(.0001,t+length);
     src.connect(band);band.connect(volume);volume.connect(audio.destination);
@@ -967,9 +984,9 @@
   }
   function makeActor(look) {
     if(hero){scene.remove(hero.root);hero.dispose();}
-    player.heroBonus=look.bonus;
+    player.heroBonus=look.bonus;player.sword=!!look.sword;
     hero=window.ArcActors.create(look,false);
-    hero.equip('pistol');
+    hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
   }
   function setHealth(hp){
@@ -996,13 +1013,28 @@
     Object.assign(ui.input,{x:0,y:0,lookX:0,lookY:0,fire:false});
     ui.resetInput?.();
   }
+  function buyHero(id){
+    const hero=HEROES.find(h=>h.id===id);
+    if(!hero?.price||!economy||session?.mode==='coop'||section!=='menu'&&section!=='paused')
+      return {ok:false,message:'Acquisto non disponibile.'};
+    if(combat?.bulletCam.active)return {ok:false,message:'Attendi la fine della Bullet Cam.'};
+    if(!unlockedHeroes.has(id)){
+      const receipt=economy.buyHero(id,hero.price);
+      if(!receipt.ok)return receipt;
+      syncHeroUnlocks();
+    }
+    return selectHero(id)?{ok:true,message:'Skanderbeg selezionato.'}:{ok:false,message:'Riapri Personaggi.'};
+  }
   function selectHero(id) {
+    if(session?.mode==='coop'&&section!=='menu')return false;
     if (!unlockedHeroes.has(id)) return false;
     if (selectedHeroId === id) return true;
+    const inPlay=(section==='paused'||section==='playing')&&combat;
+    if(inPlay&&combat.setSword?.(!!HEROES.find(h=>h.id===id).sword)===false)return false;
     selectedHeroId = id;
     try { localStorage.setItem(HERO_SAVE, id); } catch (_) {}
     ui.setHeroes?.(heroStates());
-    if ((section === 'paused' || section === 'playing') && combat) {
+    if(inPlay){
       const prevHP = heroHP;
       makeActor(activeHero());
       hero.damageLook.prepare();
@@ -1014,6 +1046,8 @@
       hero.equip(w);
       carried = w;
       updateActor(0, player);
+      sendHUD();updateLaser();
+      if(section==='paused'&&!glCtx.isContextLost())drawScene();
     }
     return true;
   }
@@ -1119,7 +1153,7 @@
       makeWorld(kind,level);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;
+    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;
     if(preparedHero!==selectedHeroId)makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
@@ -1346,10 +1380,17 @@
     hero.root.position.set(player.x,player.y,player.z);
     hero.root.rotation.y=player.yaw;
     kick*=Math.exp(-dt*12.5);
-    if(!cinematic&&!rolling&&input.fire&&combat.canFire()){
-      updateCamera(0,false,player);resolveAim();
-      hero.pointAt(impact);
-      if(hero.getMuzzleWorld(shotFrom,shotDirection))combat.fire(shotFrom,shotDirection);
+    const attack=input.fire||(player.sword&&input.swordTap);
+    input.swordTap=false;
+    if(!cinematic&&!rolling&&attack&&combat.canFire()){
+      if(player.sword){
+        shotDirection.set(Math.sin(yaw),0,Math.cos(yaw));
+        combat.fire(player,shotDirection);
+      }else{
+        updateCamera(0,false,player);resolveAim();
+        hero.pointAt(impact);
+        if(hero.getMuzzleWorld(shotFrom,shotDirection))combat.fire(shotFrom,shotDirection);
+      }
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
@@ -1363,7 +1404,7 @@
     }
   }
   function updateLaser(){
-    const on=section==='playing'&&session?.mode!=='coop'&&!!combat&&!combat.motion.rolling&&!combat.bulletCam.active&&!defeat&&!!economy?.has('laser');
+    const on=!player.sword&&section==='playing'&&session?.mode!=='coop'&&!!combat&&!combat.motion.rolling&&!combat.bulletCam.active&&!defeat&&!!economy?.has('laser');
     if(!on||!hero.getMuzzleWorld(laserFrom,laserDir)){
       if(laserBeam.visible)laserBeam.visible=laserDot.visible=false;return;
     }
@@ -1384,7 +1425,8 @@
       hemisphere.intensity+=((covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44)-hemisphere.intensity)*blend;
     }
     if(!atmosphere)return;
-    const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&hero.getMuzzleWorld(flashFrom,flashDir);
+    const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&
+      (player.sword?hero.getTorchWorld?.(flashFrom,flashDir):hero.getMuzzleWorld(flashFrom,flashDir));
     atmosphere.update(Math.min(dt,.1),player,armed?flashFrom:null,armed?impact:null);
   }
   function updateActor(dt,pose) {
@@ -1393,10 +1435,13 @@
     const hurtWave=fraction<1?Math.cos(6.7*fraction)*(1-fraction)**2:0;
     const down=session?.mode==='coop'&&player.hp<=0;
     const canAim=!down&&section==='playing'&&!combat?.motion.rolling;
-    hero.update(dt,{rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
-      reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
-      moving:player.speed>.035,footHeight:floorSample,aiming:canAim,
-      aimYaw:yaw,aimPitch:pitch,aimTarget:canAim?impact:null,
+    const slashProgress=down?-1:combat?.slashProgress??-1;
+    const facing=slashProgress>=0?combat.slashYaw:yaw;
+    hero.update(dt,{slash:combat?.slash??2,slashProgress,flaming:!down&&!!combat?.flaming,
+      rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
+      reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0?facing:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
+      moving:player.speed>.035,footHeight:floorSample,aiming:canAim&&!player.sword,
+      aimYaw:facing,aimPitch:pitch,aimTarget:canAim&&!player.sword?impact:null,
       cameraPos:section==='playing'?camera.position:null,
       onFootfall:canAim?footfall:null,firing:kick,dead:down?1:0,attacking:0,
       hurtWave,hurtSide,hurtFront,time:heroTime});
@@ -1521,6 +1566,12 @@
     gameplayCam.x=camera.position.x;gameplayCam.y=camera.position.y;gameplayCam.z=camera.position.z;
   }
   function resolveAim(){
+    if(player.sword){
+      // The torch follows the camera. The swing uses its own body-space curve.
+      const cp=Math.cos(pitch);
+      impact.set(player.x+Math.sin(yaw)*cp*10,player.y+1.4+Math.sin(pitch)*10,player.z+Math.cos(yaw)*cp*10);
+      return;
+    }
     // Use the physical position of the crosshair, including asymmetric safe insets.
     if(aimLayoutDirty){
       const mark=reticleNode.parentElement.getBoundingClientRect(), surface=canvas.getBoundingClientRect();
@@ -1812,7 +1863,7 @@
     drawScene();frames++;
   }
   function getSnapshot(){
-    const haveMuzzle=!!combat&&hero.getMuzzleWorld(shotFrom,shotDirection);
+    const haveMuzzle=!!combat&&!player.sword&&hero.getMuzzleWorld(shotFrom,shotDirection);
     return {view:section,mode:session?.mode||'menu',world:worldKind,level:session?.level||0,player:{...player},yaw,pitch,
       feedback:{heroHP,heroStage:hero?.damageLook?.stage||0,heroCoverage:hero?.damageLook?.coverage||0,
         hurtAge,shakeAngle,hitCount,lastImpact},
@@ -1839,7 +1890,7 @@
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
   ui.setAutoQuality?.(autoQuality);
-  ui.init({start,selectHero,
+  ui.init({start,selectHero,buyHero,
     coopHost(level){return coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
     coopHostOnline(level){return coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},
     coopNext(){return coopLink?.next()},
@@ -1937,7 +1988,7 @@
     placeAtSpawn();updateCamera(0,true,player,true);updateActor(0,player);
     for(let i=0;i<4;i++)updateAtmosphere(.05);
     const draw=()=>{
-      if(hero.getMuzzleWorld(flashFrom,flashDir)){
+      if(player.sword?hero.getTorchWorld?.(flashFrom,flashDir):hero.getMuzzleWorld(flashFrom,flashDir)){
         impact.copy(flashFrom).addScaledVector(flashDir,9);
         atmosphere?.update(STEP,player,flashFrom,impact);
       }

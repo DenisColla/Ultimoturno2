@@ -1,0 +1,429 @@
+/* Original parade armour based on the two supplied statue views.
+ * Rigid pieces are baked by joint and share geometry between both players. */
+(function(host){
+ 'use strict';
+ const TAU=Math.PI*2;
+ const iron=0x455158,edge=0x95a3a6,steel=0x697880,brass=0xb4823d,gold=0xe6b762,
+  shadow=0x252229,leather=0x512d20,oxblood=0x73151e;
+ // Parametric surface builder. Each row is a closed loop; the first vertex is
+ // on the front of the figure. Normals are shared at the join but not on seams.
+ function forge(T,draw){
+  const pos=[],col=[],idx=[],tint=new T.Color();
+  function add(x,y,z,c,f=1){
+   pos.push(x,y,z);tint.setHex(c);col.push(tint.r*f,tint.g*f,tint.b*f);
+  }
+  function surface(n,rows,point){
+   const start=pos.length/3;
+   for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+    point(i*TAU/n,j,i);
+    if(j){
+     const a=start+n*(j-1)+i,b=start+n*(j-1)+(i+1)%n;
+     idx.push(a,b,a+n,a+n,b,b+n);
+    }
+   }
+  }
+  // [elevation, half width, half depth, depth bias, lateral bias, colour]
+  function plate(c,rows,n=16,flutes=0,bend=0){
+   surface(n,rows.length,(theta,j)=>{
+    const [y,w,d,z=0,x=0,k=c]=rows[j],front=Math.cos(theta),r=1+flutes*Math.sin(10*theta);
+    add(x+w*r*Math.sin(theta),y+bend*front*front*front,z+d*front*r,k,1+.015*Math.cos(11*theta));
+   });
+  }
+  function bead(c,x,y,z,w,h=w,d=w,n=7){
+   surface(n,6,(a,j)=>{
+    const t=j*Math.PI/5-Math.PI/2;
+    add(x+w*Math.sin(a)*Math.cos(t),y+h*Math.sin(t),z+d*Math.cos(a)*Math.cos(t),c);
+   });
+  }
+  function wire(c,pts,n=7){
+   const axis=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3(),ref=new T.Vector3(1,0,0);
+   surface(n,pts.length,(a,j,i)=>{
+    const [x,y,z,r,colour=c]=pts[j];
+    if(!i){
+     const p=pts[Math.max(0,j-1)],q=pts[Math.min(j+1,pts.length-1)];
+     axis.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize();
+     if(!j&&Math.abs(axis.x)>.84)ref.set(0,0,1);
+     v.crossVectors(ref,axis).normalize();u.crossVectors(axis,v);ref.copy(u);
+    }
+    const s=Math.sin(a)*r,b=Math.cos(a)*r;
+    add(x+s*u.x+b*v.x,y+s*u.y+b*v.y,z+s*u.z+b*v.z,colour);
+   });
+  }
+  draw({plate,bead,wire,surface,add});
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+ }
+ function helmet({plate,bead,wire}){
+  // Raised fluted crown, brass brow, crest and the little goat head.
+  plate(steel,[[.064,.108,.125,0,0,iron],[.087,.119,.14],[.12,.112,.128],
+   [.16,.094,.108],[.195,.058,.067],[.208,.006,.02]],32,.014);
+  // Back curtain of the helm. The open front leaves the expression visible.
+  plate(iron,[[-.197,.088,.051,-.069],[-.182,.112,.066,-.062,0,edge],
+    [-.083,.116,.067,-.062],[.074,.108,.073,-.055]],24,.038);
+  for(const [y,w,d] of [[.064,.117,.141],[.108,.118,.136],[.178,.08,.09]]){
+   plate(brass,[[y-.004,w-.005,d-.005],[y,w,d,0,0,gold],[y+.008,w,d],[y+.012,w-.007,d-.006]],24);
+  }
+  for(let i=0;i<18;i++){
+   const a=TAU*(i+.5)/18;
+   bead(gold,.116*Math.sin(a),.089,.139*Math.cos(a),.006);
+  }
+  for(const s of [-1,1]){
+   wire(brass,[[s*.108,.07,.017,.024],[s*.111,-.015,.009,.031],[s*.116,-.097,.005,.033,iron],
+     [s*.13,-.159,-.008,.038],[s*.145,-.169,-.018,.005]],9);
+   // Hinged cheek guards end clear of the beard.
+   plate(iron,[[-.143,.016,.063,-.021,s*.115],[-.12,.024,.088,-.018,s*.112],
+    [-.026,.018,.093,-.012,s*.103],[.084,.019,.087,0,s*.097]],12);
+   wire(gold,[[s*.112,-.14,.042,.003],[s*.104,-.041,.079,.005],[s*.097,.077,.091,.005]]);
+   for(let i=0;i<4;i++)bead(brass,s*.123,-.115+i*.041,.031,.007);
+   wire(brass,[[s*.091,.113,.087,.004],[s*.084,.144,.069,.006],[s*.047,.188,.055,.006],[0,.209,.04,.004]]);
+  }
+  plate(brass,[[.187,.063,.078],[.203,.053,.062],[.211,.045,.054,0,0,gold],[.217,.028,.039]],20);
+  wire(brass,[[0,.203,-.013,.026],[0,.245,.01,.039],[0,.266,.053,.04,gold],
+    [0,.246,.096,.025],[0,.227,.122,.016],[0,.227,.132,.007]],10);
+  for(const s of [-1,1]){
+   bead(shadow,s*.029,.261,.078,.006);
+   wire(gold,[[s*.014,.272,.032,.012],[s*.045,.307,.009,.013],[s*.066,.326,-.023,.01],
+    [s*.079,.342,-.068,.007],[s*.085,.353,-.122,.001]],9);
+   wire(brass,[[s*.019,.251,.04,.011],[s*.047,.26,.022,.012],[s*.066,.272,.012,.001]]);
+  }
+  wire(gold,[[0,.212,.109,.002],[0,.227,.104,.007],[0,.242,.094,.01]]);
+  bead(gold,0,.082,.137,.018,.024,.006);
+  bead(0x95182a,0,.083,.144,.01,.014,.005);
+ }
+ function beard({plate,wire}){
+  const shades=[0x393330,0x786a5d,0x584d43,0x695a51,0x473e38];
+  plate(0x403839,[[-.16,.009,.01,.093],[-.133,.044,.036,.087],[-.088,.072,.054,.072],[-.064,.071,.047,.067]],16);
+  for(const s of [-1,1]){
+   wire(0x4c413a,[[s*.079,.045,.033,.011],[s*.079,-.027,.049,.024],[s*.056,-.069,.069,.032],[s*.02,-.103,.084,.022]]);
+   for(let i=0;i<25;i++){
+    const a=i/24,h=Math.sin(a*Math.PI*.5),z=Math.cos(a*Math.PI*.5),c=shades[(i*3+i%2)%shades.length];
+    const y=-.065+.058*h*h+.004*Math.cos(i*5);
+    wire(c,[[s*.079*h,y+.005,.059+.063*z,.004],[s*.078*h,y-.024,.055+.078*z,.008],
+     [s*.061*h,-.117+.032*h,.066+.065*z,.007],[s*(.041*h+.004*Math.sin(i)),-.169+.036*h+.018*Math.sin(i*1.71),.097+.029*z,.0005]],6);
+   }
+   for(let i=0;i<8;i++){
+    const y=-.020-.0028*i;
+    wire(shades[(i+2)%5],[[s*.002,y,.128,.004],[s*.03,y-.005,.127,.006],[s*.046,y-.017,.116,.007],
+     [s*(.062+.002*i),y-.046,.102,.0035],[s*.063,y-.065,.094,.0005]]);
+   }
+   wire(0x463c36,[[s*.007,.048,.118,.004],[s*.022,.054,.116,.009],[s*.05,.059,.105,.009],[s*.063,.054,.088,.001]]);
+  }
+ }
+ function cuirass({plate,wire,bead}){
+  plate(steel,[[.078,.19,.14,.054],[.176,.192,.162,.055],[.267,.228,.186,.054],
+   [.34,.229,.189,.054],[.42,.206,.149,.046],[.462,.197,.119,.036],[.48,.10,.10,.044]],24,.006,-.028);
+  plate(brass,[[.439,.15,.13,.048],[.466,.145,.115,.045],[.485,.11,.105,.043],
+   [.503,.096,.092,.041,0,gold],[.512,.087,.089,.04,0,iron]],24,0,-.021);
+  for(let j=0;j<4;j++){
+   const y=.011+j*.052,w=.205-j*.004,d=.159+j*.003;
+   plate(j%2?steel:iron,[[y-.018,w-.014,d-.01,.055],[y-.014,w,d,.055,0,brass],
+    [y-.007,w+.002,d+.003,.055,0,edge],[y,w,d,.055],[y+.053,w-.007,d-.006,.055,0,iron]],24,.005,-.032);
+   for(const s of [-1,1])bead(gold,s*(w-.018),y+.016,.13,.006);
+  }
+  for(const s of [-1,1]){
+   for(let j=0;j<3;j++){
+    const r=.155-.018*j;
+    wire(j===0?gold:brass,[[s*r,.407,.153,.003],[s*(r-.04),.334,.216,.004],
+      [s*(r-.097),.28,.236,.004],[0,.252-j*.012,.243,.002]]);
+   }
+   bead(iron,s*.156,.427,.15,.045,.044,.026,12);
+   bead(gold,s*.156,.427,.164,.037,.037,.02,12);
+   bead(0x80201f,s*.156,.427,.178,.018,.018,.011,9);
+  }
+  wire(gold,[[0,.114,.213,.002],[0,.206,.232,.007],[0,.303,.244,.01],[0,.4,.192,.006],[0,.433,.159,.003]]);
+  // Cross strap, brass buckle and inset garnet.
+  const path=[[.178,.463,.106],[.14,.407,.175],[.076,.341,.23],[0,.26,.25],[-.092,.159,.214],[-.168,.067,.166],[-.197,.01,.111]];
+  wire(leather,path.map(([x,y,z])=>[x,y,z,.021]),10);
+  wire(brass,path.map(([x,y,z])=>[x-.014,y+.008,z+.015,.002]));
+  wire(brass,path.map(([x,y,z])=>[x+.012,y-.01,z+.015,.002]));
+  bead(gold,.037,.298,.26,.035,.038,.019,12);
+  bead(oxblood,.037,.298,.276,.021,.022,.011,10);
+ }
+ function belt({plate,bead,wire}){
+  plate(leather,[[-.115,.236,.195,.054],[-.064,.217,.19,.058],[-.018,.217,.192,.062],
+    [.006,.213,.183,.067,0,brass],[.017,.222,.193,.068],[.078,.217,.184,.073],[.091,.204,.186,.07,0,gold]],28,.012);
+  for(let i=0;i<20;i++){
+   const a=i*TAU/20;
+   bead(brass,.216*Math.sin(a),.049,.07+.192*Math.cos(a),.008);
+  }
+  bead(gold,0,.034,.263,.052,.047,.013,12);
+  bead(iron,0,.034,.271,.039,.037,.011,12);
+  for(const s of [-1,1])wire(gold,[[0,.006,.283,.003],[s*.023,.04,.283,.005],[s*.014,.044,.283,.004],[0,.032,.283,.005]]);
+ }
+ function tasset({plate,bead},s){
+  for(let i=0;i<4;i++){
+   const h=-.255+i*.058;
+   plate(iron,[[h,.127,.144,.012,0,shadow],[h+.008,.129,.15,.011,0,brass],
+    [h+.015,.128,.148,.012,0,steel],[h+.062,.113,.139,.007,0,iron]],18,.018,.019);
+   for(const k of [-1,1])bead(brass,k*.082,h+.038,.132,.007);
+  }
+  plate(oxblood,[[-.341,.123,.141,.02,0,brass],[-.328,.121,.137,.02],
+   [-.247,.111,.133,.013],[-.165,.098,.112,.012,0,shadow]],32,.076,.019);
+ }
+ function sleeve({plate,bead,wire},s){
+  for(let j=0;j<4;j++){
+   const w=.103+.008*j,bot=-.168+.049*j;
+   plate(steel,[[bot,w*.9,w*.81,0,s*.01,iron],[bot+.009,w,w*.9,0,s*.01,brass],
+    [bot+.015,w,w*.91,0,s*.01,edge],[bot+.052,w*.96,w*.88,0,s*.01,steel],
+    [bot+.068,w*.87,w*.81,0,s*.01,iron]],16);
+   bead(gold,s*(w+.006),bot+.034,.027,.009);
+  }
+  plate(iron,[[.016,.138,.119],[.055,.128,.108,0,0,brass],[.087,.092,.084,0,0,steel],
+    [.107,.042,.044],[.108,.008,.01,0,0,gold]],16);
+  plate(shadow,[[-.292,.063,.071,-.004,.026*s],[-.26,.072,.088,0,.026*s],
+   [-.221,.082,.084,0,.016*s],[-.139,.083,.086,0,.012*s]],16,.012);
+  for(let j=0;j<12;j++){
+   const a=j*TAU/12,x=Math.sin(a),z=Math.cos(a);
+   wire(j%2?iron:brass,[[.078*x,-.128,.074*z,.004],[.099*x,-.186,.097*z,.008],
+     [.104*x+s*.023,-.235,.097*z,.008,leather],[.109*x+s*.023,-.251,.095*z,.004]],5);
+  }
+ }
+ function brace({plate,bead},s){
+  plate(steel,[[-.296,.049,.043,.012,.02*s,brass],[-.272,.052,.059,.011,.016*s],
+   [-.166,.059,.064,0,.009*s],[-.081,.072,.077,.003,0],[-.018,.069,.069,.003,0,iron],
+   [.002,.064,.073,.003,0,brass],[.024,.059,.062,.002,0,iron]],16,.047);
+  for(let i=0;i<3;i++){
+   const y=-.279+.098*i,w=.055+i*.01;
+   plate(brass,[[y-.01,w,w,.009,.01*s,iron],[y-.004,w+.003,w+.002,.009,.01*s,brass],
+    [y+.007,w+.003,w+.003,.009,.01*s,gold],[y+.011,w-.003,w-.003,.009,.01*s]],16);
+   bead(gold,s*(w+.012),y,0,.007);
+  }
+ }
+ function greave({plate,bead,wire},s){
+  plate(leather,[[-.471,.071,.073,-.023],[-.395,.071,.084,-.014],[-.33,.069,.085,-.016],
+   [-.178,.085,.104,-.018],[-.091,.079,.095,-.024],[-.035,.089,.092,-.005,0,brass]],16);
+  plate(brass,[[-.407,.071,.081,-.019,0,iron],[-.398,.076,.085,-.019],
+    [-.392,.075,.088,-.019],[-.385,.072,.082,-.019,0,iron]],16);
+  plate(steel,[[-.374,.074,.089,-.014,0,brass],[-.355,.075,.088,-.013],[-.18,.098,.116,-.019],
+    [-.109,.091,.109,-.015],[-.057,.092,.103,-.012,0,brass],[-.023,.085,.097,-.006,0,iron]],16,.028);
+  wire(gold,[[0,-.373,.071,.002],[0,-.197,.099,.009],[0,-.064,.095,.006]]);
+  bead(iron,0,-.004,.058,.086,.092,.057,12);
+  bead(brass,0,.001,.084,.067,.067,.034,12);
+  bead(steel,0,.001,.102,.056,.055,.021,12);
+  for(const s of [-1,1])bead(gold,s*.063,-.174,.074,.006);
+ }
+ function sabaton({plate,wire}){
+  plate(iron,[[-.075,.061,.151,.067],[-.06,.067,.16,.069,0,brass],
+    [-.053,.066,.158,.069],[-.024,.065,.146,.069],[.007,.064,.125,.043],[.04,.061,.09,.014]],16,0,-.013);
+  for(let j=0;j<3;j++){
+   const h=.045-j*.02,z=.046+j*.054;
+   wire(j===2?brass:edge,[[-.06,h-.06,z,.005],[-.047,h-.027,z,.004],
+    [0,h,z,.003],[.047,h-.027,z,.004],[.06,h-.06,z,.005]],6);
+  }
+ }
+ function falchion({plate,wire,bead}){
+  // Local Y follows the blade. Offset grooves break up long specular bands.
+  plate(leather,[[-.191,.018,.017],[-.152,.021,.022],[.155,.017,.021],[.182,.022,.023]],12);
+  for(let i=0;i<16;i++){
+   const y=-.158+i*.019;
+   plate(i%4===0?brass:shadow,[[y,.021,.022],[y+.005,.022,.023]],10);
+  }
+  bead(gold,0,-.196,0,.034,.045,.032,10);
+  bead(oxblood,0,-.196,.024,.021,.024,.01);
+  for(const s of [-1,1]){
+   wire(gold,[[0,.165,0,.025],[s*.105,.177,0,.016],[s*.152,.208,0,.01],[s*.169,.206,0,.012]]);
+   bead(brass,s*.165,.208,0,.019);
+   wire(steel,[[s*.113,.181,0,.006],[s*.055,.191,0,.009],[s*.02,.245,0,.005]]);
+  }
+  plate(gold,[[.12,.022,.023],[.157,.056,.036],[.181,.065,.037],[.22,.029,.021],[.236,.015,.013]],10);
+  for(const s of [-1,1])bead(oxblood,0,.172,s*.033,.027,.028,.009);
+ }
+ function blade({surface,add}){
+  const sections=[[.19,.031],[.265,.046],[.306,.041],[.908,.034],[1.264,.029],[1.36,.009],[1.4,.001]];
+  const widths=[0,.29,.45,.59,.63,.95,1],depth=[.008,.007,.012,.013,.012,.003,.0001];
+  const shades=[0xc0ccd0,0x808d91,0xe6ecf1,0xcedbeb,0x9ca6b2,0xf5f1e4,0xffffff];
+  surface(24,sections.length,(a,j,i)=>{
+   const [y,w]=sections[j],k=Math.abs((i+6)%12-6),s=i>12?-1:1;
+   add(s*widths[k]*w,y,Math.sign(Math.cos(a))*depth[k]*Math.min(1,w/.022),shades[k]);
+  });
+ }
+ // Each cape is independent. A spring carries the lag of running and turning
+ // down successive rows; normals and the embroidered borders follow its folds.
+ function cloak(T,spine,mat){
+  const nx=25,ny=19,n=nx*ny,idx=[],g=new T.BufferGeometry();
+  const pos=new T.BufferAttribute(new Float32Array(3*n),3),cs=new T.BufferAttribute(new Float32Array(3*n),3);
+  const ts=new T.BufferAttribute(new Float32Array(2*n),2),tint=new T.Color();
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const k=i+j*nx,x=i/(nx-1),y=j/(ny-1),edge=Math.min(i,nx-1-i);
+   if(i&&j)idx.push(k-nx-1,k-nx,k-1,k-1,k-nx,k);
+   const band=edge===0||j===ny-1,trim=edge===1||j===ny-2;
+   tint.setHex(band?0xb17232:trim?0x74131d:0xb31627);
+   tint.multiplyScalar(.77+.115*Math.sin(9*Math.PI*x)+.07*Math.sin(13*Math.PI*x+.3)-.22*y);
+   cs.setXYZ(k,tint.r,tint.g,tint.b);
+   ts.setXY(k,x,1-y);
+  }
+  g.setIndex(idx);g.setAttribute('position',pos);g.setAttribute('color',cs);g.setAttribute('uv',ts);
+  pos.setUsage(T.DynamicDrawUsage);
+  const fabric=mat('skanderbeg-cape',()=>{
+   const emblem=new T.TextureLoader().load('ui-media/albanian_eagle.webp');
+   return new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide,
+    onBeforeCompile(shader){
+     shader.uniforms.emblem={value:emblem};
+     shader.fragmentShader='uniform sampler2D emblem;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\nvec2 pE=(vUv-vec2(.5,.625))*vec2(1.58,2.38)+.5;\n'+
+      'float stamp=texture2D(emblem,pE).a*step(0.,min(pE.x,pE.y))*step(max(pE.x,pE.y),1.);\n'+
+      'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.007,.012),stamp*.95);');
+    },defines:{USE_UV:1}});
+  });
+  const mesh=new T.Mesh(g,fabric);mesh.name='Mantello dei Castriota';mesh.frustumCulled=false;mesh.castShadow=true;spine.add(mesh);
+  let billow=0,velocity=0,sway=0,spin=0;
+  function update(dt,time,run,twist,fold){
+   const h=Math.min(.036,dt);
+   velocity+=((run*.5+fold*.36-billow)*68-12*velocity)*h;billow+=velocity*h;
+   spin+=((twist*.42-sway)*91-13*spin)*h;sway+=spin*h;
+   for(let j=0;j<ny;j++){
+    const u=j/(ny-1),w=.197+.183*Math.sqrt(u),t=time*4.2-u*4;
+    for(let i=0;i<nx;i++){
+     const x=2*i/(nx-1)-1;
+     const crease=(.021+.025*u)*Math.sin(4.5*Math.PI*x+.32*Math.sin(t))+.016*Math.cos(x*7);
+     const z=-.145-.151*Math.sqrt(u)-(.09+billow)*u*u+.085*x*x+crease+u*(.02+.03*run)*Math.sin(t+3*x);
+     pos.setXYZ(i+j*nx,w*x+u*u*(sway+.05*Math.sin(t)),.445-(1.14-.11*billow-.64*fold)*u+.08*x*x*u+.022*crease, z);
+    }
+   }
+   pos.needsUpdate=true;g.computeVertexNormals();
+  }
+  return {update,dispose:()=>g.dispose()};
+ }
+ function fire(T,handle,geo){
+  const count=21,g=geo('skanderbeg-flame',()=>{
+   const p=[],idx=[];
+   for(let i=0;i<count;i++){
+    const a=4*i;
+    p.push(-1,0,i,1,0,i,-1,1,i,1,1,i);
+    idx.push(a,a+1,a+2,a+2,a+1,a+3);
+   }
+   const b=new T.BufferGeometry();
+   b.setAttribute('position',new T.Float32BufferAttribute(p,3));b.setIndex(idx);return b;
+  });
+  const shader=new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+   uniforms:{clock:{value:0}},vertexShader:`
+    varying vec2 uvFire;
+    varying float phase;
+    uniform float clock;
+    void main(){
+     float a=position.z/20.;
+     phase=position.z*2.39+clock*17.;
+     vec4 origin=modelMatrix*vec4(0.,.216+a*1.17,0.,1.);
+     vec4 view=viewMatrix*origin;
+     float f=position.y,h=.26+.10*sin(phase)+.055*cos(phase*1.52);
+     view.xy+=vec2(.078*position.x*(1.-.78*f)+.043*f*sin(phase*1.31),-.052+f*h);
+     gl_Position=projectionMatrix*view;
+     uvFire=position.xy;
+    }`,fragmentShader:`
+    varying vec2 uvFire;
+    varying float phase;
+    void main(){
+     float f=uvFire.y;
+     float d=abs(uvFire.x+.19*f*sin(13.*f-phase));
+     float w=(1.-smoothstep(.05,1.,d))*(1.-smoothstep(.1,1.,f))*smoothstep(0.,.19,f);
+     vec3 tone=mix(vec3(1.,.043,.002),vec3(1.0,.62,.055),w*w);
+     gl_FragColor=vec4(tone,w*.95);
+    }`});
+  const plume=new T.Mesh(g,shader);plume.frustumCulled=false;plume.name='Vampa';plume.renderOrder=5;handle.add(plume);
+  return {plume,dispose:()=>shader.dispose()};
+ }
+ function create({T,model,bones,geo,mat,arms,solve}){
+  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),Y=V().set(0,1,0);
+  const metal=mat('skanderbeg-metal',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.63,roughness:.39,side:T.DoubleSide}));
+  const hair=mat('skanderbeg-hair',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
+  function mount(parent,key,draw,material=metal){
+   const m=new T.Mesh(geo('skanderbeg-'+key,()=>forge(T,draw)),material);
+   m.name=key;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+  }
+  mount(bones.head,'Elmo di Skanderbeg',helmet);
+  mount(bones.head,'Barba',beard,hair);
+  mount(bones.spine,'Corazza',cuirass);
+  mount(bones.hips,'Cinturone',belt);
+  for(const side of ['L','R']){
+   const s=side==='L'?1:-1;
+   mount(bones['thigh'+side],'Falde '+side,b=>tasset(b,s));
+   mount(bones['arm'+side],'Spallaccio '+side,b=>sleeve(b,s));
+   mount(bones['fore'+side],'Bracciale '+side,b=>brace(b,s));
+   mount(bones['foot'+side],'Sabatone',sabaton);
+   mount(bones['shin'+side],'Schiniere '+side,b=>greave(b,s));
+  }
+  const cloakMesh=cloak(T,bones.spine,mat);
+  const sword=new T.Group();sword.name='Spada';sword.userData.weapon='sword';model.add(sword);
+  const bright=mat('skanderbeg-burning',()=>new T.MeshStandardMaterial({color:0xffe9aa,emissive:0xff6717,
+   emissiveIntensity:2,roughness:.2,metalness:.26,side:T.DoubleSide}));
+  const sharp=mat('skanderbeg-blade',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.56,roughness:.25,emissive:0x384356,side:T.DoubleSide}));
+  mount(sword,'Elsa',falchion);
+  const point=mount(sword,'Lama',blade,sharp),f=fire(T,sword,geo);
+  const local=V(),target=V(),offset=V(),direction=V(),pole=V(),wrist=Q(),forward=V(),turn=Q(),inv=Q(),swordQ=Q();
+  const wristQ=Q().setFromAxisAngle(V().set(1,0,0),-Math.PI/2);
+  const bladePose={},chest=bones.spine,hips=bones.hips,gripRadius=Math.hypot(.034,.105);
+  const smooth=T.MathUtils.smoothstep;
+  let index=0,proc=-1,aim=0,load=0,strike=0,twist=0,time=0;
+  const rig={stepSize:0,lift:0,step,pose,getBladeWorld,getTorchWorld,dispose};
+  function step(dt,state,elapsed,drive,fall,tuck){
+   index=state.slash|0;
+   proc=Number.isFinite(state.slashProgress)&&!fall&&!tuck?state.slashProgress:-1;
+   time=elapsed;
+   const enter=smooth(proc,.05,.43),exit=smooth(proc,.71,1),p=enter-exit;
+   const side=index===0?1:-1;
+   aim=Number.isFinite(state.aimYaw)?state.aimYaw-state.yaw:0;
+   if(!Number.isFinite(aim))aim=0;
+   load=smooth(proc,0,.29)-smooth(proc,.29,.49);
+   strike=smooth(proc,.29,.55)-smooth(proc,.67,1);
+   twist=side*(index===2?.57:.28)*(strike-load);
+   rig.stepSize=p*(.37-.24*drive);
+   rig.lift=(.089-.04*drive)*4*p*(1-p);
+   hips.position.z+=.112*strike-.024*load;
+   hips.position.y-=.107*strike+.038*load;
+   hips.rotation.y+=twist*.31;
+   sword.visible=fall<.35&&tuck<.21;
+   f.plume.visible=!!state.flaming;
+   f.plume.material.uniforms.clock.value=time;
+   point.material=state.flaming?bright:sharp;
+   cloakMesh.update(dt,time,drive,twist,Math.max(fall,tuck));
+  }
+  function pose(upper,applyHeadTaunt){
+   const lean=.055+.044*upper.drive+.156*strike-.136*load;
+   const turnHead=Math.atan2(Math.sin(aim),Math.cos(aim));
+   const facing=T.MathUtils.clamp(turnHead,-.92,.92);
+   chest.rotation.set(lean+.04*upper.hurtFront,facing+twist*.69,-twist*.087-.044*upper.hurtSide,'YXZ');
+   bones.neck.rotation.set(-lean*.4,-twist*.39,0);
+   bones.head.rotation.set(-lean*.39+.01*upper.idle,-twist*.45,.023*upper.hurtSide);
+   if(proc<0||proc>.9)applyHeadTaunt();
+   const q=host.UTSword.pose(index,proc,bladePose);
+   turn.setFromAxisAngle(Y,facing);
+   sword.position.set(q.x,q.y,q.z).applyQuaternion(turn);
+   forward.set(q.dx,q.dy,q.dz);
+   sword.quaternion.setFromUnitVectors(Y,forward).premultiply(turn);
+   // Express the sword in the chest's moving coordinate frame. Wrist and
+   // elbow targets move with the hilt; no independent hand interpolation.
+   inv.copy(hips.quaternion).invert();
+   local.copy(sword.position).sub(hips.position).applyQuaternion(inv).sub(chest.position);
+   inv.premultiply(turn.copy(chest.quaternion).invert());
+   local.applyQuaternion(turn);swordQ.copy(inv).multiply(sword.quaternion);
+   for(const side of ['L','R']){
+    const s=side==='L'?1:-1;
+    target.set(0,-.072*s,0).applyQuaternion(swordQ).add(local);
+    // Let each wrist roll towards its own shoulder while both palms remain on the grip.
+    offset.set(.034*s,0,-.105).applyQuaternion(swordQ).normalize();
+    pole.copy(arms[side].first.position).sub(target).normalize();
+    direction.copy(offset).lerp(pole,.82).normalize();
+    wrist.setFromUnitVectors(offset,direction).multiply(swordQ).multiply(wristQ);
+    target.addScaledVector(direction,gripRadius);
+    pole.set(s*.8,-.81,-.44);
+    solve(arms[side],target,pole,wrist);
+   }
+  }
+  function getBladeWorld(base,tip){
+   if(!sword.visible)return false;
+   sword.updateWorldMatrix(true,false);
+   base.set(0,.19,0).applyMatrix4(sword.matrixWorld);
+   tip.set(0,1.4,0).applyMatrix4(sword.matrixWorld);return true;
+  }
+  function getTorchWorld(origin,dir){
+   chest.updateWorldMatrix(true,false);origin.set(.08,.27,.25).applyMatrix4(chest.matrixWorld);
+   dir.set(0,0,1).transformDirection(chest.matrixWorld);
+   return true;
+  }
+  function dispose(){cloakMesh.dispose();f.dispose()}
+  return rig;
+ }
+ host.UTSkanderbeg={create};
+})(typeof window==='undefined'?globalThis:window);

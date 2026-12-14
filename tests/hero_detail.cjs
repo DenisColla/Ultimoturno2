@@ -10,7 +10,9 @@ const T=global.THREE=require(path.join(src,'three.js'));
 T.TextureLoader.prototype.load=()=>new T.Texture();
 for(const name of ['actor-data','roster','arcade-fx','reload-rig','damage-look','actors'])require(path.join(src,name+'.js'));
 const main=fs.readFileSync(path.join(src,'main.js'),'utf8');
-const heroes=vm.runInNewContext(main.match(/const HEROES = (\[[\s\S]*?\]);/)[1]);
+const roster=vm.runInNewContext(main.match(/const HEROES = (\[[\s\S]*?\]);/)[1]);
+assert.equal(roster.length,4);assert(roster[3].sword);
+const heroes=roster.filter(h=>!h.sword);
 assert.equal(heroes.length,3);
 function wav(i){
  const bytes=fs.readFileSync(path.join(src,'audio-player','taunt_'+i+'.wav'));

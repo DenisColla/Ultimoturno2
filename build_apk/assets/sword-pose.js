@@ -1,0 +1,36 @@
+/* Blade transform in player space. The same trajectory drives the visible
+ * rig and the fixed-step simulation. Coordinates are metres, facing +Z.
+ * +X is the actor's left. The middle of the grip is between the hands. */
+(function(host){
+ 'use strict';
+ const duration=.82;
+ const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+ function pose(index,t,out){
+  const level=index===2,sign=index===0?1:-1;
+  const wind=smooth(t/.30),recover=smooth((t-.72)/.28);
+  // The blade accelerates through the centre, not to the centre.
+  const u=Math.max(0,Math.min(1,(t-.30)/.42));
+  const slash=smooth(u+u*(1-u)*21/220);
+  const motion=wind-recover,swing=slash*2-1;
+  const extend=1-swing*swing;
+  // Shape the drop with cubic Hermite segments. Each pair shares its
+  // centre tangent so neither the hands nor the point stop on contact.
+  const a=Math.abs(swing),h=a*a*(3-2*a);
+  const high=swing<0?h:0,low=swing>0?h:0;
+  const reach=level?.36+.135*extend:.30+.195*extend+.066*low;
+  const x=sign*swing*(level?.34:.174);
+  const y=1.14+(level?.24:.68)*high-(level?.065:.16)*low-(level?.11:.32)*swing*(1-a)*(1-a);
+  // Sweeping the blade in angular space keeps its physical length constant.
+  const heading=sign*(level?1.24:1.04)*swing;
+  const elevation=level?-.08*swing:1.20*high-.59*low-.82*swing*(1-a)*(1-a);
+  const az=-.77+(heading+.77)*motion,el=.62+(elevation-.62)*motion;
+  out.x=-.103+(x+.103)*motion;
+  out.y=1.154+(y-1.154)*motion;
+  out.z=.382+(reach-.382)*motion;
+  out.dx=Math.sin(az)*Math.cos(el);
+  out.dy=Math.sin(el);
+  out.dz=Math.cos(az)*Math.cos(el);
+  return out;
+ }
+ host.UTSword={pose,duration};
+})(typeof window==='undefined'?globalThis:window);

@@ -1,6 +1,6 @@
-# Ultimo Turno 1.5.2 · Campagna a due
+# Ultimo Turno 1.6.0 · Campagna a due
 
-I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.5.0/2` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
+I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.0/3` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
 ## Entrare e proseguire
 
@@ -23,9 +23,11 @@ La squadra divide la quota di eliminazioni. I risvegli restano extra. Le soglie 
 
 Ogni boss ha il 20% di vita in più. Baal cambia fase a metà vita, senza ricominciare da capo. Nel finale Idramo e Saliveriscia hanno 5.100 punti vita ciascuno, contro 4.250 a testa in singolo. Occorre sconfiggerli entrambi.
 
-Le due dotazioni sono indipendenti. L’arsenale comune sblocca MP5, M870, Python, SCAR, Barrett e M249 ai livelli 2, 4, 6, 8, 10 e 12. Cinque eliminazioni regolari di squadra con la pistola sbloccano l’AK per entrambi con 50 colpi ciascuno. La soglia riparte da zero a ogni livello. Il bonus lanciagranate dura 15 secondi ogni 60. Cibo e munizioni vanno a chi li raccoglie. Ognuno parla ogni tre eliminazioni personali.
+Le due dotazioni sono indipendenti. L’arsenale comune sblocca MP5, M870, Python, SCAR, Barrett e M249 ai livelli 2, 4, 6, 8, 10 e 12. Cinque eliminazioni regolari di squadra con la pistola sbloccano l’AK con 50 colpi per ciascun personaggio che usa armi da fuoco. La soglia riparte da zero a ogni livello. Il bonus lanciagranate dura 15 secondi ogni 60. Cibo e munizioni vanno a chi li raccoglie. Ognuno parla ogni tre eliminazioni personali.
 
-Ogni vittoria aggiorna `ultimo-turno.coop.progress.1` su entrambi i dispositivi. Gli eroi si possono sbloccare anche in co-op. La campagna singola conserva livelli, record e saldo separati. La co-op esclude gli acquisti del negozio e il rallentamento individuale della Bullet Cam.
+Skanderbeg è disponibile per chi ospita, per chi entra o per entrambi, dopo lo sblocco locale da 7.000.000 Lek su ciascun dispositivo interessato. Selezionalo prima di entrare. Ogni 60 secondi chi usa la spada riceve 15 secondi di fiamme mentre il compagno con armi da fuoco riceve il lanciagranate. Le armi a terra e le munizioni restano disponibili per il compagno compatibile. L’host calcola gli impatti e invia al secondo telefono fase del gesto, direzione, bersaglio, piano di taglio e stato delle fiamme.
+
+Ogni vittoria aggiorna `ultimo-turno.coop.progress.1` su entrambi i dispositivi. I tre eroi legati ai livelli si possono sbloccare anche in co-op. La campagna singola conserva livelli, record e saldo separati. La co-op esclude gli acquisti del negozio e il rallentamento individuale della Bullet Cam.
 
 ## Come funziona
 
@@ -58,6 +60,10 @@ node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
 node tests/coop_levels.cjs --solo
 node tests/coop_replica.cjs
+node tests/coop_sword.cjs
+node tests/coop_link.cjs --game --sword
+node tests/coop_link.cjs --game --lan --sword-host
+node tests/coop_link.cjs --game --sword --sword-host
 node tests/coop_link.cjs --game
 node tests/coop_link.cjs --game --lan
 python3 tests/java/check_coop.py

@@ -1,0 +1,73 @@
+'use strict';
+// Exercise the production skeleton with deterministic input. Only image I/O is stubbed.
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const assets=path.resolve(__dirname,'../build_apk/assets');
+global.window=global;
+const T=global.THREE=require(path.join(assets,'three.js'));
+T.TextureLoader.prototype.load=()=>new T.Texture();
+for(const name of ['actor-data','roster','arcade-fx','reload-rig','damage-look','sword-pose','skanderbeg','actors']){
+ require(path.join(assets,name+'.js'));
+}
+const look={sex:'Uomo',id:'skanderbeg',build:1,hair:0,skin:1,face:2,sword:true,scaleY:1.06,widthScale:1.07};
+const actor=ArcActors.create(look),other=ArcActors.create(look);
+actor.damageLook.prepare();
+const node=name=>actor.root.getObjectByName(name);
+const sword=node('Spada'),flames=node('Vampa'),blade=node('Lama');
+assert.equal(actor.equip('sword'),true);
+for(const id of ['pistol','ak','shotgun','launcher',null])assert.equal(actor.equip(id),false);
+assert.ok(sword.visible);
+assert.equal(actor.getMuzzleWorld(new T.Vector3(),new T.Vector3()),false);
+assert.equal(UTSword.duration,.82);
+const V=()=>new T.Vector3(),a=V(),b=V(),v=V(),w=V(),f=V(),g=V(),q={};
+const state={x:1.5,y:0,z:-2.3,yaw:.52,speed:0,aimYaw:.52};
+function draw(slashProgress=-1,slash=0,extra={}){
+ actor.update(1/60,{...state,slash,slashProgress,...extra});
+ actor.root.updateMatrixWorld(true);
+}
+draw();
+const first=node('footL').getWorldPosition(v).clone(),normal=blade.material;
+for(let slash=0;slash<3;slash++){
+ for(let i=0;i<=100;i++){
+  const p=i/100;
+  draw(p,slash);
+  UTSword.pose(slash,p,q);
+  assert.ok(actor.getBladeWorld(a,b));
+  assert.ok(Math.abs(a.distanceTo(b)-1.21)<1e-6&&b.y>0);
+  f.set(q.x,q.y,q.z);g.set(q.dx,q.dy,q.dz);
+  assert.ok(Math.abs(g.length()-1)<1e-6);
+  assert.ok(v.copy(f).addScaledVector(g,.19).applyMatrix4(actor.root.matrixWorld).distanceTo(a)<1e-6);
+  assert.ok(v.copy(f).addScaledVector(g,1.4).applyMatrix4(actor.root.matrixWorld).distanceTo(b)<1e-6);
+  for(const s of [-1,1]){
+   v.set(0,-s*.072,0).applyMatrix4(sword.matrixWorld);
+   w.set(-s*.034,-.105,0).applyMatrix4(node(s===1?'handL':'handR').matrixWorld);
+   assert.ok(v.distanceTo(w)<.002,'palm slipped from grip at '+slash+' / '+p);
+  }
+  if(i===30)assert.ok(slash===2?q.dx>.9:q.dy>.9);
+  if(i===50){
+   assert.ok(Math.abs(q.dx)<1e-6&&Math.abs(q.dy)<1e-6&&q.dz>.999);
+   assert.ok(node('footL').getWorldPosition(v).distanceTo(first)>.32);
+  }
+  if(i===72)assert.ok(slash===2?q.dx<-.9:((slash===0?q.dx>0:q.dx<0)&&q.dy<-.5));
+ }
+}
+draw(.5,0,{flaming:true});
+assert.ok(flames.visible&&normal!==blade.material);
+assert.ok(!other.root.getObjectByName('Vampa').visible);
+draw();
+assert.ok(!flames.visible&&normal===blade.material);
+for(const transition of [{rollProgress:.5},{dead:1}]){
+ draw(-1,0,transition);
+ assert.ok(!sword.visible&&!actor.getBladeWorld(a,b));
+ draw();
+ assert.ok(sword.visible&&actor.getBladeWorld(a,b));
+}
+actor.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+assert.ok(actor.getTorchWorld(a,b)&&Math.abs(b.length()-1)<1e-6);
+let freed=0;
+for(const item of [flames.material,node('Mantello dei Castriota').geometry])item.addEventListener('dispose',()=>freed++);
+assert.equal(node('Corazza').geometry,other.root.getObjectByName('Corazza').geometry);
+actor.dispose();
+assert.equal(freed,2);
+other.dispose();
+console.log('Skanderbeg rig OK: 303 paired blade and hand poses, forward step, flame, roll, fall and disposal');

@@ -16,7 +16,16 @@ La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il 
 
 ## Sezione 3 · Protagonisti
 
-Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti maschili. Si sbloccano ai livelli 1, 4 e 7. Rispetto a Edo, velocità di camminata e corsa e danni aumentano del 3% con Salo e del 6% con Aaron. La capriola resta identica. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe con suola, lacci e cuciture. Definire braccia e spalle, modellare le pieghe dei jeans e distinguere il taglio militare sfumato di Edo, il brizzolato di Salo e il codino di Aaron. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. Analizzare energia e spettro di ciascuna registrazione, con curve di riserva quando il buffer audio manca.
+Edo Ramo, Salo Beriso e Aaron Velai sono i tre protagonisti disponibili tramite la progressione della campagna. Si sbloccano ai livelli 1, 4 e 7. Rispetto a Edo, velocità di camminata e corsa e danni aumentano del 3% con Salo e del 6% con Aaron. La capriola resta identica. Maglietta rossa, aquila nera sulla schiena, collana d'oro 3D sul davanti e scarpe con suola, lacci e cuciture. Definire braccia e spalle, modellare le pieghe dei jeans e distinguere il taglio militare sfumato di Edo, il brizzolato di Salo e il codino di Aaron. Ogni tre eliminazioni, rotazione della testa e aperture della bocca sincronizzate con la registrazione. Analizzare energia e spettro di ciascuna registrazione, con curve di riserva quando il buffer audio manca.
+
+### Skanderbeg
+
+Il quarto personaggio si acquista dal menu Personaggio con 7.000.000 Lek della partita singola. Prima della conferma mostrare saldo, costo e importo residuo o mancante. I saldi numerici precedenti restano validi. Al primo acquisto registrare insieme saldo e sblocco in `turno.lek` con i campi `balance` e `hero`. Se il salvataggio fallisce, conservare l’intero saldo. Il completamento della campagna e le selezioni successive non modificano il costo né il diritto acquisito.
+
+- Elmo con testa caprina, barba, corazza a piastre, schinieri e mantello animato con l’aquila. Usare solo la spada. Escludere cambio d’arma, armeria, ricarica, mirino laser, munizioni e armi da raccogliere. Conservare cibo, Lek, corsa e capriola.
+- Alternare due colpi dall’alto, prima verso sinistra e poi verso destra, e un passaggio orizzontale da sinistra a destra. Usare una presa a due mani, un passo in avanti e il ritorno in guardia. Durata di ciascun movimento 0,82 secondi. Il contatto segue la posa della lama e si arresta agli ostacoli.
+- Ogni fendente può raggiungere più nemici, ciascuno una volta. Eliminazione immediata per zombie comuni ed Élite. Per i boss applicare il danno base del lanciagranate, 122 punti, rispettando la soglia della seconda fase di Baal. Il fuoco è visivo per mantenere questo valore anche durante il bonus.
+- Congelare la posa all’impatto letale e sezionare le superfici lungo il piano percorso dalla lama. I due frammenti cadono separatamente con spruzzi e pozze. La spada si incendia per 15 secondi ogni minuto. Il fuoco sui corpi a terra sfuma in circa quattro secondi.
 
 ## Sezione 4 · Progressione e controlli
 
