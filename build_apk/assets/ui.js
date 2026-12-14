@@ -300,6 +300,16 @@
     data.peer?'Il compagno è pronto':'Confermate entrambi per giocare.');
    return
   }
+  if(kind==='closed'&&screen==='coopResult'){
+   // An end packet followed by a socket close must not erase the outcome.
+   const note=$('coopReadyNote');
+   if(note)note.textContent='Stanza chiusa. Crea una nuova stanza per giocare ancora.';
+   const prompt=$('coopNextPrompt');
+   if(prompt)prompt.hidden=true;
+   foot().replaceChildren();
+   footer('Torna alla co-op',()=>leaveCoop(),'coopRetry').prepend(icon('retry'));
+   return
+  }
   if(kind==='closed'){
    panel('coopClosed','Partita interrotta');
    const message=el('p','coopError',typeof data==='string'?data:data?.message||'Collegamento perso. Controlla la rete e riprova.');
@@ -544,14 +554,23 @@
   heroRoster=list.map(copy);
   renderHeroes()
  }
- function openPause(){
+ function confirmPause(){
+  if(screen!=='pause'||game.mode!=='coop')return;
+  $('pageTitle').textContent='Pausa condivisa';
+  $('pauseInfo').textContent='La partita è in pausa su entrambi i telefoni. Se esci, la stanza si chiude per tutti e due.';
+  $('resumeBtn').disabled=false
+ }
+ function openPause(pending=false){
   if(game.mode==='coop'){
-   panel('pause','Pausa condivisa');
+   panel('pause',pending?'Pausa richiesta':'Pausa condivisa');
    const team=el('div','stageCard sceneNote');
    team.append(el('strong','',coopTitle(game.level)),el('p','sceneNote',game.mateName+(gunNames[game.mateWeapon]?' · '+gunNames[game.mateWeapon]:'')));
-   body().append(team,el('p','sceneNote','La partita è in pausa su entrambi i telefoni. Se esci, la stanza si chiude per tutti e due.'),
-    optsRow('Lascia la stanza','exit',()=>leaveCoop(),'leaveBtn'));
-   footer('Riprendi',resume,'resumeBtn').append(icon('play'));
+   const note=el('p','sceneNote','In attesa di conferma dall’altro telefono. Puoi già lasciare la stanza.');
+   note.id='pauseInfo';note.setAttribute('role','status');
+   body().append(team,note,optsRow('Lascia la stanza','exit',()=>leaveCoop(),'leaveBtn'));
+   const button=footer('Riprendi',resume,'resumeBtn');
+   button.append(icon('play'));button.disabled=pending;
+   if(!pending)confirmPause();
    return
   }
   panel('pause','In pausa');
@@ -625,7 +644,8 @@
     const target=won?completed+1:completed;
     const note=el('p','coopSignal','Confermate entrambi per giocare.');
     note.id='coopReadyNote';note.setAttribute('role','status');
-    body().append(el('strong','',won?'Prossima tappa · '+coopTitle(target):'Riprova in questa stanza'),note);
+    const prompt=el('strong','',won?'Prossima tappa · '+coopTitle(target):'Riprova in questa stanza');
+    prompt.id='coopNextPrompt';body().append(prompt,note);
     const next=footer(won?'Continua · Livello '+target:'Riprova · Livello '+target,()=>{
      if(screen!=='coopResult'||next.disabled)return;
      next.disabled=true;note.textContent='In attesa del compagno';
@@ -911,6 +931,6 @@
   const n=Number(value);if(!Number.isFinite(n))return;
   maxLevel=limit(Math.floor(n),1,totals.length);if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

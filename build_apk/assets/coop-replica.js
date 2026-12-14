@@ -173,7 +173,7 @@
     }
     return true;
   }
-  function create({scene,world,player,level=1,effect=()=>{},playZombieVoice}){
+  function create({scene,world,player,level=1,effect=()=>{},playZombieVoice,releaseZombieVoice}){
     const looks=host.ARCADE_BODIES.zombies,recipes=[host.UTRoster.levelBosses[level-1]];
     if(level===13)recipes.push(host.UTRoster.finalRival);
     const group=new T.Group();
@@ -239,6 +239,7 @@
     }
     function release(e){
       if(!e.model)return;
+      if(!e.isBoss)releaseZombieVoice?.(e);
       if(e.isBoss&&e.hp>0)effect('bossSilence',{actor:e.model});
       e.hp=0;e.model.root.visible=false;e.model.stopSpeaking?.();e.model.ragdollRelease?.();
       e.model.setElite?.(false);e.model.damageLook?.reset?.();

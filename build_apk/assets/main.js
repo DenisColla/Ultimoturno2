@@ -359,7 +359,7 @@
   function stopSplash(slot){
     const source=slot.active;
     if(!source)return;
-    slot.active=null;source.stop();source.disconnect();
+    slot.active=null;voiceAttempt(()=>source.stop());voiceAttempt(()=>source.disconnect());
   }
   function positionSplash(slot,now,instant){
     const dx=slot.point.x-player.x,dy=slot.point.y-player.y-1.5,dz=slot.point.z-player.z;
@@ -463,22 +463,38 @@
   }
   function stopAmbience(keepPosition=false){
     clearTimeout(cryTimer);cryTimer=0;
-    if(crySource){crySource.stop();crySource=null;}
+    if(crySource){const old=crySource;crySource=null;voiceAttempt(()=>old.stop())}
     if(musicSource){
       musicOffset=(audio.currentTime-musicOrigin)%musicBuffer.duration;
-      musicLevel(0,.045);musicSource.stop(audio.currentTime+.05);musicSource=null;
+      const old=musicSource;musicSource=null;
+      voiceAttempt(()=>musicLevel(0,.045));voiceAttempt(()=>old.stop(audio.currentTime+.05));
     }
     if(!keepPosition)musicOffset=0;
+  }
+  // The host can retire a speaking enemy between two audio ticks. Never
+  // let a delayed audio callback control the rig of a different enemy.
+  function voiceAttempt(action){
+    try{action();return true}
+    catch(error){console.warn('Audio interrotto',error);return false}
+  }
+  function detachSpeaker(slot){
+    const {owner,model,ownerId}=slot;
+    slot.owner=slot.model=slot.ownerId=null;
+    if(model&&owner?.model===model&&owner.id===ownerId)voiceAttempt(()=>model.stopSpeaking?.());
   }
   function primeVoice(slot){
     const source=audio.createBufferSource();
     source.connect(slot.channel.input);slot.source=source;
     source.onended=()=>{
-      source.disconnect();
       if(slot.source!==source)return;
-      slot.owner?.model.stopSpeaking?.();
-      slot.owner=null;slot.source=null;
-      if(audio.state!=='closed')primeVoice(slot);
+      slot.source=null;slot.fading=false;
+      detachSpeaker(slot);
+      const waiting=slot.next?.model===slot.nextModel&&slot.next?.id===slot.nextId?slot.next:null;
+      slot.next=slot.nextModel=slot.nextId=null;
+      voiceAttempt(()=>source.disconnect());
+      if(audio.state==='closed')return;
+      primeVoice(slot);
+      if(waiting)playZombieVoice(waiting);
     };
   }
   // Bake both impacts once on audio unlock. A separate noise seed keeps level
@@ -540,22 +556,30 @@
     }
     if(worldLine)voiceSpace.openRoom();
     for(let i=0;i<MAX_ACTIVE_ZOMBIE_VOICES;i++){
-      const slot={channel:voiceSpace.regular(),point:new T.Vector3(),source:null,owner:null,next:null};
+      const slot={channel:voiceSpace.regular(),point:new T.Vector3(),source:null,fading:false,
+        owner:null,model:null,ownerId:null,next:null,nextModel:null,nextId:null};
       primeVoice(slot);voiceSlots.push(slot);
     }
   }
   function positionVoice(slot,instant){
-    slot.channel.position(slot.owner.model.voicePosition(slot.point),player,yaw,instant);
+    slot.channel.position(slot.model.voicePosition(slot.point),player,yaw,instant);
   }
   function startVoice(slot,enemy,file){
-    slot.owner=enemy;
-    positionVoice(slot,true);
-    slot.source.buffer=file.buffer;
-    enemy.model.speak?.(file,audio);
-    slot.source.start();
+    slot.owner=enemy;slot.model=enemy.model;slot.ownerId=enemy.id;
+    const source=slot.source;
+    try{
+      positionVoice(slot,true);
+      source.buffer=file.buffer;
+      slot.model.speak?.(file,audio);
+      source.start();return true;
+    }catch(error){
+      console.warn('Voce non disponibile',error);
+      source.onended();return false;
+    }
   }
   function canSpeak(enemy){
-    return enemy.hp>0&&enemy.model.root.visible&&!enemy.model.damageLook?.missing?.('head');
+    const model=enemy?.model;
+    return enemy?.hp>0&&model?.root?.visible&&!model.damageLook?.missing?.('head');
   }
   function playZombieVoice(enemy){
     if(audio?.state!=='running'||section!=='playing'||devicePaused||defeat||!canSpeak(enemy))return false;
@@ -564,11 +588,11 @@
     let slot=null,furthest=null,duplicate=null;
     for(const v of voiceSlots){
       if(v.next?.archetypeId===enemy.archetypeId||v.owner===enemy)return false;
-      if(!v.owner){if(v.source)slot=v;continue}
+      if(!v.owner){if(v.source&&!v.fading)slot=v;continue}
       if(v.owner.archetypeId===enemy.archetypeId)duplicate=v;
       if(!furthest||v.channel.mix.distance>furthest.channel.mix.distance)furthest=v;
     }
-    if(slot&&!duplicate){startVoice(slot,enemy,file);return true}
+    if(slot&&!duplicate)return startVoice(slot,enemy,file);
     // Reserve the fading channel for this close arrival, even in a crowded frame.
     const replace=duplicate||furthest;
     if(!replace||replace.channel.mix.distance<=12||
@@ -577,26 +601,25 @@
     return true;
   }
   function releaseVoice(slot,next=null){
-    slot.next=next;
+    slot.next=next;slot.nextModel=next?.model??null;slot.nextId=next?.id;
     if(!slot.owner)return;
-    slot.owner.model.stopSpeaking?.();
     const source=slot.source;
-    slot.owner=null;slot.source=null;
-    slot.channel.fade();
-    source.onended=()=>{
-      source.disconnect();
-      const waiting=slot.next;slot.next=null;
-      if(audio.state==='closed')return;
-      primeVoice(slot);
-      if(waiting)playZombieVoice(waiting);
-    };
-    source.stop(audio.currentTime+.019);
+    slot.fading=true;
+    detachSpeaker(slot);
+    voiceAttempt(()=>slot.channel.fade());
+    if(!voiceAttempt(()=>source.stop(audio.currentTime+.019)))source.onended();
+  }
+  function releaseZombieVoice(enemy){
+    for(const slot of voiceSlots){
+      if(slot.owner===enemy||slot.next===enemy)releaseVoice(slot);
+    }
   }
   function stopZombieAudio(){
     for(const slot of voiceSlots)releaseVoice(slot);
     for(const slot of splashSlots)stopSplash(slot);
     for(const hit of scareSlots){
-      if(hit.active){hit.active.stop();hit.active.disconnect();hit.active=null}
+      const src=hit.active;
+      if(src){hit.active=null;voiceAttempt(()=>src.stop());voiceAttempt(()=>src.disconnect())}
     }
     silenceBoss();voiceSpace?.closeRoom();
   }
@@ -606,7 +629,7 @@
     for(const hit of scareSlots)if(hit.active)hit.channel.position(hit.point,player,yaw,false);
     for(const slot of voiceSlots){
       const e=slot.owner;if(!e)continue;
-      if(!canSpeak(e))releaseVoice(slot);
+      if(e.model!==slot.model||e.id!==slot.ownerId||!canSpeak(e))releaseVoice(slot);
       else positionVoice(slot,false);
     }
     if(pendingWorldSpeech)startWorldSpeech();
@@ -963,7 +986,10 @@
     hurtAge=HURT_TIME;hurtSide=hurtFront=shakeSide=shakeAngle=hitCount=0;defeat=lastImpact=null;blastAge=9;blastPower=0;
     reticleNode.style.translate='';reticleShifted=false;
   }
-  function cleanCombat(){stopZombieAudio();tagOwner=null;dockBossTag();if(combat){combat.dispose();combat=null;}}
+  function cleanCombat(){
+    voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
+    const previous=combat;combat=null;previous?.dispose();
+  }
   function resetInput(){
     pendingYaw=pendingPitch=0;
     if(!ui?.input)return;
@@ -1013,28 +1039,37 @@
     pause(on){
       if(session?.mode!=='coop')return;
       combat?.reset();
-      if(on)pauseLocal();
+      if(on){
+        if(section==='paused')ui.confirmPause();
+        else pauseLocal();
+      }
       else if(document.hidden||devicePaused)setTimeout(()=>{if(coopLink.playing)coopLink.setPaused(true)},0);
       else resumeLocal();
     },
     finish(won,stats){
       if(session?.mode!=='coop')return;
-      if(section==='paused')section='playing';
-      stopZombieAudio();stopAmbience();finish(won,stats);
+      finish(won,stats);
     },
-    closed(message){
-      menu();ui.coopStatus('closed',message);
-    }
+    closed:connectionLost
   }):null;
-  function menu() {
-    loadingId++;
+  function connectionLost(message){
+    const keepResult=section==='result'&&session?.mode==='coop';
+    try{leaveSession(keepResult)}
+    finally{ui.coopStatus('closed',message)}
+  }
+  function menu(){leaveSession(false)}
+  function leaveSession(keepResult){
+    // Exit locally even on a failed write from inside the simulation tick.
+    loadingId++;section='menu';session=null;acc=0;
     coopLink?.leave();
-    stopTauntAudio();stopAmbience();
-    resetInput();cleanCombat();session=null;section='menu';laserBeam.visible=laserDot.visible=false;
+    resetInput();
+    if(!keepResult)ui.openMenu();
+    voiceAttempt(stopTauntAudio);voiceAttempt(stopAmbience);
+    laserBeam.visible=laserDot.visible=false;
+    cleanCombat();
     horror=false;atmosphere?.setHorror(false);atmosphere?.setWorld(null);
     world?.dispose();world=null;worldKind=null;preparedHero=null;
     if(hero){scene.remove(hero.root);hero.dispose();hero=null;}
-    ui.openMenu();acc=0;
   }
   function sendHUD(){
     if(!combat)return;
@@ -1066,7 +1101,8 @@
     const level=coop?request.info.level:arcade?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
     const kind=arcade?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
     const deadline=performance.now()+LEVEL_LOAD_MS;
-    section='loading';resetInput();stopTauntAudio();stopZombieAudio();stopAmbience();
+    section='loading';resetInput();
+    voiceAttempt(stopTauntAudio);voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
     if(arcade){
       ui.showLoading(kind,level,LEVEL_LOAD_MS);
       // Let the compositor start the bar before building either sector.
@@ -1092,7 +1128,7 @@
     if(arcade)await nextFrame();
     if(id!==loadingId)return;
     hero.damageLook.prepare();
-    const options={scene,world,player,mode,level,playZombieVoice,getPlayerBody:()=>hero.contactBody(),effect:cue,
+    const options={scene,world,player,mode,level,playZombieVoice,releaseZombieVoice,getPlayerBody:()=>hero.contactBody(),effect:cue,
       onChange(){hudClock=1;},onFinish(won,stats){
       if(coop){coopLink.end(won,stats);return}
       stopZombieAudio();stopAmbience();
@@ -1135,9 +1171,8 @@
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
   }
   function finish(won,stats) {
-    if(section!=='playing'||!session)return;
-    stopTauntAudio();
-    session.won=won;section='result';resetInput();cue(won?'win':'lose');
+    if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
+    session.won=won;section='result';resetInput();
     if(won&&(session.mode==='arcade'||session.mode==='coop')) {
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
@@ -1150,6 +1185,10 @@
       else ui.setProgress(save.unlocked);
     }
     ui.finish(won,{...stats,level:session.level,mode:session.mode});
+    if(session.mode==='coop'){
+      voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
+    }
+    voiceAttempt(stopTauntAudio);voiceAttempt(()=>cue(won?'win':'lose'));
   }
   async function nextLevel(){
     if(section!=='result'||!session?.won||session.mode!=='arcade'||session.level>=LEVELS.length)return;
@@ -1159,14 +1198,24 @@
     if(section==='interlude'&&session===previous)await start({mode:'arcade',level:previous.level+1});
   }
   function pause(){
-    if(session?.mode==='coop'){if(section==='playing')coopLink.setPaused(true);return}
-    pauseLocal();
+    if(section!=='playing')return;
+    if(session?.mode!=='coop')return pauseLocal();
+    if(!coopLink.playing)return connectionLost('Stanza non più attiva.');
+    // A guest can always leave, even before the host acknowledges the pause.
+    // The host may also end the round while that request is in flight.
+    if(coopLink.setPaused(true)&&section==='playing')pauseLocal(!coopLink.paused);
   }
   function resume(){
-    if(session?.mode==='coop'){if(section==='paused')coopLink.setPaused(false);return}
-    resumeLocal();
+    if(section!=='paused')return;
+    if(session?.mode!=='coop')return resumeLocal();
+    if(!coopLink.playing)return connectionLost('Stanza non più attiva.');
+    if(coopLink.paused)coopLink.setPaused(false);
   }
-  function pauseLocal() {if(section!=='playing')return;stopTauntAudio(true);stopZombieAudio();stopAmbience(true);section='paused';resetInput();acc=0;ui.openPause();}
+  function pauseLocal(pending=false){
+    if(section!=='playing')return;
+    section='paused';resetInput();acc=0;ui.openPause(pending);
+    voiceAttempt(()=>stopTauntAudio(true));voiceAttempt(stopZombieAudio);voiceAttempt(()=>stopAmbience(true));
+  }
   function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
   function background(){pause();devicePaused=true;clock=0;acc=0;}
   function foreground(){devicePaused=false;clock=0;acc=0;}
@@ -1251,6 +1300,7 @@
     const input=ui.input;Object.assign(prior,{x:player.x,y:player.y,z:player.z,yaw:player.yaw});
     if(combat.guest){
       combat.guestStep(dt,input,yaw,pitch,impact);
+      if(section!=='playing')return;
       const lift=world.lift;
       if(lift?.partnerRiding)camera.position.y+=player.y-prior.y;
       if(lift&&lift.signal!==lift.playedSignal){lift.playedSignal=lift.signal;cue('lift')}
@@ -1303,6 +1353,7 @@
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
+    if(section!=='playing')return;
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
   }
@@ -1743,6 +1794,7 @@
         if(cine.active){acc=0;break}
       }
     }
+    if(section==='menu')return; // Connection lost synchronously during tick.
     if(section==='playing'&&!defeat)updateZombieVoices(realDelta);
     wetTime+=dt;
     if(section==='playing'){

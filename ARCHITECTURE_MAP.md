@@ -13,21 +13,21 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `arcade-fx.js` | 111.2 | Effetti arcade | 94 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 21.9 | Fasi e ingressi dei boss | 33 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
 | `combat.js` | 148.7 | Combattimento | 185 · `coopQuota`, `hasElite`, `createPickupReplica`, `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `bodyImpact`, `bossCaption`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
-| `coop-game.js` | 14.7 | Simulazione e comandi di squadra nei quattro mondi | 27 · `create`, `pack`, `validStatus`, `unpack`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
-| `coop-link.js` | 13.1 | Stanza e protocollo co-op | 29 · `create`, `heartbeat`, `load`, `readiness`, `advance`, `packet`, `receive`, `open` |
+| `coop-game.js` | 14.8 | Simulazione e comandi di squadra nei quattro mondi | 27 · `create`, `pack`, `validStatus`, `unpack`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
+| `coop-link.js` | 13.6 | Stanza e protocollo co-op | 29 · `create`, `heartbeat`, `load`, `pause`, `finish`, `readiness`, `advance`, `packet`, `receive`, `open` |
 | `coop-relay.js` | 3.5 | Client WebSocket per le stanze Internet | 8 · `endpoint`, `open`, `connect`, `disconnect`, `close`, `fail` |
 | `coop-replica.js` | 24.5 | Replica della scena sul secondo telefono | 23 · `capture`, `snapshot`, `valid`, `prepareStage`, `replay`, `apply`, `update` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
 | `enemy-rigs.js` | 15.5 | Scheletri dei nemici | 15 · `create`, `muscle`, `vessel`, `setEliteProgress`, `transform`, `speak` |
 | `graphics.js` | 2.9 | Scelta automatica del profilo e risoluzione adattiva | 8 · `preference`, `ceiling`, `limit`, `adapt`, `classify`, `sample` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 96.0 | Avvio, ciclo di gioco, audio | 120 · `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 98.4 | Avvio, ciclo di gioco, audio | 125 · `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `parliament.js` | 40.9 | Emiciclo, ali laterali e strada | 44 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street`, `boulevard` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 16.0 | Roster usato dal gioco | Dati o proprietà |
 | `three.js` | 654.2 | Libreria | Solo metadati |
-| `ui.js` | 52.7 | Menu e HUD | 85 · `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 53.7 | Menu e HUD | 86 · `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |

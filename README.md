@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.1** (codice 11). La copia pubblica include 323 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.5.2** (codice 12). La copia pubblica include 323 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
 
 ## Riprendere il lavoro da telefono
 
@@ -54,11 +54,13 @@ node tests/parliament.cjs
 node tests/parliament_flag.cjs
 node tests/parliament_bosses.cjs --maps
 node tests/coop_ui.cjs
+node tests/coop_voice_cleanup.cjs
 node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
 node tests/coop_levels.cjs --solo
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game
+node tests/coop_link.cjs --game --lan
 python3 tests/java/check_coop.py
 ```
 
@@ -134,3 +136,5 @@ Nella finale compaiono insieme Idramo e Saliveriscia. Ognuno ha una barra vita. 
 La [campagna co-op](SPEC_COOP.md) attraversa tutti e quattro i mondi con il 20% di zombie regolari in più e il 20% di salute in più per ogni boss. I progressi si salvano su entrambi i telefoni. Il livello 13 richiede 96 eliminazioni, la sconfitta di entrambi i boss e l’arrivo di entrambi i giocatori all’uscita.
 
 In co-op, chi soccorre il compagno vede la barra verde **offrendo RAKI**. Restare entro due metri sullo stesso piano, senza ostacoli, per due secondi. Se il soccorso si interrompe la barra scompare e riparte da zero al prossimo avvicinamento.
+
+Il partecipante può premere **Pausa → Lascia la stanza** anche se l’altro telefono non risponde. **Riprendi** si attiva quando il telefono che ospita conferma la pausa. Dopo una sconfitta entrambi possono selezionare **Riprova**. Se il compagno esce, il risultato ricevuto resta visibile e si può tornare alla co-op o al menu principale.

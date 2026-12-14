@@ -285,6 +285,66 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   }else b.receive('data',JSON.stringify(['advance',990,[11,1],1]));
   assert(!b.link.active&&b.entries('load').length===1);shut();
  }
+ // Keep the transport alive while no gameplay is delivered. A peer can
+ // answer pings even if a callback stopped its game or paused the WebView.
+ for(const online of [true,false]){
+  {
+   const {a,b,live,advance,flush,shut}=pair(online);
+   await live();
+   for(let j=0;j<5;j++){advance(4000);flush()}
+   assert(a.link.active&&b.link.active);
+   advance(2000);flush();
+   for(const p of [a,b]){
+    assert(!p.link.active);
+    assert.equal(p.entries('closed').length,1);
+    assert.match(p.entries('closed')[0][1],/non risponde/);
+   }
+   shut();
+  }
+  {
+   const {a,b,live,advance,flush,shut}=pair(online);
+   await live();assert(b.link.setPaused(true));flush();
+   for(let j=0;j<8;j++){advance(4000);flush()}
+   assert(a.link.active&&b.link.active);
+   assert(a.link.setPaused(false));flush();
+   for(let j=0;j<12;j++){
+    advance(3000);assert(a.link.sendFrame({tick:j}));assert(b.link.sendInput(controls(.2)));flush();
+   }
+   assert(a.link.playing&&b.link.playing);shut();
+  }
+  for(const on of [true,false]){
+   const {a,b,live,advance,queue,flush,shut}=pair(online);
+   await live();
+   if(!on){assert(a.link.setPaused(true));flush()}
+   assert(b.link.setPaused(on)&&b.link.setPaused(on));
+   assert.equal(queue.length,1);queue.shift(); // no acknowledgement
+   for(let j=0;j<5;j++){
+    advance(4000);
+    if(on){a.link.sendFrame({tick:j});b.link.sendInput(controls(.1))}
+    flush();
+   }
+   assert(b.link.active);advance(2000);
+   assert(!b.link.active&&b.entries('closed').length===1);shut();
+  }
+  {
+   // Defeat can cross a request to pause in flight. A late control or
+   // duplicate result must not close the room or replace the retry.
+   const {a,b,live,queue,flush,advance,shut}=pair(online);
+   await live();assert(b.link.setPaused(true));
+   a.blocked=1;
+   assert(a.link.end(false,outcome(1,false)));flush();
+   advance(55);queue.push(queue[0]);flush();
+   for(const p of [a,b]){
+    assert.deepEqual(p.entries('finish'),[['finish',false,outcome(1,false)]]);
+    assert(!p.entries('closed').length&&p.link.active);
+    assert(p.link.next());
+   }
+   flush();await turn();flush();
+   assert(a.link.playing&&b.link.playing);
+   assert.equal(a.entries('load').length,2);assert.equal(b.entries('load').length,2);
+   shut();
+  }
+ }
  if(process.argv.includes('--game'))await campaign();
  console.log('OK · paired LAN and online links, barrier, sequence, pause, replay, timeouts, malformed packets, backpressure and teardown');
 })().catch(err=>{console.error(err);process.exitCode=1});

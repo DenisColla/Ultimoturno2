@@ -196,6 +196,36 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   started=null;testLoop.nextAction(req=>started=req);
   const cancelled=transport.load({level:3,continuing:true});
   link.active=false;complete();assert.equal(await cancelled,false);assert.equal(started,null);
+  // A paused or still-pending guest can receive the authoritative result.
+  // Never wait on the network to make the leave button accessible.
+  const callsUI=[];
+  Object.assign(link,{active:true,playing:true,paused:false,
+    setPaused(v){callsUI.push(['request',v]);return true},
+    leave(){this.playing=false;callsUI.push(['leave'])}});
+  Object.assign(ArcUI,{openPause:waiting=>callsUI.push(['pause',waiting]),
+    confirmPause:()=>callsUI.push(['confirmed']),showGame:()=>callsUI.push(['playing']),
+    finish:(won,data)=>callsUI.push(['result',won,data.level]),
+    openMenu:()=>callsUI.push(['menu']),coopStatus:status=>callsUI.push([status])});
+  const guest=()=>{
+    testLoop.result(false,2,'coop');testLoop.phase('playing');link.playing=true;link.paused=false;
+    callsUI.length=0;
+  };
+  guest();callbacks.pause();callbacks.resume();
+  assert.deepEqual(callsUI,[['request',true],['pause',true]]);
+  transport.finish(false,{level:2,mode:'coop',kills:4,score:10});
+  assert.deepEqual(callsUI.at(-1),['result',false,2]);
+  transport.closed('Partita conclusa');
+  assert.deepEqual(callsUI.slice(-2),[['leave'],['closed']]); // keep outcome
+  guest();callbacks.pause();link.paused=true;transport.pause(true);
+  assert.deepEqual(callsUI.at(-1),['confirmed']);
+  callbacks.resume();assert.deepEqual(callsUI.at(-1),['request',false]);
+  link.paused=false;transport.pause(false);assert.deepEqual(callsUI.at(-1),['playing']);
+  transport.closed('Partita interrotta');assert.deepEqual(callsUI.slice(-3),[['leave'],['menu'],['closed']]);
+  guest();link.playing=false;callbacks.pause();
+  assert.deepEqual(callsUI,[['leave'],['menu'],['closed']]);
+  guest();callbacks.pause();callbacks.coopLeave();
+  assert.deepEqual(callsUI.slice(-2),[['leave'],['menu']]);
+  console.log('OK · guest pause before acknowledgement, defeat in flight, retry, lost host and local exit');
   console.log('OK · independent co-op progress, hosting, guest loading, 12 transitions and cancellation');
   console.log('OK · display presets, 6/1/1 render calls, adaptation, lighting, nameplate and level flow');
 })().catch(err=>{console.error(err);process.exitCode=1});

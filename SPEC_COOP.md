@@ -1,4 +1,4 @@
-# Ultimo Turno 1.5.1 · Campagna a due
+# Ultimo Turno 1.5.2 · Campagna a due
 
 I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.5.0/2` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
@@ -39,7 +39,13 @@ Il telefono che crea la stanza esegue la simulazione. L’altro invia comandi nu
 | [coop-relay.js](build_apk/assets/coop-relay.js) e [relay](relay/README.md) | Stanze su reti diverse, tramite WebSocket cifrato verso un server configurato |
 | [LanBridge.java](native/src/it/atelier/ultimoturno/LanBridge.java) e [LanTransport.java](native/src/it/atelier/ultimoturno/LanTransport.java) | Sessione diretta sulla stessa rete IPv4 privata |
 
-La pausa è condivisa. Una sospensione del gioco richiede la pausa per entrambi. Se la connessione si interrompe o il compagno non risponde per 20 secondi durante il gioco, occorre creare una nuova stanza. Le stanze sono temporanee. Il server inoltra i messaggi e può leggerli. Suoni, modelli e texture rimangono sui telefoni.
+La pausa è condivisa. Sul telefono del partecipante **Pausa** apre subito il pannello con **Lascia la stanza**. Il comando **Riprendi** si attiva alla conferma dell’host. Se arriva una sconfitta mentre si attende la conferma, il risultato ha la precedenza. Se la stanza si chiude subito dopo, il risultato resta visibile e **Torna alla co-op** sostituisce la conferma di squadra.
+
+In partita attiva, dopo 20 secondi senza dati di gioco o senza risposta a una richiesta di pausa o ripresa, la stanza si chiude al controllo successivo. I soli messaggi di presenza non dimostrano che la simulazione stia avanzando. Durante la pausa condivisa, il caricamento e l’attesa del compagno dopo il risultato si applicano i controlli di connessione previsti per quella fase.
+
+Quando il partecipante rimuove un nemico, annulla anche la relativa voce attiva o in coda prima di riutilizzare il modello. La fine ritardata di una battuta non deve modificare un altro personaggio né interrompere la gestione della partita.
+
+Se cade la connessione, occorre creare una nuova stanza. Le stanze sono temporanee. Il server inoltra i messaggi e può leggerli. Suoni, modelli e texture rimangono sui telefoni.
 
 ## Prove
 
@@ -47,6 +53,7 @@ Dalla radice del progetto esegui i test di simulazione e trasporto. Le due prove
 
 ```sh
 node tests/coop_ui.cjs
+node tests/coop_voice_cleanup.cjs
 node tests/coop_wakeup.cjs
 node tests/coop_combat.cjs
 node tests/coop_levels.cjs --solo
@@ -59,5 +66,7 @@ node tests/coop_online.cjs
 ```
 
 Per collaudare un rilascio, usare lo stesso APK su due telefoni. Provare prima sulla stessa rete e poi con un telefono su rete mobile e l’altro in Wi-Fi. Invertire i ruoli, controllare la rianimazione, distruggere un tavolo, superare il passaggio, vincere la sfida e verificare i salvataggi. Ripetere con una chiamata, una perdita di rete e un terzo tentativo di ingresso. Misurare il tempo dei fotogrammi, il traffico e la memoria per dieci minuti anche su un modello di fascia media.
+
+Durante una battuta, eliminare uno zombie che scompare subito. Provare la sconfitta di entrambi, la rivincita nella stessa stanza e la perdita di rete. Controllare sul partecipante **Lascia la stanza** anche se la risposta alla pausa non arriva.
 
 Verificare anche la traversata della Nave, il recupero su piani diversi, il passaggio alla seconda fase di Baal e l’uscita dal Parlamento. Dopo una disconnessione creare una nuova stanza e ripartire dall’ultimo livello sbloccato. Lo stato di una partita interrotta non viene salvato.

@@ -121,10 +121,13 @@
    // During the first draw a slow GPU may block its WebView. The loading
    // deadline bounds that phase separately from the live heartbeat.
    if(s.phase!=='loading'&&t-s.lastReceived>20000)return stop(s,TIMEOUT);
+   // A live socket can keep sending pings after its simulation stalls. Only
+   // inputs / frames count as progress, except during an acknowledged pause.
+   if(s.phase==='live'&&(!s.paused&&t-s.lastGame>20000||t>s.pauseDeadline))return stop(s,TIMEOUT);
    if(t-s.lastSent>=4000)send(s,'ping',null,false);
   }
   function begin(s){
-   s.phase='live';s.deadline=Infinity;
+   s.phase='live';s.deadline=s.pauseDeadline=Infinity;s.lastGame=now();
    if(s.host&&!send(s,'go'))return;
    cb.begin?.();
   }
@@ -144,7 +147,8 @@
   }
   function pause(s,on){
    if(s.paused===on)return true;
-   s.paused=on;
+   s.paused=on;s.pauseDeadline=Infinity;
+   if(!on)s.lastGame=now();
    if(s.host&&!send(s,'pause',on))return false;
    cb.pause?.(on);return true;
   }
@@ -236,11 +240,15 @@
    // The game samples controls and snapshots at 20 Hz. TCP may deliver a batch
    // together, so order is based on the sequence, never the arrival timestamp.
    if(s.host&&key==='input'&&controls(data)){
-    if(!s.paused&&cb.input?.(data)===false)stop(s,INVALID);
+    if(s.paused)return;
+    if(cb.input?.(data)===false)return stop(s,INVALID);
+    s.lastGame=s.lastReceived;
     return;
    }
    if(!s.host&&key==='frame'&&record(data)&&safe(data)){
-    if(!s.paused&&cb.frame?.(data)===false)stop(s,INVALID);
+    if(s.paused)return;
+    if(cb.frame?.(data)===false)return stop(s,INVALID);
+    s.lastGame=s.lastReceived;
     return;
    }
    stop(s,INVALID);
@@ -313,7 +321,10 @@
     const s=session;
     if(s?.phase!=='live'||typeof on!=='boolean')return false;
     if(s.paused===on)return true;
-    return s.host?pause(s,on):send(s,'askPause',on);
+    if(s.host)return pause(s,on);
+    if(s.pauseDeadline!==Infinity)return true;
+    s.pauseDeadline=now()+20000;
+    return send(s,'askPause',on);
    },
    end(won,stats){
     const s=session;

@@ -74,7 +74,7 @@
   else if(!t||t.x!==d[0]||t.y!==d[1]||t.z!==d[2])view.destination={x:d[0],y:d[1],z:d[2]};
  }
  const emptyInput=()=>({x:0,y:0,sprint:false,joystickEdge:false,fire:false,roll:false,reload:false});
- function create({scene,world,player,mateLook,host:authority,seed,level=1,link,effect,playZombieVoice,getPlayerBody,onChange,onFinish}){
+ function create({scene,world,player,mateLook,host:authority,seed,level=1,link,effect,playZombieVoice,releaseZombieVoice,getPlayerBody,onChange,onFinish}){
   const origin=world.spawn,other=host.ArcActors.create(mateLook,false);
   const partner={...origin,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus};
   player.hp=player.maxHp=100;player.invulnerable=false;
@@ -120,7 +120,7 @@
    onFinish(won,s){
     if(!ended){ended=true;onFinish(won,{kills:s.kills,score:s.score,level,mode:'coop'})}
    }});
-  else replica=host.UTReplica.create({scene,world,player,level,effect:actorEffect,playZombieVoice});
+  else replica=host.UTReplica.create({scene,world,player,level,effect:actorEffect,playZombieVoice,releaseZombieVoice});
   const foot=(x,z,y)=>world.footHeight(x,z,y);
   const listener={x:0,y:0,z:0};
   function animateMate(dt){
@@ -194,6 +194,7 @@
    if(due(dt)){
     const sent=link.sendInput([scale(controls.x||0),scale(controls.y||0),scale(short(yaw)),scale(pitch),+!!controls.sprint,+!!controls.joystickEdge,
      +!!tap,+!!requestedRoll,+!!requestedReload,scale(point.x),scale(point.y),scale(point.z),request]);
+    if(!active)return; // A failed write can close and dispose this session.
     if(sent!==false){requestedReload=requestedRoll=tap=false;request=0}
    }
    const blend=1-Math.exp(-dt*25);

@@ -46,6 +46,32 @@ function start(lan,online=false){
  const key=code=>window.dispatchEvent(Object.assign(new Event('keydown'),{code}));
  return {$,ui,events,key}
 }
+for(const online of [true,false]){
+ const {$,ui,events}=start(true,online);
+ const play=()=>{
+  ui.openCoop(online);ui.coopStatus('connected',{level:1,host:false});ui.showGame();
+  ui.updateHUD({mode:'coop',hp:0,down:true,mateHp:20,mateName:'Edo'});
+ };
+ play();$('pauseBtn').click();assert.equal(events.pop(),'pause');
+ ui.openPause(true);
+ assert($('resumeBtn').disabled&&!$('leaveBtn').disabled);
+ assert.match($('pageTitle').textContent,/richiesta/);
+ $('leaveBtn').click();assert.equal(ui.screen,'coop');assert.equal(events.pop(),'leave');
+ play();ui.openPause(true);
+ const leave=$('leaveBtn');ui.confirmPause();
+ assert(!$('resumeBtn').disabled&&$('leaveBtn')===leave);
+ assert.match($('pageTitle').textContent,/condivisa/);
+ ui.coopStatus('closed','Rete persa');assert.equal(ui.screen,'coopClosed');
+ $('coopHome').click();assert.equal(ui.screen,'home');
+ play();ui.openPause(true);ui.finish(false,{mode:'coop',level:1,kills:5});
+ assert.equal(ui.screen,'coopResult');assert.match($('pageTitle').textContent,/sconfitta/);
+ $('coopNext').click();assert($('coopNext').disabled);
+ ui.coopStatus('closed','Rete persa');
+ assert.equal(ui.screen,'coopResult');assert.match($('pageTitle').textContent,/sconfitta/);
+ assert(!$('coopNext')&&$('coopNextPrompt').hidden);
+ assert.match($('coopReadyNote').textContent,/Stanza chiusa/);
+ $('coopRetry').click();assert.equal(ui.screen,'coop');
+}
 const solo=start(false);
 assert(solo.$('homeCoop').hidden);
 solo.ui.openCoop();assert.equal(solo.ui.screen,'home');
