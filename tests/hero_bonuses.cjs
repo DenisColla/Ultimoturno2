@@ -36,6 +36,24 @@ function move(f,bonus,sprint){
   }
   return {speed:player.vz,distance};
 }
+{
+  const {game}=fixture();
+  const step=(seconds,y,joystickEdge)=>{
+    for(let i=0;i<Math.round(seconds/dt);i++)
+      game.movePlayer(dt,{y,joystickEdge},0);
+    return game.motion;
+  };
+  near(step(6,1,true).stamina,0);
+  assert(step(1,1,true).exhausted);
+  assert(!step(2,1,true).sprinting);
+  near(game.motion.stamina,0);
+  near(step(1,0,false).stamina,1);
+  assert(!step(.1,1,true).sprinting);
+  near(step(5,.40,false).stamina,6);
+  assert(step(.1,1,true).sprinting);
+  assert(!game.movePlayer(dt,{sprint:true,x:0,y:0},0).sprinting);
+  game.dispose();
+}
 for(const sprint of [false,true]){
   const f=fixture(),base=move(f,undefined,sprint);
   near(base.speed,2.85*(sprint?1.42:1));

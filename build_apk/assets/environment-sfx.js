@@ -229,7 +229,7 @@
     hasBreak=false;
    }
   }
-  return {warm,broken,update,stop};
+  return {warm,broken,update,stop,sample:()=>sample(GLASS)};
  }
  host.UTEnvironmentSFX={create};
 })(typeof window==='undefined'?globalThis:window);

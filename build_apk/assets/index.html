@@ -9,8 +9,12 @@
 <link rel="preload" href="ui-media/albanian-flag.webp" as="image" crossorigin>
 <link rel="preload" href="ui-fonts/BarlowCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="touch-layout.css">
+<link rel="stylesheet" href="coop-support.css">
 <script defer src="three.js"></script>
 <script defer src="roster.js"></script>
+<link rel="stylesheet" href="access.css">
+<script defer src="access.js"></script>
 <script defer src="voice-space.js"></script>
 <script defer src="reload-rig.js"></script>
 <script defer src="arcade-fx.js"></script>
@@ -20,6 +24,8 @@
 <script defer src="sword-pose.js"></script>
 <script defer src="skanderbeg.js"></script>
 <script defer src="actors.js"></script>
+<link rel="stylesheet" href="hero-preview.css">
+<script defer src="hero-preview.js"></script>
 <script defer src="parliament.js"></script>
 <script defer src="worlds.js"></script>
 <script defer src="loose-hand.js"></script>
@@ -27,9 +33,15 @@
 <script defer src="boss-encounters.js"></script>
 <script defer src="sword-fx.js"></script>
 <script defer src="sword-wave.js"></script>
+<link rel="stylesheet" href="wave-hud.css">
+<script defer src="wave-hud.js"></script>
 <script defer src="combat.js"></script>
+<link rel="stylesheet" href="campaign.css">
+<script defer src="campaign-stills.js"></script>
+<script defer src="campaign.js"></script>
 <script defer src="graphics.js"></script>
 <script defer src="ui.js"></script>
+<script defer src="touch-layout.js"></script>
 <script defer src="coop-relay.js"></script>
 <script defer src="coop-link.js"></script>
 <script defer src="coop-replica.js"></script>
@@ -45,6 +57,7 @@
  <video id="introVideo" src="ui-media/intro.mp4" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
 </div>
 <div id="levelInterlude" class="curtain" role="status" hidden>
+ <button class="soft" type="button" id="cancelCoopInterlude" hidden>Annulla</button>
  <strong>BRAVO SHQIPE</strong>
 </div>
 <div id="levelLoading" class="curtain" role="status" hidden>
@@ -52,6 +65,14 @@
  <span id="loadingLevel"></span>
  <strong id="loadingWorld"></strong>
  <div class="loadRail" aria-hidden="true"><div id="loadBar"></div></div>
+ <div id="coopLoading" hidden>
+  <div class="coopPhones">
+   <span id="coopSelf"><b>Tu</b><span id="coopSelfState"></span></span>
+   <span id="coopPeer"><b>Compagno</b><span id="coopPeerState"></span></span>
+  </div>
+  <span id="coopLoadNote"></span>
+  <button class="soft" type="button" id="cancelCoopLoad">Annulla</button>
+ </div>
 </div>
 <canvas id="stage" aria-label="Scena tridimensionale"></canvas>
 <div id="menuShade" aria-hidden="true"></div>
@@ -61,7 +82,10 @@
    <div class="homeWrap">
     <h1 class="wordmark"><span>ULTIMO</span> <strong>TURNO</strong></h1>
     <nav class="homeLinks" aria-label="Menu principale">
-     <button id="homeArcade" class="menuAction featured"><i data-icon="arcade"></i><span>Arcade</span><i data-icon="arrow"></i></button>
+     <div class="campaignActions">
+      <button id="homeContinue" class="menuAction featured"><i data-icon="play"></i><span><strong id="continueTitle">Inizia la campagna</strong><small id="continueWorld">Casa · Liv. 1</small></span></button>
+      <button id="homeArcade" class="menuAction" aria-label="Scegli livello Arcade"><i data-icon="arcade"></i><span>Scegli livello</span></button>
+     </div>
      <button id="homeCoop" class="menuAction" hidden><i data-icon="figures"></i><span>Co-op</span><small id="coopBadge">Wi-Fi</small><i data-icon="arrow"></i></button>
      <button id="homeTraining" class="menuAction"><i data-icon="training"></i><span>Training</span><i data-icon="arrow"></i></button>
      <button id="homeHeroes" class="menuAction"><i data-icon="figure"></i><span>Personaggio</span><small id="heroName"></small><i data-icon="arrow"></i></button>
@@ -76,6 +100,15 @@
     <div id="panelBody" class="drawerBody"></div>
     <footer id="panelFoot" class="drawerFoot" hidden></footer>
    </div>
+   <aside id="heroPreview" hidden aria-label="Anteprima personaggio">
+    <div id="heroTurn" role="slider" aria-label="Ruota personaggio" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" tabindex="0">
+     <img id="heroStill" hidden alt="">
+    </div>
+    <div id="heroLegend">
+     <div aria-live="polite"><strong id="previewName"></strong><small id="previewHint"></small></div>
+     <button id="heroDemo" type="button" hidden><i data-icon="sword"></i>Prova fendente</button>
+    </div>
+   </aside>
   </section>
  </main>
  <section id="hud" hidden aria-label="Comandi di gioco">
@@ -87,11 +120,16 @@
     <button id="pauseBtn" class="iconBtn hudButton" aria-label="Pausa"><i data-icon="pause"></i></button>
     <button id="storeBtn" class="hudButton hudPill" aria-label="Apri l'armeria"><i data-icon="cart"></i><span>Armeria</span></button>
     <div id="mateMeter" hidden>
+     <div id="rescueGuide" hidden>
+      <i id="rescueArrow" data-icon="heading" aria-hidden="true"></i>
+      <strong id="rescueRange"></strong><small id="rescueHint"></small>
+     </div>
      <strong id="mateName">Compagno</strong><span id="mateInfo">Vita · 100%</span>
      <span class="mateTrack" aria-hidden="true"><b id="mateBar"></b></span>
      <div id="reviveMeter" hidden role="progressbar" aria-labelledby="reviveLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <strong id="reviveLabel">offrendo RAKI</strong>
       <span class="reviveTrack" aria-hidden="true"><b id="reviveBar"></b></span>
+      <small>Resta vicino</small>
      </div>
     </div>
     <div class="roomRead"><span id="levelTag"></span><strong id="roomText">Casa</strong></div>
@@ -117,13 +155,32 @@
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>
   </div>
-  <div id="reticle" aria-hidden="true"><span></span></div>
-  <div id="joy" role="application" aria-label="Joypad di movimento" tabindex="-1"><span class="joystickOuter"><span id="knob"></span></span></div>
+  <div id="reticle" aria-hidden="true"><span></span>
+   <svg id="waveRing" viewBox="0 0 44 44" fill="none" focusable="false" data-step="0">
+    <path class="ringBase" d="M25 8.33A14 14 0 0 1 35.67 19M35.67 25A14 14 0 0 1 25 35.67M19 35.67A14 14 0 0 1 8.33 25M8.33 19A14 14 0 0 1 19 8.33"/>
+    <g class="ringArcs">
+     <path d="M25 8.33A14 14 0 0 1 35.67 19"/>
+     <path d="M35.67 25A14 14 0 0 1 25 35.67"/>
+     <path d="M19 35.67A14 14 0 0 1 8.33 25"/>
+     <path d="M8.33 19A14 14 0 0 1 19 8.33"/>
+    </g>
+    <g class="ringCue">
+     <path class="ringBase" d="M17 5 22 2 27 5M17 39 22 42 27 39"/>
+     <path d="M17 5 22 2 27 5M17 39 22 42 27 39"/>
+    </g>
+   </svg>
+  </div>
+  <div id="joy" role="application" aria-label="Joypad di movimento. Spingi fino al bordo per correre." tabindex="-1">
+   <span id="staminaTrack" role="meter" aria-label="Energia per correre" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b id="staminaBar"></b></span>
+   <span class="joystickOuter"><span id="knob"></span></span>
+  </div>
   <div id="moveActions">
-   <button id="sprintBtn" class="hudButton" aria-label="Corri" aria-pressed="false"><i data-icon="sprint"></i>CORRI<span class="moveTrack"><b id="staminaBar"></b></span></button>
    <button id="rollBtn" class="hudButton" aria-label="Rotola"><i data-icon="roll"></i>ROTOLA<span class="moveTrack"><b id="rollBar"></b></span></button>
   </div>
-  <div id="bossSpeech" role="status" aria-live="polite" hidden><strong id="speechName"></strong><span id="speechText"></span></div>
+  <div id="bossSpeech" role="status" aria-live="polite" hidden>
+   <div class="speechBy"><span id="speechDirection" role="img" aria-live="off" hidden></span><strong id="speechName"></strong></div>
+   <span id="speechText"></span>
+  </div>
   <div class="gunControls">
    <div class="gunSide">
     <button id="adrenalineBtn" class="hudButton hudPill" hidden><i data-icon="life"></i><span id="adrenalineText">Adrenalina</span></button>
@@ -145,7 +202,7 @@
    </span>
    <span class="ammoRead">
     <i id="ammoIcon" data-icon="ammo"></i><strong id="ammoValue">∞</strong><span id="weaponName">Pistola</span>
-    <span id="swordCharge" hidden><i data-icon="flame"></i><strong id="swordTimer"></strong></span>
+    <span id="swordCharge" hidden><i data-icon="flame"></i><span id="swordTimeLabel"></span> <strong id="swordTimer"></strong></span>
    </span>
    <span class="ptsRead" aria-label="Saldo in Lek"><i data-icon="coin" aria-hidden="true"></i><strong id="pointsValue">0 Lek</strong></span>
   </div>

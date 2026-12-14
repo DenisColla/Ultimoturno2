@@ -240,6 +240,8 @@
   // WebView permits local audio on boot. Gesture listeners also support mobile browsers.
   let audio=null,noise=null,ambienceSeed=727;
   let menuAudio=null,environmentAudio=null;
+  const soundBus=key=>window.UTAccess.bus(audio,key);
+  let partnerName='';
   function showMenuAudio(seconds=.9){
     if(section==='menu'&&!devicePaused&&!document.hidden)menuAudio?.menu(true,seconds);
   }
@@ -358,7 +360,8 @@
     for(const file of splashFiles)decodePCM(file);
     for(let i=0;i<4;i++){
       const gain=audio.createGain(),pan=audio.createStereoPanner?.();
-      gain.connect(pan||audio.destination);pan?.connect(audio.destination);
+      const output=soundBus('effects');
+      gain.connect(pan||output);pan?.connect(output);
       const slot={gain,pan,point:new T.Vector3(),active:null,ready:null,spare:null,cinematic:false,started:0};
       primeSplash(slot);primeSplash(slot);splashSlots.push(slot);
     }
@@ -420,15 +423,15 @@
   const MUSIC_GAIN=.17,DUCK_GAIN=.07;
   let musicBuffer=null,musicSource=null,musicBus=null,musicOrigin=0,musicOffset=0;
   let distantBus=null,crySource=null,cryTimer=0,lastCry=-1;
-  function filteredBus(cutoff,level){
+  function filteredBus(cutoff,level,key){
     const filter=audio.createBiquadFilter(),gain=audio.createGain();
     filter.type='lowpass';filter.frequency.value=cutoff;filter.Q.value=-3;
-    gain.gain.value=level;gain.connect(filter);filter.connect(audio.destination);
+    gain.gain.value=level;gain.connect(filter);filter.connect(soundBus(key));
     return gain;
   }
   function warmAmbience(){
-    musicBus=filteredBus(850,0);
-    distantBus=filteredBus(1700,.16);
+    musicBus=filteredBus(850,0,'music');
+    distantBus=filteredBus(1700,.16,'ambient');
     loadBinary('audio-music/dark_minor_pad.wav').then(raw=>{
       musicBuffer=decodeWavFallback(audio,raw);
       if(!musicBuffer)throw Error('PCM');
@@ -466,7 +469,7 @@
     src.buffer=musicBuffer;src.loop=true;src.connect(musicBus);
     src.onended=()=>src.disconnect();
     musicOrigin=audio.currentTime-musicOffset;musicSource=src;
-    src.start(0,musicOffset);musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN,musicOffset ? .35 : .86);
+    src.start(0,musicOffset);duck(musicOffset ? .35 : .86);
   }
   function stopAmbience(keepPosition=false){
     environmentAudio?.stop();
@@ -486,6 +489,7 @@
     catch(error){console.warn('Audio interrotto',error);return false}
   }
   function detachSpeaker(slot){
+    window.UTAccess?.finish(slot);
     const {owner,model,ownerId}=slot;
     slot.owner=slot.model=slot.ownerId=null;
     if(model&&owner?.model===model&&owner.id===ownerId)voiceAttempt(()=>model.stopSpeaking?.());
@@ -557,9 +561,9 @@
   }
   function warmZombieVoices(){
     for(const file of voiceFiles.values())decodePCM(file);
-    voiceSpace=window.UTVoiceSpace.create(audio);
+    voiceSpace=window.UTVoiceSpace.create(audio,soundBus('voices'),soundBus('effects'));
     for(const mutation of [false,true]){
-      const channel=voiceSpace.regular(),buffer=scareBuffer(mutation);
+      const channel=voiceSpace.effect(),buffer=scareBuffer(mutation);
       scareSlots.push({buffer,channel,point:new T.Vector3(),active:null});
     }
     if(worldLine)voiceSpace.openRoom();
@@ -579,7 +583,9 @@
       positionVoice(slot,true);
       source.buffer=file.buffer;
       slot.model.speak?.(file,audio);
-      source.start();return true;
+      source.start();
+      window.UTAccess?.speak(slot,'zombie',enemy.archetypeId,'Zombie '+enemy.archetypeId,slot.point,file.duration);
+      return true;
     }catch(error){
       console.warn('Voce non disponibile',error);
       source.onended();return false;
@@ -645,6 +651,7 @@
       if(!bossActor.root.visible)silenceBoss();
       else voiceSpace.boss.position(bossActor.voicePosition(bossPoint),player,yaw,false);
     }
+    window.UTAccess?.update(player,yaw);
   }
   for(let i=0;i<TAUNT_URLS.length;i++){
     const deadline=setTimeout(()=>settleTaunt(i,null),12000);
@@ -655,7 +662,6 @@
     },()=>{clearTimeout(deadline);settleTaunt(i,null)});
   }
   const clips=new Map(),mechanisms=new Set();
-  const subtitle=document.getElementById('bossSpeech');
   let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false;
   const pendingTaunts=[];
   function decodeClip(entry){
@@ -703,21 +709,23 @@
     if(!buffer)return false;
     const src=audio.createBufferSource(),gain=audio.createGain();
     src.buffer=buffer;src.playbackRate.value=clamp(buffer.duration/(seconds*.8),.68,1.9);
-    gain.gain.value=.45;src.connect(gain);gain.connect(audio.destination);
+    gain.gain.value=.45;src.connect(gain);gain.connect(soundBus('effects'));
     mechanisms.add(src);
     src.onended=()=>{mechanisms.delete(src);src.disconnect();gain.disconnect()};
     src.start(audio.currentTime+Math.max(0,seconds-buffer.duration/src.playbackRate.value)*.62);
     return true;
   }
-  function duck(){
-    if(musicSource)musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN);
+  function duck(seconds=.15){
+    const speaking=window.UTAccess.voicesAudible&&(bossSource||activeTauntSource);
+    if(musicSource)musicLevel(speaking?DUCK_GAIN:MUSIC_GAIN,seconds);
     voiceSpace?.priority(!!bossSource,!!activeTauntSource);
-    if(distantBus)distantBus.gain.setTargetAtTime((bossSource||activeTauntSource) ? .038 : .16,audio.currentTime,.065);
+    if(distantBus)distantBus.gain.setTargetAtTime(speaking ? .038 : .16,audio.currentTime,.065);
   }
   function silenceBoss(){
     pendingWorldSpeech=null;
     clearTimeout(bossTimer);bossTimer=0;
-    bossActor?.stopSpeaking();bossActor=null;subtitle.hidden=true;
+    window.UTAccess.finish(bossActor);
+    bossActor?.stopSpeaking();bossActor=null;
     if(bossSource){
       const old=bossSource;bossSource=null;
       old.onended=null;
@@ -747,14 +755,16 @@
     src.onended=()=>{
       src.disconnect();
       if(bossSource!==src)return;
+      window.UTAccess.finish(actor);
       bossSource=null;bossActor=null;actor.stopSpeaking();duck();
     };
     actor.speak(clip,audio);
     src.start();duck();
+    const boss=window.UTRoster.levelBosses[session.level-1];
+    window.UTAccess.speak(actor,'world',worldLine,actor.root.name===boss?.displayName?boss.hudName:actor.root.name,bossPoint,clip.duration);
   }
   function speakBoss({actor,voiceId,line,text,worldVoice}){
     if(worldVoice){
-      subtitle.hidden=true;
       if(worldVoice!==worldLine||section!=='playing'||defeat)return;
       // The same actor transforms into Baal. Never restart a line in progress.
       if(bossActor===actor&&bossSource)return;
@@ -765,11 +775,10 @@
     if(section!=='playing'||defeat)return;
     const url='audio-boss/'+voiceId+'_'+line+'.wav',clip=clips.get(url);
     const buf=clip?.buffer,duration=buf?.duration||window.UTRoster.speechSeconds[url]||2;
-    document.getElementById('speechName').textContent=actor.root.name;
-    document.getElementById('speechText').textContent=text;subtitle.hidden=false;
+    window.UTAccess.speak(actor,'boss',text,actor.root.name,actor.root.position,duration+.23);
     bossActor=actor;
     if(buf&&audio?.state==='running'){
-      const src=audio.createBufferSource();bossSource=src;src.buffer=buf;src.connect(audio.destination);
+      const src=audio.createBufferSource();bossSource=src;src.buffer=buf;src.connect(soundBus('voices'));
       src.onended=()=>{if(bossSource===src){src.disconnect();bossSource=null;actor.stopSpeaking();duck()}};
       actor.speak({duration,envelope:clip.envelope},audio);
       src.start();duck();
@@ -777,6 +786,7 @@
     bossTimer=setTimeout(silenceBoss,Math.max(1450,duration*1000+230));
   }
   function stopTauntAudio(pausing=false){
+    window.UTAccess.clear();
     tauntGeneration++;hero?.stopTaunt();combat?.mateActor?.stopTaunt();clearTimeout(tauntTimer);tauntTimer=0;
     if(!pausing)pendingTaunts.length=0;
     else if(activeTauntSource&&audio.currentTime<activeTauntStart){
@@ -806,6 +816,7 @@
     const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=tauntFromMate?combat.mateActor:hero;
     const next=()=>{
       if(generation!==tauntGeneration)return;
+      window.UTAccess.finish(speaker);
       if(hero===speaker||combat?.mateActor===speaker)speaker.finishTaunt();
       duck();
       tauntTimer=setTimeout(()=>{
@@ -817,7 +828,7 @@
       const src=audio.createBufferSource(),gain=audio.createGain();
       const mate=tauntFromMate&&combat.partner;
       const distance=mate?Math.hypot(mate.x-player.x,mate.y-player.y,mate.z-player.z):0;
-      src.buffer=buf;gain.gain.value=.92/(1+distance*.13);src.connect(gain);gain.connect(audio.destination);
+      src.buffer=buf;gain.gain.value=.92/(1+distance*.13);src.connect(gain);gain.connect(soundBus('voices'));
       activeTauntSource=src;activeTauntGain=gain;
       src.onended=()=>{
         src.disconnect();gain.disconnect();
@@ -826,9 +837,11 @@
       };
       activeTauntStart=speaker.playTaunt(buf.duration,audio,idx,buf);
       src.start(activeTauntStart);duck();
+      window.UTAccess.speak(speaker,'hero',idx+1,mate?partnerName:activeHero().name,mate||null,buf.duration,activeTauntStart-audio.currentTime);
     }else{
       const duration=window.UTRoster.speechSeconds[TAUNT_URLS[idx]]||1;
       speaker.playTaunt(duration,{get currentTime(){return performance.now()/1000}},idx);
+      window.UTAccess.speak(speaker,'hero',idx+1,tauntFromMate?partnerName:activeHero().name,tauntFromMate?combat.partner:null,duration,.14);
       tauntTimer=setTimeout(next,1000*duration+140);
     }
     tauntIndex=(idx+1)%TAUNT_URLS.length;
@@ -845,8 +858,12 @@
         noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.15),audio.sampleRate);
         const chan=noise.getChannelData(0);for(let i=0;i<chan.length;i++)chan[i]=ambienceRandom()*2-1;
         warmZombieVoices();warmSplashes();warmAmbience();
-        voiceAttempt(()=>{menuAudio=window.UTMenuSound?.create(audio,loadBinary,decodeWavFallback);showMenuAudio()});
-        voiceAttempt(()=>{environmentAudio=window.UTEnvironmentSFX?.create(audio)});
+        voiceAttempt(()=>{menuAudio=window.UTMenuSound?.create(audio,loadBinary,decodeWavFallback,soundBus('music'),soundBus('effects'));showMenuAudio()});
+        voiceAttempt(()=>{environmentAudio=window.UTEnvironmentSFX?.create(audio,soundBus('ambient'))});
+        window.UTAccess.samples(audio,{
+          music:()=>menuAudio?.sample(),voices:()=>tauntBuffers[4],
+          effects:()=>menuAudio?.effect(),ambient:()=>environmentAudio?.sample()
+        });
         for(const entry of clips.values())decodeClip(entry);
       }
       if(gesture&&audio.state==='suspended')audio.resume().then(playTauntCue).catch(()=>{});
@@ -965,7 +982,7 @@
       source=audio.createOscillator();source.type='sine';source.frequency.setValueAtTime(a,t);source.frequency.exponentialRampToValueAtTime(b,t+d);source.connect(volume);
     }
     volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(gain,t+.007);
-    volume.gain.exponentialRampToValueAtTime(.0001,t+d);volume.connect(audio.destination);
+    volume.gain.exponentialRampToValueAtTime(.0001,t+d);volume.connect(soundBus('effects'));
     source.start(t);source.stop(t+d+.012);
     source.onended=()=>{source.disconnect();volume.disconnect();};
   }
@@ -995,7 +1012,7 @@
     const gain=(wave?.29:type==='crumble'?(big?.5:.16):blade?(data.partner ? .072 : .14):type==='miss'?.05:.07)*near;
     volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(gain,t+(wave?.018:type==='crumble'?.008:.09));
     volume.gain.exponentialRampToValueAtTime(.0001,t+length);
-    src.connect(band);band.connect(volume);volume.connect(audio.destination);
+    src.connect(band);band.connect(volume);volume.connect(soundBus(type==='crumble'?'ambient':'effects'));
     src.start(t);src.stop(t+length+.02);src.onended=()=>{src.disconnect();band.disconnect();volume.disconnect();};
   }
   function makeWorld(kind,level) {
@@ -1150,7 +1167,10 @@
       const b=data.bossPosition;
       data.exitBearing=shortest(yaw-Math.atan2(b.x-player.x,b.z-player.z));
     }
-    if(session.mode==='coop'&&section==='playing')menuAudio?.team(data.down,data.mateDown);
+    if(session.mode==='coop'&&section==='playing'){
+      combat.guideRescue(data,yaw);
+      menuAudio?.team(data.down,data.mateDown);
+    }
     ui.updateHUD({...data,room:world.room(player),mode:session.mode});
   }
   async function start(request) {
@@ -1199,6 +1219,7 @@
     }};
     if(coop){
       const mateLook=HEROES.find(h=>h.id===request.info.mateId);
+      partnerName=mateLook?.name||'Compagno';
       combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
       Object.assign(prior,player);
     }else combat=window.ArcCombat.create(options);
@@ -1283,7 +1304,7 @@
   function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
   function background(){
     pause();devicePaused=true;clock=0;acc=0;
-    menuAudio?.menu(false,.05);environmentAudio?.stop();
+    window.UTAccess.stopPreview();menuAudio?.menu(false,.05);environmentAudio?.stop();
   }
   function foreground(){devicePaused=false;clock=0;acc=0;showMenuAudio(.36);}
   function back(){
@@ -1761,11 +1782,12 @@
   // sight follows its projected world point, so the shot stays on that point.
   function drawScene(){
     const blasting=blastAge<.9&&blastPower>0;
-    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting)&&!reducedMotion.matches;
+    const intensity=reducedMotion.matches?0:window.UTAccess.shake;
+    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting)&&intensity>0;
     shakeAngle=0;
     if(active){
-      const t=hurtAge, envelope=hurtAge<HURT_TIME?(1-t/HURT_TIME)**2:0;
-      const b=blasting?blastPower*(1-blastAge/.9)**2:0;
+      const t=hurtAge, envelope=hurtAge<HURT_TIME?intensity*(1-t/HURT_TIME)**2:0;
+      const b=blasting?intensity*blastPower*(1-blastAge/.9)**2:0;
       shakeEuler.set((.049+.010*hurtFront)*Math.cos(30*t)*envelope+.075*b*Math.sin(41*blastAge),
         -.047*shakeSide*Math.cos(23*t)*envelope+.05*b*Math.sin(33*blastAge+1.3),-.072*shakeSide*Math.cos(27*t)*envelope+.06*b*Math.sin(29*blastAge+.4),'YXZ');
       cleanRotation.copy(camera.quaternion);
@@ -1787,12 +1809,13 @@
   const flagScene=new T.Scene(),flagCamera=new T.OrthographicCamera(0,1,1,0,.1,10);
   flagScene.background=new T.Color(0x0e0f12);
   flagCamera.position.z=3;
-  const wind={value:0};
+  const wind={value:0},flagLight={value:1};
+  const showcase=window.UTHeroPreview?.create(HEROES,quality);
   const fabric=new T.TextureLoader().load('ui-media/albanian-flag.webp');
   fabric.colorSpace=T.SRGBColorSpace;
   fabric.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   const flagMaterial=new T.ShaderMaterial({
-    uniforms:{wind,fabric:{value:fabric}},
+    uniforms:{wind,flagLight,fabric:{value:fabric}},
     toneMapped:false,side:T.DoubleSide,
     vertexShader:`
       uniform float wind;
@@ -1820,6 +1843,7 @@
       }`,
     fragmentShader:`
       uniform sampler2D fabric;
+      uniform float flagLight;
       varying vec2 clothUV;
       varying vec3 clothNormal;
       void main(){
@@ -1832,7 +1856,7 @@
         vec3 color=dye*(.27+.88*diffuse)+vec3(.086,.045,.038)*silk*(.16+.84*smoothstep(.01,.4,dye.r));
         vec2 hem=min(clothUV,1.-clothUV)*vec2(1.58,1.);
         color*=.86+.14*smoothstep(.004,.009,min(hem.x,hem.y));
-        gl_FragColor=vec4(color,1.);
+        gl_FragColor=vec4(color*flagLight,1.);
         #include <colorspace_fragment>
       }`
   });
@@ -1848,7 +1872,9 @@
   let nextFlagFrame=0;
   function menuFrame(t){
     wind.value=t*.001;
+    flagLight.value=showcase?.visible ? .24 : 1;
     renderer.render(flagScene,flagCamera);
+    if(showcase?.visible)showcase.draw(renderer,t);
   }
   function frame(t){
     requestAnimationFrame(frame);
@@ -1937,6 +1963,7 @@
     equip(id){const ok=combat?.equip(id);sendHUD();return ok;},
     buy(id){const r=combat?combat.buy(id):window.ArcCombat.menuStore.buy(id);sendHUD();return r;},
     shopStatus(){return combat?.shopStatus()||window.ArcCombat.menuStore.status();},
+    stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
     pause,resume,menu,retry(){if(session)start({...session});},

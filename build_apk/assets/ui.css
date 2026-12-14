@@ -208,12 +208,36 @@ body.lefty .gunControls{flex-direction:row-reverse}
 body.lefty #moveActions{left:auto;right:var(--edge)}
 #moveActions button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;position:relative;padding:4px 6px 6px;min-width:57px;font:700 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.045em}
 #moveActions i{font-size:19px}
-#moveActions .running,#moveActions button:active{border-color:#e5b870;color:#ffd69b;background:#46371edf}
+#moveActions button:active{border-color:#e5b870;color:#ffd69b;background:#46371edf}
 #moveActions .cooling{color:#a7bdb2}
 #reloadBtn{position:relative}
 .moveTrack{position:absolute;bottom:2px;left:4px;right:4px;height:3px;background:#a5bba636;overflow:hidden;border-radius:1px}
 .moveTrack b{display:block;height:100%;background:#ffbf6a;transform-origin:left center;transition:transform 85ms linear}
-#staminaBar{background:#96e0bb}
+#staminaTrack{position:absolute;top:-2px;left:20%;width:60%;height:5px;border:1px solid #0b1115cc;border-radius:4px;box-shadow:0 1px 3px #0007;background:#141e20bf;pointer-events:none;overflow:hidden}
+#staminaTrack.spent{background:#f44a40}
+#staminaBar{display:block;width:100%;height:100%;background:#96e0bb;transform-origin:left center;transition:transform 60ms linear,background-color 80ms linear}
+/* Keep both campaign actions within the original row on small phones. */
+.campaignActions{display:grid;grid-template-columns:minmax(0,1.84fr) minmax(0,1fr);gap:5px;grid-column:1/-1}
+.campaignActions #homeContinue,.campaignActions #homeArcade{grid-column:auto;min-width:0;gap:7px;line-height:1.04;padding:5px clamp(6px,1vw,12px);min-height:48px}
+.campaignActions #homeContinue{font-size:clamp(16px,min(2.1vw,4.7vh),27px)}
+#homeContinue strong,#homeContinue small{display:block}
+#homeContinue strong{font-weight:700}
+#homeContinue small{font:600 clamp(10px,2.4vh,14px)/1.1 'Segoe UI',sans-serif;letter-spacing:.025em;margin-top:3px;color:#ffeded;text-transform:none}
+.campaignActions #homeArcade{border:1px solid #ffffff32;background:#202126e0;border-radius:4px;text-align:center;justify-content:center;flex-direction:column;gap:3px;font-size:clamp(14px,min(1.7vw,3.8vh),22px)}
+.campaignActions #homeArcade i{font-size:13px;color:#e0e0e4}
+body:is([data-screen="pause"],[data-screen="confirmExit"]) .drawerFoot{flex:none}
+body:is([data-screen="pause"],[data-screen="confirmExit"]) .drawerFoot button{padding-inline:6px;min-width:0;min-height:46px}
+#pauseHeroName{margin-left:auto;color:#e3c18d;font-size:13px}
+#pauseHeroToggle[aria-expanded=true] i:last-child{transform:rotate(90deg)}
+body[data-screen="pause"] .drawerBody>*{flex:none}
+@media(orientation:landscape) and (max-width:800px){
+ .campaignActions #homeContinue>i{display:none}
+ .campaignActions #homeArcade{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:340px){
+ .homeWrap:has(#homeCoop:not([hidden])) .campaignActions #homeArcade{font-size:14px}
+ .campaignActions #homeContinue,.campaignActions #homeArcade{min-height:44px}
+}
 #reloadBtn.dim:has(.moveTrack:not([hidden])){opacity:1}
 @media(orientation:landscape) and (max-width:760px){#bossSpeech{max-width:36vw;bottom:58px;font-size:12px;padding:4px 7px}#moveActions{--edge:calc(clamp(17px,4.3vw,84px) + 110px)}}
 @media(orientation:landscape) and (max-height:330px){#moveActions{--edge:calc(clamp(17px,4.3vw,84px) + 98px);gap:4px;bottom:50px}#moveActions i{font-size:15px}#speechName{display:none}}
@@ -373,7 +397,6 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  .homeWrap:has(#homeCoop:not([hidden])){width:min(85%,420px)}
  .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
  .homeWrap:has(#homeCoop:not([hidden])) .menuAction{font-size:15px;gap:6px;padding:0 6px}
- .homeWrap:has(#homeCoop:not([hidden])) #homeArcade{grid-column:span 2}
  .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}
 }
 .coopBrief{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-left:3px solid #ef424d;background:#291a21;color:#ffeadd;border-radius:3px;text-align:left}

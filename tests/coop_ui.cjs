@@ -44,7 +44,7 @@ function start(lan,online=false,heroes={}){
   equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload'),...heroes});
  ui.openMenu();
  const key=(code,type='keydown')=>window.dispatchEvent(Object.assign(new Event(type),{code}));
- return {$,ui,events,key,eco:window.ArcEconomy}
+ return {$,ui,events,key,eco:window.ArcEconomy,bridge:window.TurnoLAN}
 }
 for(const online of [true,false]){
  const {$,ui,events}=start(true,online);
@@ -84,10 +84,10 @@ for(const lan of [false,true]){
  assert.equal($('coopLocal').disabled,!lan);assert(!$('coopNoInternet'));
  $('coopHost').click();assert.deepEqual(events,[['host-online',1]]);
  ui.coopStatus('waiting',{ip:'',online:true,code:'00000012'});
- assert.equal($('coopRoomCode').textContent,'00000012');assert(!$('coopRoomIP'));
+ assert.equal($('coopRoomCode').textContent,'0000 0012');assert(!$('coopRoomIP'));
  ui.back();$('coopJoin').click();assert(!$('coopIP'));
  $('coopCode').value='1234a678';$('coopConnect').click();assert.equal(ui.screen,'coopJoin');
- $('coopCode').value='00054876';$('coopConnect').click();
+ $('coopCode').value='0005 4876';$('coopConnect').click();
  assert.deepEqual(events,[['host-online',1],'leave',['online','00054876']]);
  ui.coopStatus('closed','Stanza piena');$('coopRetry').click();assert.equal(ui.screen,'coop');
  if(lan){
@@ -104,7 +104,7 @@ $('homeCoop').click();assert.equal(ui.screen,'coop');
 assert($('coopInternet').disabled&&$('coopNoInternet'));
 $('coopHost').click();assert.deepEqual(events,[['host',1]]);
 ui.coopStatus('waiting',{ip:'192.168.123.111',code:'00021304'});
-assert.equal($('coopRoomCode').textContent,'00021304');
+assert.equal($('coopRoomCode').textContent,'0002 1304');
 assert.equal($('coopRoomIP').textContent,'192.168.123.111');
 $('coopCancel').click();assert.equal(ui.screen,'coop');assert.equal(events.pop(),'leave');
 $('coopJoin').click();ui.back();assert.equal(ui.screen,'coop');
@@ -118,6 +118,13 @@ ui.coopStatus('joining');ui.coopStatus('closed','Codice errato');
 assert.equal(ui.screen,'coopClosed');$('coopRetry').click();assert.equal(ui.screen,'coop');
 $('coopHost').click();ui.coopStatus('connected','host');
 ui.showLoading('house',1,3000);assert.match($('loadingLevel').textContent,/Co-op/);
+assert(!$('coopLoading').hidden);
+assert.match($('coopPeerState').textContent,/Preparazione/);
+ui.coopStatus('loading',{local:true,peer:false});
+assert.match($('coopSelfState').textContent,/✓ Pronto/);
+assert.match($('coopLoadNote').textContent,/In attesa/);
+ui.coopStatus('loading',{local:true,peer:true});
+assert.match($('coopLoadNote').textContent,/Squadra pronta/);
 ui.showGame();
 ui.updateHUD({mode:'coop',mateName:'Salo Beriso',mateHp:65,adrenaline:1,akUnlocked:false});
 assert($('storeBtn').hidden&&$('armsBtn').hidden&&$('adrenalineBtn').hidden&&!$('akTracker').hidden);
@@ -133,7 +140,14 @@ const checkRaki=(v=0)=>{
  assert.equal($('reviveMeter').attrs['aria-valuenow'],String(Math.round(v*100)));
  assert.equal($('reviveBar').style.transform,'scaleX('+v+')');
 };
+ui.updateHUD({mateDown:true,mateRevive:0,mateHp:0,aidDistance:8.2,aidStatus:'up',aidBearing:Math.PI/2});
+assert(!$('rescueGuide').hidden);assert.match($('rescueRange').textContent,/8,2 m/);
+assert.equal($('rescueArrow').style.transform,'rotate(90deg)');
+assert.match($('rescueHint').textContent,/Sali/);
+ui.updateHUD({aidStatus:'blocked',aidDistance:1.8});
+assert.match($('rescueHint').textContent,/altro lato/);
 ui.updateHUD({mateDown:true,mateRevive:.3,mateHp:0});checkRaki(.3);
+assert($('rescueGuide').hidden);
 assert.equal($('mateName').textContent,'Aiutalo');assert.match($('mateInfo').textContent,/30%/);
 ui.updateHUD({mateRevive:.8});checkRaki(.8);
 ui.updateHUD({mateRevive:0});checkRaki();
@@ -162,6 +176,28 @@ ui.coopStatus('connected','guest');ui.showGame();ui.finish(false,{mode:'coop'});
 assert.equal(ui.screen,'home');ui.showGame();
 assert(!$('storeBtn').hidden&&!$('armsBtn').hidden&&$('mateMeter').hidden);
 const text=node=>node.textContent+node.children.map(text).join(' ');
+for(const online of [true,false]){
+ const {$,ui,events,bridge}=start(true,online),ip=online?'':'192.168.1.11';
+ bridge.invite=(...args)=>{events.push(args);return true};
+ ui.openCoop(online);
+ $('coopHost').click();
+ ui.coopStatus('waiting',{ip,online,code:'01234567'});
+ $('coopCopy').click();assert.deepEqual(events.pop(),['01234567',ip,false]);
+ $('coopShare').click();assert.deepEqual(events.pop(),['01234567',ip,true]);
+ ui.back();$('coopJoin').click();
+ const code=$('coopCode');
+ code.value=online?'Ultimo Turno · Internet\nCodice 0123 4567':'Ultimo Turno · Wi-Fi\nCodice 0123 4567\nIP '+ip;
+ code.dispatchEvent(new Event('input'));
+ assert.equal(code.value,'01234567');
+ if(ip)assert.equal($('coopIP').value,ip);
+ $('coopConnect').click();assert.deepEqual(events.pop(),[online?'online':ip,'01234567']);
+ ui.coopStatus('connected',{level:1,host:false});ui.showLoading('house',1,3000);
+ ui.coopStatus('loading',{local:false,peer:true});
+ assert.match($('coopPeerState').textContent,/✓ Pronto/);
+ assert.match($('coopSelfState').textContent,/Preparazione/);
+ if(online)$('cancelCoopLoad').click();else ui.back();
+ assert.equal(ui.screen,'coop');assert.equal(events.pop(),'leave');
+}
 const stages=[12,24,36,42,48,54,60,66,72,78,84,90,96];
 for(const online of [true,false]){
  const {$,ui,events,key}=start(true,online);

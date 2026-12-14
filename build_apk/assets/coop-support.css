@@ -1,0 +1,45 @@
+/* Room invitation and per-device readiness. The countdown belongs to solo. */
+.coopTicket #coopRoomCode{font-variant-numeric:tabular-nums;letter-spacing:.1em;word-spacing:.17em;white-space:nowrap;user-select:text;-webkit-user-select:text}
+.coopTicket .inviteActions{grid-column:1/-1;display:flex;gap:7px}
+.inviteActions .soft{flex:1;padding-inline:5px;font-size:13px;background:#1f4943;color:#edfff8}
+@media(orientation:landscape) and (max-height:430px){
+ .coopTicket{padding:9px;gap:6px}
+ .coopTicket #coopRoomCode{font-size:32px;padding-bottom:4px}
+}
+#cancelCoopInterlude{position:absolute;bottom:calc(10px + var(--cutB));padding-inline:26px}
+#levelLoading.inTeam{padding:var(--cutT) var(--cutR) var(--cutB) var(--cutL)}
+#levelLoading.inTeam .loadRail{display:none}
+#levelLoading.inTeam .crest{height:clamp(34px,17vmin,132px)}
+#levelLoading.inTeam #loadingLevel{margin:2vmin 0 2px}
+#levelLoading.inTeam #loadingWorld{font-size:clamp(26px,8vmin,64px)}
+#coopLoading{display:grid;justify-items:center;gap:clamp(6px,2.4vmin,18px);margin-top:clamp(8px,3vmin,24px);width:min(92%,460px)}
+.coopPhones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+.coopPhones>span{display:grid;align-content:center;gap:4px;text-align:center;padding:clamp(5px,2vmin,14px) 2px;background:#1b2022;border:1px solid #ffffff20;border-radius:6px;font-size:clamp(12px,2.7vmin,15px);line-height:1.2;color:#dbdce0}
+.coopPhones b{color:#fff;font:700 clamp(16px,4vmin,23px)/1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.035em}
+.coopPhones>.ready{border-color:#49b99799;background:#122d26;color:#8efad0}
+#coopLoadNote{color:#f4d28a;font-size:clamp(13px,3.3vmin,17px)}
+#cancelCoopLoad{min-width:130px}
+@media(max-height:300px){#levelLoading.inTeam .crest{display:none}}
+/* Dock the rescue compass inside the existing top-left HUD slot so it
+   never covers the character, reticle or touch controls. */
+#mateMeter.guiding>:not(#rescueGuide){display:none}
+#rescueGuide{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:center;font:700 15px/1 'Barlow Condensed',sans-serif}
+#rescueArrow{grid-row:1/3;display:grid;place-items:center;align-self:center;width:22px;height:22px}
+#rescueArrow svg{width:20px;height:20px;fill:currentColor}
+#rescueRange{white-space:nowrap;font-weight:700}
+#rescueHint,#reviveMeter small{font-size:12px;color:#fff}
+#rescueHint{padding-top:2px}
+#mateMeter.offering #reviveMeter{gap:2px}
+#reviveMeter small{font:600 10px/1 Roboto,Arial,sans-serif}
+@media(max-width:780px){
+ #hud.coop #mateMeter.guiding{padding-inline:5px}
+ #rescueGuide{font-size:13px;column-gap:3px}
+ #rescueArrow{grid-row:1;width:16px;height:16px}
+ #rescueArrow svg{width:15px;height:15px}
+ #rescueHint{grid-column:1/-1}
+}
+@media(max-height:300px){
+ #rescueGuide{font-size:13px}
+ #rescueHint{font-size:11px}
+ #reviveMeter small{display:none}
+}

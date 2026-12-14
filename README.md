@@ -1,6 +1,16 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.6.2** (codice 15). La copia pubblica include 330 file di gioco, fra cui 192 WebP, 83 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **1.7.0** (codice 16). Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori. La [mappa delle risorse](ARCHITECTURE_MAP.md) elenca moduli e contenuti locali.
+
+## Menu e comandi
+
+**Inizia la campagna** apre il primo livello. **Continua** parte dall’inizio del livello più alto raggiunto in singolo. Per rigiocare un’altra tappa, apri **Scegli livello**. Ogni mondo ha un’anteprima e le sue tappe. La co-op ha un salvataggio distinto.
+
+Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
+
+In **Personaggio** puoi vedere gli eroi prima dello sblocco. Con qualità bassa viene mostrato un ritratto statico. In armeria puoi confrontare le opzioni e leggere quanti Lek mancano. In **Impostazioni** puoi personalizzare i comandi e regolare separatamente musica, voci, effetti e ambiente. Puoi anche regolare le scosse, disattivare la Bullet Cam in singolo e usare sottotitoli e indicazioni direzionali.
+
+In co-op copia il codice stanza o usa il pannello di condivisione Android. La schermata di caricamento mostra lo stato dei due telefoni. Se il compagno cade, segui la freccia, controlla il piano e avvicinati senza ostacoli finché la barra **offrendo RAKI** è piena.
 
 ## Suono e movimento
 
@@ -10,7 +20,7 @@ Il menu usa un adattamento a corde pizzicate di *Arnaout, The Albanian Dance*. L
 
 I quattro fendenti collegano appoggio del piede, rotazione del bacino e delle spalle e recupero. Una scia breve segue la lama, azzurra in condizioni normali e ambrata durante il bonus. Simulazione e animazione usano lo stesso arco. La durata resta di 0,82 secondi per colpo.
 
-Apri **Personaggio → Skanderbeg** e conferma la spesa di **7.000.000 Lek**. Il gioco scala il costo una volta e conserva lo sblocco sul dispositivo. Puoi usarlo in Training, in Arcade e in co-op. Per la co-op scegli il personaggio prima di entrare nella stanza e installa la 1.6.2 su entrambi i telefoni.
+Apri **Personaggio → Skanderbeg** e conferma la spesa di **7.000.000 Lek**. Il gioco scala il costo una volta e conserva lo sblocco sul dispositivo. Puoi usarlo in Training, in Arcade e in co-op. Per la co-op scegli il personaggio prima di entrare nella stanza e installa la stessa versione su entrambi i telefoni. Quattro archi al mirino indicano il colpo successivo. Nelle impostazioni puoi attivare un breve impulso quando l’onda è pronta.
 
 Tocca **Attacca** per un fendente o tieni premuto per ripetere il ciclo. Il primo colpo scende a sinistra, il secondo a destra, il terzo attraversa il centro da sinistra a destra. Quando il pulsante indica **ONDA · 15 m**, il quarto fendente scende in diagonale e lancia un’onda d’urto nella direzione dello sguardo. Poi la sequenza riparte dal primo.
 

@@ -97,6 +97,16 @@
   const idle={active:false,phase:'off'},remote=emptyInput();
   const movement={rolling:false,rollProgress:0,stamina:6,sprinting:false,rollYaw:0,rollCooldown:0};
   const sourcePose={...player},allyPose={...partner};
+  const aidFrom=new T.Vector3(),aidTo=new T.Vector3();
+  function guideRescue(data,yaw){
+   if(data.down||!data.mateDown||data.mateRevive>0)return;
+   // Calculate from the latest confirmed positions, not guest interpolation.
+   const a=authority?player:sourcePose,b=authority?partner:allyPose;
+   const dx=b.x-a.x,dz=b.z-a.z;
+   data.aidBearing=Math.hypot(dx,dz)<.05?0:short(yaw-Math.atan2(dx,dz));
+   data.aidDistance=Math.hypot(dx,b.y-a.y,dz);
+   data.aidStatus=host.ArcCombat.reviveStatus(world,a,b,aidFrom,aidTo);
+  }
   const total=host.ArcCombat.coopQuota(level);
   const view={mode:'coop',level,weapon:'pistol',weapons:['pistol'],capacity:12,ammo:12,reserve:Infinity,points:0,
    score:0,kills:0,personalKills:0,mateKills:0,total,remaining:total,wave:1,hp:100,maxHp:100,mateHp:100,mateName:mateLook.name,
@@ -271,7 +281,7 @@
     entities:host.UTReplica.snapshot(game,world)});
   }
   return {
-   guest:!authority,partner,input,frame,hostStep,guestStep,update,
+   guest:!authority,partner,input,frame,hostStep,guestStep,update,guideRescue,
    reset(){request=0;fireEdge=false;lastInput=-1;Object.assign(remote,emptyInput());requestedReload=requestedRoll=tap=false;sendClock=0},
    prepareStage(ms){return (game||replica).prepareStage(ms)},
    state(){if(!game)return {...view};const s=game.state();s.mateName=mateLook.name;return s},

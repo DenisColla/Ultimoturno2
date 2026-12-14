@@ -18,9 +18,19 @@ Il video introduttivo resta muto. La musica entra nei 900 ms della transizione d
 - Un primo innesco segue il punto sulla bandiera. Al 25% di danno la fiamma si estende e la sorgente torna progressivamente al centro. La pausa arresta il fuoco sonoro. La ripresa mantiene la fase di combustione.
 - La posizione dell’ascoltatore e l’orientamento della visuale regolano volume, filtro e posizione stereo a 20 Hz. Per le rotture il ritardo include la distanza. Il sistema riusa cinque voci per gli impatti e una per il fuoco, senza cambiare il protocollo di rete.
 
+## Impostazioni locali
+
+**Audio e volumi** separa musica, voci, effetti e ambiente. Le percentuali agiscono dopo le dissolvenze e il posizionamento spaziale. A 100% ogni canale mantiene il livello originale. Muto conserva le percentuali e Ripristina riattiva l’audio al 100%. Al rilascio del cursore si ascolta un breve esempio. Per la musica, in home si ascolta direttamente la traccia già avviata.
+
+**Visuale e sottotitoli** offre tre intensità di scuotimento. La preferenza di sistema per il movimento ridotto ha la precedenza. La Bullet Cam si può disattivare in singolo. In co-op resta sempre disattivata.
+
+Il valore iniziale dei sottotitoli è **Solo boss**. Con **Tutti** il riquadro riporta anche le battute dei protagonisti e dei cinque zombie parlanti, nella lingua della registrazione. I tempi e le trascrizioni a orecchio sono in `access.js`, mentre per i boss con frasi multiple il testo arriva dal roster. Con più voci simultanee il riquadro privilegia il boss, poi i protagonisti, poi lo zombie più vicino. La freccia facoltativa segue la direzione della sorgente rispetto alla visuale. I sottotitoli funzionano anche con volume zero o Muto.
+
+Le scelte sono memorizzate su ciascun dispositivo nella chiave `turno.access.1`.
+
 ## Prove ripetibili
 
-Eseguire dalla radice con Node e, per l’ultima prova, Python con Playwright e Chromium installati.
+Eseguire dalla radice con Node e, per le ultime due prove, Python con Playwright e Chromium installati.
 
 ```sh
 node tests/menu_sound.cjs
@@ -29,6 +39,8 @@ node tests/skanderbeg_actor.cjs
 node tests/sword_combat.cjs --baal
 node tests/coop_sword.cjs
 node tests/coop_online.cjs
+node tests/access.cjs
+python tests/access.py
 python tests/menu_audio.py
 ```
 

@@ -1,0 +1,62 @@
+/* The layout module measures the safe area of #hud, not the physical screen.
+   Larger targets change dimensions, not CSS scale, to keep the thumb and
+   joystick coordinates in the same space. */
+#hud.touchLarge #rollBtn{min-width:67px;min-height:56px}
+#hud.touchLarge .gunSide button{min-height:51px;padding-inline:14px}
+#hud.touchStacked .gunControls,#hud.touchStacked .gunSide{flex-direction:column;align-items:stretch}
+#hud.touchStacked #fire{align-self:center;order:1}
+#hud.touchStacked #moveActions{flex-direction:row}
+#hud.touchCompact .gunSide button{padding-inline:7px;min-width:46px;min-height:44px}
+#hud.touchCompact .gunSide .hudPill{min-height:44px}
+#hud.touchCompact #armsBtn{padding-inline:6px}
+#hud.touchCompact .gunSide button>span:not(.moveTrack){display:none}
+#hud.touchCompact .gunSide button>i{font-size:17px}
+#hud.touchStacked .gunSide button{padding-inline:5px}
+#hud.touchStacked #fire:has(#waveTag:not([hidden])){margin-top:22px}
+#hud.touchStacked #vitals{max-width:calc(100% - 8px);gap:4px;padding-inline:5px}
+#hud.touchStacked #vitals>span{padding-inline:2px;gap:3px}
+#hud.touchStacked #vitals .ptsRead strong{font-size:11px}
+#hud.touchStacked #vitals .hpRail{width:37px;display:block}
+#hud.touchStacked #vitals .armorRail{width:26px}
+#hud.touchStacked #vitals #weaponName{display:none}
+#hud.touchStacked .ptsRead i,#hud.touchStacked .ammoRead i{display:none}
+body[data-screen="touchLayout"] #panelBody{gap:7px}
+body[data-screen="touchLayout"] #panelBody>*{flex-shrink:0}
+.touchSummary{display:flex;align-items:center;justify-content:space-between}
+.touchSummary .metaLbl{margin:0}
+#touchReset,#touchMirror{display:block;color:#edece8;background:#1f2025;padding:0 12px}
+#touchMirror{margin:12px auto 0}
+#touchMirror[aria-pressed=true]{border-color:#ef4c58;background:#371b21}
+.touchSizes button{justify-content:center}
+.touchSizes+*+div{margin-top:8px}
+.touchRange{display:flex;align-items:center;gap:9px}
+.touchRange span{flex:none;width:72px;font-size:13px}
+.touchRange input{min-width:0;margin:0;height:44px;accent-color:#ed3b43;flex:1;touch-action:pan-y}
+.touchRange output{width:26px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.touchSpecimen{padding:10px 0}
+.touchPreview{position:relative;max-width:470px;margin:auto;aspect-ratio:2.17/1;overflow:hidden;border:1px solid #ffffff50;border-radius:12px;background:linear-gradient(180deg,#121419c2,#1c1b22ed),repeating-linear-gradient(90deg,transparent 0 11%,#fdf1dc40 11.1% 11.4%)}
+body.lefty .touchPreview{transform:scaleX(-1)}
+body.lefty .touchPreview i{transform:scaleX(-1)}
+.touchPreview>div{position:absolute}
+.touchStick{width:15%;aspect-ratio:1;border:1px solid #cfd7ce9e;border-radius:50%;background:radial-gradient(circle,#ececd385 28%,#73867633 29%);left:calc(5% + var(--moveX)*1.5%);bottom:calc(11% + var(--moveY)*3%)}
+.touchStick:before{content:"";position:absolute;top:-12%;height:4%;left:18%;right:18%;border-radius:8px;background:#58eca1}
+.touchStick i{position:absolute;left:112%;top:20%;width:58%;height:58%;font-size:clamp(11px,1.3vw,16px);background:#192925;border:1px solid #829a8d;border-radius:4px}
+.touchAction{display:grid;place-items:center;right:calc(5% + var(--actX)*1.5%);bottom:calc(11% + var(--actY)*3%);width:10%;aspect-ratio:1;color:#ffe4a0;border-radius:50%;border:1px solid #f4d284c9;background:#3a3422a8}
+.touchAction:before,.touchAction:after{content:"";position:absolute;right:125%;bottom:16%;width:118%;height:52%;border-radius:3px;background:#192925;border:1px solid #829a8d}
+.touchAction:after{bottom:86%}
+.touchPreview.large .touchStick{width:17%}
+.touchPreview.large .touchAction{width:12%}
+.touchHealth{left:34%;bottom:4%;width:32%;height:7%;border-radius:2px;background:#1c302c;border:1px solid #dfe6c829}
+.touchHealth:after{content:"";display:block;width:40%;margin:2% 5%;height:48%;border-radius:2px;background:#a6e2b0}
+.touchAim{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:8px;height:8px;border:1px solid #dfe6c862;border-radius:50%}
+@media (orientation:landscape){
+ .touchSpecimen{position:absolute;pointer-events:auto;top:50%;left:calc(clamp(345px,40.5vw,530px) + 2.5%);right:2.5%;transform:translateY(-50%);background:#111216f2;padding:12px;border-radius:8px}
+ .touchSpecimen .metaLbl{max-width:470px;margin-inline:auto}
+ .touchPreview{max-width:min(470px,108vh)}
+}
+@media (orientation:landscape) and (max-height:495px){
+ .touchSpecimen{left:calc(clamp(329px,44%,440px) + 2.5%)}
+}
+@media (orientation:landscape) and (max-width:590px){
+ .touchSpecimen{position:static;transform:none;padding:0}
+}

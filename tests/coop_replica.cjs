@@ -198,6 +198,10 @@ try{
   assert(Math.abs(rescuer.game.state().mateRevive-.5)<.001);
   assert(Math.abs(recovering.game.state().revive-.5)<.001);
   helper.x+=2;advance(3);assert.equal(rescuer.game.state().mateRevive,0);
+  const aid=rescuer.game.state();
+  rescuer.game.guideRescue(aid,0);
+  assert.equal(aid.aidStatus,'far');
+  assert(Math.abs(aid.aidDistance-3)<.001);assert(Math.abs(aid.aidBearing-Math.PI/2)<.001);
   helper.x-=2;advance(3);assert(Math.abs(rescuer.game.state().mateRevive-.025)<.001);
   advance(117);assert.equal(down.hp,50);
   assert.equal(rescuer.game.state().mateDown,false);
@@ -211,6 +215,16 @@ try{
 for(const kind of ['ship','office','parliament']){
  const make=()=>ArcWorld.create(kind,new T.Scene(),{stage:4});
  const host=make(),guest=make(),a={...host.spawn,hp:100},b={...host.spawn,hp:100};
+ if(kind==='office'||kind==='ship'){
+  const from=new T.Vector3(),to=new T.Vector3(),aid=()=>ArcCombat.reviveStatus(host,a,b,from,to);
+  assert.equal(aid(),'near');
+  b.y=a.y+3;assert.equal(aid(),'up');
+  b.y=a.y-3;assert.equal(aid(),'down');
+  b.y=a.y;b.x=a.x+2.01;assert.equal(aid(),'far');
+  Object.assign(b,a);
+  const through={clearLine(p,q){assert.equal(p.y,a.y+.88);assert.equal(q.y,b.y+.88);return false}};
+  assert.equal(ArcCombat.reviveStatus(through,a,b,from,to),'blocked');
+ }
  host.bindCoopPartner(b);guest.bindReplica(true);
  const fx={debris(){}};
  function copy(){

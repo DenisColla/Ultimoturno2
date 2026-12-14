@@ -1,0 +1,36 @@
+/* Keep the actual aim point and input hitboxes unchanged. */
+#waveRing {
+ display:none;
+ position:absolute;
+ left:50%;
+ top:50%;
+ width:clamp(38px, 10vh, 48px);
+ height:clamp(38px, 10vh, 48px);
+ transform:translate(-50%, -50%);
+ overflow:visible;
+ pointer-events:none;
+ stroke-linecap:round;
+ stroke-linejoin:round;
+}
+#hud[data-sword="1"] #waveRing {display:block}
+#waveRing .ringBase {stroke:#080d12d9;stroke-width:4.7}
+#waveRing .ringArcs path {stroke:#dbe5e980;stroke-width:1.2}
+#waveRing[data-step="1"] .ringArcs path:first-child,
+#waveRing[data-step="2"] .ringArcs path:nth-child(-n+2) {stroke:#fff4d8;stroke-width:2.9}
+/* On the third recovery the whole ring lights up. Two chevrons distinguish
+   this state by shape even on low contrast screens or in monochrome. */
+#waveRing .ringCue {display:none}
+#waveRing[data-step="3"] {color:#91ecff}
+#hud[data-flame="1"] #waveRing[data-step="3"] {color:#ffe59c}
+#waveRing[data-step="3"] .ringArcs path {stroke:currentColor;stroke-width:3}
+#waveRing[data-step="3"] .ringCue {display:block}
+#waveRing .ringCue path:last-child {stroke:white;stroke-width:2}
+#swordTimer {min-width:3ch;text-align:end}
+@media (max-width:900px) {
+ #hud[data-sword="1"] #weaponName {display:none}
+}
+@media (max-width:380px) {
+ #hud[data-sword="1"] #swordCharge {display:grid;grid-template-columns:1fr;gap:0;line-height:1.1;text-align:center}
+ #hud[data-sword="1"] #vitals #swordCharge i {display:none}
+ #swordTimer {text-align:center}
+}

@@ -1,0 +1,104 @@
+/* Stage selection uses the same safe bounds as the rest of the menu. */
+#panelView.campaign{display:grid;grid-template-columns:clamp(332px,44%,560px) minmax(0,1fr);background:#121317}
+#panelView.campaign #drawer{width:100%;min-width:0;min-height:0}
+#panelView.campaign .level i[data-icon=check]{color:#8ed8c8}
+#panelView.campaign .level.chosen{box-shadow:inset 0 -2px #ef4048}
+#panelView.campaign .drawerBody{gap:clamp(8px,2.4vh,24px)}
+.stageBrief{padding:4px 0 4px clamp(10px,1.3vw,20px);border-left:2px solid #ee454c}
+.stageTargets{display:flex;gap:12px;align-items:flex-start}
+.stageTargets>div{display:grid;gap:2px}
+.stageTargets>div+div{padding-left:12px;border-left:1px solid #ffffff36}
+.stageTargets small,.stagePosition,.stageBest{font:700 clamp(13px,1.5vw,19px)/1.1 'Barlow Condensed',sans-serif;letter-spacing:.065em;text-transform:uppercase}
+.stageTargets small{color:#edbb76}
+.stageTargets strong{font:700 clamp(18px,2.2vw,30px)/1.1 'Barlow Condensed',sans-serif}
+.stageBrief p{margin:7px 0 3px;font-size:clamp(13px,1.4vw,17px);line-height:1.28;color:#f0f0f1}
+.stageThreat{color:#bdbec6;font-size:clamp(12px,1.3vw,15px)}
+#stageView{min-height:0;min-width:0;position:relative;overflow:hidden;background:#15161a;--mapPad:clamp(14px,3vw,46px)}
+#stageView img,#stageView:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#stageView:after{content:"";background:linear-gradient(180deg,#0b0c1180,transparent 25%,#15121608 46%,#0a0a11f2 100%)}
+.stageBest,.stageCaption{position:absolute;z-index:1;left:var(--mapPad);text-shadow:0 1px 5px #000b}
+.stageBest{top:clamp(14px,4.7vh,46px);display:flex;align-items:center;gap:8px;color:#fff4db;padding:8px 12px;border-radius:4px;background:#0a0b11d9;border:1px solid #fff4}
+.stageBest i{color:#f8cc85}
+.stageCaption{right:var(--mapPad);bottom:clamp(16px,7vh,70px)}
+.stagePosition,.stageStops{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.stagePosition>span:first-child{color:#f9d497;padding-right:10px;border-right:1px solid #fff9}
+.stageStops{gap:4px}
+.stageStops b{display:block;width:clamp(12px,1.7vw,22px);height:4px;background:#fff5}
+.stageStops b.past{background:#fffc}
+.stageStops b.current{background:#fc3841;width:clamp(20px,3vw,40px)}
+.stageCaption h2{margin-top:5px;text-transform:uppercase;font-size:clamp(30px,min(5.5vw,11vh),78px);line-height:.98}
+@media (max-height:420px) and (orientation:landscape){
+ #panelView.campaign .metaLbl{margin-bottom:4px;font-size:13px}
+ #panelView.campaign .choice{padding:5px 1px}
+ #panelView.campaign .drawerBody{gap:7px}
+}
+@media (max-width:760px) and (orientation:landscape){
+ #panelView.campaign{grid-template-columns:min(332px,54%) minmax(0,1fr)}
+ #panelView.campaign #drawer{padding-inline:10px}
+ #panelView.campaign .arcadeChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #panelView.campaign .choice{flex-direction:column;gap:3px}
+ #panelView.campaign .choice span{font-size:12px}
+ #panelView.campaign .level{font-size:12px}
+ .stagePosition{gap:6px}
+ .stageStops{gap:3px}
+}
+@media (orientation:portrait){
+ #panelView.campaign{grid-template-columns:100%;grid-template-rows:minmax(135px,31%) minmax(0,1fr)}
+ #panelView.campaign #drawer{position:relative;height:100%;max-height:none;grid-row:2}
+ #stageView{grid-row:1}
+ .stageBest{top:12px}
+ .stageCaption{bottom:15px}
+}
+/* Two columns leave space for the actual price, comparison and shortfall. */
+body[data-screen=store] #drawer{width:100%;max-height:none;height:100%;gap:clamp(6px,1.8vh,16px);background:#121317}
+body[data-screen=store] #panelBody{overflow:hidden;padding:0;gap:clamp(6px,1.8vh,16px)}
+body[data-screen=store] #panelFoot{padding-top:5px}
+body[data-screen=store] .shopHead{position:absolute;top:clamp(12px,3.6vh,36px);height:44px;right:clamp(18px,2.5vw,42px);color:#ffdc91;gap:8px;font-variant-numeric:tabular-nums}
+body[data-screen=store] .shopHead .shopNote{margin-left:10px}
+body[data-screen=store] .tabs{flex:none}
+body[data-screen=store] .shopList{flex:1;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;scrollbar-color:#918589 transparent;scrollbar-width:thin;padding:0 2px 6px}
+body[data-screen=store] .shopRow{gap:8px;padding:clamp(8px,1.2vw,17px);border-radius:5px}
+body[data-screen=store] .shopInfo{gap:5px}
+body[data-screen=store] .shopInfo>strong{font:700 clamp(17px,2.1vw,25px)/1.08 'Barlow Condensed',sans-serif}
+body[data-screen=store] .shopInfo>small{font-size:clamp(12px,1.3vw,16px)}
+.shopCompare{display:flex;flex-wrap:wrap;align-items:center;gap:4px 13px;color:#bdbec6;line-height:1.2;font-size:clamp(12px,1.4vw,16px);padding-left:8px;border-left:2px solid #f24048}
+.shopCompare strong{color:#f7f6f1}
+.compareStats{display:flex;flex-wrap:wrap;gap:3px clamp(6px,1.5vw,23px)}
+.compareStats>span{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:1px 4px;font-variant-numeric:tabular-nums}
+.compareStats>span small{grid-column:span 2;font-size:clamp(11px,1.3vw,15px)}
+.compareStats>span strong{font-size:clamp(14px,1.7vw,23px)}
+.compareStats>span b{font-size:clamp(12px,1.3vw,15px)}
+.compareStats .gain{color:#84dec3}
+.compareStats .loss{color:#ff9698}
+.compareStats .same{color:#adaeb6}
+.shopOffer{display:grid;text-align:center;gap:4px;width:clamp(109px,14vw,176px)}
+#drawer .shopOffer button{font-size:clamp(13px,1.45vw,18px);padding:4px;min-height:44px;font-variant-numeric:tabular-nums}
+#drawer .shopOffer button:disabled{color:#dddde2;border-color:#ffffff30}
+#drawer .shopOffer button.owned{color:#94ddc7;border-color:#94ddc74a;background:#132925}
+.shopOffer small{font-size:clamp(12px,1.24vw,15px);line-height:1.2;color:#b9e8d9}
+.shopOffer .short{color:#f7c788}
+.shopOffer .short strong{display:block}
+@media (max-height:495px) and (orientation:landscape){
+ body[data-screen=store] .shopHead{top:7px}
+ body[data-screen=store] .shopInfo{gap:2px}
+ body[data-screen=store] .shopRow{padding-block:7px}
+}
+@media (max-width:735px){
+ body[data-screen=store] .shopList{grid-template-columns:100%}
+ body[data-screen=store] .shopHead{font-size:14px}
+ body[data-screen=store] .shopHead .shopNote{display:none}
+}
+@media (orientation:portrait){
+ body[data-screen=store] .shopHead{top:13px}
+}
+@media(max-width:385px){
+ body[data-screen=store] #drawer{padding-inline:10px}
+ body[data-screen=store] #drawer h1{font-size:24px}
+ body[data-screen=store] .shopHead{right:10px;font-size:12px}
+ .compareStats{gap:4px}
+}
+.stagePlan{display:block;width:100%;height:100%;background:
+ linear-gradient(#214556d9,#12202eeb),
+ repeating-linear-gradient(90deg,transparent 0 23px,#fffc 23px 24px),
+ repeating-linear-gradient(0deg,transparent 0 23px,#fffc 23px 24px),
+ url(world-media/plaster-albedo.webp) center/cover}

@@ -76,10 +76,10 @@
     }
     return buffer;
   }
-  function create(ctx){
+  function create(ctx,output=ctx.destination,effects=output){
     const mix=ctx.createDynamicsCompressor(),crowd=ctx.createGain();
     mix.threshold.value=-7;mix.knee.value=5;mix.ratio.value=6;
-    mix.attack.value=.004;mix.release.value=.15;mix.connect(ctx.destination);
+    mix.attack.value=.004;mix.release.value=.15;mix.connect(output);
     crowd.connect(mix);
     const boss=channel(ctx,mix,true);
     let ir=null,room=null;
@@ -100,7 +100,7 @@
     function priority(bossActive,playerActive){
       set(crowd.gain,bossActive ? .28 : playerActive ? .49 : 1,ctx.currentTime,false);
     }
-    return {boss,openRoom,closeRoom,priority,regular:()=>channel(ctx,crowd)};
+    return {boss,openRoom,closeRoom,priority,regular:()=>channel(ctx,crowd),effect:()=>channel(ctx,effects)};
   }
   host.UTVoiceSpace={create,locate,impulse};
 })(window);

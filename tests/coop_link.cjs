@@ -107,12 +107,15 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(b.entries('connected')[0][1],{host:false,level:1});
   const first=online?b:a,second=online?a:b;
   first.loaded.resolve();await turn();flush();
+  assert.deepEqual(first.entries('loading').at(-1)[1],{local:true,peer:false});
+  assert.deepEqual(second.entries('loading').at(-1)[1],{local:false,peer:true});
   assert(!a.link.playing&&!b.link.playing&&!a.link.sendFrame({})&&!b.link.sendInput([]));
   advance(26000); // one phone stalls on its first rendered frame
   assert(a.link.active&&b.link.active&&!a.link.playing&&!b.link.playing);
   flush();
   for(let i=0;i<8;i++){advance(4000);flush()}
   second.loaded.resolve();await turn();flush();
+  for(const p of [a,b])assert.deepEqual(p.entries('loading').at(-1)[1],{local:true,peer:true});
   for(const p of [a,b])assert.equal(p.entries('begin').length,1);
   assert(!a.link.sendInput([])&&!b.link.sendFrame({})&&!b.link.end(true,{}));
   for(let n=0;n<20;n++){

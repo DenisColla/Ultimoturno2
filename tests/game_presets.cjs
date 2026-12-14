@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'../build_apk/assets');
 global.window=globalThis;
 const T=global.THREE=require(path.join(root,'three.js'));
-for(const name of ['roster','graphics','arcade-fx'])require(path.join(root,name+'.js'));
+for(const name of ['roster','graphics','access','arcade-fx'])require(path.join(root,name+'.js'));
 const noop=()=>{},canvas={clientWidth:900,clientHeight:420,addEventListener:noop};
 const tag={hidden:true,offsetWidth:280,offsetHeight:48,style:{setProperty(k,v){this[k]=v}},classList:new Set()};
 tag.classList.remove=tag.classList.delete;

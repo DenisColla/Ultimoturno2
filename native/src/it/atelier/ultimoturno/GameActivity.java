@@ -10,10 +10,12 @@ import android.content.res.AssetManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.RenderProcessGoneDetail;
@@ -74,6 +76,18 @@ public final class GameActivity extends Activity {
             game.addJavascriptInterface(lan, "TurnoLAN");
         }
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // A single, system-controlled touch pulse. No waveform or duration is
+        // accepted from the WebView, and no vibration permission is needed.
+        game.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void waveReady() {
+                runOnUiThread(() -> {
+                    if (ready && !inBackground && game != null && game.hasWindowFocus()
+                            && AssetOrigin.ENTRY.equals(game.getUrl())) {
+                        game.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    }
+                });
+            }
+        }, "TurnoHaptics");
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         game.setWebViewClient(new WebViewClient() {

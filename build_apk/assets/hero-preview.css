@@ -1,0 +1,38 @@
+/* Same split as home, with one accessible viewport shared by the model and its static portrait. */
+#panelView.showingHero{display:flex}
+#panelView.showingHero #drawer{flex:none}
+#heroPreview{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;pointer-events:auto}
+#heroTurn{position:relative;flex:1;min-height:0;touch-action:none;cursor:grab}
+#heroTurn:active{cursor:grabbing}
+#heroTurn:focus-visible{outline:2px solid #f4cd7a;outline-offset:-3px}
+#heroStill{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#heroPreview.still #heroTurn{cursor:default}
+body[data-screen="heroes"] #menuShade,body[data-screen="heroOffer"]:has(.showingHero) #menuShade{background:none}
+#heroLegend{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2.7vw,34px);padding:3px 4px max(8px,2.6vh);text-shadow:0 1px 5px #000;min-height:55px;text-align:center}
+#heroLegend strong,#heroLegend small{display:block}
+#heroLegend strong{font:700 clamp(21px,4.7vh,39px)/1.04 'Barlow Condensed',Impact,sans-serif;letter-spacing:.025em;text-transform:uppercase}
+#heroLegend small{font-size:clamp(11px,1.42vh,15px);font-weight:500;line-height:1.5;color:#d0ced1}
+#heroDemo{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 15px;border-radius:4px;border:1px solid #ce9c62;color:#ffe1a3;background:linear-gradient(115deg,#493222,#2b211b);font:700 clamp(16px,2.1vh,20px)/1.15 'Barlow Condensed',sans-serif}
+#heroDemo:disabled{opacity:.68}
+#heroChoices .heroCard.locked .heroHead,#heroChoices .heroCard.locked .heroStatus{color:#c6c7cf}
+#drawer #heroChoices .heroCard.inspected{border-color:#e8c987;background:#342b20}
+#drawer #heroChoices .heroCard.inspected .heroHead i{color:#e8c987}
+@media(orientation:portrait){
+ #panelView.showingHero{flex-direction:column-reverse}
+ #panelView.showingHero #drawer{position:relative;height:min(60%,500px)}
+ #heroLegend{padding:2px 6px 6px;min-height:49px}
+}
+@media(orientation:landscape) and (max-width:670px){
+ #panelView.showingHero #drawer{width:53%}
+ #heroLegend{gap:7px;padding-bottom:5px}
+ #heroLegend strong{font-size:18px}
+ #heroLegend small{font-size:10px}
+ #heroDemo{padding-inline:7px;gap:4px;font-size:15px}
+}
+@media(orientation:landscape) and (max-width:570px){
+ #heroLegend:has(#heroDemo:not([hidden]))>div{display:none}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #heroChoices .heroGrid{gap:4px}
+ #heroChoices .heroCard{gap:4px;padding-block:4px;min-height:59px}
+}

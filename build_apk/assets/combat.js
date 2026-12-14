@@ -4,6 +4,13 @@
   const MAX_PROPS=8, AMBUSH_RANGE=3.4, RISE=.45, WALL_RISE=.36, MUTATION=1.35;
   const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
   const coopQuota=level=>Math.round(levels[level-1]*1.2);
+  // The guidance and the host's rescue timer must agree, including stairs
+  // and solid objects. The caller supplies two reusable scratch points.
+  function reviveStatus(world,a,b,from,to){
+    if(Math.abs(a.y-b.y)>.8)return b.y>a.y?'up':'down';
+    if(Math.hypot(a.x-b.x,a.z-b.z)>2)return 'far';
+    return world.clearLine(from.set(a.x,a.y+.88,a.z),to.set(b.x,b.y+.88,b.z))?'near':'blocked';
+  }
   const hasElite=level=>[2,3,5,6,8,9,11,12].includes(level);
   function seeded(seed){let x=(Math.abs(Math.floor(seed))%2147483646)+1;return ()=>{x=x*16807%2147483647;return (x-1)/2147483646}}
   const rounded=n=>Math.round(n*100)/100;
@@ -100,9 +107,11 @@
     };
   })();
   // Catalogue for the store UI. Prices and texts are read-only copies.
+  const shopStats=id=>({damage:kit[id].power*(kit[id].pellets||1),rpm:Math.round(60/kit[id].wait),
+    clip:kit[id].capacity,reserve:kit[id].reserve,pen:kit[id].pen||1});
   const catalog={
-    weapons:SHOP_WEAPONS.map(id=>({id,name:kit[id].name,price:kit[id].price,
-      stats:{damage:kit[id].power*(kit[id].pellets||1),rpm:Math.round(60/kit[id].wait),clip:kit[id].capacity,reserve:kit[id].reserve,pen:kit[id].pen||1}})),
+    stats:Object.fromEntries(ORDER.filter(id=>kit[id]).map(id=>[id,shopStats(id)])),
+    weapons:SHOP_WEAPONS.map(id=>({id,name:kit[id].name,price:kit[id].price,stats:shopStats(id)})),
     accessories:Object.entries(ACCESSORIES).map(([id,a])=>({id,...a}))
   };
   // The menu shares the saved inventory. Round-only items need a live match.
@@ -703,7 +712,8 @@
       const ix=input.x||0,iy=input.y||0,len=Math.hypot(ix,iy);
       const attacking=(owner===player?host:mate).slashProgress>=0;
       const directed=len>.06,canMove=!bulletCam.active&&!riding(owner);
-      const sprint=canMove&&!attacking&&!!(input.sprint||(input.joystickEdge??(len>=.90)));
+      const wantsRun=directed&&!!(input.sprint||(input.joystickEdge??(len>=.90)));
+      const sprint=canMove&&!attacking&&wantsRun;
       const magnitude=directed?Math.min(1,len):sprint?1:0;
       const side=directed?ix/len:0,forward=directed?iy/len:1;
       const sy=Math.sin(yaw),cy=Math.cos(yaw);
@@ -734,7 +744,8 @@
           m.sprinting=true;m.stamina=Math.max(0,m.stamina-dt);m.regenDelay=.45;
           if(m.stamina<1e-8){m.stamina=0;m.exhausted=true}
         }else{
-          const rest=Math.max(0,dt-m.regenDelay);
+          // Ease off or stop after exhaustion, avoiding automatic repeat sprints.
+          const rest=m.exhausted&&wantsRun?0:Math.max(0,dt-m.regenDelay);
           m.regenDelay=Math.max(0,m.regenDelay-dt);
           m.stamina=Math.min(STAMINA_MAX,m.stamina+rest);
           if(m.stamina>=1.5)m.exhausted=false;
@@ -1948,7 +1959,7 @@
       const knockout=!bladeHit&&!protectedBody&&(key==='head'||kind==='thigh'&&sever||torsoBurst);
       const lost=knockout?e.hp:Math.min(e.hp-phaseGate,hitPower);
       if(!e.isExtra&&lost===e.hp&&muzzle&&!training&&!coop&&!finished&&!bulletCam.active&&!bosses[0]?.falling&&!bosses[1]?.falling&&
-         (e.isBoss||(kills+1)%bulletCam.interval===0)){
+         (e.isBoss||(kills+1)%bulletCam.interval===0)&&window.UTAccess?.bulletCam!==false){
         queueImpact(e,power,source,contact,opts,factor);beginBulletCam(e,muzzle,contact);return;
       }
       zones[key]=after;
@@ -2071,7 +2082,7 @@
     function updateTeam(dt){
       if(player.hp<=0&&partner.hp<=0){finish(false);return}
       if(player.hp>0&&partner.hp>0){reviveTime=0;return}
-      if(Math.abs(player.y-partner.y)>.8||flat(player,partner)>2||!visibleAt(player,partner,.88)){
+      if(reviveStatus(world,player,partner,scratchA,scratchB)!=='near'){
         if(reviveTime>0){reviveTime=0;notify()}
         return;
       }
@@ -2902,6 +2913,6 @@
       targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
   }
   window.ArcEconomy=economy;
-  window.ArcCombat={create,coopQuota,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
+  window.ArcCombat={create,coopQuota,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
     menuStore:{status:()=>storeStatus(),buy:id=>purchase(id)}};
 })();

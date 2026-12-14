@@ -1889,7 +1889,7 @@
     let bank=audioContexts.get(ctx);
     if(!bank){
       const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-7;limiter.knee.value=9;limiter.ratio.value=5;
-      limiter.attack.value=.003;limiter.release.value=.11;limiter.connect(ctx.destination);
+      limiter.attack.value=.003;limiter.release.value=.11;limiter.connect(window.UTAccess?.bus(ctx,'effects')||ctx.destination);
       bank={limiter,buffers:new Map(),counts:new Map(),voices:[]};audioContexts.set(ctx,bank);
     }
     return bank;

@@ -11,7 +11,7 @@
   }
   parameter.linearRampToValueAtTime(target,t+seconds);
  }
- function create(ctx,read,decode){
+ function create(ctx,read,decode,music=ctx.destination,effects=ctx.destination){
   const bank=Object.create(null),next=Object.create(null);
   let seed=0x9e4b7c15;
   function noise(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/2147483648-1}
@@ -45,7 +45,7 @@
    const sound=ctx.createBufferSource(),gain=ctx.createGain();
    sound.buffer=bank[name];sound.playbackRate.value=.99+.045*noise();
    gain.gain.value=quiet ? .52 : 1;
-   sound.connect(gain);gain.connect(ctx.destination);
+   sound.connect(gain);gain.connect(effects);
    sound.onended=()=>{sound.disconnect();gain.disconnect()};
    sound.start();
   }
@@ -55,7 +55,7 @@
    if(!wanted||!buffer||track||ctx.state!=='running')return;
    const source=ctx.createBufferSource(),mix=ctx.createGain();
    source.loop=true;source.buffer=buffer;mix.gain.value=0;
-   source.connect(mix);mix.connect(ctx.destination);
+   source.connect(mix);mix.connect(music);
    track={source,mix};
    source.onended=()=>{source.disconnect();mix.disconnect();if(track?.source===source)track=null};
    source.start();envelope(ctx,mix.gain,LEVEL,fade);
@@ -87,7 +87,8 @@
   function reset(){
    rolling=false;fallen=false;
   }
-  return {menu,play,motion,team,reset};
+  // The actual menu track serves as a continuous preview when already playing.
+  return {menu,play,motion,team,reset,sample:()=>track?null:buffer,effect:()=>bank.cloth};
  }
  function bind(doc,trigger){
   // The actual click also covers keyboard activation. A drag, a disabled

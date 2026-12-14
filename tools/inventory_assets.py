@@ -6,6 +6,11 @@ from PIL import Image
 from asset_common import ROOT, ASSETS, apk_path
 
 ROLES = {
+    "access.js": "Mixer, campioni, accessibilità visiva e sottotitoli",
+    "campaign.js": "Anteprime dei livelli e confronti in armeria",
+    "hero-preview.js": "Anteprima dei personaggi e posa dimostrativa",
+    "wave-hud.js": "Indicatori della sequenza al mirino e impulso tattile",
+    "touch-layout.js": "Dimensioni e posizione dei comandi touch",
     "graphics.js": "Scelta automatica del profilo e risoluzione adattiva",
     "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli, abiti, capelli e labiale",
     "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
@@ -39,7 +44,7 @@ FOCUS = {
     'graphics.js': 'preference ceiling limit adapt classify sample',
     'main.js': 'buyHero selectHero makeWorld applyQuality calibrateGraphics updateCamera connectionLost leaveSession pauseLocal releaseZombieVoice placeBossTag nextLevel decodeTaunt playTauntCue warmAmbience playDistantCry scareBuffer playScare',
     'voice-space.js': 'locate distanceMix impulse openRoom priority',
-    'ui.js': 'heroOffer openCoop coopSetup setCoopProgress coopStatus coopHUD confirmPause showRevive setAutoQuality fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
+    'ui.js': 'campaignLabel continueCampaign startSession pauseFooter heroOffer openCoop coopSetup setCoopProgress coopStatus coopHUD confirmPause showRevive setAutoQuality fadeBoot revealMenu settingsPanel showInterlude showLoading renderHeroGrid updateHUD',
     'parliament.js': 'build presidencyFire intersect mark terraces portals dais hall office wing street boulevard',
     'coop-game.js': 'create pack validStatus unpack input frame guestStep hostStep update',
     'coop-link.js': 'create heartbeat load pause finish readiness advance packet receive open',

@@ -142,6 +142,7 @@
     if(session!==s||s.round!==round)return; // Never revive a superseded load.
     if(ok===false)throw Error();
     s.localReady=true;
+    cb.status?.('loading',{local:true,peer:s.peerReady});
     if(send(s,'ready')&&s.host&&s.peerReady&&s.phase==='loading')begin(s);
    }catch(_){stop(s,'Caricamento co-op non riuscito. Riprova.')}
   }
@@ -224,6 +225,7 @@
    if(s.phase==='loading'){
     if(key==='ready'&&data===null&&!s.peerReady){
      s.peerReady=true;
+     cb.status?.('loading',{local:s.localReady,peer:true});
      if(s.host&&s.localReady)begin(s);
      return;
     }

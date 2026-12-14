@@ -1,0 +1,52 @@
+.accessGroup {
+ flex:none;
+ border-radius:5px;
+ border:1px solid var(--border);
+ background:#192724;
+}
+.accessGroup summary {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ min-height:44px;
+ padding:7px 12px;
+ list-style:none;
+ cursor:pointer;
+ font:700 19px/1.1 'Barlow Condensed',Arial,sans-serif;
+}
+.accessGroup summary::-webkit-details-marker {display:none}
+.accessGroup summary::after {
+ content:"";width:7px;height:7px;
+ transform:translateY(-2px) rotate(45deg);
+ border:solid currentColor;
+ border-width:0 2px 2px 0;
+ margin-right:3px;
+}
+.accessGroup[open] summary {color:var(--amber)}
+.accessGroup[open] summary::after {transform:translateY(2px) rotate(225deg)}
+.accessGroup summary:focus-visible {outline:2px solid #ffe6a4}
+.accessGroup>div,.accessGroup>p {margin:0 9px 9px}
+.accessGroup .checkRow {width:calc(100% - 18px);margin:0 9px 9px}
+.accessGroup .checkRow:has(:disabled) {color:var(--muted)}
+.accessGroup .accessChoice {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.accessGroup .choice {justify-content:center;text-align:center;padding:5px 2px}
+.accessGroup .soft.chosen {border-color:var(--amber);color:var(--amber);background:#3b3d2c}
+.accessGroup .mixRow {
+ display:grid;grid-template-columns:5em minmax(0,1fr) 3.25em;gap:6px;align-items:center;
+ font-size:14px;min-height:44px;border-top:1px solid #aac2b61c;margin-bottom:0;
+}
+.mixRow input {width:100%;margin:0;min-width:0;accent-color:var(--amber);height:44px;touch-action:pan-y}
+.mixRow output {font-variant-numeric:tabular-nums;text-align:right}
+.muted .mixRow input {accent-color:#aec6ba}
+.reducedNote {display:none}
+@media (prefers-reduced-motion:reduce){.accessGroup .reducedNote {display:block}}
+#bossSpeech .speechBy {display:flex;align-items:center;justify-content:center;gap:5px;color:#ffbd83}
+#bossSpeech[data-speaker="hero"] {border-color:#84e1ce}
+#bossSpeech[data-speaker="hero"] .speechBy {color:#84e1ce}
+#bossSpeech[data-speaker="zombie"] {border-color:#ffd783}
+#bossSpeech[data-speaker="zombie"] .speechBy {color:#ffd783}
+#bossSpeech #speechName {display:block;color:inherit}
+#speechDirection {font:700 16px/1 Arial,sans-serif}
+/* A short ambient line must not hide a health or equipment notification. */
+#hud #bossSpeech:is([data-speaker="hero"],[data-speaker="zombie"]) ~ #pickupMessage {visibility:visible}
+#hud:has(#pickupMessage:not([hidden])) #bossSpeech:is([data-speaker="hero"],[data-speaker="zombie"]) {visibility:hidden}

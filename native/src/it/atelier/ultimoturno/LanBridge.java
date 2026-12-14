@@ -1,7 +1,14 @@
 package it.atelier.ultimoturno;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.widget.Toast;
+import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 
@@ -47,6 +54,38 @@ public final class LanBridge {
     }
 
     @JavascriptInterface public String relayUrl() { return relay; }
+    // Expose only a structured room invitation. No arbitrary share payloads,
+    // direct recipients, clipboard reads or additional Android permissions.
+    @JavascriptInterface public boolean invite(String code, String ip, boolean share) {
+        if (!active || code == null || !code.matches("[0-9]{8}") || ip == null) return false;
+        if (!ip.isEmpty()) {
+            try { LanTransport.privateIP(ip); }
+            catch (IOException invalid) { return false; }
+        }
+        final String ticket = code.substring(0, 4) + " " + code.substring(4)
+                + (ip.isEmpty() ? "" : "\nIP " + ip);
+        final String title = "Ultimo Turno · " + (ip.isEmpty() ? "Internet" : "Wi-Fi");
+        return view.post(() -> {
+            if (!active || !AssetOrigin.ENTRY.equals(view.getUrl())) return;
+            Context context = view.getContext();
+            try {
+                if (share) {
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, title + "\nCodice " + ticket);
+                    context.startActivity(Intent.createChooser(send, "Condividi l’invito"));
+                } else {
+                    ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
+                    clipboard.setPrimaryClip(ClipData.newPlainText(title, ticket));
+                    if (Build.VERSION.SDK_INT < 33)
+                        Toast.makeText(context, ip.isEmpty() ? "Codice copiato" : "Codice e IP copiati",
+                                Toast.LENGTH_SHORT).show();
+                }
+            } catch (RuntimeException unavailable) {
+                Toast.makeText(context, share ? "Condivisione non disponibile" : "Copia non disponibile",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
     @JavascriptInterface public boolean host() { return active && lan.start(true, null, null); }
     @JavascriptInterface public boolean join(String ip, String code) {
         return active && lan.start(false, ip, code);
