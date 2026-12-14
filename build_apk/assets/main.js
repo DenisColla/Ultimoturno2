@@ -1093,17 +1093,31 @@
     }
     return true;
   }
-  let loadingId=0;
+  let loadingId=0,story=null;
+  async function showChapter(id,kind,level,mode){
+    const coop=mode==='coop';
+    const screen=window.UTStory.play({
+      world:kind,look:kind==='house'?HEROES[0]:activeHero(),renderer,low:quality.low,
+      audio,loadBinary,decode:decodeWavFallback,resize,coop,
+      bus:audio?{voices:soundBus('voices'),ambient:soundBus('ambient'),effects:soundBus('effects')}:null,
+      isPaused:()=>devicePaused||document.hidden||glCtx.isContextLost(),
+      leave:()=>{if(id===loadingId)menu()}
+    });
+    story=screen;
+    try{await screen.finished}
+    finally{if(story===screen)story=null}
+  }
   const coopLink=(window.TurnoLAN||window.UTRelay?.available())?window.UTCoop.create({
     status:(kind,data)=>ui.coopStatus(kind,data),
     async load(info){
+      const retry=section==='result'&&session?.mode==='coop'&&session.level===info.level;
       if(info.continuing){
         const previous=session;
         section='interlude';resetInput();
         await ui.showInterlude();
         if(section!=='interlude'||session!==previous||!coopLink.active)return false;
       }
-      return start({mode:'coop',level:info.level,info});
+      return start({mode:'coop',level:info.level,info,retry});
     },
     begin(){
       if(section!=='loading'||session?.mode!=='coop'||!combat)return;
@@ -1137,6 +1151,7 @@
   function leaveSession(keepResult){
     // Exit locally even on a failed write from inside the simulation tick.
     loadingId++;section='menu';session=null;acc=0;
+    story?.finish();story=null;
     coopLink?.leave();
     resetInput();
     if(!keepResult)ui.openMenu();
@@ -1181,7 +1196,9 @@
     // The host chooses from their co-op save. Both devices load that exact map.
     const level=coop?request.info.level:arcade?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
     const kind=arcade?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
+    const chapter=window.UTStory?.eligible(kind,level,mode,request.retry);
     const deadline=performance.now()+LEVEL_LOAD_MS;
+    if(chapter)menuAudio?.menu(false,.55);
     section='loading';resetInput();
     voiceAttempt(stopTauntAudio);voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
     if(arcade){
@@ -1235,6 +1252,12 @@
       await waitUntil(deadline);
       while(id===loadingId&&(document.hidden||devicePaused))await nextFrame();
       if(id!==loadingId)return;
+      if(chapter){
+        try{await showChapter(id,kind,level,mode)}
+        catch(error){console.warn('Introduzione non disponibile',error)}
+        while(id===loadingId&&(document.hidden||devicePaused))await nextFrame();
+        if(id!==loadingId)return;
+      }
       if(coop){
         // Shader compilation alone doesn't exercise the driver or upload every
         // skin. Draw behind the loading screen before confirming readiness.
@@ -1303,11 +1326,12 @@
   }
   function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
   function background(){
-    pause();devicePaused=true;clock=0;acc=0;
+    story?.pause();pause();devicePaused=true;clock=0;acc=0;
     window.UTAccess.stopPreview();menuAudio?.menu(false,.05);environmentAudio?.stop();
   }
-  function foreground(){devicePaused=false;clock=0;acc=0;showMenuAudio(.36);}
+  function foreground(){devicePaused=false;clock=0;acc=0;showMenuAudio(.36);story?.resume()}
   function back(){
+    if(story){story.finish();return true}
     if(ui.back?.())return true;
     if(section==='playing'){pause();return true;}
     if(section==='paused'){resume();return true;}
@@ -1927,7 +1951,7 @@
   }
   function getSnapshot(){
     const haveMuzzle=!!combat&&!player.sword&&hero.getMuzzleWorld(shotFrom,shotDirection);
-    return {view:section,mode:session?.mode||'menu',world:worldKind,level:session?.level||0,player:{...player},yaw,pitch,
+    return {view:story?.playing?'story':section,storyTime:story?.elapsed||0,mode:session?.mode||'menu',world:worldKind,level:session?.level||0,player:{...player},yaw,pitch,
       feedback:{heroHP,heroStage:hero?.damageLook?.stage||0,heroCoverage:hero?.damageLook?.coverage||0,
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
@@ -1966,7 +1990,7 @@
     stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
-    pause,resume,menu,retry(){if(session)start({...session});},
+    pause,resume,menu,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);

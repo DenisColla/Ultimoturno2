@@ -6,6 +6,11 @@ from PIL import Image
 from asset_common import ROOT, ASSETS, apk_path
 
 ROLES = {
+    "story.js": "Capitoli, tempi delle battute, parlato e transizioni",
+    "story-actors.js": "Pose, gesti e labiale dei protagonisti e di Idramo",
+    "story-house.js": "Casa, televisione in diretta e regia",
+    "story-chapters.js": "Stiva, ascensore della Compagnia ed emiciclo",
+    "story-foley.js": "Rumori di scena sincronizzati",
     "access.js": "Mixer, campioni, accessibilità visiva e sottotitoli",
     "campaign.js": "Anteprime dei livelli e confronti in armeria",
     "hero-preview.js": "Anteprima dei personaggi e posa dimostrativa",

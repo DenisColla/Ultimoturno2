@@ -8,6 +8,8 @@ args=args.parse_args()
 init=Path(__file__).with_name('replay_clock.js').read_text()
 with visit(args.source,'phone',args.browser,init_script=init) as (_,p,errors,remote):
     for selector in ('#homeArcade','#startBtn'):p.locator(selector).tap()
+    p.locator('#storySkip').tap()
+    p.wait_for_function("ArcGame.getSnapshot().view==='playing'")
     if args.image:
         distance=p.evaluate("""() => replayGame(advance=>{
           const s=ArcGame.getSnapshot, input=ArcUI.input, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -43,6 +45,8 @@ with visit(args.source,'phone',args.browser,init_script=init) as (_,p,errors,rem
     })""")
     assert lose['combat']['hp']==0 and p.locator('#retryBtn').is_visible(),lose
     p.locator('#retryBtn').tap()
+    p.wait_for_function("ArcGame.getSnapshot().view==='playing'||document.body.dataset.story")
+    assert not p.evaluate('document.body.dataset.story')
     won=p.evaluate("""() => replayGame(advance=>{
       const s=ArcGame.getSnapshot, input=ArcUI.input, checkWorld=ArcWorld.create('house',new THREE.Scene());
       const clamp=(n,a,b)=>Math.max(a,Math.min(n,b)), ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -69,6 +73,7 @@ with visit(args.source,'phone',args.browser,init_script=init) as (_,p,errors,rem
     print({'lost':lose['combat']['hp'],'won':won['combat'],'view':won['view'],'unlocked':won['unlocked']},flush=True)
     assert won['combat']['kills']==10 and won['unlocked']==2 and p.locator('#nextBtn').is_visible(),won
     p.locator('#nextBtn').tap()
+    p.wait_for_function("ArcGame.getSnapshot().view==='playing'&&ArcGame.getSnapshot().level===2")
     assert p.evaluate('ArcGame.getSnapshot().level')==2
     p.reload(wait_until='domcontentloaded');p.locator('#homeArcade').tap()
     assert p.locator('[data-level="2"]').is_enabled() and not p.locator('[data-level="3"]').is_enabled()

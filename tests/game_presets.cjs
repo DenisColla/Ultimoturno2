@@ -177,6 +177,11 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
     transport.finish(won,{level,mode:'coop',kills:won?12:0,score:0});
   };
   end(1,false);assert.equal(unlocks.at(-1),1);
+  await transport.load({level:1,host:false,continuing:false});
+  assert.equal(started.retry,true,'same room retries without replaying the story');
+  testLoop.phase('menu');
+  await transport.load({level:1,host:true,continuing:false});
+  assert.equal(started.retry,false,'new room opens the chapter normally');
   for(let n=1;n<=13;n++){
     end(n,true);
     assert.equal(unlocks.at(-1),Math.min(13,n+1));
@@ -187,6 +192,7 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
     const pending=transport.load({level:n+1,host:true,continuing:true});
     assert.equal(started,null);complete();await pending;
     assert.equal(started.level,n+1);assert.equal(started.mode,'coop');
+    assert.equal(started.retry,false);
   }
   assert.equal(shows,13);
   assert.deepEqual(JSON.parse(store.get('ultimo-turno.progress.1')),solo);

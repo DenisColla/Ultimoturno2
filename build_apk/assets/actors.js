@@ -577,10 +577,10 @@
  }
  function heroHair(head,variant,style,ws,sy){
   const material=mat('cut:'+style,()=>new T.MeshStandardMaterial({
-   map:fibreMap(style),vertexColors:true,transparent:true,alphaTest:.03,
+   map:fibreMap(style==='grey-buzz'?'salo':style),vertexColors:true,transparent:true,alphaTest:.03,
    roughness:style==='edo'?.93:.76
   }));
-  const hair=new T.Mesh(croppedHair(variant,style,ws,sy),material);
+  const hair=new T.Mesh(croppedHair(variant,style==='grey-buzz'?'edo':style,ws,sy),material);
   hair.name='hair-'+style;hair.castShadow=true;head.add(hair);
   if(style==='aaron'){
    const locks=mat('locks',()=>new T.MeshStandardMaterial({
@@ -606,6 +606,7 @@
    const brows=new T.Mesh(proxy(brow,variant,ws,sy),browMat);brows.position.z=.0008*ws;b.add(brows);
   }
   if(look.hero)return heroHair(b,variant,look.hero,ws,sy);
+  if(look.greyBuzz)return heroHair(b,variant,'grey-buzz',ws,sy);
   if(look.buzz){
    const buzzMat=mat('buzz'+hairColor,()=>new T.MeshStandardMaterial({map:buzzTexture(),color:hairColor,transparent:true,alphaTest:.08,roughness:.88,metalness:.02,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
    const bm=new T.Mesh(buzzGeometry(variant,ws,sy),buzzMat);b.add(bm);return bm;
@@ -895,6 +896,7 @@
    const chain=new T.Mesh(necklaceGeometry(variant,widthScale,scaleY),goldMat);
    chain.name='gold-chain';chain.castShadow=true;bones.spine.add(chain);
   }
+  if(options.story&&look.buzz)look.greyBuzz=true;
   const hair=attachHead(bones.head,variant,look,d,widthScale,scaleY,portrait);
   const tail=hair?.getObjectByName('ponytail');
   let tailLift=0,tailSwing=0;
@@ -939,7 +941,7 @@
   }
   let weapon=null,device=null,heldId=null;
   const heldDevices=new Map(), jointWorld=new T.Quaternion(), inverseChest=new T.Quaternion();
-  const reloadRig=zombie||knight?null:window.ArcReloadRig.create(root,heldDevices);
+  const reloadRig=zombie||knight||(options.story&&look.hero!=='edo')?null:window.ArcReloadRig.create(root,heldDevices);
   const reloadGrip=v();
   // The supporting hand relaxes between contacts. Cache the small finger
   // curves here so the animation tick never looks up bones by string.
@@ -1781,7 +1783,13 @@
    actor.getBladeWorld=regalia.getBladeWorld;
    actor.getTorchWorld=regalia.getTorchWorld;
   }
-  damageLook=window.ArcDamageLook?.attach(actor,zombie);
+  // Cutscenes use the same joints, constraints and face morphs without
+  // attaching the combat overlays to the cast.
+  if(options.story&&!zombie){
+   Object.assign(options.story,{bones,arms,legs,solve,shadow,setMouth,shapeHand,gripHand,restHand,reloadRig,
+    sync(){for(const [helper,driver] of blended)helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
+   });
+  }else damageLook=window.ArcDamageLook?.attach(actor,zombie);
   if(enemyRig){
    const armR=bodyCapsules.find(c=>c.zone==='armR'),foreR=bodyCapsules.find(c=>c.zone==='foreR');
    let mutating=false;

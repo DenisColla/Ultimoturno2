@@ -13,6 +13,8 @@ def check(source, mode, browser):
         else:
             page.locator('#homeArcade').tap()
             page.locator('#startBtn').tap()
+            page.locator('#storySkip').tap()
+            page.wait_for_function("ArcGame.getSnapshot().view==='playing'")
         encounter = page.evaluate("""
           () => replayGame(advance => {
             const read = ArcGame.getSnapshot;
@@ -40,6 +42,7 @@ def check(source, mode, browser):
         assert set(range(0, 101, 10)) == set(encounter['visibleBar']), encounter
         assert encounter['end'] == 'result'
         page.locator('#retryBtn').tap()
+        page.wait_for_function("ArcGame.getSnapshot().view==='playing'||document.body.dataset.story")
         state = page.evaluate('ArcGame.getSnapshot()')
         assert state['view'] == 'playing' and state['combat']['hp'] == 100
         assert not errors and not remote, (errors, remote)

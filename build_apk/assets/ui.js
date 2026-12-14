@@ -891,6 +891,7 @@
   body().append(optsRow('Menu principale','exit',exitToMenu))
  }
  function back(){
+  if(document.body.dataset.story){cb.skipStory?.();return true}
   if(screen==='confirmExit'){openPause();return true}
   if(screen==='heroOffer'){closeOffer();return true}
   if(screen==='coop'){leaveCoop(true);return true}

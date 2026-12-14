@@ -31,6 +31,20 @@ def asset(name):
     return p
 
 
+def story_recordings():
+    folder = ASSETS / "audio-story"
+    expected = [f"{world}-{i}.wav" for world in ("house", "ship", "office", "parliament")
+                for i in range(1, 4 if world == "house" else 3)]
+    if {p.name for p in folder.iterdir()} != set(expected):
+        raise ValueError("In audio-story sono ammesse solo le nove battute montate")
+    for name in expected:
+        p = asset("audio-story/" + name)
+        with wave.open(str(p), "rb") as wav:
+            if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (24000, 1, 2, "NONE"):
+                raise ValueError(f"Formato audio errato {name}")
+    return [folder / name for name in expected]
+
+
 def enemy_recordings(roster):
     """Convalida gli abbinamenti e restituisce le registrazioni in ordine di manifesto."""
     banks = json.loads(asset("audio-zombie/voices.json").read_bytes())
@@ -102,7 +116,7 @@ def check():
     if len(found) != sum(manifest["counts"].values()):
         raise ValueError("Manifest incompleto")
     roster = json.loads((ROOT / "politician_roster.json").read_bytes())
-    for path in enemy_recordings(roster):
+    for path in [*enemy_recordings(roster), *story_recordings()]:
         if path.relative_to(ASSETS).as_posix() not in found:
             raise ValueError(f"Registrazione assente dal manifesto: {path.name}")
     taunts = roster["protagonistTaunts"]

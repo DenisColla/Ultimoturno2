@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 359 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 374 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 47 file
+## JavaScript · 52 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -10,7 +10,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 |---|---:|---|---|
 | `access.js` | 10.2 | Mixer, campioni, accessibilità visiva e sottotitoli | 18 · `save`, `gain`, `bus`, `refresh`, `samples` |
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
-| `actors.js` | 99.5 | Modelli, abiti, capelli e labiale | 90 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
+| `actors.js` | 100.1 | Modelli, abiti, capelli e labiale | 90 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
 | `arcade-fx.js` | 111.2 | Effetti arcade | 94 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `boss-encounters.js` | 21.9 | Fasi e ingressi dei boss | 33 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
 | `campaign-stills.js` | 0.1 | Libreria | Solo metadati |
@@ -26,13 +26,18 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `graphics.js` | 2.9 | Scelta automatica del profilo e risoluzione adattiva | 8 · `preference`, `ceiling`, `limit`, `adapt`, `classify`, `sample` |
 | `hero-preview.js` | 8.0 | Anteprima dei personaggi e posa dimostrativa | 15 · `studio`, `light`, `release`, `select`, `frame` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 104.5 | Avvio, ciclo di gioco, audio | 128 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 105.7 | Avvio, ciclo di gioco, audio | 129 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `menu-sound.js` | 4.3 | Musica di menu, pulsanti e feedback di gioco | 12 · `create`, `envelope`, `play`, `menu`, `motion`, `team`, `bind` |
 | `parliament.js` | 41.3 | Emiciclo, ali laterali e strada | 44 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street`, `boulevard` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 16.0 | Roster usato dal gioco | Dati o proprietà |
 | `skanderbeg.js` | 24.1 | Armatura, mantello, spada e presa a due mani | 29 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
+| `story-actors.js` | 13.8 | Pose, gesti e labiale dei protagonisti e di Idramo | 13 · `v`, `unit`, `wardrobe`, `finish`, `mesh` |
+| `story-chapters.js` | 25.9 | Stiva, ascensore della Compagnia ed emiciclo | 35 · `unit`, `smooth`, `linear`, `kit`, `rand` |
+| `story-foley.js` | 7.4 | Rumori di scena sincronizzati | 10 · `coefficient`, `make`, `noise`, `clip`, `layer` |
+| `story-house.js` | 12.7 | Casa, televisione in diretta e regia | 19 · `sat`, `sm`, `create`, `texture`, `paint` |
+| `story.js` | 10.7 | Capitoli, tempi delle battute, parlato e transizioni | 19 · `eligible`, `clip`, `envelope`, `timeline`, `schedule` |
 | `sword-fx.js` | 23.1 | Taglio della mesh animata, caduta e fiamme | 30 · `capture`, `freeze`, `polygon`, `seal`, `fireBatch`, `hit`, `landing`, `launch`, `tumble`, `plume`, `update`, `dispose` |
 | `sword-pose.js` | 2.5 | Traiettoria condivisa fra posa e simulazione | 2 · `pose` |
 | `sword-wave.js` | 5.2 | Onda d’urto, scia e particelle | 6 · `profile`, `strip`, `create`, `show`, `hide`, `dispose` |
@@ -106,9 +111,10 @@ Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni son
 - `audio-music/` · 3 WAV
 - `audio-player/` · 8 WAV
 - `audio-sfx/` · 11 WAV
+- `audio-story/` · 9 WAV
 - `audio-zombie/` · 1 JSON, 35 WAV
 - `ui-fonts/` · 1 TTF, 1 TXT
 - `ui-media/` · 1 MP4, 20 WEBP
 - `world-media/` · 3 JPG, 2 TXT, 1 WEBP
 
-Entry point e stili · `access.css`, `campaign.css`, `coop-support.css`, `hero-preview.css`, `index.html`, `touch-layout.css`, `ui.css`, `wave-hud.css`.
+Entry point e stili · `access.css`, `campaign.css`, `coop-support.css`, `hero-preview.css`, `index.html`, `story.css`, `touch-layout.css`, `ui.css`, `wave-hud.css`.

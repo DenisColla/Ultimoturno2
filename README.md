@@ -1,6 +1,14 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **1.7.0** (codice 16). Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori. La [mappa delle risorse](ARCHITECTURE_MAP.md) elenca moduli e contenuti locali.
+Gioco Android in WebView con Three.js. La base di lavoro è **1.8.0** (codice 17). Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori. La [mappa delle risorse](ARCHITECTURE_MAP.md) elenca moduli e contenuti locali.
+
+## Prologhi di campagna
+
+Prima dei livelli 1, 4, 7 e 10 il gioco presenta una breve scena 3D. A Casa Edo Ramo vede Idramo in diretta dal Parlamento. Sulla Nave, in Compagnia e in Parlamento entra in scena l’eroe selezionato. La scelta del personaggio per la partita resta invariata.
+
+**Salta** o il tasto Indietro portano al livello. In co-op ciascuno può saltare la propria scena e la partita comincia quando entrambi sono pronti. **Riprova** riparte direttamente dal gioco. Per rivedere il prologo basta scegliere di nuovo il primo livello del mondo. Il Training resta immediato.
+
+Le nove battute locali in `build_apk/assets/audio-story/` seguono il volume Voci. In Impostazioni si possono attivare i sottotitoli di entrambi gli interlocutori. Se le voci sono mute o una battuta non è disponibile il gioco ne mostra il testo. L’MP3 originale resta privato, fuori dal repository. Lo script facoltativo `tools/prepare_story_audio.py` serve solo per ripetere il montaggio a partire dall’originale.
 
 ## Menu e comandi
 

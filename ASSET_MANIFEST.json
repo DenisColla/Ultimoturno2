@@ -3,7 +3,7 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 95,
-    ".wav": 57,
+    ".wav": 66,
     ".json": 0
   },
   "original_files": 168,
@@ -1565,6 +1565,87 @@
       "hz": 44100,
       "channels": 1,
       "seconds": 9.392925
+    },
+    {
+      "file": "audio-story/house-1.wav",
+      "bytes": 77804,
+      "sha256": "a91b9743ddb74a6b3dd0e9625896cd3c93fb789ab5f33aa4e26fecf109aeea2f",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 1.62
+    },
+    {
+      "file": "audio-story/house-2.wav",
+      "bytes": 435404,
+      "sha256": "555ccefe0cb73f743bdecf293d82c2c14570fd793041b271e3b5397ac6ca9994",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 9.07
+    },
+    {
+      "file": "audio-story/house-3.wav",
+      "bytes": 320204,
+      "sha256": "b6bfbcb96a913db53c896a78761315bd09ed2dd76dc2ae67e74c3a2bbd4c7a99",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 6.67
+    },
+    {
+      "file": "audio-story/ship-1.wav",
+      "bytes": 379244,
+      "sha256": "773771267cfe3de4d13d18a7f84a1641cf0587093101a1ff9bfd4dfc2ee6b927",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 7.9
+    },
+    {
+      "file": "audio-story/ship-2.wav",
+      "bytes": 310124,
+      "sha256": "565f4e7e9a6f17b24fa1bb4ea07ac9f8c8e3a732beb2061e7dcd2d5e27e505ab",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 6.46
+    },
+    {
+      "file": "audio-story/office-1.wav",
+      "bytes": 261164,
+      "sha256": "1f4025a04ba2cf99f9311324ca0e98632b89d97c2f2c5c58f46e8cbd25e365d8",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 5.44
+    },
+    {
+      "file": "audio-story/office-2.wav",
+      "bytes": 233324,
+      "sha256": "3d7efb18d112ad43ec1109cbb52bdd70fc5d45e778c740b630dc5fc6ea287983",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 4.86
+    },
+    {
+      "file": "audio-story/parliament-1.wav",
+      "bytes": 349004,
+      "sha256": "a48ce753078a45d4c742a4a788a36f825f10187297c174da8a357eded1b5898f",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 7.27
+    },
+    {
+      "file": "audio-story/parliament-2.wav",
+      "bytes": 598604,
+      "sha256": "1bdd6567e221a157b492675cc4ffd5f5544b691b42cda419016b74bb063037c8",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 12.47
     }
   ]
 }

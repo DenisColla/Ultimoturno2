@@ -235,6 +235,7 @@
  }
  host.UTAccess={bus,samples,controls,stopPreview,speak,finish,update,clear,
   get bulletCam(){return prefs.bulletCam},get shake(){return prefs.shake===1?.38:prefs.shake/2},
+  get captions(){return prefs.captions},
   get voicesAudible(){return gain('voices')>0}
  };
 })(typeof window==='undefined'?globalThis:window);

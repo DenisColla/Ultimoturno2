@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageColor
 
 from asset_common import ROOT, BUILD, ASSETS, ROSTER, apk_path
-from check_project import enemy_recordings
+from check_project import enemy_recordings, story_recordings
 import build_flag
 import build_portraits
 import build_outfits
@@ -146,7 +146,7 @@ def main(check_only=False, engine='auto'):
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
     menu=render_arnaout.generate(ASSETS,check_only)
-    paths=[*image_paths(),*voices,*sounds,menu,*recordings]
+    paths=[*image_paths(),*voices,*sounds,menu,*recordings,*story_recordings()]
     require(len(paths)==len(set(paths)), 'Percorsi duplicati')
     require(all(p.resolve().is_relative_to(ASSETS.resolve()) and p.stat().st_size for p in paths),
             'Asset mancante o esterno')
