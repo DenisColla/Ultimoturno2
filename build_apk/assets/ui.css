@@ -535,17 +535,24 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 }
 
 /* Sword strikes use the same touch target as fire. The marks indicate
-   the next attack in the three-hit sequence. */
+   the next attack in the four-hit sequence. */
 #hud[data-sword="1"] .gunSide:not(:has(#adrenalineBtn:not([hidden]))){display:none}
-#hud[data-sword="1"] #fire{background:#351b12ca;color:#ffdea3;border-color:#ffc579}
+#hud[data-sword="1"] #fire{position:relative;background:#351b12ca;color:#ffdea3;border-color:#ffc579}
 #hud[data-sword="1"] #fire.held{background:#96532ee6}
 #hud[data-sword="1"] #attackIcon{font-size:clamp(21px,5vh,30px)}
 #hud[data-sword="1"] #fireLabel{font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em}
 #slashOrder{display:flex;gap:3px;margin-top:1px}
 #slashOrder b{width:7px;height:3px;transform:skewX(-18deg);background:currentColor;opacity:.34}
-#fire[data-strike="0"] b:nth-child(1),#fire[data-strike="1"] b:nth-child(2),#fire[data-strike="2"] b:nth-child(3){opacity:1}
+#fire[data-strike="0"] b:nth-child(1),#fire[data-strike="1"] b:nth-child(2),#fire[data-strike="2"] b:nth-child(3),#fire[data-strike="3"] b:nth-child(4){opacity:1}
+#slashOrder b:last-child{width:11px;background:#67d8ff;opacity:.65}
+#fire #waveTag{text-transform:none;position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;pointer-events:none;padding:3px 6px;font:700 12px/1 'Barlow Condensed',sans-serif;color:#d4f7ff;background:#0d2937f2;border:1px solid #65d8ff;border-radius:4px}
+#hud[data-sword="1"][data-flame="0"] #fire[data-strike="3"]{border-color:#8ae7ff;color:#e8fcff;background:radial-gradient(circle at 50% 30%,#0a2837ed,#125472eb);box-shadow:inset 0 0 10px #54ccff,0 0 13px #54ccff80}
+#hud[data-sword="1"][data-flame="0"] #fire[data-strike="3"].held{background:#176b8f}
 #swordCharge{display:inline-flex;gap:3px;align-items:center;color:#ffd69a;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+#hud[data-flame="1"] #slashOrder b:last-child{background:#ffeeb7}
+#hud[data-flame="1"] #waveTag{background:#421c08f2;color:#fff4d3;border-color:#ffab65}
 #hud[data-flame="1"] #fire{color:#fff3c7;border-color:#ffe8a6;background:radial-gradient(circle at 50% 30%,#782313e6 23%,#de450de6 80%);box-shadow:inset 0 0 10px #ffae46,0 0 15px #fd651a99}
+#hud[data-flame="1"] #fire[data-strike="3"]{border-color:#fff6c8;box-shadow:inset 0 0 13px #ffd276,0 0 16px #ff802cc4}
 #hud[data-flame="1"] #fire.held{background:#de500e}
 #hud[data-flame="1"] #overdrive{background:#341309f5;color:#ffde9e;border-color:#ff8b399e;box-shadow:0 0 14px #df4d193a}
 #hud[data-flame="1"] .odRail{background:#5e2818}
@@ -555,6 +562,9 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  #hud[data-sword="1"] #vitals #swordCharge i{display:inline-flex}
 }
 #hud[data-sword="1"] #vitals{width:max-content;white-space:nowrap}
+@media(orientation:portrait){
+ #hud[data-sword="1"] .gunSide{margin-bottom:20px}
+}
 @media(orientation:portrait) and (max-width:350px){
  body:is([data-screen="heroOffer"],[data-screen="heroes"]) #drawer{padding-inline:10px}
  #heroChoices .heroHead{gap:4px}

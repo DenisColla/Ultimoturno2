@@ -342,6 +342,44 @@
   const face=vec(),swing=vec(),center=vec(),span=vec(),old=vec(),anchor=vec(),probe=vec();
   const axis=vec(),spin=new T.Quaternion(),down=vec().set(0,-1,0);
   let cursor=0,disposed=false,revision=world.floorRevision;
+  // The cut freezes a particular gait. A fixed quarter-turn can balance a
+  // torso on one fingertip. Find the low-energy resting face of this pose
+  // instead, favouring a low mass centre and a broad, shallow profile.
+  // Search a bounded sample once per impact, never per simulation step.
+  const samples=192,cloud=new Float32Array(samples*3);
+  function landing(h,yaw){
+   const p=h.p.array,stride=3*Math.ceil(h.count/samples);
+   let size=0,cx=0,cy=0,cz=0;
+   for(let j=0;j<h.count*3;j+=stride){
+    cloud[size++]=p[j];cloud[size++]=p[j+1];cloud[size++]=p[j+2];
+    cx+=p[j];cy+=p[j+1];cz+=p[j+2];
+   }
+   const norm=3/size;
+   cx*=norm;cy*=norm;cz*=norm;
+   const preferred=yaw+(h.side>0?Math.PI:0);
+   let best=Infinity,az=preferred,t=0;
+   for(let pass=0;pass<3;pass++){
+    // Test 16 directions, then refine twice around the best one.
+    const da=Math.PI/(8*3**pass),dy=.28/3**pass;
+    const theta=az,bias=t;
+    for(let i=pass?-1:-8;i<=(pass?1:7);i++){
+     const a=theta+i*da,s=Math.sin(a),c=Math.cos(a);
+     for(let j=-1;j<=1;j++){
+      const y=bias+j*dy,r=Math.sqrt(1-y*y),x=s*r,z=c*r;
+      let lo=Infinity,hi=-Infinity;
+      for(let k=0;k<size;k+=3){
+       const v=cloud[k]*x+cloud[k+1]*y+cloud[k+2]*z;
+       lo=Math.min(lo,v);hi=Math.max(hi,v);
+      }
+      const score=(cx*x+cy*y+cz*z-lo)*.72+(hi-lo)*.48+
+        h.scale*(Math.abs(y)*.045-.014*Math.cos(a-preferred));
+      if(score<best){best=score;az=a;t=y}
+     }
+    }
+   }
+   h.spin.set(-Math.cos(az),0,Math.sin(az));
+   h.target=Math.acos(t);
+  }
   function launch(h,e,at){
    const {mesh,p,n,layer,uv,ix,count}=h;
    const box=h.bounds.makeEmpty();
@@ -354,14 +392,11 @@
    mesh.geometry.setDrawRange(0,h.indices);mesh.visible=true;
    upload(p,count);upload(n,count);upload(uv,count);upload(layer,count);upload(ix,h.indices);
    const scale=e.scale||1;
-   h.floor=e.p.y;h.age=0;h.rest=h.pooled=false;h.scale=scale;
+   h.floor=e.p.y;h.age=0;h.rest=h.pooled=false;h.scale=scale;h.shelf=null;
    h.v.copy(swing).multiplyScalar(.68).addScaledVector(face,h.side*.85);
    h.v.y=clamp(.65+h.v.y*.64,.22,1.35);
-   // Upper and lower halves topple in opposing directions. The additional
-   // yaw comes from the tangential component of this particular swing.
    const yaw=e.yaw||0;
-   h.spin.set(Math.cos(yaw),0,-Math.sin(yaw)).multiplyScalar(h.side);
-   h.spin.addScaledVector(probe.set(swing.z,0,-swing.x),.38).normalize();
+   landing(h,yaw);
    h.turn=clamp(swing.x*Math.cos(yaw)-swing.z*Math.sin(yaw),-1,1);
    h.tilt=0;h.speed=(h.side>0?3.2:3.85)/Math.sqrt(scale);
   }
@@ -411,14 +446,15 @@
    const {mesh,v}=h;
    const pos=mesh.position;
    if(h.rest){
-    if(!changed||!world.bloodFloor||world.bloodFloor(pos.x,pos.z,h.floor)>=h.floor-.025)return;
+    const lost=h.shelf&&(h.shelf.destroyed||h.shelf.broken||h.shelf.prop?.destroyed);
+    if(!lost&&(!changed||!world.bloodFloor||world.bloodFloor(pos.x,pos.z,h.floor)>=h.floor-.025))return;
     h.rest=false;h.age=0;v.set(0,0,0);
    }
    old.copy(pos);
    const bottom=old.y+lowest(h,false);
    h.age+=dt;
    v.y-=9.81*dt;pos.addScaledVector(v,dt);
-   const tilt=Math.min(Math.PI*.5-h.tilt,h.speed*dt);
+   const tilt=Math.min(h.target-h.tilt,h.speed*dt);
    h.tilt+=tilt;
    spin.setFromAxisAngle(h.spin,h.tilt);
    mesh.quaternion.setFromAxisAngle(axis.set(0,1,0),h.turn*Math.min(.55,h.age)).multiply(spin);
@@ -426,12 +462,17 @@
    let floor=world.bloodFloor?world.bloodFloor(pos.x,pos.z,bottom):
     world.footHeight?.(pos.x,pos.z,h.floor)??world.support?.(pos.x,pos.z,h.floor)??h.floor;
    const low=lowest(h,false);
-   if(world.bloodDistance&&v.y<=0){
+   h.shelf=null;
+   if(world.bloodProbe&&v.y<=0){
     probe.set(pos.x,bottom+.04,pos.z);
     const reach=probe.y-pos.y-low+.008;
     if(reach>0){
-     const d=world.bloodDistance(probe,down,reach);
-     if(d<reach-.001)floor=Math.max(floor,probe.y-d);
+     // A probe that starts inside a wall or door has near-zero distance.
+     // Only an upward-facing surface can actually support a falling piece.
+     const support=world.bloodProbe(probe,down,reach);
+     if(support?.normal.y>.7&&support.point.y>floor){
+      floor=support.point.y;h.shelf=support.solid;
+     }
     }
    }
    if(Number.isFinite(floor))h.floor=floor;
@@ -439,7 +480,7 @@
     const bounce=-v.y*.18;
     pos.y=floor-low+.004;
     if(v.y<0){v.y=bounce;v.x*=.54;v.z*=.54}
-    if(h.tilt>=Math.PI*.5&&h.age>.55&&bounce<.16&&Math.hypot(v.x,v.z)<.25){
+    if(h.tilt>=h.target&&h.age>.55&&bounce<.16&&Math.hypot(v.x,v.z)<.25){
      h.rest=true;pos.y=floor-lowest(h,true)+.004;
      if(!h.pooled&&h.count>560){
       fx?.pool?.(pos.x,floor,pos.z,.39*h.scale,5);h.pooled=true;

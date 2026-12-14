@@ -1,5 +1,5 @@
-/* Pair the two real simulation wrappers and rigs. The only transport is
- * JSON. Place one target in front of the player and let both games run. */
+/* Pair both simulation wrappers and rigs over JSON. Place two distant targets
+ * in line, then discard the initial launch and impact packets independently. */
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
@@ -8,7 +8,7 @@ global.window=globalThis;
 const T=global.THREE=require(path.join(root,'three.js'));
 T.TextureLoader.prototype.load=()=>new T.Texture();
 for(const name of ['roster','reload-rig','actor-data','worlds','arcade-fx','damage-look','enemy-rigs',
- 'sword-pose','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','combat','coop-replica','coop-game'])
+ 'sword-pose','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','sword-wave','combat','coop-replica','coop-game'])
  require(path.join(root,name+'.js'));
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const heroes=vm.runInNewContext(source.slice(source.indexOf('const HEROES = ['),source.indexOf('const clamp = (v,lo,hi)'))+';HEROES;');
@@ -36,7 +36,10 @@ UTSwordFX.create=(scene,...args)=>{
  return cuts;
 };
 for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
- let leader,guest,frames=0,corrupt=false;
+ let leader,guest,frames=0,corrupt=false,dropStart=true,dropWaveHit=true;
+ const swords=+!!a.sword + +!!b.sword,rangeHits=[];
+ const fronts=new Set(),shown=new Set();
+ const marker=(phone,slot)=>phone.scene.getObjectByName('Onda di Skanderbeg '+slot);
  const make=(host,look,mateLook)=>{
   const scene=new T.Scene(),world=ArcWorld.create('house',scene);
   const p={...world.spawn,yaw:0,vx:0,vy:0,vz:0,speed:0,sword:!!look.sword,heroBonus:look.bonus};
@@ -45,7 +48,7 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
    sendFrame(frame){
     const packet=copy(frame);
     if(!frames){
-     for(const change of [f=>f.a[15]=3,f=>f.b[16]=1.01,f=>f.a[17]=2,
+     for(const change of [f=>f.a[15]=4,f=>f.b[16]=1.01,f=>f.a[17]=2,
        f=>f.s.w[1]=a.sword?'pistol':'sword',f=>f.s.m.push([b.sword?'pistol':'sword',1,1])]){
       const bad=copy(packet);change(bad);assert(!guest.game.frame(bad));
      }
@@ -53,24 +56,58 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
     const cut=packet.entities.e.find(k=>k[1]===15);
     if(cut&&!corrupt){
      corrupt=true;
-     for(const [key,val] of [[2,-1],[3,9],[4,32],[5,7777],[11,2001],[17,-4000]]){
+     for(const [key,val] of [[2,-1],[3,9],[4,64],[5,7777],[11,2001],[17,-4000]]){
       const bad=copy(packet);bad.entities.e.find(k=>k[1]===15)[key]=val;
       assert(!guest.game.frame(bad));
      }
      return true; // Drop the first hit. The next frame recovers it once.
+    }
+    if(packet.entities.f){
+     if(dropStart){
+      dropStart=false;
+      assert(packet.entities.e.some(row=>row[1]===16));
+      const mutations=[f=>f.push(copy(f[0])),f=>f[0][0]=2,f=>f[0][1]=10000,
+       f=>f[0][4]=3456,f=>f[0][5]=1501,f=>f[0][5]=-1,f=>f[0][6]=2,f=>f[0].pop()];
+      if(swords===1)mutations.push(f=>f[0][0]=1-f[0][0]);
+      for(const mutate of mutations){
+       const bad=copy(packet);mutate(bad.entities.f);
+       assert(!guest.game.frame(bad));
+      }
+      const bad=copy(packet);bad.entities.e.find(k=>k[1]===16)[3]=2;
+      assert(!guest.game.frame(bad));
+      return true;
+     }
+     for(const [slot,x,y,z,yaw,distance,flaming] of packet.entities.f){
+      fronts.add(slot);
+      const w=leader.game.simulation.waves[slot];
+      assert(w.active);
+      for(const [v,c] of [[w.x,x],[w.y,y],[w.z,z],[w.distance,distance]])assert(Math.abs(v-c/100)<=.0051);
+      near(yaw/1000,w.yaw);assert.equal(flaming,+w.flaming);
+     }
+    }
+    if(dropWaveHit&&packet.entities.e.some(row=>row[1]===15&&(row[4]&32))){
+     dropWaveHit=false;return true;
     }
     assert(guest.game.frame(packet));frames++;return true;
    }
   };
   const events=[];
   const game=UTCoopGame.create({host,scene,player:p,world,level:2,mateLook,seed:42,link,
-   effect(type,v={}){events.push({type,partner:v.partner,source:v.source,id:v.targetId,slash:v.slash,flaming:v.flaming})}});
+   effect(type,v={}){events.push({type,partner:v.partner,source:v.source,id:v.targetId,slash:v.slash,flaming:v.flaming,wave:v.wave})}});
   assert(game.prepareStage());return {scene,world,p,game,events};
  };
  function tick(n=1,action=false,yaw=0){
   for(let i=0;i<n;i++){
    const controls={x:0,y:0,fire:false,swordTap:!!(action&&i===0&&b.sword)};
    guest.game.guestStep(dt,controls,yaw,0,point);assert(!controls.swordTap);
+   for(const slot of [0,1]){
+    const node=marker(guest,slot);
+    if(!node.visible)continue;
+    shown.add(slot);
+    const d=node.material.uniforms.travel.value;
+    assert(d>=0&&d<=UTSword.waveRange&&Number.isFinite(node.position.x+node.position.y+node.position.z));
+    if(rangeHits.length&&rangeHits[0].hp>0)assert.equal(node.material.uniforms.heat.value,1);
+   }
    leader.world.update(dt,[leader.p,leader.game.partner,...leader.game.actors()]);
    leader.game.hostStep(dt,yaw,0);
    if(action&&i===0&&a.sword)assert(leader.game.fire(leader.p,forward));
@@ -101,7 +138,16 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
   Object.assign(e.p,{x:p.x,y:p.y,z:p.z+1.25});
   e.path=[];e.yaw=Math.PI;e.speedFactor=0;e.navTimer=5;e.attackTimer=5;
   g._setPlayTime(60);tick(9);loadout(leader,a,true);loadout(guest,b,true);
-  for(const index of [0,1,2,0]){
+  for(const index of [0,1,2,3,0]){
+   if(index===3){
+    // Put two targets in a line beyond melee reach, in both owners' paths.
+    for(const z of g._npcs)if(z.hp>0&&!z.isExtra&&rangeHits.length<2){
+     Object.assign(z.p,{x:0,y:p.y,z:p.z+4.4+rangeHits.length*2.7});
+     z.path=[];z.yaw=Math.PI;z.speedFactor=0;z.navTimer=5;z.attackTimer=5;
+     rangeHits.push(z);
+    }
+    assert.equal(rangeHits.length,2);
+   }
    tick(6,true);tick(6,false,1.1); // The active stroke must keep its initial facing.
    for(const [owner,remote,look] of [[leader,guest,a],[guest,leader,b]])if(look.sword){
     assert.equal(owner.game.slash,index);assert.equal(remote.game.mateSlash,index);
@@ -111,19 +157,53 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
     assert(remote.game.mateFlaming);assert(remote.game.mateActor.getBladeWorld(base,tip));
     assert(Math.abs(base.distanceTo(tip)-1.21)<.01);
    }
-   tick(48);assert.equal(guest.game.slashProgress,-1);
+   if(index===3){
+    tick(16);
+    assert(rangeHits.every(z=>z.hp>0),'front must travel to a distant target');
+    tick(32);
+    assert(rangeHits.every(z=>z.hp===0));
+   }else tick(48);
+   assert.equal(guest.game.slashProgress,-1);
   }
-  assert(corrupt);assert.equal(e.hp,0);
+  assert(corrupt&&!dropStart&&!dropWaveHit);assert.equal(e.hp,0);
+  assert.equal(fronts.size,swords);assert.deepEqual(fronts,shown);
+  for(const slot of [0,1])assert(!marker(guest,slot).visible);
+  for(const z of rangeHits){
+   const hits=seen.filter(hit=>hit.id===z.id);
+   assert.equal(hits.length,2);
+   assert(hits.every(x=>x.fire&&x.lethal&&x.split));
+   for(const phone of [leader,guest]){
+    const strikes=phone.events.filter(x=>x.type==='swordHit'&&x.id===z.id&&x.wave);
+    assert.equal(strikes.length,1,'wave contact must not replay twice');
+   }
+  }
   const pair=seen.filter(hit=>hit.id===e.id);
   assert.equal(pair.length,2);
   assert.equal(pair[0].scene,leader.scene);assert.equal(pair[1].scene,guest.scene);
   assert(pair.every(x=>x.fire&&x.lethal&&x.split));
   pair[0].local.forEach((v,i)=>assert(Math.abs(v-pair[1].local[i])<.011));
   for(const [phone,local,mate] of [[leader,a,b],[guest,b,a]]){
+   // The detached meshes on the guest use the same gravity as on the host.
+   let settled=0;
+   for(const mesh of phone.scene.getObjectByName('Tagli · spada').children){
+    if(!mesh.name.startsWith('Sezione ')||!mesh.visible)continue;
+    const g=mesh.geometry;
+    let low=Infinity;
+    for(let i=0;i<g.drawRange.count;i++){
+     base.fromBufferAttribute(g.attributes.position,g.index.array[i]).applyQuaternion(mesh.quaternion);
+     low=Math.min(low,base.y+mesh.position.y);
+    }
+    assert(Math.abs(low)<.012,'a severed half did not land on the Villa floor');
+    settled++;
+   }
+   assert(settled>=6);
    for(const [who,partner] of [[local,false],[mate,true]]){
     const list=phone.events.filter(e=>e.type==='swordSwing'&&!!e.partner===partner);
-    assert.deepEqual(list.map(e=>e.slash),who.sword?[0,1,2,0]:[]);
+    assert.deepEqual(list.map(e=>e.slash),who.sword?[0,1,2,3,0]:[]);
     assert(list.every(e=>e.flaming));
+    const launches=phone.events.filter(e=>e.type==='swordWave'&&!!e.partner===partner);
+    assert.equal(launches.length,+!!who.sword);
+    assert(launches.every(e=>e.flaming));
    }
    assert.equal(phone.events.filter(e=>e.type==='swordHit').length,seen.length/2);
    if(phone===guest)assert.equal(phone.events.filter(e=>e.type==='bodyImpact'&&e.source==='sword').length,seen.length/2);
@@ -147,17 +227,26 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
    }
    const boss=g.liveBoss;assert(boss&&!boss.falling);
    g._setPlayTime(60);tick(2);
-   const maxHp=boss.hp;
+   const maxHp=boss.hp,first=(g.mateSlash+1)%4;
    let strikes=0;
    while(boss.hp>0&&strikes<30){
-    Object.assign(boss.p,{x:p.x,y:p.y,z:p.z+1.48});
+    // Alternate overlap (one hit even when both blade and wave connect)
+    // and a distant target that only the travelling wave can reach.
+    const fourth=(first+strikes)%4===3,far=fourth&&strikes%8>=4;
+    Object.assign(boss.p,{x:p.x,y:p.y,z:p.z+(far?4.8:1.48)});
     boss.path=[];boss.yaw=Math.PI;boss.speedFactor=0;boss.navTimer=5;boss.attackTimer=5;
     const before=boss.hp;
     tick(2);tick(20,true);strikes++;
-    assert.equal(before-boss.hp,Math.min(122,before));
+    if(far)for(const phone of [leader,guest]){
+     const latest=phone.events.findLast(e=>e.type==='swordHit'&&e.id===boss.id);
+     assert(latest.wave&&latest.partner===(phone===leader));
+    }
+    assert.equal(before-boss.hp,Math.min(fourth?366:122,before));
     if(boss.hp>0)assert.equal(guest.game.liveBoss.hp,boss.hp);
    }
-   assert.equal(strikes,Math.ceil(maxHp/122));
+   let expected=0;
+   for(let hp=maxHp;hp>0;expected++)hp-=(first+expected)%4===3?366:122;
+   assert.equal(strikes,expected);
    const hits=seen.filter(hit=>hit.id===boss.id);
    const hostHits=hits.filter(hit=>hit.scene===leader.scene);
    assert.equal(hostHits.length,strikes);
@@ -170,7 +259,7 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
    for(const phone of [leader,guest])assert.equal(phone.events.filter(e=>e.type==='swordHit'&&e.id===boss.id).length,strikes);
    console.log('OK · guest boss strikes',strikes,'host and replica');
   }
-  console.log('OK · paired swords',a.id,b.id,frames,'frames, four swings, dropped cut, loadouts and fire');
+  console.log('OK · paired swords',a.id,b.id,frames,'frames, 4+1 swings, dropped cut, dropped wave, loadouts and fire');
  }finally{
   for(const x of [leader,guest])if(x){x.game.dispose();x.world.dispose()}
  }

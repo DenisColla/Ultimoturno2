@@ -362,16 +362,18 @@
    proc=Number.isFinite(state.slashProgress)&&!fall&&!tuck?state.slashProgress:-1;
    time=elapsed;
    const enter=smooth(proc,.05,.43),exit=smooth(proc,.71,1),p=enter-exit;
-   const side=index===0?1:-1;
+   const wave=index===3,side=index===0||wave?1:-1;
    aim=Number.isFinite(state.aimYaw)?state.aimYaw-state.yaw:0;
    if(!Number.isFinite(aim))aim=0;
    load=smooth(proc,0,.29)-smooth(proc,.29,.49);
    strike=smooth(proc,.29,.55)-smooth(proc,.67,1);
-   twist=side*(index===2?.57:.28)*(strike-load);
-   rig.stepSize=p*(.37-.24*drive);
-   rig.lift=(.089-.04*drive)*4*p*(1-p);
-   hips.position.z+=.112*strike-.024*load;
-   hips.position.y-=.107*strike+.038*load;
+   twist=side*(wave?.42:index===2?.57:.28)*(strike-load);
+   // The final stroke loads the rear leg, then drives the hips forward
+   // over the planted lead foot as the blade throws the wave.
+   rig.stepSize=p*((wave?.46:.37)-.24*drive);
+   rig.lift=((wave?.117:.089)-.04*drive)*4*p*(1-p);
+   hips.position.z+=(wave?.17:.112)*strike-.024*load;
+   hips.position.y-=(wave?.15:.107)*strike+.038*load;
    hips.rotation.y+=twist*.31;
    sword.visible=fall<.35&&tuck<.21;
    f.plume.visible=!!state.flaming;

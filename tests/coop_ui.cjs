@@ -282,6 +282,7 @@ for(const inPause of [false,true]){
  assert.equal(grid().length,4);assert(!card().disabled&&grid()[1].disabled);
  assert.match(text(card()),/7\.000\.000 Lek/);
  card().click();assert.equal(ui.screen,'heroOffer');assert($('buyHero').disabled);
+ assert.match(text($('panelBody')),/quarto colpo.*fendente diagonale.*onda d’urto fino a 15 m.*boss.*366/);
  assert.match(text($('panelBody')),/Ti mancano 250\.000 Lek/);
  $('buyHero').click();assert.equal(count,0);
  ui.back();assert.equal(ui.screen,inPause?'pause':'heroes');
@@ -303,7 +304,7 @@ for(const inPause of [false,true]){
   if(mode==='coop')ui.coopStatus('connected',{level:1,host:false});
   ui.showLoading('house',1,500);ui.showGame();
   ui.updateHUD({mode,weapon:'sword',weapons:['sword'],ammo:0,capacity:0,reserve:0,
-   overdrive:0,overdriveIn:41.5,flaming:false,slash:2,slashProgress:-1,akUnlocked:false});
+   overdrive:0,overdriveIn:41.5,flaming:false,slash:3,slashProgress:-1,akUnlocked:false});
   assert.equal($('fireLabel').textContent,'Attacca');
   assert.equal($('weaponName').textContent,'Spada');
   assert.equal($('swordTimer').textContent,'42 s');
@@ -317,13 +318,25 @@ for(const inPause of [false,true]){
   key('Space','keyup');
   assert(!ui.input.fire&&ui.input.swordTap);
   ui.resetInput();assert(!ui.input.fire&&!ui.input.swordTap);
-  for(const slash of [0,1,2,0]){
+  assert.equal($('waveTag').hidden,true);assert.equal($('hud').dataset.flame,'0');
+  for(const slash of [0,1,2,3,0]){
    ui.updateHUD({slash,slashProgress:.5});
    assert.equal($('fire').dataset.strike,String(slash));
+   assert.equal($('waveTag').hidden,slash!==3);
+   assert.equal($('attackIcon').dataset.icon,slash===3?'wave':'sword');
+   ui.updateHUD({slash,slashProgress:.8}); // recovery while holding Attacca
+   assert.equal($('fire').dataset.strike,String((slash+1)%4));
+   assert.equal($('waveTag').hidden,slash!==2);
    ui.updateHUD({slash,slashProgress:-1});
-   assert.equal($('fire').dataset.strike,String((slash+1)%3));
+   assert.equal($('fire').dataset.strike,String((slash+1)%4));
+   assert.equal($('waveTag').hidden,slash!==2);
+   if(slash===2){
+    assert.equal($('waveTag').textContent,'ONDA · 15 m');
+    assert.match($('fire').getAttribute('aria-label'),/onda d’urto fino a 15 m/);
+   }
   }
-  ui.updateHUD({overdrive:7.5,flaming:true});
+  ui.updateHUD({overdrive:7.5,flaming:true,slash:2,slashProgress:-1});
+  assert(!$('waveTag').hidden);
   assert.equal($('hud').dataset.flame,'1');
   assert.equal($('overdriveBar').style.transform,'scaleX(0.500)');
   assert.match($('overdriveText').textContent,/SPADA INFUOCATA/);
@@ -337,9 +350,10 @@ for(const inPause of [false,true]){
   }
   ui.updateHUD({weapon:'pistol',weapons:['pistol','ak'],mateDown:false});
   assert.equal($('fireLabel').textContent,'Fuoco');assert($('swordCharge').hidden);
+  assert($('waveTag').hidden&&$('slashOrder').hidden);assert.equal($('attackIcon').dataset.icon,'aim');
   assert(!$('reloadBtn').hidden&&!$('armsBtn').hidden&&!$('ammoValue').hidden);
   assert.equal($('storeBtn').hidden,mode==='coop')
  }
 }
-console.log('OK · Skanderbeg offer, wallet, sword-only HUD, three swings and bonus in all modes');
+console.log('OK · Skanderbeg offer, wallet, sword-only HUD, four swings, shockwave and bonus in all modes');
 console.log('OK · Both transports, 13 levels, independent co-op progress, guest, ready, exit, revive, arms, duo and finale');

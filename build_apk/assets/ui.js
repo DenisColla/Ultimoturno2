@@ -3,6 +3,7 @@
  const $ = id => document.getElementById(id);
  const icons = {
   sword:'<path d="M7.3 13.7 17.8 3.2l3.7-.7-.7 3.7L10.3 16.7m-5-5 7 7M8.8 15.2 4.5 19.5M2.8 18.5l2.7 2.7"/>',
+  wave:'<path d="m6 11 7 7M9.5 14.5l-6 6M2 19l3 3m2.5-9.5 10-10 3.75-.55-.55 3.75-10 10M2 12a12 12 0 0 1 10-10M12 22a12 12 0 0 0 10-10"/>',
   helm:'<path d="M5 14c0-4.4 3.1-7 7-7s7 2.6 7 7v5l-3.5 2-1.6-5.8M5 19l3.5 2 1.6-5.8M4 13h16M8 3l2.8 1.2L12 7l1.2-2.8L16 3M5 14l5 1 2-1 2 1 5-1M12 14v4"/>',
   flame:'<path d="M12 22c-4 0-7.5-2.9-7.5-7.3 0-3.1 1.8-6.1 3.7-7.8-.2 2.2.6 3.2 1.8 3.7 2.5-2.2 3.1-5.9 1.1-9.1C17 4.3 20 9.6 19.5 15c-.4 3.8-3.4 7-7.5 7Z"/><path d="M10 21c-1.5-3.2 1.3-4.8 2.2-7.2 2 2.2 3.1 4.6 1.8 7.2"/>',
   sprint:'<circle cx="15" cy="4" r="2"/><path d="m3 11 4-4 5 1 4 5 5-1M12 8l-3 6 6 2 2 5M9 14l-3 5H2"/>',
@@ -72,6 +73,8 @@
  const selectedHero=()=>heroRoster.find(h=>h.active);
  const swordSelected=()=>!!selectedHero()?.sword;
  const swordReady=()=>game.weapon==='sword';
+ const strikeCount=window.UTSword?.count??4,waveRange=(window.UTSword?.waveRange??15)+' m';
+ const waveTip='Al quarto colpo, un fendente diagonale lancia un’onda d’urto fino a '+waveRange+'.';
  let buyFrom='heroes';
  const input={x:0,y:0,lookX:0,lookY:0,fire:false,swordTap:false,sprint:false,joystickEdge:false,roll:false}, keys=new Set();
  const sprintTouch={id:null},rollTouch={id:null};
@@ -141,7 +144,7 @@
    game.bossHp=game.rivalHp=0;$('bossMeter').hidden=$('rivalMeter').hidden=true;
    $('duelGold').hidden=$('duelSilver').hidden=true;
    Object.assign(game,{hp:100,maxHp:100,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,akUnlocked:false,akKills:0,
-    weapons:[swordSelected()?'sword':'pistol'],weapon:swordSelected()?'sword':'pistol',flaming:false,overdriveIn:60,slash:2,slashProgress:-1});
+    weapons:[swordSelected()?'sword':'pistol'],weapon:swordSelected()?'sword':'pistol',flaming:false,overdriveIn:60,slash:strikeCount-1,slashProgress:-1});
    const meter=$('healthMeter');meter.removeAttribute('data-condition');meter.setAttribute('aria-valuenow','100');
    $('hpBar').style.transform='scaleX(1)';$('hpTrail').style.transform='scaleX(1)';
   }
@@ -458,7 +461,7 @@
    level>=12?'Tutti gli accessi sono aperti.':datasets[world][1];
   note.append(document.createTextNode(locked?'Completa il livello precedente per entrare.':
    setupMode==='arcade'?totals[level-1]+' zombie. '+briefing+' '+access+fury:
-   datasets[world][1]+(swordSelected()?' Solo spada. La lama si infiamma per 15 s ogni minuto.':
+   datasets[world][1]+(swordSelected()?' Solo spada. '+waveTip+' La lama si infiamma per 15 s ogni minuto.':
     ' AK-47 dopo 5 eliminazioni con la pistola. Lanciagranate automatico per 15 s ogni minuto.')));
   body().append(note);
   const launch=footer(setupMode==='training'?'Entra nel Training':'Gioca il livello '+level,()=>{
@@ -502,7 +505,8 @@
    (swordSelected()?'Trascina per orientare lo sguardo.':'Trascina per mirare anche durante il fuoco.')));
   help.append(el('p','hint','I bocconi ripristinano una parte della vita massima. Sarma +1%, formaggio di capra +2%, agnello +2,5%, Byrek +3,5%. Gli élite lasciano sempre cibo.'));
   if(swordSelected()){
-   help.append(el('p','hint','Skanderbeg combatte solo con la spada. Tocca ATTACCA per un colpo o tieni premuto per alternare i tre fendenti. La lama si infiamma per 15 s ogni minuto.'));
+   help.append(el('p','hint','Tocca ATTACCA per un colpo o tieni premuto per ripetere i quattro fendenti. La lama si infiamma per 15 s ogni minuto.'),
+    el('p','hint','Quando appare ONDA, guarda nella direzione dei nemici. '+waveTip+' Trancia gli zombie comuni e gli Élite e infligge 366 danni ai boss.'));
    if(window.matchMedia('(pointer:fine)').matches)help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per attaccare.'))
   }else{
    help.append(el('p','hint','Cerca lo shotgun contrassegnato in ambra per raccogliere le sue cariche.'));
@@ -542,7 +546,7 @@
   const balance=Number(window.ArcEconomy?.points)||0,can=balance>=h.price;
   const intro=el('div','swordOffer');
   intro.append(icon('helm'),el('strong','','Solo spada'),el('span','','Sblocco permanente in questo salvataggio'));
-  const detail=el('p','sceneNote','Tre fendenti in sequenza. Un colpo elimina gli zombie normali e gli Élite. Ogni minuto la lama si infiamma per 15 secondi.');
+  const detail=el('p','sceneNote','Un colpo elimina zombie comuni ed Élite. '+waveTip+' Contro i boss infligge 366 danni. La lama si infiamma per 15 s ogni minuto.');
   const bill=el('div','heroBill');
   for(const [label,value] of [['Saldo',balance],['Costo',h.price],[can?'Saldo residuo':'Ti mancano',Math.abs(balance-h.price)]]){
    bill.append(el('span','',label),el('strong','',fmt(value)));
@@ -785,19 +789,27 @@
   const hud=$('hud'),action=$('fire');
   if((hud.dataset.sword==='1')!==sword){
    hud.dataset.sword=sword?'1':'0';
-   action.setAttribute('aria-label',sword?'Attacca con la spada':'Fuoco e mira');
    textIf('fireLabel',sword?'Attacca':'Fuoco');
-   const symbol=$('attackIcon');symbol.dataset.icon=sword?'sword':'aim';makeIcon(symbol);
+   if(sword)textIf('waveTag','ONDA · '+waveRange);
+   delete action.dataset.strike;
    $('slashOrder').hidden=$('swordCharge').hidden=!sword;
    $('ammoIcon').hidden=$('ammoValue').hidden=sword;
    $('pickupMessage').hidden=true
   }
-  if((hud.dataset.flame==='1')!==flaming)hud.dataset.flame=flaming?'1':'0';
+  if(hud.dataset.flame!==(flaming?'1':'0'))hud.dataset.flame=flaming?'1':'0';
+  // Preview the next strike as soon as recovery begins. Holding Attacca
+  // can skip every idle frame between two consecutive HUD updates.
+  const strike=Number.isInteger(game.slash)?game.slash:strikeCount-1;
+  const swinging=game.slashProgress>=0&&game.slashProgress<.72;
+  const index=sword?String(swinging?strike:(strike+1)%strikeCount):'';
+  if(action.dataset.strike!==index){
+   action.dataset.strike=index;
+   const wave=index===String(strikeCount-1),name=wave?'wave':sword?'sword':'aim',symbol=$('attackIcon');
+   if(symbol.dataset.icon!==name){symbol.dataset.icon=name;makeIcon(symbol)}
+   $('waveTag').hidden=!wave;
+   action.setAttribute('aria-label',wave?'Attacca con onda d’urto fino a '+waveRange:sword?'Attacca con la spada':'Fuoco e mira')
+  }
   if(!sword)return;
-  // Highlight the current swing, then the next one after recovery.
-  const strike=Number.isInteger(game.slash)?game.slash:2;
-  const index=String(game.slashProgress>=0?strike:(strike+1)%3);
-  if(action.dataset.strike!==index)action.dataset.strike=index;
   const countdown=flaming?seconds:game.overdriveIn??60;
   textIf('swordTimer',Math.ceil(Math.max(0,countdown))+' s')
  }

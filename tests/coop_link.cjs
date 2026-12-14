@@ -163,8 +163,8 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   const {a,b,connect,queue,flush,shut}=pair();
   connect();
   const p=JSON.parse(queue[0][1]);
-  assert.equal(p[2][0],'UT/1.6.0/3');
-  p[2]=['UT/1.5.0/2','salo',2741922];queue[0][1]=JSON.stringify(p);
+  assert.equal(p[2][0],'UT/1.6.1/4');
+  p[2]=['UT/1.6.0/3','salo',2741922];queue[0][1]=JSON.stringify(p);
   flush();assert(!b.link.active&&!b.entries('load').length);
   assert.match(b.entries('closed')[0][1],/incompatibili/);
   a.link.leave();a.loaded.resolve();await turn();assert(!a.entries('begin').length);shut();
@@ -367,7 +367,7 @@ async function campaign(){
  const T=global.THREE=require(path.join(src,'three.js'));
  T.TextureLoader.prototype.load=()=>new T.Texture();
  const hostSword=process.argv.includes('--sword-host'),guestSword=process.argv.includes('--sword');
- const extra=hostSword||guestSword?['sword-pose','skanderbeg','sword-fx']:[];
+ const extra=hostSword||guestSword?['sword-pose','skanderbeg','sword-fx','sword-wave']:[];
  for(const name of ['roster','reload-rig','actor-data','parliament','worlds','arcade-fx','damage-look',
    'enemy-rigs',...extra,'actors','ragdoll','boss-encounters','combat','coop-replica','coop-game'])
   require(path.join(src,name+'.js'));
@@ -404,7 +404,9 @@ async function campaign(){
   // the remaining simulation at the network tick rate (20 Hz).
   const dt=j<120?1/60:.05;
   const input=j<90?{x:Math.cos(j*.026),y:Math.sin(j*.09),roll:j===9,sprint:j%79<27,fire:j%12===0}:{x:0,y:0};
-  b.game.guestStep(dt,{...input},yaw,pitch,{x:4,y:1,z:0});flush();
+  // Hold through the fourth strike in every map, after the shared pause.
+  const combo=j>=120&&j<202;
+  b.game.guestStep(dt,{...input,fire:guestSword&&combo||input.fire},yaw,pitch,{x:4,y:1,z:0});flush();
   const p=a.player,g=a.game;
   const {vx,vz,rollYaw,rolling}=g.movePlayer(dt,input,yaw);
   a.world.update(dt,[p,g.partner,...g.actors()]);g.hostStep(dt,yaw,pitch);
@@ -412,7 +414,7 @@ async function campaign(){
   p.vx=rolling?0:(next.x-p.x)/dt;p.vz=rolling?0:(next.z-p.z)/dt;
   Object.assign(p,next,{yaw:rolling?rollYaw:yaw,speed:Math.hypot(p.vx,p.vz)});
   p.currentFloorIndex=a.world.floorIndexAt(p.y);
-  if(p.sword&&input.fire&&g.canFire())g.fire(p,{x:Math.sin(yaw),y:0,z:Math.cos(yaw)});
+  if(p.sword&&(input.fire||combo)&&g.canFire())g.fire(p,{x:Math.sin(yaw),y:0,z:Math.cos(yaw)});
   g.update(dt);advance(dt*1000);flush();
   for(const endpoint of [a,b])if(!endpoint.link.active)
    assert.fail('L'+g.state().level+' tick '+j+' side '+endpoint.side+' '+endpoint.entries('closed').at(-1));
@@ -485,6 +487,13 @@ async function campaign(){
   const [,won,stats]=a.entries('finish')[0];assert(won&&stats.level===level&&stats.kills===g.total);
   const frames=b.entries('frame').length,controls=a.entries('input');
   assert(frames>100&&Math.abs(controls.length-frames)<=1&&controls.every(([,p])=>p.length===13));
+  if(hostSword||guestSword){
+   const launches=new Set();
+   for(const [,frame] of b.entries('frame'))for(const event of frame.entities.e){
+    if(event[1]===16)launches.add(event[2]);
+   }
+   assert.equal(launches.has(0),hostSword);assert.equal(launches.has(1),guestSword);
+  }
   const largest=Math.max(...a.sent.map(t=>Buffer.byteLength(t)));
   assert(largest<=131072);
   console.log('OK · paired',w.kind,level,'kills',stats.kills,'frames',frames,'largest packet',largest);

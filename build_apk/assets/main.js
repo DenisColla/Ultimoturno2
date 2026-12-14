@@ -850,6 +850,11 @@
   document.addEventListener('pointerdown', enableAudio, {capture:true,passive:true});
   document.addEventListener('keydown', enableAudio, {capture:true});
   function cue(type, data={}) {
+    if(type==='swordWave'){
+      if(!data.partner){blastPower=.30;blastAge=0}
+      if(audio?.state==='running')noiseCue('wave',data);
+      return;
+    }
     if(type==='swordSwing'){
       if(audio?.state==='running')noiseCue('sword',data);
       return;
@@ -955,11 +960,11 @@
   function noiseCue(type,data){
     const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3;
     const near=clamp(1.2-d/14,.08,1);
-    const blade=type==='sword';
+    const blade=type==='sword',wave=type==='wave';
     const t=audio.currentTime+(blade ? .245 : 0),src=audio.createBufferSource(),band=audio.createBiquadFilter(),volume=audio.createGain();
     src.buffer=noise;src.loop=true;
     const big=type==='crumble'&&(data.blast||data.count>40);
-    const length=type==='crumble'?(big?.55:.16+Math.min(.18,(data.count||0)*.01)):.26;
+    const length=wave?.60:type==='crumble'?(big?.55:.16+Math.min(.18,(data.count||0)*.01)):.26;
     band.type=type==='crumble'?'lowpass':'bandpass';band.Q.value=type==='crumble'?.7:1.6;
     if(type==='crumble'){band.frequency.setValueAtTime(data.wood?1700:big?650:1100,t);band.frequency.exponentialRampToValueAtTime(big?140:320,t+length)}
     else{band.frequency.setValueAtTime(380,t);band.frequency.exponentialRampToValueAtTime(type==='miss'?900:1500,t+length*.8)}
@@ -968,8 +973,13 @@
       band.frequency.setValueAtTime(data.flaming?3150:2350,t+.13);
       band.frequency.exponentialRampToValueAtTime(460,t+length);
     }
-    const gain=(type==='crumble'?(big?.5:.16):blade?(data.partner ? .072 : .14):type==='miss'?.05:.07)*near;
-    volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(gain,t+(type==='crumble'?.008:.09));
+    if(wave){
+      band.type='lowpass';band.Q.value=.75;
+      band.frequency.setValueAtTime(data.flaming?3400:2550,t);
+      band.frequency.exponentialRampToValueAtTime(125,t+length);
+    }
+    const gain=(wave?.29:type==='crumble'?(big?.5:.16):blade?(data.partner ? .072 : .14):type==='miss'?.05:.07)*near;
+    volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(gain,t+(wave?.018:type==='crumble'?.008:.09));
     volume.gain.exponentialRampToValueAtTime(.0001,t+length);
     src.connect(band);band.connect(volume);volume.connect(audio.destination);
     src.start(t);src.stop(t+length+.02);src.onended=()=>{src.disconnect();band.disconnect();volume.disconnect();};
@@ -1437,7 +1447,7 @@
     const canAim=!down&&section==='playing'&&!combat?.motion.rolling;
     const slashProgress=down?-1:combat?.slashProgress??-1;
     const facing=slashProgress>=0?combat.slashYaw:yaw;
-    hero.update(dt,{slash:combat?.slash??2,slashProgress,flaming:!down&&!!combat?.flaming,
+    hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
       reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0?facing:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
       moving:player.speed>.035,footHeight:floorSample,aiming:canAim&&!player.sword,

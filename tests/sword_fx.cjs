@@ -95,6 +95,22 @@ bodies.forEach(settled);
 assert.ok(flames.visible);
 tick(90);
 assert.equal(flames.visible,false);
+// A wall has no upward normal. A tabletop can support a section, but
+// removing the prop must wake it even if no floor tile changed.
+const shelf={prop:{destroyed:false}};
+world.bloodProbe=(origin,direction,length)=>{
+ const distance=origin.y;
+ if(!shelf.prop.destroyed&&distance>=0&&distance<length){
+  return {normal:{y:1},point:{y:0},solid:shelf};
+ }
+ return {normal:{y:0},point:{y:origin.y},solid:null};
+};
+assert(strike(enemies[1],1,false));tick(120);
+const onTop=meshes.slice(6,8);
+onTop.forEach(m=>assert(m.position.y>0&&m.position.y<.5));
+shelf.prop.destroyed=true;tick(90);
+onTop.forEach(settled);
+delete world.bloodProbe;
 floor=0;
 for(let i=0;i<meshes.length+5;i++)assert.equal(strike(enemies[1],i%3),true);
 tick(2);

@@ -15,7 +15,7 @@ global.localStorage={
   setItem(key,value){if(readOnly)throw Error('Storage unavailable');saved.set(key,value)}
 };
 for(const name of ['roster','reload-rig','arcade-fx','actor-data','worlds','damage-look','enemy-rigs',
-  'sword-pose','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','combat'])
+  'sword-pose','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','sword-wave','combat'])
   require('../build_apk/assets/'+name+'.js');
 const createActor=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -47,8 +47,8 @@ ArcEconomy.grantWeapon('mp5');ArcEconomy.grantUpgrade('laser');
 
 const near=(x,y)=>assert(Math.abs(x-y)<1e-6,x+' != '+y);
 const front=new T.Vector3(0,0,1);
-function scenario(mode,level,run){
-  const scene=new T.Scene(),world=ArcWorld.create(level===6?'ship':'house',scene);
+function scenario(mode,level,run,kind=level===6?'ship':'house'){
+  const scene=new T.Scene(),world=ArcWorld.create(kind,scene);
   const player={...world.spawn,vy:0,vx:0,vz:0,speed:0,sword:true};
   const events=[],result=[];
   let time=0;
@@ -58,9 +58,10 @@ function scenario(mode,level,run){
       if(type==='swordHit'){
         for(const v of [d.at,d.direction,d.planeNormal])assert([v.x,v.y,v.z].every(Number.isFinite));
         near(Math.hypot(d.planeNormal.x,d.planeNormal.y,d.planeNormal.z),1);
-        events.push({type,time,id:d.targetId,fire:d.flaming,killed:d.killed,split:d.split,
+        events.push({type,time,id:d.targetId,fire:d.flaming,killed:d.killed,split:d.split,wave:!!d.wave,
           direction:{...d.direction},normal:{...d.planeNormal},at:{...d.at}});
       }else if(type==='swordSwing')events.push({type,time,index:d.slash,fire:d.flaming});
+      else if(type==='swordWave')events.push({type,time,fire:d.flaming});
       else if(type==='bodyImpact'&&d.source==='sword')events.push({type,time,id:d.targetId,hp:d.hp});
       else if(['goreSplash','shot','reload','taunt','bulletCamStart'].includes(type))events.push({type,time});
     },
@@ -87,7 +88,11 @@ function scenario(mode,level,run){
     assert(active);assert.equal(game.slashProgress,-1);
     const hits=events.slice(first).filter(e=>e.type==='swordHit');
     assert.equal(new Set(hits.map(e=>e.id)).size,hits.length,'same enemy hit twice in one swing');
-    for(const h of hits)assert(h.time-start>=.30*UTSword.duration-1e-6&&h.time-start<=.72*UTSword.duration+dt);
+    for(const h of hits){
+      const firstContact=h.wave ? .41 : .30*UTSword.duration;
+      const lastContact=h.wave ? 1.16 : .72*UTSword.duration;
+      assert(h.time-start>=firstContact-1e-6&&h.time-start<=lastContact+dt);
+    }
     return hits;
   }
   try{
@@ -145,7 +150,8 @@ scenario('training',1,({world,game,player,step,swing,filter})=>{
   place(player,c,1.25);step(1,.1);
   const fire=swing(.1);
   assert.equal(fire.length,1);assert(fire[0].fire&&fire[0].killed&&fire[0].split);assert.equal(c.hp,0);
-  assert.deepEqual(filter('swordSwing').map(s=>s.index),[0,1,2,0]);
+  assert.deepEqual(filter('swordSwing').map(s=>s.index),[0,1,2,3]);
+  assert.equal(filter('swordWave').length,1);assert(filter('swordWave')[0].fire);
   assert.equal(filter('taunt').length,1);assert(filter('goreSplash').length>=3);
   step(139,.1);assert(game.flaming);near(game.state().overdrive,.1);
   step(1,.1);assert(!game.flaming);swordOnly(game);
@@ -162,6 +168,8 @@ scenario('training',1,({world,game,player,step,swing,filter})=>{
   assert(game.setSword(true));step(60);assert.equal(game.slashProgress,-1);
   assert(game.addEnemies());step(80);
   const [side,forward]=game._npcs.filter(e=>e.hp>0&&!e.isExtra);
+  // The Villa can wake extra enemies at the spawn during the bonus test.
+  for(const e of game._npcs)if(e.isExtra)place(player,e,-2);
   place(player,side,0,1.3);place(player,forward,1.3);step();
   const turned=swing(1/60,new T.Vector3(1,0,0));
   assert.deepEqual(turned.map(h=>h.id),[side.id]);assert(forward.hp>0);
@@ -175,8 +183,92 @@ scenario('training',1,({world,game,player,step,swing,filter})=>{
   const [target]=game.targets();
   const approach=new T.Vector3().subVectors(target,player).setY(0).normalize();
   Object.assign(player,{x:target.x-1.3*approach.x,y:target.y,z:target.z-1.3*approach.z});
-  swing(1/60,approach);assert.equal(game.state().targetHits,1);
+  // First target is within reach of both the blade and its wave.
+  swing(1/60,approach);assert.equal(game.slash,3);step(24);
+  assert.equal(game.state().targetHits,3);
+  swing(1/60,approach);assert.equal(game.slash,0);
+  assert.equal(game.state().targetHits,4,'a normal swing only reaches the first target');
 });
+
+// The fourth stroke must respect cover even when the wall is between
+// the player's chest and the tip of the sword at the instant of release.
+scenario('training',1,({world,game,player,step,swing,filter})=>{
+  for(let i=0;i<3;i++)swing();
+  Object.assign(player,{x:-10,z:-7.65});
+  assert(game.addEnemies());step(80);
+  const [a,b,c]=game._npcs.filter(e=>!e.isExtra);
+  place(player,a,1.3);place(player,b,4.0);place(player,c,-2.4);step();
+  assert(world.rayDistance({...player,y:1.13},front,15)<.6);
+  assert.deepEqual(swing(),[]);step(32);
+  assert.equal(game.slash,3);assert.equal(filter('swordHit').length,0);
+  assert([a,b,c].every(e=>e.hp===e.maxHp));
+  assert(!game.waves[0].active);
+  // Two glass panes in the Villa open onto the garden. Unlike the wall,
+  // both panes must shatter and the same front must continue past them.
+  Object.assign(player,{x:-10,z:6.2});
+  const glass=world._props.filter(p=>p.kind==='glass'&&p.bounds.z1<10&&p.bounds.z2>10&&
+    p.bounds.x1<player.x+1.3&&p.bounds.x2>player.x-1.3);
+  assert.equal(glass.length,2);
+  place(player,a,5.75);place(player,b,6.85);place(player,c,-2.4);step();
+  for(let i=0;i<3;i++)swing();
+  assert(glass.every(p=>!p.destroyed));
+  const hits=swing(.1);
+  assert(glass.every(p=>p.destroyed));
+  assert.deepEqual(hits.map(h=>h.id),[a.id,b.id]);
+  assert(hits.every(h=>h.wave&&h.split&&!h.fire));
+});
+
+// An open lane gives the wave room to travel its entire 15 m. The third
+// victim should fall after the next melee attack has already started.
+scenario('training',1,({world,game,player,step,swing,filter})=>{
+  assert.equal(UTSword.count,4);
+  near(UTSword.waveStart*UTSword.duration,.41);
+  near(UTSword.waveSpeed,20);near(UTSword.waveRange,15);near(UTSword.waveRadius,1.3);
+  assert.equal(game.waves[0].active,false);
+  for(let i=0;i<3;i++)swing();
+  assert(game.fire(player,front));assert.equal(game.slash,3);step(10);
+  const input={roll:true};
+  for(let i=0;i<60;i++){game.movePlayer(1/60,input,0);step()}
+  assert.equal(game.slashProgress,-1);
+  assert(!game.waves[0].active&&!filter('swordWave').length,'rolled before release');
+  for(let i=0;i<3;i++)swing();
+  assert(game.addEnemies()&&game.addEnemies());step(210);
+  const rows=game._npcs.filter(e=>!e.isExtra);
+  const marks=[[2.9,0],[6,.8],[14.5,-.4],[15.4,0],[7,2.4],[-3,0]];
+  assert.equal(rows.length,marks.length);
+  for(const [i,e] of rows.entries())place(player,e,...marks[i]);
+  assert(world.rayDistance({...player,y:1.14},front,16)>15.5);
+  assert(game.toggleTargets());assert.equal(game.targets().length,3);step();
+  game._setPlayTime(60);step();assert(game.flaming);
+  assert(game.fire(player,front));step(24);
+  assert(!game.waves[0].active&&!filter('swordWave').length,'no wave during wind-up');
+  assert(!filter('swordHit').length);
+  step();assert(game.waves[0].active);
+  const emitted=filter('swordWave');assert.equal(emitted.length,1);assert(emitted[0].fire);
+  const start=filter('swordSwing').at(-1).time;
+  near(emitted[0].time-start,25/60);
+  step(15);
+  const lane=game.waves[0];
+  assert(lane.flaming&&lane.active);
+  assert(Math.abs(lane.distance-(40/60-.41)*20)<.36,'20 m/s');
+  near(lane.x,player.x);near(lane.yaw,0);
+  assert.equal(filter('swordHit').length,1);
+  step(12);
+  assert(game.canFire()&&lane.active&&game.slashProgress===-1);
+  assert.equal(filter('swordHit').length,2);
+  assert(game.fire(player,new T.Vector3(1,0,0)));
+  assert.equal(game.slash,0);step(24);
+  const cuts=filter('swordHit');
+  assert.deepEqual(cuts.map(h=>h.id),rows.slice(0,3).map(e=>e.id));
+  assert(cuts.every(h=>h.wave&&h.fire&&h.killed&&h.split));
+  assert(cuts[2].time>filter('swordSwing').at(-1).time);
+  assert(!game.waves[0].active&&game.state().kills===3);
+  assert(rows.slice(3).every(e=>e.hp===e.maxHp),'range, flank and rear exclusions');
+  assert.equal(game.state().targetHits,3);
+  assert.deepEqual(filter('swordSwing').map(s=>s.index),[0,1,2,3,0,1,2,3,0]);
+  assert.equal(filter('swordWave').length,1);
+  console.log('OK · blocked wave, roll cancellation, 15 m wave, three victims, three targets and next swing');
+},'empty');
 
 function campaign(level){
  scenario('arcade',level,({world,game,player,step,swing,filter,result})=>{
@@ -194,7 +286,8 @@ function campaign(level){
     for(let i=0;i<120&&!candidate();i++)step(1,.1);
     const enemy=candidate();assert(enemy,'missing scheduled enemy '+n);
     for(const other of game._npcs)if(other!==enemy)other.speedFactor=0;
-    place(player,enemy,1.28);step();
+    const distantElite=enemy.elite&&n%4===3;
+    place(player,enemy,distantElite?4.8:1.28);step();
     if(enemy.elite){
       for(let i=0;i<40&&!enemy.isElite;i++)step(1,.1);
       assert(enemy.isElite&&enemy.hp>100);elites++;
@@ -203,6 +296,8 @@ function campaign(level){
     const hit=hits.find(h=>h.id===n);
     assert(hit?.killed,'enemy survived '+n);
     if(n===0||enemy.elite)assert(hit.split,'missing cut for '+n);
+    if(distantElite)assert(hit.wave,'an elite outside melee range must be reached by the wave');
+    if(n%4===3)step(8,.05);
     if(n===0)assert(hit.direction.x>0&&hit.direction.y<-.4,'diagonal to the left');
     if(n===1)assert(hit.direction.x<0&&hit.direction.y<-.4,'diagonal to the right');
     if(n===2)assert(hit.direction.x<0&&hit.normal.y>.85,'horizontal swing');
@@ -213,21 +308,30 @@ function campaign(level){
   for(let i=0;i<50&&(!game.liveBoss||game.liveBoss.falling);i++)step(1,.1);
   const boss=game.liveBoss;
   assert(boss&&!boss.falling);assert.equal(boss.hp,boss.maxHp);
-  let strikes=0;
+  let strikes=0,closeSpecial=0,remoteSpecial=0;
   while(boss.hp>0&&strikes<40){
     if(strikes===1){game._setPlayTime(60);step();assert(game.flaming)}
-    place(player,boss,1.48);step();
+    const special=(count+strikes)%4===3,distant=special&&closeSpecial>0;
+    place(player,boss,distant?5:1.48);step();
     const before=boss.hp,gate=baal&&boss.phase===1?boss.maxHp/2:0;
     const hits=swing(.05).filter(h=>h.id===boss.id);
     assert.equal(hits.length,1);
-    near(before-boss.hp,Math.min(122,before-gate));
+    assert.equal(game.slash,(count+strikes)%4);
+    if(special){
+      // A boss overlapping both the blade and the wave takes one hit.
+      if(distant){assert(hits[0].wave);remoteSpecial++}
+      else closeSpecial++;
+      step(8,.05);
+    }
+    near(before-boss.hp,Math.min(special?366:122,before-gate));
     if(boss.hp>0)assert(!hits[0].split&&!hits[0].killed);
     if(gate&&boss.hp===gate)assert.equal(boss.phase,2);
     if(strikes===1)assert(hits[0].fire);
     strikes++;
   }
   const phases=baal?2:1;
-  assert.equal(strikes,phases*Math.ceil(boss.maxHp/phases/122));
+  assert(closeSpecial&&remoteSpecial);
+  assert.equal(strikes,baal?23:13);
   assert.equal(filter('bodyImpact').filter(h=>h.id===boss.id).length,strikes);
   if(baal){assert(game.state().exitRequired);Object.assign(player,world.exit)}
   step(14,.1);

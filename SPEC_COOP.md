@@ -1,6 +1,6 @@
-# Ultimo Turno 1.6.0 · Campagna a due
+# Ultimo Turno 1.6.1 · Campagna a due
 
-I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.0/3` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
+I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.1/4` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
 ## Entrare e proseguire
 
@@ -26,6 +26,8 @@ Ogni boss ha il 20% di vita in più. Baal cambia fase a metà vita, senza ricomi
 Le due dotazioni sono indipendenti. L’arsenale comune sblocca MP5, M870, Python, SCAR, Barrett e M249 ai livelli 2, 4, 6, 8, 10 e 12. Cinque eliminazioni regolari di squadra con la pistola sbloccano l’AK con 50 colpi per ciascun personaggio che usa armi da fuoco. La soglia riparte da zero a ogni livello. Il bonus lanciagranate dura 15 secondi ogni 60. Cibo e munizioni vanno a chi li raccoglie. Ognuno parla ogni tre eliminazioni personali.
 
 Skanderbeg è disponibile per chi ospita, per chi entra o per entrambi, dopo lo sblocco locale da 7.000.000 Lek su ciascun dispositivo interessato. Selezionalo prima di entrare. Ogni 60 secondi chi usa la spada riceve 15 secondi di fiamme mentre il compagno con armi da fuoco riceve il lanciagranate. Le armi a terra e le munizioni restano disponibili per il compagno compatibile. L’host calcola gli impatti e invia al secondo telefono fase del gesto, direzione, bersaglio, piano di taglio e stato delle fiamme.
+
+Ogni giocatore ha la propria sequenza di quattro attacchi. Al quarto colpo l’host segue separatamente le due onde per un massimo di 15 metri. In ogni aggiornamento invia la posizione delle onde ancora attive, la direzione, la distanza percorsa e lo stato delle fiamme. Il partecipante interpola le posizioni confermate e riproduce una volta sola il suono e il taglio. Ai boss si applicano fino a 366 danni per ciascun quarto attacco, anche in caso di contatto della lama a distanza ravvicinata.
 
 Ogni vittoria aggiorna `ultimo-turno.coop.progress.1` su entrambi i dispositivi. I tre eroi legati ai livelli si possono sbloccare anche in co-op. La campagna singola conserva livelli, record e saldo separati. La co-op esclude gli acquisti del negozio e il rallentamento individuale della Bullet Cam.
 

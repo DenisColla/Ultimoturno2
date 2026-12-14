@@ -15,14 +15,14 @@
   Math.abs(p[3])<3.15&&Math.abs(p[4])<=12&&Math.abs(p[5])<=12&&p[7]>=-1&&p[7]<=1&&
   p[8]>=0&&p[8]<=1&&p[9]>=0&&p[9]<=6&&p[10]>=0&&p[10]<=1.16&&
   (p[11]===1||p[11]===0)&&Math.abs(p[12])<3.15&&Math.abs(p[13])<=.8&&Math.abs(p[14])<=32&&
-  Number.isInteger(p[15])&&p[15]>=0&&p[15]<=2&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&(p[17]===0||p[17]===1);
+  Number.isInteger(p[15])&&p[15]>=0&&p[15]<=3&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&(p[17]===0||p[17]===1);
  const pose=(a,m,reload,yaw,pitch,stroke,progress,heading,flaming)=>[
   a.x,a.y,a.z,short(a.yaw),clamp(a.vx,-12,12),clamp(a.vz,-12,12),a.hp,reload,
   m.rollProgress,m.stamina,m.rollCooldown,+m.sprinting,
   short(a.sword&&progress>=0?heading:yaw),pitch,a.vy||0,
   a.sword?stroke:0,a.sword?progress:-1,+(!!a.sword&&!!flaming)
  ].map(scale);
- const matches=(p,id,sword)=>sword?id==='sword'&&p[7]===-1:id!=='sword'&&p[16]===-1&&p[17]===0;
+ const matches=(p,id,sword)=>sword?id==='sword'&&p[7]===-1:id!=='sword'&&p[15]===0&&p[16]===-1&&p[17]===0;
  // Fixed lists keep the HUD small at 20 Hz and prevent arbitrary network
  // properties reaching the UI. -1 is the only encoding for an endless reserve.
  const numbers=('level total kills personalKills mateKills wave waves score alive remaining ammo mateAmmo capacity '+
@@ -102,8 +102,8 @@
    score:0,kills:0,personalKills:0,mateKills:0,total,remaining:total,wave:1,hp:100,maxHp:100,mateHp:100,mateName:mateLook.name,
    revive:0,mateRevive:0,down:false,mateDown:false,armor:0,specialAmmo:0,overdrive:0,adrenaline:0,
    bossHp:0,bossMaxHp:0,bossPhase:1,zoneName:'',crossing:false,sectorHalf:null,reloadProgress:-1};
-  Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:2,slashProgress:-1,slashYaw:0,flaming:false,
-   mateSlash:2,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false});
+  Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:3,slashProgress:-1,slashYaw:0,flaming:false,
+   mateSlash:3,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false});
   if(player.sword)Object.assign(view,{weapon:'sword',weapons:['sword'],ammoTable:{},capacity:0,ammo:0,reserve:0});
   let lastPose=0;
   let active=true,age=0,sendClock=0,lastInput=-1,aimYaw=0,aimPitch=0,flash=0,otherHp=100,
@@ -128,7 +128,7 @@
    }
    if(authority&&data.partner){
     if(type==='bodyImpact'&&data.victim==='player')other.damageLook.hit(data);
-    if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing')return;
+    if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing'&&type!=='swordWave')return;
    }
    effect(type,data);
   }

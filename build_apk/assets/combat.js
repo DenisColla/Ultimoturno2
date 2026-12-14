@@ -600,7 +600,7 @@
       const magazines=Object.fromEntries(available.map(id=>[id,magazine(id)]));
       magazines.launcher=magazine('launcher');
       return {owner,guest,magazines,activeWeapon:owner.sword?'sword':'pistol',lastStandard:'pistol',lastInfinite:'pistol',
-        sword:!!owner.sword,slash:2,slashProgress:-1,slashYaw:0,struck:new Set(),sheathed:'pistol',
+        sword:!!owner.sword,slash:3,slashProgress:-1,slashYaw:0,struck:new Set(),sheathed:'pistol',
         lastFinite:available.find(finiteGun)||null,odPrev:'pistol',specialAmmo:0,shotWait:0,
         pickupSerial:0,lastPickup:null,pickupFood:null,pickupGain:0,personalKills:0,tauntKills:0};
     }
@@ -651,6 +651,7 @@
     group.name='Arcade';scene.add(group);
     const fx=window.ArcFX?.createWorldFX(scene,world);
     let cuts=host.sword||mate?.sword?window.UTSwordFX?.create(scene,world,fx):null;
+    let waveFX=host.sword||mate?.sword?window.UTWaveFX?.create(scene,world,fx):null;
     function setSword(on){
       if(coop||finished)return false;
       if(host.sword===on)return true;
@@ -659,6 +660,7 @@
       host.slashProgress=-1;host.struck.clear();
       if(on){
         cuts??=window.UTSwordFX?.create(scene,world,fx);
+        waveFX??=window.UTWaveFX?.create(scene,world,fx);
         host.sheathed=overdrive>0?host.odPrev:host.activeWeapon;
         host.activeWeapon='sword';
       }else{
@@ -1725,6 +1727,7 @@
     }
     function endTrainingEnemies() {
       if(!training || finished)return;
+      for(const w of waves)stopWave(w);
       for(const e of npcs)recycle(e);
       npcs.length=0;total=0;kills=host.personalKills=host.tauntKills=0;score=targetHits*25;spawned=0;waveEnd=0;squads=[];nextSpawn=.1;notify();
     }
@@ -1977,7 +1980,7 @@
         const {planeNormal,flaming}=opts;
         split=!!cuts?.hit(e,at,planeNormal,direction,flaming,killed);
         emit('swordHit',{targetId:e.id,lookIndex:e.lookIndex,elite:!!e.isElite,yaw:e.yaw,center:e.p,at,
-          planeNormal,direction,flaming,killed,split,partner:guest});
+          planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest});
         emit('goreSplash',{at,cinematic:false,partner:guest});
       }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
@@ -2398,9 +2401,98 @@
     const grip={},previousGrip={},edge=new THREE.Vector3(),blade=new THREE.Vector3(),
       point=new THREE.Vector3(),center=new THREE.Vector3(),sweep=new THREE.Vector3(),
       plane=new THREE.Vector3(),torso=new THREE.Vector3(),cutContact=makeContact();
+    // One front per player. Its lifetime (0.75 s) extends past recovery.
+    // Keep its contacts independent from the next stroke, even after a roll.
+    const waves=Array.from({length:2},(_,slot)=>({
+      slot,active:false,distance:0,firstStep:0,yaw:0,flaming:false,x:0,y:0,z:0,
+      origin:new THREE.Vector3(),forward:new THREE.Vector3(),struck:new Set()
+    }));
+    const waveEndPoint=new THREE.Vector3(),waveSample=new THREE.Vector3(),wavePlane=new THREE.Vector3(),
+      waveDir=new THREE.Vector3(),waveCut=makeContact();
+    const wavePath=(a,b)=>world.wavePath?world.wavePath(a,b):canSee(a,b)?1:0;
+    function launchWave(w,gear,remainder){
+      const o=gear.owner;
+      w.origin.set(o.x,o.y+1.14,o.z);
+      w.yaw=gear.slashYaw;w.forward.set(Math.sin(w.yaw),0,Math.cos(w.yaw));
+      w.active=true;w.distance=0;w.firstStep=remainder;w.flaming=overdrive>0;
+      emit('swordWave',{at:w.origin,partner:gear.guest,flaming:w.flaming});
+    }
+    function stopWave(w){
+      w.active=false;waveFX?.hide(w.slot);
+    }
+    // Project the whole swept strip onto each breakable's bounds. A wall
+    // between the release point and a lateral prop shields that prop.
+    function waveProps(w,from,to,radius){
+      if(!world._props||!world.breakProp)return;
+      const {origin:o,forward:f}=w;
+      for(const prop of world._props){
+        const b=prop.bounds;
+        if(prop.destroyed||!b||b.y1>o.y+.9||b.y2<o.y-.92)continue;
+        const dx=(b.x1+b.x2)*.5-o.x,dz=(b.z1+b.z2)*.5-o.z;
+        const u=dx*f.x+dz*f.z,v=dx*f.z-dz*f.x;
+        const hx=(b.x2-b.x1)*.5,hz=(b.z2-b.z1)*.5;
+        const depth=hx*Math.abs(f.x)+hz*Math.abs(f.z);
+        if(u+depth<from||u-depth>to||Math.abs(v)>radius+hx*Math.abs(f.z)+hz*Math.abs(f.x))continue;
+        const t=clamp(u,from,to);
+        waveSample.set(clamp(o.x+t*f.x,b.x1,b.x2),clamp(o.y,b.y1,b.y2),clamp(o.z+t*f.z,b.z1,b.z2));
+        if(wavePath(o,waveSample)<1)continue;
+        const part=world.breakProp(prop.id);
+        if(part)fx?.propDebris?.(part.center,part.materialType,part.count,o,part);
+      }
+    }
+    function inWave(w,p,from,to,radius){
+      const dx=p.x-w.origin.x,dz=p.z-w.origin.z,f=w.forward;
+      const along=dx*f.x+dz*f.z;
+      return along>.04&&along>=from-.12&&along<=to+1e-7&&Math.abs(dx*f.z-dz*f.x)<=radius&&
+        Math.abs(p.y+1.14-w.y)<1.50;
+    }
+    function stepWave(w,dt){
+      const {waveSpeed,waveRange,waveRadius}=window.UTSword;
+      const {origin:o,forward:f,struck}=w;
+      const from=w.distance,until=Math.min(waveRange,from+waveSpeed*(w.firstStep>=0?w.firstStep:dt));
+      w.firstStep=-1;
+      waveEndPoint.copy(o).addScaledVector(f,until);
+      const fraction=wavePath(o,waveEndPoint),to=until*fraction;
+      w.distance=to;w.x=o.x+to*f.x;w.y=o.y;w.z=o.z+to*f.z;
+      waveProps(w,from,to,waveRadius);
+      // The visible arc runs down toward local +X. Match its angle, keeping
+      // the section inside the animated torso even at either tip of the arc.
+      wavePlane.set(.69*f.z,1,-.69*f.x).normalize();
+      waveDir.set(f.x+.50*f.z,-.345,f.z-.50*f.x).normalize();
+      const before=struck.size;
+      tauntBatch++;
+      try{
+        for(const e of npcs){
+          if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||!inWave(w,e.p,from,to,waveRadius))continue;
+          const side=(e.p.x-o.x)*f.z-(e.p.z-o.z)*f.x;
+          const shapes=npcBody(e);
+          let torsoPart=null;
+          for(const part of shapes)if(part.zone==='torso'){torsoPart=part;break}
+          if(!torsoPart)torsoPart=shapes[0];
+          if(!torsoPart)continue;
+          const {a,b}=torsoPart;
+          const t=Math.abs(b.y-a.y)<.001?.5:clamp((w.y-.6*side-a.y)/(b.y-a.y),.08,.92);
+          waveSample.lerpVectors(a,b,t);
+          if(wavePath(o,waveSample)<1)continue;
+          surfaceContact(torsoPart,waveSample,waveDir,waveCut);
+          waveCut.at.copy(waveSample);struck.add(e);
+          damage(e,e.isBoss?3*kit.launcher.power:e.hp,'sword',waveCut,
+            {planeNormal:wavePlane,flaming:w.flaming,wave:true},null,1,!!w.slot);
+        }
+        for(const t of targets){
+          if(t.cooldown>0||struck.has(t)||!inWave(w,t.p,from,to,waveRadius))continue;
+          waveSample.set(t.p.x,t.p.y+1.28,t.p.z);
+          if(wavePath(o,waveSample)===1){struck.add(t);markTarget(t)}
+        }
+      }finally{tauntBatch--;flushTaunt()}
+      if(struck.size!==before)notify();
+      if(fraction<1||to>=waveRange-1e-7)stopWave(w);
+      else waveFX?.show(w.slot,w.x,w.y,w.z,w.yaw,to,w.flaming);
+    }
     function startSlash(gear,dir){
       if(!window.UTSword||Math.hypot(dir.x,dir.z)<1e-5)return false;
-      gear.slash=(gear.slash+1)%3;gear.slashProgress=0;
+      gear.slash=(gear.slash+1)%window.UTSword.count;gear.slashProgress=0;
+      if(gear.slash===3)waves[+gear.guest].struck.clear();
       gear.slashYaw=Math.atan2(dir.x,dir.z);gear.struck.clear();
       gear.shotWait=window.UTSword.duration;
       emit('swordSwing',{slash:gear.slash,flaming:overdrive>0,partner:gear.guest});
@@ -2413,11 +2505,14 @@
       }
       const from=gear.slashProgress,to=from+dt/window.UTSword.duration;
       gear.slashProgress=to>=1-1e-8?-1:to;
+      const special=gear.slash===3,w=waves[+gear.guest],struck=special?w.struck:gear.struck;
+      const release=window.UTSword.waveStart;
+      if(special&&from<release&&to>=release)launchWave(w,gear,(to-release)*window.UTSword.duration);
       const lo=Math.max(.30,from),hi=Math.min(.72,to);
       if(hi<=lo)return;
       const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw);
       torso.set(owner.x,owner.y+1.23,owner.z);
-      const before=gear.struck.size,samples=Math.ceil((hi-lo)/.007);
+      const before=struck.size,samples=Math.ceil((hi-lo)/.007);
       tauntBatch++;
       try{
         for(let i=1;i<=samples;i++){
@@ -2435,7 +2530,7 @@
           plane.normalize();
           if(plane.y<0)plane.negate();
           for(const e of npcs){
-            if(e.hp<=0||e.falling||e.pendingImpact||gear.struck.has(e)||flat(e.p,owner)>2.12+.55*(e.scale||1))continue;
+            if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||flat(e.p,owner)>2.12+.55*(e.scale||1))continue;
             const tx=e.p.x-owner.x,tz=e.p.z-owner.z;
             if(tx*sn+tz*cs<.04||Math.abs(e.p.y-owner.y)>1.65)continue;
             let nearest=1.211,shape=null;
@@ -2450,22 +2545,22 @@
             surfaceContact(shape,point,sweep,cutContact);
             // Put the section through the contacted capsule, not tangent to its skin.
             cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
-            gear.struck.add(e);
-            damage(e,e.isBoss?kit.launcher.power:e.hp,'sword',cutContact,
+            struck.add(e);
+            damage(e,e.isBoss?kit.launcher.power*(special?3:1):e.hp,'sword',cutContact,
               {planeNormal:plane,flaming:overdrive>0},null,1,gear.guest);
           }
           for(const target of targets){
-            if(target.cooldown>0||gear.struck.has(target))continue;
+            if(target.cooldown>0||struck.has(target))continue;
             center.set(target.p.x,target.p.y+1.28,target.p.z);
             const distance=clamp(point.subVectors(center,edge).dot(blade),0,1.21);
             point.copy(edge).addScaledVector(blade,distance);
             if(point.distanceToSquared(center)<.24&&canSee(torso,center)){
-              gear.struck.add(target);markTarget(target);
+              struck.add(target);markTarget(target);
             }
           }
         }
       }finally{tauntBatch--;flushTaunt()}
-      if(gear.struck.size!==before)notify();
+      if(struck.size!==before)notify();
     }
     function canFirePartner(){return coop&&canFire(mate)}
     function canFire(gear=host) {
@@ -2681,6 +2776,7 @@
         overdrive-=dt;if(overdrive<=1e-8)endOverdrive();
       }
       for(const gear of inventories)if(gear.slashProgress>=0)stepSlash(gear,dt);
+      for(const w of waves)if(w.active)stepWave(w,dt);
       if(finished)return;
       drops.update(dt,age,player,collectAmmo,partner);
       for(const {activeWeapon,magazines,guest} of inventories){
@@ -2728,7 +2824,7 @@
       player.invulnerable=motion.iframe=motion.rolling=motion.sprinting=false;
       if(coop)world.bindCoopPartner?.(null);
       if(coop)partner.invulnerable=mateMotion.iframe=mateMotion.rolling=mateMotion.sprinting=false;
-      finished=true;propJob=null;cuts?.dispose();removeTargets();loot?.dispose();drops?.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
+      finished=true;propJob=null;waveFX?.dispose();cuts?.dispose();removeTargets();loot?.dispose();drops?.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
       for(const e of npcs)e.model.dispose();
       for(const e of corpses)e.model.dispose();corpses.length=0;
       for(const e of props)e.model.dispose();props.length=0;
@@ -2790,11 +2886,11 @@
       get liveRival(){const e=secondBoss();return e?.model.root.visible?e:null},
       get reloadProgress(){return reloadProgress(host.magazines[host.activeWeapon])},
       get level(){return level},get total(){return total},bolts,
-      setSword,
+      setSword,waves,
       get weapon(){return host.activeWeapon},get mateWeapon(){return mate?.activeWeapon},
       get slash(){return host.slash},get slashProgress(){return host.slashProgress},get slashYaw(){return host.slashYaw},
       get flaming(){return host.sword&&overdrive>0},
-      get mateSlash(){return mate?.slash??2},get mateSlashProgress(){return mate?.slashProgress??-1},
+      get mateSlash(){return mate?.slash??3},get mateSlashProgress(){return mate?.slashProgress??-1},
       get mateSlashYaw(){return mate?.slashYaw??0},get mateFlaming(){return !!mate?.sword&&overdrive>0},
       partnerState:()=>coop?state(mate):null,equipPartner:id=>coop&&equip(id,mate),
       pickupFrame:()=>[...loot.frame(),drops.frame()],

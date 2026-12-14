@@ -1898,7 +1898,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return point((p.x-leaf.px)*c-(p.z-leaf.pz)*s,p.y,(p.x-leaf.px)*s+(p.z-leaf.pz)*c);
  }
  const leafBox=(d)=>({x1:0,x2:d.wide-.023,y1:d.y,y2:d.y+2.34,z1:-.045,z2:.045});
- function firstSurface(a,b,any=false,record=false){
+ function firstSurface(a,b,any=false,record=false,ignoreProps=false){
   let nearest=1,t;
   if(record)lastHit=null;
   for(const slab of slabs){
@@ -1930,7 +1930,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    if(any&&nearest<1)return nearest;
   }
   for(const bound of solids){
-   if(bound.destroyed||(bound.propOnlyRay&&any))continue;
+   if(bound.destroyed||(bound.propOnlyRay&&any)||(ignoreProps&&bound.prop))continue;
    if(bound.parts){
     if(!bound.parts.length||boxEntry(a,b,bound)>=nearest)continue;
     for(const part of bound.parts){t=boxEntry(a,b,part);if(t<nearest){nearest=t;if(record)lastHit={kind:'panel',solid:bound,axis:entryAxis,side:entrySide}}}
@@ -1968,6 +1968,9 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return nearest;
  }
  function clearLine(a,b){return firstSurface(a,b,true)===1}
+ // The wave shatters furniture as it moves. Keep doors, floors and walls
+ // in the same visibility query, without disabling a collider globally.
+ function wavePath(a,b){return firstSurface(a,b,false,false,true)}
  function rayDistance(a,d,range){
   const end=point(a.x+d.x*range,a.y+d.y*range,a.z+d.z*range);
   return firstSurface(a,end)*range;
@@ -3152,7 +3155,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return floorRevision},
   walkableTileMask,tile,hasCeiling,isPerimeterSafe,safeZones,lift,unlockLift,liftTarget,recoverLanding,get activeStage(){return activeStage},
-  akAmmoSpawns,spawnSites,canSpawnAt,stairs,doors,landmarks,exit,rooms:zones,lightSites,kind,storeys:count,setLowQuality,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt,update,route,prepareRoutes:makeGraph,clearLine,rayDistance,cameraCast,room,probe,shoot,blast,breakProp,scorch,bloodMark,bloodStain,storeyHeight:H,R_PLAYER,
+  akAmmoSpawns,spawnSites,canSpawnAt,stairs,doors,landmarks,exit,rooms:zones,lightSites,kind,storeys:count,setLowQuality,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt,update,route,prepareRoutes:makeGraph,clearLine,wavePath,rayDistance,cameraCast,room,probe,shoot,blast,breakProp,scorch,bloodMark,bloodStain,storeyHeight:H,R_PLAYER,
   _props:destructibleProps,_floorCells:floorCells,_stairZones:stairZones,_doorZones:doorZones,dispose};
 }
 host.ArcWorld={create,receiveAsset:(id,bytes)=>encoded.set(id,bytes)};

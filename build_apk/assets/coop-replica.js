@@ -3,12 +3,12 @@
  * snapshot includes all bodies, including 13 joints for each fallen actor. */
 (function(host){
   'use strict';
-  const T=host.THREE,VERSION=2,MAX_EVENTS=64,STRIDE=32;
+  const T=host.THREE,VERSION=2,MAX_EVENTS=96,STRIDE=32;
   const LOCAL_PLAYER=-999,TEAMMATE=-998;
   const PROP=1,PIN=2,EXTRA=4,ELITE=8,RUNNER=16,BOSS=32,FALL=64,RAG=128,BAAL=256;
   const SHOT=1,WOUND=2,SPEECH=3,HURT=4,LENS=5,RELOAD=6,HIT=7,KILL=8,BURST=9,CAST=10,SPLASH=11,PICKUP=12,CRUMBLE=13;
-  const SWING=14,CUT=15,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16;
-  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,18];
+  const SWING=14,CUT=15,WAVE=16,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16,SHOCK=32;
+  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,18,7];
   const supplies=['health','akAmmo','shotgun','ammo'];
   const gun=id=>Math.max(0,host.ArcCombat.order.indexOf(id));
   const zones=['torso','shoulders','head','neck','armL','armR','foreL','foreR','handL','handR',
@@ -32,9 +32,12 @@
     let a;
     if(type==='swordSwing'){
       a=[0,SWING,+!!d.partner,d.slash,+!!d.flaming];
+    }else if(type==='swordWave'&&p){
+      // Replay the sound once, even if a wall stops the wave before the next snapshot.
+      a=[0,WAVE,+!!d.partner,+!!d.flaming,q(p.x),q(p.y),q(p.z)];
     }else if(type==='swordHit'&&p&&u&&d.center&&d.planeNormal){
       const o=d.center,b=d.planeNormal;
-      const bits=(d.partner?FROM_GUEST:0)|(d.flaming?FIRE:0)|(d.killed?KILLED:0)|(d.split?SPLIT:0)|(d.elite?MUTANT:0);
+      const bits=(d.partner?FROM_GUEST:0)|(d.flaming?FIRE:0)|(d.killed?KILLED:0)|(d.split?SPLIT:0)|(d.elite?MUTANT:0)|(d.wave?SHOCK:0);
       // A fatal cut removes the rig before the next snapshot. Retain the
       // appearance, orientation and local cut plane for the receiving phone.
       a=[0,CUT,d.targetId,d.lookIndex,bits,q(o.x),q(o.y),q(o.z),q(p.x),q(p.y),q(p.z),
@@ -108,7 +111,14 @@
       if(m.visible)bolts.push([i,q(m.position.x),q(m.position.y),q(m.position.z)]);
     }
     while(c.log.length&&c.log[0].until<c.frame)c.log.shift();
-    return {v:VERSION,t:c.frame,l:game.level,w:world.sceneFrame(),p:game.pickupFrame(),c:visuals,o:bolts,
+    // Full snapshots restore a travelling wave even after a lost launch frame.
+    // 0 is the host, 1 the guest, independently of camera or current character pose.
+    let fronts;
+    if(game.waves)for(let slot=0;slot<2;slot++){
+      const w=game.waves[slot];
+      if(w?.active)(fronts??=[]).push([slot,q(w.x),q(w.y),q(w.z),q(wrapped(w.yaw),1000),q(w.distance),+!!w.flaming]);
+    }
+    return {v:VERSION,f:fronts,t:c.frame,l:game.level,w:world.sceneFrame(),p:game.pickupFrame(),c:visuals,o:bolts,
       g:+!!world.sectorGate?.open,x:+!!game.exitMarker,a:actors,b:broken,s:shots,e:c.log.map(x=>x.a)};
   }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
@@ -166,10 +176,11 @@
         const max=a[1]===WOUND&&(i===4||i===5)?100000:a[1]===PICKUP&&i===4?17000:12000;
         if(!int(a[i],-12000,max))return false;
       }
-      if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,2)||!int(a[4],0,1)))return false;
+      if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,3)||!int(a[4],0,1)))return false;
+      if(a[1]===WAVE&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-6400,6400)||!int(a[5],-6400,6400)||!int(a[6],-6400,6400)))return false;
       if(a[1]===CUT){
         if(!int(a[2],0,total+recipes.length-1)&&!int(a[2],9000,9003))return false;
-        if(!int(a[3],0,7)||!int(a[4],0,31)||((a[4]&SPLIT)&&!(a[4]&KILLED))||!int(a[17],-3142,3142))return false;
+        if(!int(a[3],0,7)||!int(a[4],0,63)||((a[4]&SPLIT)&&!(a[4]&KILLED))||!int(a[17],-3142,3142))return false;
         for(let i=5;i<=10;i++)if(Math.abs(a[i])>6400)return false;
         for(let i=11;i<=14;i+=3)if(Math.abs(Math.hypot(a[i],a[i+1],a[i+2])-1000)>2)return false;
       }
@@ -198,6 +209,9 @@
     scene.add(group);world.bindReplica(true);
     const fx=host.ArcFX.createWorldFX(scene,world),loot=host.ArcCombat.createPickupReplica(world,group,level);
     const cuts=player.sword||mateSword?host.UTSwordFX?.create(scene,world,fx):null;
+    const waveFx=player.sword||mateSword?host.UTWaveFX?.create(scene,world,fx):null;
+    const fronts=waveFx?Array.from({length:2},()=>({seen:0,start:new T.Vector3(),goal:new T.Vector3(),
+      t:0,distance:0,previous:0,yaw:0,flaming:false})):null;
     const total=host.ArcCombat.coopQuota(level),incoming=new Uint8Array(total+10);
     const bars=host.UTEncounters.eliteBars(group,Math.floor(total/10));
     // Reserve the same bounded number of regular actors as the host and one sleeper per look.
@@ -379,10 +393,13 @@
     }
     function replay(a){
       switch(a[1]){
+        case WAVE:
+          effect('swordWave',{partner:!a[2],flaming:!!a[3],at:at.set(a[4]/100,a[5]/100,a[6]/100)});
+          break;
         case SWING:effect('swordSwing',{partner:!a[2],slash:a[3],flaming:!!a[4]});break;
         case CUT:{
           if(!(a[4]&SPLIT))cut(a,false);
-          effect('swordHit',{partner:!(a[4]&FROM_GUEST),targetId:a[2],flaming:!!(a[4]&FIRE),killed:!!(a[4]&KILLED)});
+          effect('swordHit',{partner:!(a[4]&FROM_GUEST),targetId:a[2],wave:!!(a[4]&SHOCK),flaming:!!(a[4]&FIRE),killed:!!(a[4]&KILLED)});
           break;
         }
         case SHOT:{
@@ -418,9 +435,44 @@
         }
       }
     }
+    function validFronts(rows){
+      if(rows===undefined)return true;
+      if(!fronts||!list(rows,2))return false;
+      let prior=-1;
+      for(const row of rows){
+        if(!Array.isArray(row)||row.length!==7||!int(row[0],prior+1,1)||!(row[0]?player.sword:mateSword)||
+           !int(row[4],-3142,3142)||!int(row[5],0,host.UTSword.waveRange*100)||!int(row[6],0,1))return false;
+        for(let i=1;i<=3;i++)if(!int(row[i],-6400,6400))return false;
+        prior=row[0];
+      }
+      return true;
+    }
+    function syncFronts(rows,previous){
+      if(rows)for(const row of rows){
+        const f=fronts[row[0]],distance=row[5]/100;
+        // Interpolate confirmed positions only. Never extrapolate beyond a wall.
+        const fresh=!f.seen||f.seen!==previous||distance<f.distance||last-previous>2;
+        f.start.lerp(f.goal,f.t);f.previous+=(f.distance-f.previous)*f.t;
+        f.goal.set(row[1]/100,row[2]/100,row[3]/100);
+        if(fresh){f.start.copy(f.goal);f.previous=distance}
+        f.distance=distance;f.yaw=row[4]/1000;f.flaming=!!row[6];f.seen=last;f.t=0;
+      }
+      for(let i=0;i<fronts.length;i++){
+        const f=fronts[i];
+        if(f.seen&&f.seen!==last){waveFx.hide(i);f.seen=0}
+      }
+    }
+    function animateFronts(dt){
+      for(let i=0;i<fronts.length;i++){
+        const f=fronts[i];if(!f.seen)continue;
+        f.t=Math.min(1,f.t+dt*20);
+        at.lerpVectors(f.start,f.goal,f.t);
+        waveFx.show(i,at.x,at.y,at.z,f.yaw,f.previous+(f.distance-f.previous)*f.t,f.flaming);
+      }
+    }
     function apply(frame){
       if(disposed||!prepareStage()||!valid(frame,last,seenProps.length-1,level,total,recipes,incoming,projectiles,cues)||
-          !world.validScene(frame.w))return false;
+          !world.validScene(frame.w)||!validFronts(frame.f))return false;
       wanted.fill(0);
       for(const row of frame.a){
         const e=slots[row[0]];
@@ -429,7 +481,7 @@
       }
       // Both players can use Skanderbeg. Only the host can report impacts.
       for(const a of frame.e){
-        if(a[1]!==CUT&&a[1]!==SWING)continue;
+        if(a[1]!==CUT&&a[1]!==SWING&&a[1]!==WAVE)continue;
         const guest=a[1]===CUT?a[4]&FROM_GUEST:a[2];
         if(!(guest?player.sword:mateSword))return false;
       }
@@ -438,6 +490,7 @@
       // repeated in a later packet. Other effects replay in event order.
       if(cuts)for(const a of frame.e)if(a[0]>event&&a[1]===CUT&&(a[4]&SPLIT))cut(a,true);
       const previous=last;last=frame.t;positions.length=live.length=0;
+      if(fronts)syncFronts(frame.f,previous);
       for(const e of slots)if(e.seen&&!incoming[e.key])release(e);
       marker.visible=!!(frame.x&&world.exit);
       if(frame.g&&!world.sectorGate.open)world.openSectorGate();
@@ -512,6 +565,7 @@
         o.root.position.lerp(o.goal,blend);o.root.quaternion.slerp(o.q,blend);
       }
       if(marker.visible){marker.rotation.y=clock*.8;arrow.position.y=1.65+.14*Math.sin(clock*3)}
+      if(fronts)animateFronts(dt);
       bars.update(live);cuts?.update(dt);fx.update(dt);
     }
     function aimDistance(o,d,max=45){
@@ -530,7 +584,7 @@
       for(const e of slots)if(e.seen)release(e);
       for(const m of all)m.dispose();
       for(const b of bosses)b.encounter?.dispose();
-      world.bindReplica(false);loot.dispose();bars.dispose();cuts?.dispose();fx.dispose();
+      world.bindReplica(false);loot.dispose();bars.dispose();cuts?.dispose();waveFx?.dispose();fx.dispose();
       rods.dispose();rods.geometry.dispose();rods.material.dispose();
       boltGeo.dispose();boltMat.dispose();
       exitMaterial.dispose();ring.geometry.dispose();arrow.geometry.dispose();

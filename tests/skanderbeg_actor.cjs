@@ -19,6 +19,9 @@ for(const id of ['pistol','ak','shotgun','launcher',null])assert.equal(actor.equ
 assert.ok(sword.visible);
 assert.equal(actor.getMuzzleWorld(new T.Vector3(),new T.Vector3()),false);
 assert.equal(UTSword.duration,.82);
+assert.equal(UTSword.count,4);
+assert.equal(UTSword.waveStart,.50);
+assert.equal(UTSword.waveRange,15);
 const V=()=>new T.Vector3(),a=V(),b=V(),v=V(),w=V(),f=V(),g=V(),q={};
 const state={x:1.5,y:0,z:-2.3,yaw:.52,speed:0,aimYaw:.52};
 function draw(slashProgress=-1,slash=0,extra={}){
@@ -27,7 +30,7 @@ function draw(slashProgress=-1,slash=0,extra={}){
 }
 draw();
 const first=node('footL').getWorldPosition(v).clone(),normal=blade.material;
-for(let slash=0;slash<3;slash++){
+for(let slash=0;slash<UTSword.count;slash++){
  for(let i=0;i<=100;i++){
   const p=i/100;
   draw(p,slash);
@@ -48,14 +51,24 @@ for(let slash=0;slash<3;slash++){
    assert.ok(Math.abs(q.dx)<1e-6&&Math.abs(q.dy)<1e-6&&q.dz>.999);
    assert.ok(node('footL').getWorldPosition(v).distanceTo(first)>.32);
   }
-  if(i===72)assert.ok(slash===2?q.dx<-.9:((slash===0?q.dx>0:q.dx<0)&&q.dy<-.5));
+  if(i===72)assert.ok(slash===2?q.dx<-.9:((slash===1?q.dx<0:q.dx>0)&&q.dy<-.5));
+  if(slash===3&&p===UTSword.waveStart){
+   const attack=UTSword.pose(0,p,{});
+   assert.ok(q.z>attack.z+.05,'the wave stroke drives farther forward');
+   assert.ok(node('footL').getWorldPosition(v).distanceTo(first)>.42);
+   const before=UTSword.pose(slash,p-.001,{}),after=UTSword.pose(slash,p+.001,{});
+   const dx=after.dx-before.dx,dy=after.dy-before.dy;
+   assert.ok(dx>0&&dy<0&&Math.abs(dx/dy+1)<.05,'down-left diagonal at release');
+  }
  }
 }
-draw(.5,0,{flaming:true});
-assert.ok(flames.visible&&normal!==blade.material);
-assert.ok(!other.root.getObjectByName('Vampa').visible);
-draw();
-assert.ok(!flames.visible&&normal===blade.material);
+for(let slash=0;slash<UTSword.count;slash++){
+ draw(UTSword.waveStart,slash,{flaming:true});
+ assert.ok(flames.visible&&normal!==blade.material);
+ assert.ok(!other.root.getObjectByName('Vampa').visible);
+ draw();
+ assert.ok(!flames.visible&&normal===blade.material);
+}
 for(const transition of [{rollProgress:.5},{dead:1}]){
  draw(-1,0,transition);
  assert.ok(!sword.visible&&!actor.getBladeWorld(a,b));
@@ -70,4 +83,4 @@ assert.equal(node('Corazza').geometry,other.root.getObjectByName('Corazza').geom
 actor.dispose();
 assert.equal(freed,2);
 other.dispose();
-console.log('Skanderbeg rig OK: 303 paired blade and hand poses, forward step, flame, roll, fall and disposal');
+console.log('Skanderbeg rig OK: 404 paired blade and hand poses, wave release, forward step, flame, roll, fall and disposal');

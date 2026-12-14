@@ -154,7 +154,11 @@ async function run(){
   b.link.leave();await until(()=>!a.link.active,'room closed at end');
   assert(!a.errors.length&&!b.errors.length);
   const c=phone(),d=phone();peers.push(c,d);
-  await connect(c,d,10,'skanderbeg','salo');c.link.leave();
+  await connect(c,d,10,'skanderbeg','salo');
+  const wave={entities:{v:2,l:10,t:1,f:[[0,-55,114,-525,0,275,1]],e:[[1,16,0,1,-55,114,-800]]}};
+  assert(c.link.sendFrame(wave));
+  await until(()=>d.frames.length===1,'sword wave over relay');
+  assert.deepEqual(d.frames[0],wave);c.link.leave();
   await until(()=>d.errors.length,'partner leaves during play');
   assert.equal(d.errors.length,1);assert(!d.link.active&&!d.link.playing);
   const e=phone(),f=phone();peers.push(e,f);
