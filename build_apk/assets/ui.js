@@ -137,7 +137,7 @@
  function setScreen(s){
   if(screen!==s)clearInput();
   // The HUD itself is hidden during pause. Preserve the scene across its submenus.
-  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings')setBulletCam(false);
+  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings'&&s!=='privacy')setBulletCam(false);
   if(s==='play'&&(screen==='setup'||screen==='result'||screen==='loading')){
    shownHp=100;seenPickup=0;
    game.revive=game.mateRevive=0;game.down=game.mateDown=false;
@@ -513,7 +513,25 @@
    help.append(el('p','hint','Raccogli le mazzette di Lek e spendile nell’Armeria. In ogni livello 5 eliminazioni con la pistola sbloccano l’AK-47 con 50 colpi. Il lanciagranate si attiva automaticamente per 15 s ogni minuto.'));
    if(window.matchMedia('(pointer:fine)').matches){help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per sparare, 1–0 per cambiare arma, R per ricaricare, B per l’Armeria e F per l’adrenalina.'))}
   }
+  body().append(optsRow('Informativa sulla privacy','lock',privacyPanel,'privacyBtn'));
   footer('Fatto',back)
+ }
+ function privacyPanel(){
+  panel('privacy','Informativa sulla privacy');
+  const sections=[
+   ["Titolare e contatti", "Ultimo Turno Online · 14 dicembre 2026. Il titolare del trattamento è Denis Collaku. Per assistenza, privacy e richieste sui dati puoi scrivere a collaku.denis95@gmail.com."],
+   ["Cosa resta sul telefono", "Puoi giocare da solo senza account e senza connessione. Progressi, personaggi, Lek virtuali e preferenze restano sul dispositivo fino a quando cancelli i dati dell’app dalle impostazioni di Android o la disinstalli. Questa operazione elimina anche i progressi. Non offriamo il recupero dei salvataggi da un server."],
+   ["Partita a due", "Se scegli la co-op, i due dispositivi si scambiano i dati necessari per giocare insieme. Questi includono identificativi temporanei della stanza, personaggio, livello, comandi, posizione nel mondo virtuale, salute, punteggi ed eventi della partita. L’altro giocatore vede lo stato della partita. Comunica il codice solo alla persona con cui vuoi giocare."],
+   ["Wi-Fi locale", "I telefoni comunicano direttamente usando indirizzi IP locali e un codice di accesso. I messaggi di gioco nella rete locale non sono cifrati. Usa una rete fidata. La partita locale non passa dal server Internet del gioco."],
+   ["Co-op Internet", "Il servizio ospitato da Render inoltra i messaggi tra i due telefoni. La connessione fra ciascun telefono e il server è cifrata con TLS (WSS). La cifratura termina sul server. L’infrastruttura tratta indirizzi IP e informazioni tecniche sulla connessione per collegare i giocatori, limitare abusi e mantenere il servizio operativo."],
+   ["Durata delle sessioni", "Il programma che gestisce le stanze opera in memoria, senza archivio delle partite. L’attesa di un compagno dura al massimo 10 minuti. La stanza viene rimossa alla chiusura e la sessione scade dopo 100 secondi senza scambio di dati di gioco. Il limite ai tentativi usa una finestra di 60 secondi. Le voci IP scadute vengono rimosse durante le pulizie attivate dalle connessioni successive o al riavvio."],
+   ["Fornitori e conservazione", "Render può conservare registri tecnici per gestione e sicurezza. Per i registri di servizio consultabili nella sua dashboard, Render indica da 7 a 30 giorni secondo il piano. I fornitori di hosting e posta possono trattare dati fuori dallo Spazio economico europeo. Per i trasferimenti si applicano, secondo il caso, decisioni di adeguatezza o garanzie come le clausole contrattuali standard. Puoi chiedere dettagli al titolare. Informazioni su Render su https://render.com/privacy e https://render.com/dpa."],
+   ["Assistenza e finalità", "Se ci contatti tramite Gmail, usiamo il tuo indirizzo e il messaggio per risponderti, per il tempo necessario a gestire la richiesta e a tutelare eventuali diritti o adempiere agli obblighi di legge. In base al GDPR, la fornitura delle funzioni richieste e dell’assistenza si fonda sull’esecuzione del servizio. La sicurezza e la prevenzione degli abusi si fondano sul legittimo interesse del titolare."],
+   ["Pubblico e riservatezza", "Il gioco è destinato a un pubblico adulto. Non offre chat, annunci pubblicitari o strumenti di tracciamento per marketing. Non richiede rubrica, posizione geografica, fotocamera o microfono. Non vendiamo dati personali. Se ritieni che un minore ci abbia fornito dati, contattaci."],
+   ["I tuoi diritti", "Puoi scrivere a collaku.denis95@gmail.com per chiedere accesso, rettifica, cancellazione, limitazione, portabilità o per opporti al trattamento, nei casi previsti. Puoi presentare reclamo al Garante per la protezione dei dati personali o all’autorità competente. Le modifiche all’informativa sono indicate dalla data di aggiornamento."]
+  ];
+  for(const [title,copy] of sections)section(title).append(el('p','hint',copy));
+  footer('Indietro',back,'privacyDone')
  }
  let interlude=null;
  function showInterlude(){
@@ -740,6 +758,7 @@
   }
   if(screen==='pause'){resume();return true}
   if(screen==='store'){if(storeFrom==='hud')resume();else if(storeFrom==='home')openMenu();else openPause();return true}
+  if(screen==='privacy'){settingsPanel(settingsFrom);return true}
   if(screen==='settings'){if(settingsFrom==='pause')openPause();else openMenu();return true}
   if(screen==='result'){exitToMenu();return true}
   if(screen==='setup'||screen==='heroes'){openMenu();return true}

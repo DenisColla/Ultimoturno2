@@ -31,7 +31,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `sword-pose.js` | 2.1 | Traiettoria condivisa fra posa e simulazione | 2 · `pose` |
 | `sword-wave.js` | 5.2 | Onda d’urto, scia e particelle | 6 · `profile`, `strip`, `create`, `show`, `hide`, `dispose` |
 | `three.js` | 654.2 | Libreria | Solo metadati |
-| `ui.js` | 59.6 | Menu e HUD | 93 · `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 63.6 | Menu e HUD | 94 · `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |

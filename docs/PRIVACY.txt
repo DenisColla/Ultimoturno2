@@ -1,0 +1,64 @@
+ULTIMO TURNO ONLINE | INFORMATIVA SULLA PRIVACY
+
+Titolare e contatti
+Ultimo Turno Online · 14 dicembre 2026. Il titolare del trattamento è Denis Collaku. Per assistenza, privacy e richieste sui dati puoi scrivere a collaku.denis95@gmail.com.
+
+Cosa resta sul telefono
+Puoi giocare da solo senza account e senza connessione. Progressi, personaggi, Lek virtuali e preferenze restano sul dispositivo fino a quando cancelli i dati dell’app dalle impostazioni di Android o la disinstalli. Questa operazione elimina anche i progressi. Non offriamo il recupero dei salvataggi da un server.
+
+Partita a due
+Se scegli la co-op, i due dispositivi si scambiano i dati necessari per giocare insieme. Questi includono identificativi temporanei della stanza, personaggio, livello, comandi, posizione nel mondo virtuale, salute, punteggi ed eventi della partita. L’altro giocatore vede lo stato della partita. Comunica il codice solo alla persona con cui vuoi giocare.
+
+Wi-Fi locale
+I telefoni comunicano direttamente usando indirizzi IP locali e un codice di accesso. I messaggi di gioco nella rete locale non sono cifrati. Usa una rete fidata. La partita locale non passa dal server Internet del gioco.
+
+Co-op Internet
+Il servizio ospitato da Render inoltra i messaggi tra i due telefoni. La connessione fra ciascun telefono e il server è cifrata con TLS (WSS). La cifratura termina sul server. L’infrastruttura tratta indirizzi IP e informazioni tecniche sulla connessione per collegare i giocatori, limitare abusi e mantenere il servizio operativo.
+
+Durata delle sessioni
+Il programma che gestisce le stanze opera in memoria, senza archivio delle partite. L’attesa di un compagno dura al massimo 10 minuti. La stanza viene rimossa alla chiusura e la sessione scade dopo 100 secondi senza scambio di dati di gioco. Il limite ai tentativi usa una finestra di 60 secondi. Le voci IP scadute vengono rimosse durante le pulizie attivate dalle connessioni successive o al riavvio.
+
+Fornitori e conservazione
+Render può conservare registri tecnici per gestione e sicurezza. Per i registri di servizio consultabili nella sua dashboard, Render indica da 7 a 30 giorni secondo il piano. I fornitori di hosting e posta possono trattare dati fuori dallo Spazio economico europeo. Per i trasferimenti si applicano, secondo il caso, decisioni di adeguatezza o garanzie come le clausole contrattuali standard. Puoi chiedere dettagli al titolare. Informazioni su Render su https://render.com/privacy e https://render.com/dpa.
+
+Assistenza e finalità
+Se ci contatti tramite Gmail, usiamo il tuo indirizzo e il messaggio per risponderti, per il tempo necessario a gestire la richiesta e a tutelare eventuali diritti o adempiere agli obblighi di legge. In base al GDPR, la fornitura delle funzioni richieste e dell’assistenza si fonda sull’esecuzione del servizio. La sicurezza e la prevenzione degli abusi si fondano sul legittimo interesse del titolare.
+
+Pubblico e riservatezza
+Il gioco è destinato a un pubblico adulto. Non offre chat, annunci pubblicitari o strumenti di tracciamento per marketing. Non richiede rubrica, posizione geografica, fotocamera o microfono. Non vendiamo dati personali. Se ritieni che un minore ci abbia fornito dati, contattaci.
+
+I tuoi diritti
+Puoi scrivere a collaku.denis95@gmail.com per chiedere accesso, rettifica, cancellazione, limitazione, portabilità o per opporti al trattamento, nei casi previsti. Puoi presentare reclamo al Garante per la protezione dei dati personali o all’autorità competente. Le modifiche all’informativa sono indicate dalla data di aggiornamento.
+
+
+ULTIMO TURNO ONLINE | PRIVACY POLICY
+
+Controller and contact
+Ultimo Turno Online · 14 December 2026. Denis Collaku is the data controller. For support and privacy requests, write to collaku.denis95@gmail.com.
+
+On your phone
+Solo play works offline without an account. Progress, unlocked characters, virtual Lek and settings stay on your device until you erase app storage in Android settings or uninstall the app. This also erases progress. We cannot restore saved games from a server.
+
+Playing together
+If you choose co-op, the two devices exchange temporary room identifiers, character, level, controls, position in the virtual world, health, scores and game events to run the session. Your partner can see the game state. Share your code only with your intended partner.
+
+Local Wi-Fi
+Phones connect directly using local IP addresses and an access code. Game messages on the local network are unencrypted. Use a trusted network. Local sessions bypass the game’s Internet server.
+
+Online co-op
+The service hosted by Render relays messages between phones. Each connection is encrypted with TLS (WSS) up to the server. The infrastructure processes IP addresses and technical connection data to connect players, limit abuse and keep the service running.
+
+Session duration
+The relay keeps rooms in memory and has no match database. A room waits up to 10 minutes for a partner. It is removed when closed. Sessions time out after 100 seconds without game traffic. Rate limiting uses a 60-second window. Expired IP entries are purged during cleanup triggered by subsequent connections or a restart.
+
+Providers and retention
+Render may keep technical logs for operations and security. It specifies 7 to 30 days for service logs available in its dashboard, depending on the plan. Hosting and email providers may process data outside the European Economic Area. Where applicable, transfers rely on adequacy decisions or safeguards such as standard contractual clauses. Contact the controller for details. See https://render.com/privacy and https://render.com/dpa.
+
+Support and purposes
+If you contact us through Gmail we use your address and message to handle your request. We keep them as long as needed for this purpose, to protect legal rights or to meet legal obligations. Under the GDPR, processing for requested features and support is based on performance of the service agreement. Security and abuse prevention are based on the controller’s legitimate interest.
+
+Audience and privacy
+The game is intended for adults. It has no chat, advertising or marketing trackers. It does not request access to contacts, location, camera or microphone. We do not sell personal data. Contact us if you believe a minor has provided us with personal data.
+
+Your rights
+Write to collaku.denis95@gmail.com to request access, correction, erasure, restriction or portability or to object to processing where applicable. You may lodge a complaint with the Italian data protection authority or your local supervisory authority. The date indicates the latest revision.

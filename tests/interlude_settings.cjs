@@ -55,6 +55,14 @@ function boot(storage){
   }
   first.ui.setAutoQuality('medium');
   first.$('homeSettings').click();
+  first.$('privacyBtn').click();
+  assert.equal(first.ui.screen,'privacy');
+  const policy=fs.readFileSync(path.join(__dirname,'../docs/PRIVACY.txt'),'utf8');
+  const rows=first.$('panelBody').children;
+  assert.ok(rows.length>=8);
+  for(const row of rows)assert.ok(policy.includes(row.lastElementChild.textContent));
+  assert.ok(policy.includes('collaku.denis95@gmail.com'));
+  first.$('privacyDone').click();assert.equal(first.ui.screen,'settings');
   assert.equal(first.$('qualityAuto').attrs['aria-pressed'],'true');
   assert.match(first.$('qualityAutoDetail').textContent,/Media/);
   first.ui.setAutoQuality('low');
@@ -76,6 +84,8 @@ function boot(storage){
   assert.deepEqual({...ui.settings},{quality:'low',leftHanded:true,sensitivity:1.55});
   ui.openPause();$('pauseSettings').click();$('qualityHigh').click();
   assert.deepEqual(changes,['low','high']);
+  $('privacyBtn').click();assert.equal(ui.screen,'privacy');
+  ui.back();assert.equal(ui.screen,'settings');
   ui.back();assert.equal(ui.screen,'pause');
   assert.equal(JSON.parse(storage.get('turno.settings')).quality,'high');
   const manual=boot(storage);assert.deepEqual(manual.changes,['high']);
