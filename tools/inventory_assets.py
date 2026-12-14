@@ -18,6 +18,8 @@ ROLES = {
     "boss-encounters.js": "Fasi e ingressi dei boss", "enemy-rigs.js": "Scheletri dei nemici",
     "reload-rig.js": "Animazioni di ricarica", "roster.js": "Roster usato dal gioco",
     "voice-space.js": "Posizione delle voci e riverbero dei boss",
+    "menu-sound.js": "Musica di menu, pulsanti e feedback di gioco",
+    "environment-sfx.js": "Rotture e fiamme posizionali",
     "ui.js": "Menu e HUD", "worlds.js": "Ambienti e distruzione",
     "parliament.js": "Emiciclo, ali laterali e strada",
     "coop-game.js": "Simulazione e comandi di squadra nei quattro mondi",
@@ -29,6 +31,8 @@ SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'skanderbeg.js': 'create helmet beard cuirass cloak blade fire step pose getBladeWorld',
     'sword-wave.js': 'profile strip create show hide dispose',
+    'menu-sound.js': 'create envelope play menu motion team bind',
+    'environment-sfx.js': 'create warm broken update locate impact stop',
     'sword-pose.js': 'pose',
     'sword-fx.js': 'capture freeze polygon seal fireBatch hit landing launch tumble plume update dispose',
     'actors.js': 'zombieGeometry zombieMaterial heroHair speechTrack playTaunt shoeGeometry attachHead eagleDecalGeometry risePose',

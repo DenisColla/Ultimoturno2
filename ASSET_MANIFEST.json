@@ -3,7 +3,7 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 95,
-    ".wav": 56,
+    ".wav": 57,
     ".json": 0
   },
   "original_files": 168,
@@ -1484,6 +1484,15 @@
       "hz": 22050,
       "channels": 2,
       "seconds": 64.0
+    },
+    {
+      "file": "audio-music/arnaout.wav",
+      "bytes": 1645758,
+      "sha256": "f35b627691f9c481f0d659219c4e26fd33d1769e1b7ec030ad250813912dd58f",
+      "status": "new",
+      "hz": 24000,
+      "channels": 1,
+      "seconds": 34.285708
     },
     {
       "file": "audio-zombie/zombie_1.wav",

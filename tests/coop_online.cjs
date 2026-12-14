@@ -28,7 +28,7 @@ async function boot(){
   port=Number(process.env.UT_TEST_RELAY_PORT);
   assert(Number.isInteger(port)&&port>0&&port<65536);
  }else{
-  server=spawn('python3',['-u','relay/server.py'],{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
+  server=spawn(process.platform==='win32'?'python':'python3',['-u','relay/server.py'],{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
    stdio:['ignore','pipe','pipe']});
   server.on('error',e=>{startupError=e});
   server.stderr.on('data',data=>{stderr=(stderr+data).slice(-600)});

@@ -1,6 +1,6 @@
-# Ultimo Turno 1.6.1 · Campagna a due
+# Ultimo Turno 1.6.2 · Campagna a due
 
-I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.1/4` richiede due client aggiornati. Il relay esistente continua a inoltrare i messaggi senza modifiche.
+I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.1/4` resta invariato. Usare la 1.6.2 su entrambi i telefoni per vedere la stessa traiettoria della spada. Gli effetti di rottura e di combustione sono calcolati sui due telefoni a partire dallo stato condiviso e dalla posizione di ciascun ascoltatore. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
 ## Entrare e proseguire
 

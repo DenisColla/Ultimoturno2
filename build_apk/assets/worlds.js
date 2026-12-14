@@ -2867,6 +2867,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const count=(kind==='glass'?36:kind==='vase'?34:kind==='table'?25:16)+(isBlast?4:0);
   out.propBreaks.push({center:point(cx,cy,cz),materialType,count,origin,kind,id,tint,bounds:b,
    width:b?b.x2-b.x1:0,height:b?b.y2-b.y1:0,depth:b?b.z2-b.z1:0});
+  // Shared destruction edge, including cascades and idempotent guest replays.
+  options.onPropBreak?.(out.propBreaks[out.propBreaks.length-1]);
   if(prop.display)destroyProp(prop.display,out,origin,isBlast);
   return true;
  }
@@ -2929,7 +2931,10 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(!dead.length||leaf.broken)return;
   const total=leaf.cols*leaf.rows;
   collapse(leaf,dead,true,.6);recordDamage(leaf);
-  if(leaf.lost>=total){leaf.broken=true;out.doors++}
+  if(leaf.lost>=total){
+   leaf.broken=true;out.doors++;
+   if(options.onPropBreak)options.onPropBreak({center:leafCell(leaf,dead[0]),materialType:leaf.wood?'wood':'metal',kind:'door'});
+  }
   rebuildLeaf(leaf);
   if(!leaf.broken){forgetMarks(leaf);leafChips(leaf,dead,leaf.wood?22:14)}
   report(out,dead,leafCell,leaf,leaf.wood?splinter:leaf.tone,leaf.wood,leaf.door.y);

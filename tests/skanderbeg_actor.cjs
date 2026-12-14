@@ -30,13 +30,26 @@ function draw(slashProgress=-1,slash=0,extra={}){
 }
 draw();
 const first=node('footL').getWorldPosition(v).clone(),normal=blade.material;
+const trail=node('Scia della lama'),ribbon=trail.geometry.attributes.position;
+const toe=()=>v.set(0,-.081*look.scaleY,.215*look.widthScale).applyMatrix4(node('footR').matrixWorld);
+const support=toe().clone();
 for(let slash=0;slash<UTSword.count;slash++){
+ let minX=0,maxX=0;
  for(let i=0;i<=100;i++){
   const p=i/100;
   draw(p,slash);
   UTSword.pose(slash,p,q);
   assert.ok(actor.getBladeWorld(a,b));
   assert.ok(Math.abs(a.distanceTo(b)-1.21)<1e-6&&b.y>0);
+  // The rear shoe rotates around a fixed toe while the hips lead the shoulders.
+  assert.ok(toe().distanceTo(support)<.002,'rear foot drift at '+slash+' / '+p);
+  if(i===44)assert.ok(node('hips').rotation.y*node('spine').rotation.y<0);
+  assert.equal(trail.visible,i>30&&i<72);
+  if(trail.visible){
+   v.fromBufferAttribute(ribbon,4).applyMatrix4(trail.matrixWorld);
+   assert.ok(v.distanceTo(b)<1e-5,'leading edge tracks the physical tip');
+   minX=Math.min(minX,q.x+1.4*q.dx);maxX=Math.max(maxX,q.x+1.4*q.dx);
+  }
   f.set(q.x,q.y,q.z);g.set(q.dx,q.dy,q.dz);
   assert.ok(Math.abs(g.length()-1)<1e-6);
   assert.ok(v.copy(f).addScaledVector(g,.19).applyMatrix4(actor.root.matrixWorld).distanceTo(a)<1e-6);
@@ -61,26 +74,29 @@ for(let slash=0;slash<UTSword.count;slash++){
    assert.ok(dx>0&&dy<0&&Math.abs(dx/dy+1)<.05,'down-left diagonal at release');
   }
  }
+ assert.ok(maxX-minX>(slash===2?3.5:2.1),'sweep width '+slash);
 }
 for(let slash=0;slash<UTSword.count;slash++){
  draw(UTSword.waveStart,slash,{flaming:true});
  assert.ok(flames.visible&&normal!==blade.material);
  assert.ok(!other.root.getObjectByName('Vampa').visible);
+ assert.ok(trail.visible&&!other.root.getObjectByName('Scia della lama').visible);
+ assert.ok(trail.material.color.r>trail.material.color.b);
  draw();
  assert.ok(!flames.visible&&normal===blade.material);
 }
 for(const transition of [{rollProgress:.5},{dead:1}]){
  draw(-1,0,transition);
- assert.ok(!sword.visible&&!actor.getBladeWorld(a,b));
+ assert.ok(!sword.visible&&!trail.visible&&!actor.getBladeWorld(a,b));
  draw();
  assert.ok(sword.visible&&actor.getBladeWorld(a,b));
 }
 actor.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
 assert.ok(actor.getTorchWorld(a,b)&&Math.abs(b.length()-1)<1e-6);
 let freed=0;
-for(const item of [flames.material,node('Mantello dei Castriota').geometry])item.addEventListener('dispose',()=>freed++);
+for(const item of [trail.material,trail.geometry,flames.material,node('Mantello dei Castriota').geometry])item.addEventListener('dispose',()=>freed++);
 assert.equal(node('Corazza').geometry,other.root.getObjectByName('Corazza').geometry);
 actor.dispose();
-assert.equal(freed,2);
+assert.equal(freed,4);
 other.dispose();
-console.log('Skanderbeg rig OK: 404 paired blade and hand poses, wave release, forward step, flame, roll, fall and disposal');
+console.log('Skanderbeg rig OK: 404 paired blade and hand poses, wave release, planted toe, hip lead, blade trail, flame, roll, fall and disposal');

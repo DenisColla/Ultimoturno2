@@ -237,8 +237,12 @@
   const gameplayCam={x:0,y:0,z:0};
   const floorSample=(x,z,y)=>world.footHeight?world.footHeight(x,z,y):world.support(x,z,y);
 
-  // Small synthesized arcade cues also work in airplane mode. Audio unlocks on a real gesture.
+  // WebView permits local audio on boot. Gesture listeners also support mobile browsers.
   let audio=null,noise=null,ambienceSeed=727;
+  let menuAudio=null,environmentAudio=null;
+  function showMenuAudio(seconds=.9){
+    if(section==='menu'&&!devicePaused&&!document.hidden)menuAudio?.menu(true,seconds);
+  }
   function ambienceRandom(){return (ambienceSeed=ambienceSeed*16807%2147483647)/2147483647}
   const TAUNT_URLS=window.UTRoster.protagonistTaunts.map(clip=>clip.file);
   // undefined while loading, null only after a failed fetch or both decoders failed.
@@ -462,9 +466,10 @@
     src.buffer=musicBuffer;src.loop=true;src.connect(musicBus);
     src.onended=()=>src.disconnect();
     musicOrigin=audio.currentTime-musicOffset;musicSource=src;
-    src.start(0,musicOffset);musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN,.35);
+    src.start(0,musicOffset);musicLevel(activeTauntSource||bossSource?DUCK_GAIN:MUSIC_GAIN,musicOffset ? .35 : .86);
   }
   function stopAmbience(keepPosition=false){
+    environmentAudio?.stop();
     clearTimeout(cryTimer);cryTimer=0;
     if(crySource){const old=crySource;crySource=null;voiceAttempt(()=>old.stop())}
     if(musicSource){
@@ -834,12 +839,14 @@
         const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
         audio=new AC();
         audio.addEventListener?.('statechange',playTauntCue);
-        const warmFeedback=()=>{window.ArcFX.warmHurtAudio?.(audio);for(let i=0;i<TAUNT_URLS.length;i++)decodeTaunt(i);};
+        const warmFeedback=()=>{window.ArcFX.warmHurtAudio?.(audio);for(let i=0;i<TAUNT_URLS.length;i++)decodeTaunt(i);environmentAudio?.warm();};
         if(window.requestIdleCallback)window.requestIdleCallback(warmFeedback,{timeout:1200});
         else setTimeout(warmFeedback,40);
         noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.15),audio.sampleRate);
         const chan=noise.getChannelData(0);for(let i=0;i<chan.length;i++)chan[i]=ambienceRandom()*2-1;
         warmZombieVoices();warmSplashes();warmAmbience();
+        voiceAttempt(()=>{menuAudio=window.UTMenuSound?.create(audio,loadBinary,decodeWavFallback);showMenuAudio()});
+        voiceAttempt(()=>{environmentAudio=window.UTEnvironmentSFX?.create(audio)});
         for(const entry of clips.values())decodeClip(entry);
       }
       if(gesture&&audio.state==='suspended')audio.resume().then(playTauntCue).catch(()=>{});
@@ -849,6 +856,12 @@
   document.addEventListener('touchstart', enableAudio, {capture:true,passive:true});
   document.addEventListener('pointerdown', enableAudio, {capture:true,passive:true});
   document.addEventListener('keydown', enableAudio, {capture:true});
+  window.UTMenuSound?.bind(document,()=>{
+    if(!devicePaused&&!document.hidden){
+      enableAudio(true);
+      menuAudio?.play('tap');
+    }
+  });
   function cue(type, data={}) {
     if(type==='swordWave'){
       if(!data.partner){blastPower=.30;blastAge=0}
@@ -860,6 +873,7 @@
       return;
     }
     if(type==='swordHit'){
+      if(!data.wave&&section==='playing'&&audio?.state==='running')menuAudio?.play('contact',data.partner);
       if(!data.partner&&(blastAge>=.9||blastPower<.21)){blastPower=.21;blastAge=0}
       return;
     }
@@ -987,7 +1001,8 @@
   function makeWorld(kind,level) {
     if(world){ world.dispose();world=null; }
     worldKind=kind;
-    world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level)});
+    world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level),
+      onPropBreak:prop=>environmentAudio?.broken(prop)});
     world.setLowQuality(quality.low,quality.profile);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
     lightWorld(kind);
@@ -1108,6 +1123,7 @@
     coopLink?.leave();
     resetInput();
     if(!keepResult)ui.openMenu();
+    showMenuAudio(.64);
     voiceAttempt(stopTauntAudio);voiceAttempt(stopAmbience);
     laserBeam.visible=laserDot.visible=false;
     cleanCombat();
@@ -1134,6 +1150,7 @@
       const b=data.bossPosition;
       data.exitBearing=shortest(yaw-Math.atan2(b.x-player.x,b.z-player.z));
     }
+    if(session.mode==='coop'&&section==='playing')menuAudio?.team(data.down,data.mateDown);
     ui.updateHUD({...data,room:world.room(player),mode:session.mode});
   }
   async function start(request) {
@@ -1211,7 +1228,10 @@
   }
   function beginPlay(){
     resetInput();section='playing';acc=0;clock=0;hudClock=1;
+    // Change the mix on actual start, including the co-op readiness barrier.
+    menuAudio?.menu(false,.76);menuAudio?.reset();
     ui.showGame();startAmbience();
+    environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
   }
   function finish(won,stats) {
@@ -1261,8 +1281,11 @@
     voiceAttempt(()=>stopTauntAudio(true));voiceAttempt(stopZombieAudio);voiceAttempt(()=>stopAmbience(true));
   }
   function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
-  function background(){pause();devicePaused=true;clock=0;acc=0;}
-  function foreground(){devicePaused=false;clock=0;acc=0;}
+  function background(){
+    pause();devicePaused=true;clock=0;acc=0;
+    menuAudio?.menu(false,.05);environmentAudio?.stop();
+  }
+  function foreground(){devicePaused=false;clock=0;acc=0;showMenuAudio(.36);}
   function back(){
     if(ui.back?.())return true;
     if(section==='playing'){pause();return true;}
@@ -1856,7 +1879,11 @@
       }
     }
     if(section==='menu')return; // Connection lost synchronously during tick.
-    if(section==='playing'&&!defeat)updateZombieVoices(realDelta);
+    if(section==='playing'&&!defeat&&!devicePaused){
+      updateZombieVoices(realDelta);
+      environmentAudio?.update(player,yaw,world.presidencyFlag);
+      menuAudio?.motion(combat.motion.rolling);
+    }
     wetTime+=dt;
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;
@@ -2060,6 +2087,7 @@
     document.getElementById('intro').remove();
     requestAnimationFrame(frame);
     await nextFrame();
+    showMenuAudio(.9);
     await ui.revealMenu();
   }
   boot();

@@ -22,22 +22,27 @@
   // Sweeping the blade in angular space keeps its physical length constant.
   let x,y,reach,heading,elevation;
   if(wave){
-   x=.23*swing;
+   x=(.23+.085*low)*swing;
    y=1.14+.72*high-.18*low-.23*swing*(1-a)*(1-a);
    reach=.29+.27*extend+.115*low;
-   heading=swing;
+   heading=(1+.49*h)*swing;
    elevation=1.27*high-.64*low-swing*(1-a)*(1-a);
   }else{
-   x=sign*swing*(level?.34:.174);
+   x=sign*swing*(level?.405:.174+.114*low+.039*high);
    y=1.14+(level?.24:.68)*high-(level?.065:.16)*low-(level?.11:.32)*swing*(1-a)*(1-a);
    reach=level?.36+.135*extend:.30+.195*extend+.066*low;
-   heading=sign*(level?1.24:1.04)*swing;
+   // Flare only the outer arc. The centre tangent, reach along the
+   // centreline and original contact clock are shared with collision.
+   heading=sign*(level?1.24+.32*h:1.04+.36*h)*swing;
    elevation=level?-.08*swing:1.20*high-.59*low-.82*swing*(1-a)*(1-a);
   }
-  const az=-.77+(heading+.77)*motion,el=.62+(elevation-.62)*motion;
+  // Bring the point back on a shorter, rising path outside the active
+  // window. A straight rewind would look like a second unregistered hit.
+  const recoil=4*recover*(1-recover);
+  const az=-.77+(heading+.77)*motion,el=.62+(elevation-.62)*motion+.53*recoil;
   out.x=-.103+(x+.103)*motion;
   out.y=1.154+(y-1.154)*motion;
-  out.z=.382+(reach-.382)*motion;
+  out.z=.382+(reach-.382)*motion-.093*recoil;
   out.dx=Math.sin(az)*Math.cos(el);
   out.dy=Math.sin(el);
   out.dz=Math.cos(az)*Math.cos(el);

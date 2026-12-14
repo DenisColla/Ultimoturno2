@@ -52,6 +52,9 @@ public final class GameActivity extends Activity {
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // Only local assets are served. Let Web Audio follow the flag reveal
+        // without waiting for a touch. The intro video remains muted.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
         final boolean coop = "it.atelier.ultimoturno.coop".equals(getPackageName())

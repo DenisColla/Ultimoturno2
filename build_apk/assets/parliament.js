@@ -160,6 +160,8 @@ function presidencyFire(T,cloth,resources){
  flame.visible=false;cloth.parent.add(flame);
  resources.push(map,grain,geo,flameMat);
  let score=0,holes=0,record=null;
+ // Track the actual ignition point, then the whole cloth as the flame spreads.
+ const fireOrigin={x,y,z};
  const threshold=25,scale=W/spanX;
  function mark(p,amount,radius){
   if(!Number.isFinite(p.x+p.y+p.z)||!(amount>0))return;
@@ -185,6 +187,12 @@ function presidencyFire(T,cloth,resources){
   }
   map.needsUpdate=true;flame.visible=true;
   const before=score;score=Math.min(100,score+amount);
+  if(before<threshold){
+   const weight=amount/score;
+   fireOrigin.x+=(p.x-fireOrigin.x)*weight;
+   fireOrigin.y+=(p.y-fireOrigin.y)*weight;
+   fireOrigin.z=depth(fireOrigin.x);
+  }
   if(before<threshold&&score>=threshold){
    uniforms.uOrigin.value.set(u,v);uniforms.uSpread.value=0;
   }
@@ -208,9 +216,15 @@ function presidencyFire(T,cloth,resources){
  function update(dt){
   if(!flame.visible)return;
   uniforms.uTime.value+=dt;
-  if(score>=threshold)uniforms.uSpread.value=Math.min(10,uniforms.uSpread.value+dt*6.4);
+  if(score>=threshold){
+   uniforms.uSpread.value=Math.min(10,uniforms.uSpread.value+dt*6.4);
+   const spread=1-Math.exp(-dt*2.7);
+   fireOrigin.x+=(x-fireOrigin.x)*spread;
+   fireOrigin.y+=(y-fireOrigin.y)*spread;
+   fireOrigin.z+=(z-fireOrigin.z)*spread;
+  }
  }
- return {intersect,normal,hit,blast,update,mark,record(fn){record=fn},setLow(on){uniforms.uSimple.value=on},
+ return {intersect,normal,hit,blast,update,mark,fireOrigin,record(fn){record=fn},setLow(on){uniforms.uSimple.value=on},
   get damage(){return score/100},get holes(){return holes},get burning(){return score>=threshold}};
 }
 

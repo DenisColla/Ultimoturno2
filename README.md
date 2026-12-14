@@ -1,10 +1,16 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.6.1** (codice 14). La copia pubblica include 327 file di gioco, fra cui 192 WebP, 82 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+Gioco Android in WebView con Three.js. La base di lavoro è **V4 Gameplay 1.6.2** (codice 15). La copia pubblica include 330 file di gioco, fra cui 192 WebP, 83 WAV e il video di apertura. Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori.
+
+## Suono e movimento
+
+Il menu usa un adattamento a corde pizzicate di *Arnaout, The Albanian Dance*. La musica entra con la bandiera e sfuma quando la partita inizia. Le rotture e il fuoco si sentono dalla posizione di ciascun giocatore. La [scheda audio](docs/AUDIO.md) contiene fonte, tempi e verifiche.
 
 ## Skanderbeg
 
-Apri **Personaggio → Skanderbeg** e conferma la spesa di **7.000.000 Lek**. Il gioco scala il costo una volta e conserva lo sblocco sul dispositivo. Puoi usarlo in Training, in Arcade e in co-op. Per la co-op scegli il personaggio prima di entrare nella stanza e installa la 1.6.1 su entrambi i telefoni.
+I quattro fendenti collegano appoggio del piede, rotazione del bacino e delle spalle e recupero. Una scia breve segue la lama, azzurra in condizioni normali e ambrata durante il bonus. Simulazione e animazione usano lo stesso arco. La durata resta di 0,82 secondi per colpo.
+
+Apri **Personaggio → Skanderbeg** e conferma la spesa di **7.000.000 Lek**. Il gioco scala il costo una volta e conserva lo sblocco sul dispositivo. Puoi usarlo in Training, in Arcade e in co-op. Per la co-op scegli il personaggio prima di entrare nella stanza e installa la 1.6.2 su entrambi i telefoni.
 
 Tocca **Attacca** per un fendente o tieni premuto per ripetere il ciclo. Il primo colpo scende a sinistra, il secondo a destra, il terzo attraversa il centro da sinistra a destra. Quando il pulsante indica **ONDA · 15 m**, il quarto fendente scende in diagonale e lancia un’onda d’urto nella direzione dello sguardo. Poi la sequenza riparte dal primo.
 

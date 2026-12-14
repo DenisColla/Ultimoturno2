@@ -25,6 +25,7 @@ import build_portraits
 import build_outfits
 import build_speech
 import build_horror_audio
+import render_arnaout
 
 
 def require(condition, msg):
@@ -144,7 +145,8 @@ def main(check_only=False, engine='auto'):
         expected=list(build_speech.jobs())
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
-    paths=[*image_paths(),*voices,*sounds,*recordings]
+    menu=render_arnaout.generate(ASSETS,check_only)
+    paths=[*image_paths(),*voices,*sounds,menu,*recordings]
     require(len(paths)==len(set(paths)), 'Percorsi duplicati')
     require(all(p.resolve().is_relative_to(ASSETS.resolve()) and p.stat().st_size for p in paths),
             'Asset mancante o esterno')
