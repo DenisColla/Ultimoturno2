@@ -22,6 +22,12 @@ WAIT_SECONDS = 600
 HELLO_SECONDS = 8
 IDLE_SECONDS = 100
 WRITE_SECONDS = 3
+PING_INTERVAL = 8
+PONG_TIMEOUT = 18
+MESSAGES_PER_SECOND = 64
+BYTES_PER_SECOND = 4 * 1024 * 1024
+MESSAGE_BURST = 128
+BYTE_BURST = 6 * 1024 * 1024
 
 # Neither handshake headers nor URLs, close reasons, codes or frames go to logs.
 quiet = logging.getLogger("relay.websocket")
@@ -44,72 +50,242 @@ def command(text):
         data = json.loads(text)
     except (ValueError, RecursionError):
         return None
-    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
+    if not isinstance(data, dict) or type(data.get("version")) is not int:
         return None
-    if data.get("action") == "create" and set(data) == {"action", "version"}:
-        return "create"
+    action = data.get("action")
+    if data["version"] == 1 and action == "create" and len(data) == 2:
+        return data
     code = data.get("code")
-    if (data.get("action") == "join" and set(data) == {"action", "version", "code"}
-            and isinstance(code, str) and re.fullmatch("[0-9]{8}", code)):
-        return code
+    if not isinstance(code, str) or not re.fullmatch("[0-9]{8}", code):
+        return None
+    if data["version"] == 1 and action == "join" and len(data) == 3:
+        return data
+    if (data["version"] == 2 and action == "resume" and len(data) == 5
+            and data.get("role") in ("host", "guest") and isinstance(data.get("ticket"), str)
+            and re.fullmatch("[0-9a-f]{64}", data["ticket"])):
+        return data
     return None
 
 
-async def forward(source, destination):
-    # A single outstanding write applies backpressure to each direction.
-    start = monotonic()
-    messages = size = 0
-    while True:
-        text = await asyncio.wait_for(source.recv(), IDLE_SECONDS)
-        if not isinstance(text, str) or not text:
-            await source.close(1003)
-            return
+REJOIN_SECONDS = 30
+PROTOCOL = "UT/2.0/5"
+
+
+class TrafficBudget:
+    """Bound a mobile network's catch-up burst without raising sustained rates."""
+
+    def __init__(self):
+        self.updated = monotonic()
+        self.messages = MESSAGE_BURST
+        self.octets = BYTE_BURST
+
+    def take(self, size):
         now = monotonic()
-        if now - start >= 1:
-            start, messages, size = now, 0, 0
-        messages += 1
-        size += len(text.encode("utf-8"))
-        if messages > 64 or size > 4 * 1024 * 1024:
-            await source.close(1008)
-            return
-        await asyncio.wait_for(destination.send(text), WRITE_SECONDS)
+        elapsed = now - self.updated
+        self.updated = now
+        self.messages = min(MESSAGE_BURST, self.messages + elapsed * MESSAGES_PER_SECOND)
+        self.octets = min(BYTE_BURST, self.octets + elapsed * BYTES_PER_SECOND)
+        if self.messages < 1 or self.octets < size:
+            return False
+        self.messages -= 1
+        self.octets -= size
+        return True
+
+
+def modern_hello(text):
+    if len(text) > 256 or not text.startswith('["hello",'):
+        return False
+    try:
+        message = json.loads(text)
+        return (isinstance(message, list) and len(message) == 3
+                and isinstance(message[2], list) and message[2][0] == PROTOCOL)
+    except (ValueError, RecursionError, IndexError):
+        return False
 
 
 class Room:
-    def __init__(self, host):
-        self.host = host
-        self.guest = None
-        self.joined = asyncio.Event()
+    """One reader per socket. All membership changes happen under the room lock."""
 
-    async def run(self, code):
-        await event(self.host, "waiting", code=code)
-        # Reject early game data and release the code on a host disconnect.
-        incoming = asyncio.create_task(self.host.recv())
-        ready = asyncio.create_task(self.joined.wait())
-        try:
-            done, _ = await asyncio.wait((incoming, ready), timeout=WAIT_SECONDS,
-                                         return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            incoming.cancel()
-            ready.cancel()
-            await asyncio.gather(incoming, ready, return_exceptions=True)
-        if incoming in done:
-            await reject(self.host, "Attendi il secondo giocatore.")
+    def __init__(self, rooms, code, host):
+        self.rooms = rooms
+        self.code = code
+        self.sockets = {"host": host, "guest": None}
+        # A seat keeps its own rate budget when a ticket replaces a socket.
+        self.traffic = {role: TrafficBudget() for role in self.sockets}
+        self.tickets = {}
+        self.modern = set()
+        self.lock = asyncio.Lock()
+        self.generation = 0
+        self.ack = set()
+        self.deadline = 0
+        self.expiry = None
+        self.pending = True
+        self.closed = False
+
+    def schedule(self, seconds):
+        if self.expiry:
+            self.expiry.cancel()
+        deadline = self.deadline = monotonic() + seconds
+        self.expiry = asyncio.get_running_loop().call_later(
+            seconds, lambda: asyncio.create_task(self.expire(deadline)))
+
+    async def expire(self, deadline):
+        async with self.lock:
+            if not self.closed and self.deadline == deadline and monotonic() >= deadline:
+                await self.end("Stanza scaduta. Creane una nuova." if self.pending else
+                               "Tempo di rientro scaduto. Crea una nuova stanza.")
+
+    async def end(self, reason=None):
+        if self.closed:
             return
-        if not done:
-            await reject(self.host, "Stanza scaduta. Creane una nuova.")
-            return
-        # Both role notifications must precede all relayed packets.
-        await event(self.host, "connected", role="host")
-        await event(self.guest, "connected", role="guest")
-        pair = [asyncio.create_task(forward(self.host, self.guest)),
-                asyncio.create_task(forward(self.guest, self.host))]
+        self.closed = True
+        self.rooms.pop(self.code, None)
+        if self.expiry:
+            self.expiry.cancel()
+        self.tickets.clear()
+        connected = [ws for ws in self.sockets.values() if ws and ws.state is State.OPEN]
+        if reason:
+            await asyncio.gather(*(event(ws, "error", message=reason) for ws in connected),
+                                 return_exceptions=True)
+        await asyncio.gather(*(ws.close() for ws in connected), return_exceptions=True)
+
+    async def attach(self, ws, role, ticket):
+        async with self.lock:
+            if self.closed:
+                await reject(ws, "Stanza scaduta. Creane una nuova.")
+                return False
+            if ticket is None:
+                if not self.pending:
+                    await reject(ws, "Stanza già occupata.")
+                    return False
+                host = self.sockets["host"]
+                if host.state is not State.OPEN:
+                    await reject(ws, "Stanza scaduta. Creane una nuova.")
+                    return False
+                self.expiry.cancel()
+                self.deadline = 0
+                self.pending = False
+                self.sockets["guest"] = ws
+                await event(host, "connected", role="host")
+                await event(ws, "connected", role="guest")
+                return True
+            if (role not in self.tickets or not secrets.compare_digest(ticket, self.tickets[role])
+                    or (self.deadline and monotonic() >= self.deadline)):
+                await reject(ws, "Rientro non disponibile. Crea una nuova stanza.")
+                return False
+            # A half-open socket may still exist when a phone changes networks.
+            previous = self.sockets[role]
+            self.sockets[role] = ws
+            if previous is not None:
+                asyncio.create_task(previous.close())
+            await self.suspend()
+            return True
+
+    async def suspend(self):
+        # Repeated drops during a barrier cannot extend the original reservation.
+        if not self.deadline:
+            self.schedule(REJOIN_SECONDS)
+        self.ack.clear()
+        self.generation += 1
+        ms = max(1, int(1000 * (self.deadline - monotonic())))
+        live = [ws for ws in self.sockets.values() if ws and ws.state is State.OPEN]
+        for ws in live:
+            try:
+                if len(live) == 2:
+                    await event(ws, "sync", id=self.generation, ms=ms)
+                else:
+                    await event(ws, "reconnecting", ms=ms)
+            except (ConnectionClosed, TimeoutError):
+                asyncio.create_task(ws.close())
+
+    async def depart(self, role, ws):
+        async with self.lock:
+            if self.closed or ws is not self.sockets[role]:
+                return
+            await self.detach(role)
+
+    async def detach(self, role):
+        # The caller owns the lock. A blocked destination may take seconds
+        # to close. Reserve its seat and notify the sender immediately.
+        self.sockets[role] = None
+        if self.tickets:
+            await self.suspend()
+        else:
+            await self.end()
+
+    async def control(self, role, text):
         try:
-            await asyncio.wait(pair, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            for task in pair:
-                task.cancel()
-            await asyncio.gather(*pair, return_exceptions=True)
+            request = json.loads(text) if len(text) <= 128 else None
+        except (ValueError, RecursionError):
+            request = None
+        if request == {"action": "leave"}:
+            await self.end("Il compagno ha lasciato la stanza.")
+            return
+        if self.deadline and isinstance(request, dict) and request.get("action") == "sync":
+            if request.get("id") != self.generation or monotonic() >= self.deadline:
+                return
+            self.ack.add(role)
+            if len(self.ack) == 2:
+                # Only lift the barrier when both writes succeed. If the other
+                # phone drops here, never disconnect the healthy ACK sender or
+                # restart the 30-second reservation.
+                for seat, channel in self.sockets.items():
+                    try:
+                        await event(channel, "resumed")
+                    except (ConnectionClosed, TimeoutError):
+                        asyncio.create_task(channel.close())
+                        await self.detach(seat)
+                        return
+                self.expiry.cancel()
+                self.deadline = 0
+            return
+        await self.end("Messaggio co-op non valido.")
+
+    async def dispatch(self, role, ws, text):
+        async with self.lock:
+            if self.closed or self.sockets[role] is not ws:
+                return
+            if self.pending:
+                await self.end("Attendi il secondo giocatore.")
+                return
+            if text.lstrip().startswith("{"):
+                # Server events are always objects. Application frames are arrays.
+                if self.tickets:
+                    await self.control(role, text)
+                else:
+                    await self.end("Messaggio co-op non valido.")
+                return
+            if self.deadline:
+                return
+            if not self.tickets and modern_hello(text):
+                self.modern.add(role)
+                if len(self.modern) == 2:
+                    self.tickets = {r: secrets.token_hex(32) for r in self.sockets}
+                    for player, channel in self.sockets.items():
+                        await event(channel, "ticket", ticket=self.tickets[player])
+            other = "guest" if role == "host" else "host"
+            destination = self.sockets[other]
+            try:
+                await asyncio.wait_for(destination.send(text), WRITE_SECONDS)
+            except (ConnectionClosed, TimeoutError):
+                asyncio.create_task(destination.close())
+                await self.detach(other)
+
+    async def read(self, ws, role):
+        budget = self.traffic[role]
+        while not self.closed and self.sockets[role] is ws:
+            # Until the guest arrives, the invitation timer owns the deadline.
+            text = await asyncio.wait_for(ws.recv(), None if self.pending else IDLE_SECONDS)
+            if self.closed or self.sockets[role] is not ws:
+                return
+            if not isinstance(text, str) or not text:
+                await ws.close(1003)
+                return
+            if not budget.take(len(text.encode("utf-8"))):
+                await self.depart(role, ws)
+                await ws.close(1008)
+                return
+            await self.dispatch(role, ws, text)
 
 
 class Relay:
@@ -152,18 +328,34 @@ class Relay:
         if request.path != "/room":
             return ws.respond(404, "Percorso non disponibile.\n")
 
-    async def host(self, ws):
-        while True:
-            code = f"{secrets.randbelow(100_000_000):08d}"
-            if code not in self.rooms:
-                break
-        room = self.rooms[code] = Room(ws)
+    async def session(self, ws, action):
+        kind = action["action"]
+        if kind == "create":
+            role = "host"
+            if len(self.rooms) >= MAX_PEERS:
+                await reject(ws, "Server occupato. Riprova più tardi.")
+                return
+            while True:
+                code = f"{secrets.randbelow(100_000_000):08d}"
+                if code not in self.rooms:
+                    break
+            room = self.rooms[code] = Room(self.rooms, code, ws)
+        else:
+            role = action.get("role", "guest")
+            room = self.rooms.get(action["code"])
+            if room is None:
+                await reject(ws, "Stanza inesistente o scaduta. Verifica il codice.")
+                return
         try:
-            await room.run(code)
+            if kind == "create":
+                async with room.lock:
+                    room.schedule(WAIT_SECONDS)
+                    await event(ws, "waiting", code=code)
+            elif not await room.attach(ws, role, action.get("ticket")):
+                return
+            await room.read(ws, role)
         finally:
-            self.rooms.pop(code, None)
-            if room.guest is not None:
-                await asyncio.gather(ws.close(), room.guest.close(), return_exceptions=True)
+            await room.depart(role, ws)
 
     async def handle(self, ws):
         addr = self.address(ws)
@@ -183,17 +375,8 @@ class Relay:
             action = command(first)
             if action is None:
                 await reject(ws, "Richiesta non valida. Controlla il codice e la versione del gioco.")
-            elif action == "create":
-                await self.host(ws)
             else:
-                room = self.rooms.get(action)
-                if room is None or room.guest is not None or room.host.state is not State.OPEN:
-                    await reject(ws, "Stanza inesistente, scaduta o già occupata.")
-                    return
-                # Claim synchronously. The host task owns both directions.
-                room.guest = ws
-                room.joined.set()
-                await ws.wait_closed()
+                await self.session(ws, action)
         except (ConnectionClosed, TimeoutError):
             pass
         finally:
@@ -204,7 +387,7 @@ class Relay:
     def listen(self, host, port):
         return serve(self.handle, host, port, origins=[ORIGIN, None], process_request=self.request,
                      compression=None, max_size=MAX_MESSAGE, max_queue=4, write_limit=65536,
-                     open_timeout=5, close_timeout=2, ping_interval=15, ping_timeout=12,
+                     open_timeout=5, close_timeout=2, ping_interval=PING_INTERVAL, ping_timeout=PONG_TIMEOUT,
                      server_header=None, logger=quiet)
 
 
