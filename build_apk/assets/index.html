@@ -22,11 +22,13 @@
 <script defer src="damage-look.js"></script>
 <script defer src="enemy-rigs.js"></script>
 <script defer src="sword-pose.js"></script>
+<script defer src="sword-moves.js"></script>
 <script defer src="skanderbeg.js"></script>
 <script defer src="actors.js"></script>
 <link rel="stylesheet" href="hero-preview.css">
 <script defer src="hero-preview.js"></script>
 <script defer src="parliament.js"></script>
+<script defer src="openworld.js"></script>
 <script defer src="worlds.js"></script>
 <script defer src="loose-hand.js"></script>
 <script defer src="ragdoll.js"></script>
@@ -35,6 +37,7 @@
 <script defer src="sword-wave.js"></script>
 <link rel="stylesheet" href="wave-hud.css">
 <script defer src="wave-hud.js"></script>
+<script defer src="ow-waves.js"></script>
 <script defer src="combat.js"></script>
 <link rel="stylesheet" href="campaign.css">
 <script defer src="campaign-stills.js"></script>
@@ -99,6 +102,7 @@
       <button id="homeArcade" class="menuAction" aria-label="Scegli livello Arcade"><i data-icon="arcade"></i><span>Scegli livello</span></button>
      </div>
      <button id="homeCoop" class="menuAction" hidden><i data-icon="figures"></i><span>Co-op</span><small id="coopBadge">Wi-Fi</small><i data-icon="arrow"></i></button>
+     <button id="homeOpenWorld" class="menuAction" aria-label="Mondo aperto · sei ondate in città"><i data-icon="city"></i><span>Mondo aperto</span><small id="openBadge">6 ondate</small><i data-icon="arrow"></i></button>
      <button id="homeTraining" class="menuAction"><i data-icon="training"></i><span>Training</span><i data-icon="arrow"></i></button>
      <button id="homeHeroes" class="menuAction"><i data-icon="figure"></i><span>Personaggio</span><small id="heroName"></small><i data-icon="arrow"></i></button>
      <button id="homeStore" class="menuAction"><i data-icon="shield"></i><span>Armeria</span><i data-icon="arrow"></i></button>
@@ -131,6 +135,7 @@
    <div class="hudStart">
     <button id="pauseBtn" class="iconBtn hudButton" aria-label="Pausa"><i data-icon="pause"></i></button>
     <button id="storeBtn" class="hudButton hudPill" aria-label="Apri l'armeria"><i data-icon="cart"></i><span>Armeria</span></button>
+    <span id="netStatus" class="hudPill" role="status" hidden><b aria-hidden="true"></b><span id="netText">Rete lenta</span></span>
     <div id="mateMeter" hidden>
      <div id="rescueGuide" hidden>
       <i id="rescueArrow" data-icon="heading" aria-hidden="true"></i>
@@ -151,7 +156,17 @@
     <span class="objectiveText"><span id="countLabel">Rimasti</span><small id="exitFloor" hidden></small></span>
     <strong id="countValue"></strong><small id="hudScore" hidden></small>
    </div>
+   <div id="openMap" hidden>
+    <canvas id="minimap" width="160" height="160" aria-label="Minimappa della città"></canvas>
+    <span id="mapZone"></span>
+   </div>
   </div>
+  <div id="openMission" role="status" hidden>
+   <i id="missionArrow" data-icon="heading" aria-hidden="true"></i>
+   <span class="missionText"><strong id="missionLabel"></strong><small id="missionInfo"></small></span>
+   <span class="missionTrack" aria-hidden="true"><b id="sealBar"></b></span>
+  </div>
+  <div id="nearestCue" aria-hidden="true" hidden><i id="nearestArrow" data-icon="heading"></i><span id="nearestText"></span></div>
   <div id="akTracker" hidden></div>
   <div id="bossMeter" role="progressbar" aria-label="Vita del boss" aria-valuemin="0" hidden>
    <strong id="bossName">Boss</strong>
@@ -165,6 +180,8 @@
   <span id="duelSilver" class="duelTag" aria-hidden="true" hidden></span>
   <div id="topCenter">
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
+   <div id="twinPower" role="status" hidden><span id="twinText"></span><span class="odRail" aria-hidden="true"><b id="twinBar"></b></span></div>
+   <div id="waveBanner" role="status" hidden><strong id="waveTitle"></strong><span id="waveCountdown"></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>
   </div>
   <div id="reticle" aria-hidden="true"><span></span>
@@ -188,6 +205,8 @@
   </div>
   <div id="moveActions">
    <button id="rollBtn" class="hudButton" aria-label="Rotola"><i data-icon="roll"></i>ROTOLA<span class="moveTrack"><b id="rollBar"></b></span></button>
+   <button id="parryBtn" class="hudButton" aria-label="Parata" hidden><i data-icon="shield"></i>PARATA</button>
+   <button id="dashBtn" class="hudButton" aria-label="Scatto" hidden><i data-icon="trail"></i>SCATTO<span class="moveTrack"><b id="dashBar"></b></span></button>
   </div>
   <div id="bossSpeech" role="status" aria-live="polite" hidden>
    <div class="speechBy"><span id="speechDirection" role="img" aria-live="off" hidden></span><strong id="speechName"></strong></div>
@@ -227,6 +246,7 @@
   </div>
  </section>
  <div id="notice" role="status" hidden></div>
+ <div id="netOverlay" role="alert" hidden><strong>Riconnessione…</strong><span id="netSeconds"></span><small id="netNote">La partita è in pausa su entrambi i telefoni.</small></div>
 </div>
 <noscript>Attiva JavaScript per giocare a Ultimo Turno.</noscript>
 </body></html>

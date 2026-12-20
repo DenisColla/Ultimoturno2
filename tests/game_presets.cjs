@@ -169,6 +169,10 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   testLoop.nextAction(req=>started=req);
   callbacks.coopHostOnline(13);assert.deepEqual(lobby.pop(),['edo',UTRelay,1]);
   callbacks.coopHost(0);assert.deepEqual(lobby.pop(),['edo',undefined,1]);
+  // Mondo aperto (1.9.0): only the open world adds the mode, always on level 1.
+  callbacks.coopHostOnline(13,'open');assert.deepEqual(lobby.pop(),['edo',UTRelay,1,'open']);
+  callbacks.coopHost(8,'open');assert.deepEqual(lobby.pop(),['edo',undefined,1,'open']);
+  assert.deepEqual(callbacks.openRecord(),{best:null,clears:0});
   assert(callbacks.coopNext());
   await transport.load({level:8,host:false,continuing:false});
   assert.equal(started.level,8);assert.equal(started.mode,'coop');

@@ -6,6 +6,9 @@
  const duration=.82,waveStart=.50;
  const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
  function pose(index,t,out){
+  // Samurai moves 4-7 live in sword-moves.js; every consumer of UTSword.pose
+  // (rig, blade trail, combat sampling) then plays them unchanged.
+  if(index>=4&&host.UTSwordMoves)return host.UTSwordMoves.pose(index,t,out);
   const wave=index===3,level=index===2,sign=index===0?1:-1;
   const wind=smooth(t/.30),recover=smooth((t-.72)/.28);
   // The blade accelerates through the centre, not to the centre.

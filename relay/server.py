@@ -20,14 +20,18 @@ MAX_PER_IP = 16
 ATTEMPTS_PER_MINUTE = 20
 WAIT_SECONDS = 600
 HELLO_SECONDS = 8
-IDLE_SECONDS = 100
-WRITE_SECONDS = 3
-PING_INTERVAL = 8
-PONG_TIMEOUT = 18
+# Mobile networks stall for seconds. Clients ping every 2 s, so 150 s of
+# silence only happens to a dead socket; a slow reader gets 6 s per write.
+IDLE_SECONDS = 150
+WRITE_SECONDS = 6
+PING_INTERVAL = 5
+PONG_TIMEOUT = 10
 MESSAGES_PER_SECOND = 64
 BYTES_PER_SECOND = 4 * 1024 * 1024
-MESSAGE_BURST = 128
+# Room for the catch-up burst after a stall: about 12 s of 20 Hz traffic.
+MESSAGE_BURST = 256
 BYTE_BURST = 6 * 1024 * 1024
+MAX_FORWARDED_HOPS = 8
 
 # Neither handshake headers nor URLs, close reasons, codes or frames go to logs.
 quiet = logging.getLogger("relay.websocket")
@@ -38,8 +42,12 @@ async def event(ws, name, **details):
     await asyncio.wait_for(ws.send(json.dumps({"event": name, **details})), WRITE_SECONDS)
 
 
-async def reject(ws, message):
-    await event(ws, "error", message=message)
+async def reject(ws, message, retry=False):
+    # retry tells a resuming client that the same ticket may succeed later.
+    if retry:
+        await event(ws, "error", message=message, retry=True)
+    else:
+        await event(ws, "error", message=message)
     await ws.close(1008)
 
 
@@ -67,8 +75,16 @@ def command(text):
     return None
 
 
-REJOIN_SECONDS = 30
+REJOIN_SECONDS = 90
+# A phone sent to the background during an acknowledged pause may be frozen
+# by Android for minutes; the pause never closes the room (OPEN_WORLD.md §6).
+PAUSED_REJOIN_SECONDS = 600
 PROTOCOL = "UT/2.0/5"
+# Samples (20 Hz frames and inputs) are superseded by the next one. Above this
+# much unsent data the reader is slow: drop them instead of waiting on drain(),
+# which would hold the room lock and stall the sender's controls and pings.
+SAMPLE_PREFIXES = ('["frame",', '["input",')
+SAMPLE_BUFFER = 32 * 1024
 
 
 class TrafficBudget:
@@ -90,6 +106,27 @@ class TrafficBudget:
         self.messages -= 1
         self.octets -= size
         return True
+
+
+def pause_state(text):
+    """The host's reliable ["pause", seq, on, round, rel] control, or None."""
+    if len(text) > 128 or not text.startswith('["pause",'):
+        return None
+    try:
+        message = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    if isinstance(message, list) and len(message) == 5 and isinstance(message[2], bool):
+        return message[2]
+    return None
+
+
+def backlog(ws):
+    transport = getattr(ws, "transport", None)
+    try:
+        return transport.get_write_buffer_size() if transport else 0
+    except (AttributeError, RuntimeError):
+        return 0
 
 
 def modern_hello(text):
@@ -119,15 +156,23 @@ class Room:
         self.ack = set()
         self.deadline = 0
         self.expiry = None
+        self.timers = set()
         self.pending = True
         self.closed = False
+        # Last pause control forwarded from the host.
+        self.paused = False
 
     def schedule(self, seconds):
         if self.expiry:
             self.expiry.cancel()
         deadline = self.deadline = monotonic() + seconds
-        self.expiry = asyncio.get_running_loop().call_later(
-            seconds, lambda: asyncio.create_task(self.expire(deadline)))
+        self.expiry = asyncio.get_running_loop().call_later(seconds, self.fire, deadline)
+
+    def fire(self, deadline):
+        # The event loop keeps only weak references to tasks.
+        task = asyncio.create_task(self.expire(deadline))
+        self.timers.add(task)
+        task.add_done_callback(self.timers.discard)
 
     async def expire(self, deadline):
         async with self.lock:
@@ -184,7 +229,7 @@ class Room:
     async def suspend(self):
         # Repeated drops during a barrier cannot extend the original reservation.
         if not self.deadline:
-            self.schedule(REJOIN_SECONDS)
+            self.schedule(PAUSED_REJOIN_SECONDS if self.paused else REJOIN_SECONDS)
         self.ack.clear()
         self.generation += 1
         ms = max(1, int(1000 * (self.deadline - monotonic())))
@@ -221,14 +266,17 @@ class Room:
         if request == {"action": "leave"}:
             await self.end("Il compagno ha lasciato la stanza.")
             return
-        if self.deadline and isinstance(request, dict) and request.get("action") == "sync":
-            if request.get("id") != self.generation or monotonic() >= self.deadline:
+        if (isinstance(request, dict) and request.get("action") == "sync" and len(request) == 2
+                and type(request.get("id")) is int and 0 < request["id"] <= self.generation):
+            # A late answer to an older barrier, or one that arrives after
+            # the barrier lifted, is harmless and must not end the room.
+            if not self.deadline or request["id"] != self.generation or monotonic() >= self.deadline:
                 return
             self.ack.add(role)
             if len(self.ack) == 2:
                 # Only lift the barrier when both writes succeed. If the other
                 # phone drops here, never disconnect the healthy ACK sender or
-                # restart the 30-second reservation.
+                # restart the rejoin reservation.
                 for seat, channel in self.sockets.items():
                     try:
                         await event(channel, "resumed")
@@ -265,6 +313,12 @@ class Room:
                         await event(channel, "ticket", ticket=self.tickets[player])
             other = "guest" if role == "host" else "host"
             destination = self.sockets[other]
+            if text.startswith(SAMPLE_PREFIXES) and backlog(destination) > SAMPLE_BUFFER:
+                return
+            if role == "host":
+                paused = pause_state(text)
+                if paused is not None:
+                    self.paused = paused
             try:
                 await asyncio.wait_for(destination.send(text), WRITE_SECONDS)
             except (ConnectionClosed, TimeoutError):
@@ -290,22 +344,34 @@ class Room:
 
 class Relay:
     def __init__(self, trusted_proxy=None):
-        self.trusted = ip_network(trusted_proxy) if trusted_proxy else None
+        # One network or a comma-separated list: every proxy hop in front of
+        # the relay (on Render, its private load balancers and Cloudflare).
+        self.trusted = ([ip_network(part.strip()) for part in trusted_proxy.split(",") if part.strip()]
+                        if trusted_proxy else [])
         self.rooms = {}
         self.peers = {}
         self.attempts = {}
         self.cleanup = 0
 
+    def trusts(self, addr):
+        return any(addr.version == net.version and addr in net for net in self.trusted)
+
     def address(self, ws):
         addr = ip_address(ws.remote_address[0])
-        if self.trusted and addr in self.trusted:
-            # The trusted final proxy must append or replace the last hop.
-            chain = ws.request.headers.get_all("X-Forwarded-For")
-            if chain:
-                try:
-                    addr = ip_address(chain[-1].rsplit(",", 1)[-1].strip())
-                except ValueError:
-                    pass
+        if not self.trusts(addr):
+            return addr
+        # Each trusted proxy appends the address it received the request from.
+        # Walk back from the last hop and stop at the first untrusted address:
+        # anything further left may have been written by the client itself.
+        hops = [hop.strip() for line in ws.request.headers.get_all("X-Forwarded-For")
+                for hop in line.split(",")]
+        for hop in reversed(hops[-MAX_FORWARDED_HOPS:]):
+            try:
+                addr = ip_address(hop)
+            except ValueError:
+                break
+            if not self.trusts(addr):
+                break
         return addr
 
     def admit(self, addr):
@@ -360,10 +426,10 @@ class Relay:
     async def handle(self, ws):
         addr = self.address(ws)
         if not self.admit(addr):
-            await reject(ws, "Troppi tentativi. Riprova tra un minuto.")
+            await reject(ws, "Troppi tentativi. Riprova tra un minuto.", retry=True)
             return
         if sum(self.peers.values()) >= MAX_PEERS or self.peers.get(addr, 0) >= MAX_PER_IP:
-            await reject(ws, "Server occupato. Riprova più tardi.")
+            await reject(ws, "Server occupato. Riprova più tardi.", retry=True)
             return
         self.peers[addr] = self.peers.get(addr, 0) + 1
         try:

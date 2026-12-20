@@ -16,6 +16,25 @@
   const rounded=n=>Math.round(n*100)/100;
   const pickupSeed=(world,level,training=false)=>level*29389+(training?401:0)+String(world.kind||'').length*213+19*(world.rooms?.length||1);
   const MAX_BOSSES=2,MAX_DROPS=coopQuota(levels.length)+MAX_BOSSES+MAX_PROPS/2;
+  // Stable numeric kind for replication (same order as UTOpenWaves.KINDS).
+  const KIND_INDEX={normal:0,runner:1,elite:2,armored:3,hound:4,brute:5,sentinel:6,boss:7};
+  // Open-world save: turno.openworld = {best:{wave,kills,seconds}, clears}.
+  function openRecord(){
+    try{
+      const r=JSON.parse(localStorage.getItem('turno.openworld')||'null'),b=r?.best;
+      const n=v=>Number.isFinite(+v)&&+v>=0?Math.floor(+v):0;
+      return {best:b?{wave:Math.min(6,n(b.wave)),kills:n(b.kills),seconds:n(b.seconds)}:null,clears:n(r?.clears)};
+    }catch(e){return {best:null,clears:0}}
+  }
+  function saveOpenRecord(won,wave,kills,seconds){
+    const r=openRecord(),b=r.best;
+    // A higher wave wins; then more kills; a clear also prefers the faster time.
+    const better=!b||wave>b.wave||wave===b.wave&&(kills>b.kills||won&&kills===b.kills&&seconds<b.seconds);
+    if(better)r.best={wave,kills,seconds};
+    if(won)r.clears++;
+    try{localStorage.setItem('turno.openworld',JSON.stringify(r))}catch(e){}
+    return r;
+  }
   // Base guns keep an endless reserve. Purchased guns (price>0) carry a finite
   // reserve; pen = how many zombies one round can pass through and still hurt.
   const kit = {
@@ -57,7 +76,7 @@
   };
   // Monetary fields (including the legacy public name "points") are integer Lek.
   // Arcade score and records are separate and do not purchase items.
-  const LEK=1000,lekDigits=new Intl.NumberFormat('it-IT',{maximumFractionDigits:0});
+  const LEK=1000,SUPPLY_LEK=500*1000,lekDigits=new Intl.NumberFormat('it-IT',{maximumFractionDigits:0});
   const amount=n=>Number.isFinite(+n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(+n))):0;
   for(const id of SHOP_WEAPONS)kit[id].price*=LEK;
   for(const accessory of Object.values(ACCESSORIES))accessory.price*=LEK;
@@ -354,14 +373,22 @@
       const mesh=new THREE.Mesh(geometries.box,mat(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);
     }
     function add(p,kind,food=null){
-      const root=new THREE.Group(),icon=new THREE.Group(),tint=food?0xffb450:kind==='akAmmo'?0x98cae4:0xf7ba4e;
-      root.name=food?food.label:kind==='akAmmo'?'Munizioni AK-47':'Shotgun bonus';root.position.set(p.x,p.y,p.z);
+      const root=new THREE.Group(),icon=new THREE.Group(),tint=food?0xffb450:kind==='akAmmo'?0x98cae4:kind==='supply'?0x7cf08a:0xf7ba4e;
+      root.name=food?food.label:kind==='akAmmo'?'Munizioni AK-47':kind==='supply'?'Cassa di rifornimento':'Shotgun bonus';root.position.set(p.x,p.y,p.z);
       const ring=new THREE.Mesh(geometries.ring,mat(tint));ring.rotation.x=-Math.PI*.5;ring.position.y=.045;
       root.add(ring,icon);group.add(root);
       if(food){
         ring.scale.setScalar(.68);
         icon.add(new THREE.Mesh(geometries[food.id],materials.food));
         icon.position.y=.14;
+      } else if(kind==='supply'){
+        // Open world: a military crate with a red cross, larger ring, no float.
+        ring.scale.setScalar(1.35);
+        block(icon,0,0,0,.62,.4,.44,0x4d5a35);
+        block(icon,0,.205,0,.64,.03,.46,0x2f3622);
+        block(icon,0,0,0,.66,.07,.47,0x8d7a3e);
+        block(icon,0,.225,0,.24,.012,.07,0xd83a30);
+        block(icon,0,.225,0,.07,.012,.24,0xd83a30);
       } else if(kind==='akAmmo'){
         block(icon,0,0,0,.38,.22,.24,0x355266);
         block(icon,0,.04,0,.40,.06,.26,0x98cae4);
@@ -398,9 +425,12 @@
     }
     place('shotgun',level>=6?3:2,candidates);
     place('akAmmo',level>=5?3:2,akCandidates.length?akCandidates:candidates);
+    // The open world replaces the food portions with restockable supply crates.
+    const openMap=!!world.open;
+    if(openMap)for(const p of world.open.supplySites||[])if(validPoint(p))add(p,'supply');
     // Keep the same ten portions, distributed across the playable stages.
     const menus=world.kind==='parliament'?[[0,1,2,0,1,0,1,2,0,3]]:world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
-    for(const [sector,bank] of (world.foodSites||[]).entries()){
+    for(const [sector,bank] of (openMap?[]:world.foodSites||[]).entries()){
       if(!menus[sector])continue;
       const sites=bank.filter(p=>flat(p,start)>3.4&&world.canSpawnAt(p));
       place('health',menus[sector].length,sites,menus[sector]);
@@ -428,10 +458,20 @@
           const s=slots[i],r=food[i];s.x=r[0];s.y=r[1];s.z=r[2];s.food=foods[r[3]];s.phase=r[4];
         }
       },
-      update(dt,age,player,partner){
+      // Bring back every taken crate of a kind (open-world intermission).
+      // Indices stay ascending for the co-op pickup frame.
+      restock(kind){
+        let n=0;
+        for(const item of sites)if(item.kind===kind&&!items.includes(item)){item.root.visible=true;group.add(item.root);items.push(item);n++}
+        if(n)items.sort((a,b)=>a.index-b.index);
+        return n;
+      },
+      update(dt,age,player,partner,viewer=player){
         updateDrops(age,player,partner);
         for(let i=items.length-1;i>=0;i--){
           const item=items[i];
+          // Far crates of the open world cost draw calls behind the fog.
+          if(openMap&&viewer){const dx=item.p.x-viewer.x,dz=item.p.z-viewer.z;item.root.visible=dx*dx+dz*dz<75*75}
           item.icon.position.y=(item.food?.14:.55)+Math.sin(age*2.7+item.phase)*(item.food?.023:.055);
           item.icon.rotation.y=age*(item.food?.44:.78)+item.phase;
           if(take(item,player)||take(item,partner)){group.remove(item.root);items.splice(i,1)}
@@ -516,9 +556,10 @@
     const seed=pickupSeed(world,level);
     const loot=createPickups(world,group,world.spawn,level,null,seeded(seed+107),seeded(seed+589));
     const boxes=createAmmoDrops(group);
-    let age=0;
+    // Drops can lie anywhere in the 400 m city: widen the bound only there.
+    let age=0;const reach=world.open?world.open.radius+10:128;
     function validRow(r){
-      return Array.isArray(r)&&r.length===5&&r.every(Number.isFinite)&&Math.max(Math.abs(r[0]),Math.abs(r[1]),Math.abs(r[2]))<128&&
+      return Array.isArray(r)&&r.length===5&&r.every(Number.isFinite)&&Math.max(Math.abs(r[0]),Math.abs(r[1]),Math.abs(r[2]))<reach&&
         r[3]>=0&&r[4]>=0&&r[4]<=7;
     }
     function apply(frame){
@@ -530,25 +571,31 @@
          !Array.isArray(ammo)||ammo.length>12||!ammo.every(r=>validRow(r)&&r[3]<=35))return false;
       loot.sync(indices,food);boxes.sync(ammo);return true;
     }
-    return {apply,update(dt){age+=dt;loot.update(dt,age);boxes.update(dt,age)},
+    return {apply,update(dt,viewer){age+=dt;loot.update(dt,age,null,null,viewer);boxes.update(dt,age)},
       list:loot.list,ammo:boxes.list,dispose(){loot.dispose();boxes.dispose()}};
   }
 
-  function create({scene, world, player, getPlayerBody, partner, getPartnerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed}) {
-    level = clamp(Math.floor(level) || 1, 1, levels.length);
-    const training=mode==='training',coop=mode==='coop';
+  function create({scene, world, player, getPlayerBody, partner, getPartnerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed, openSettings}) {
+    // Open world (docs/OPEN_WORLD.md §3): six waves on the 400 m city, alone
+    // or with a partner. It never touches the level <-> map pairing.
+    const open=mode==='open',OW=open?window.UTOpenWaves:null;
+    // Without sword-moves.js the sword keeps the four-stroke cycle of 1.8.
+    const MOVES=window.UTSwordMoves||null;
+    if(open&&(!OW||!world.open))throw new Error('Il mondo aperto richiede ow-waves.js e la mappa openworld');
+    level = open?1:clamp(Math.floor(level) || 1, 1, levels.length);
+    const training=mode==='training',coop=mode==='coop'||open&&partner!=null;
     if(coop){
       const map=level<=3?'house':level<=6?'ship':level<=9?'office':'parliament';
-      if(world.kind!==map||partner===player||!validPoint(partner))
+      if((!open&&world.kind!==map)||partner===player||!validPoint(partner))
         throw new Error('Co-op richiede due giocatori e la mappa del livello selezionato');
       world.bindCoopPartner?.(partner);
     }else partner=null;
-    const eliteStage=hasElite(level);
+    const eliteStage=!open&&hasElite(level);
     const cosmetic=seeded(level*1867+41),dispersion=seeded(level*983+313);
     let ak47UnlockedInStage=false,stagePistolKills=0;
     const available = ['pistol'];
     // Both co-op inventories start equally, independent of either campaign.
-    if(coop)available.push(...SHOP_WEAPONS.slice(0,Math.floor(level/2)));
+    if(coop)available.push(...SHOP_WEAPONS.slice(0,open?OW.COOP_WEAPONS:Math.floor(level/2)));
     else for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
     const runnerRng=seeded((training?313:level*4217)+String(world.kind||'').length*97+(world.rooms?.length||1)*53);
     const runnerBag=(()=>{
@@ -575,23 +622,29 @@
       }
       return bag[--remaining];
     }
-    const capacity = training ? 6 : Math.min(7, 3 + Math.floor(level/2));
+    // Open world: 12 alive alone, 16 in co-op (10/14 on the Low preset).
+    const openLow=open&&(openSettings?.low??!!window.UTQuality?.low);
+    const capacity = training ? 6 : open ? clamp(Math.floor(openSettings?.cap)||OW.cap(coop,openLow),1,24) : Math.min(7, 3 + Math.floor(level/2));
     // Level 1 keeps the original pace. Every further level compounds: +9% pursuit
     // speed, +12% claw damage and a quicker swing, so level 9 is roughly twice as
     // fast and two and a half times as lethal as level 1.
-    const tier = training ? 0 : level-1;
+    const tier = training ? 0 : open ? OW.BASE_TIER : level-1;
     const pursuit = training ? 1.49 : 1.332*Math.pow(1.09,tier);
     const clawDamage = training ? 10 : Math.round(10*Math.pow(1.12,tier));
     const swingTime = .62/Math.pow(1.035,tier), swingRest = .78/Math.pow(1.04,tier), STRIKE = .55, CLAW_REACH = 1.22;
-    const maxCorpses = 30;
-    let total=training?0:coop?coopQuota(level):levels[level-1];
-    const waveSize=training?5:Math.ceil(total/(level<3?2:level<6?3:4));
+    // The open world draws far more bodies per frame (gear on the new kinds):
+    // fewer resting corpses keep the zombie draw calls inside the §2 budget.
+    const maxCorpses = open ? 14 : 30;
+    let total=training?0:open?OW.total(coop):coop?coopQuota(level):levels[level-1];
+    const waveSize=training?5:open?OW.waveTotal(1,coop):Math.ceil(total/(level<3?2:level<6?3:4));
     let waveEnd=Math.min(total,waveSize);
     const lift=world.lift;
     const riding=who=>!!(coop?(who===partner?lift?.partnerRiding:lift?.hostRiding):lift?.riding);
     // Parliament access is determined at load time. No mid-wave sector switch.
     const parliament=world.kind==='parliament',duel=!training&&level===13;
-    const quotas=training?[Infinity]:parliament?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
+    // Two bosses share the finale: level 13's duel and the open world's wave 6.
+    const pairBosses=duel||open;
+    const quotas=training?[Infinity]:parliament||open?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
     const sectors=['A','B','C'];
     let stage=0;
     if(training)world.openSectorGate?.(true);
@@ -604,12 +657,23 @@
     let score=0, spawned=0, kills=0, tauntBatch=0, wave=1, waveStart=0, nextSpawn=.38;
     let previousAnchors=null,sites=[],squads=[],recentSites=[];
     let age=0, grace=0, finished=false, cleared=false, lastNotify=-1;
+    // Open-world wave clock, Twin Power and the «Sigilli gemelli» mission (docs §3-§4).
+    // twinPower also gates damage(), so it exists (at 0) in every mode.
+    let twinPower=0,intermission=0,waveKillBase=0,bossCue=false,flowClock=0,flowTurn=1,missionSerial=0,lastPair=-1,mission=null;
+    const openGrowth=open?OW.growth(1):null,openDeck=[];
+    const deckRng=open?seeded((Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646))+(coop?7151:911)):null;
+    if(open){OW.deck(1,coop,deckRng,openDeck);bossCue=OW.bosses(1)>0}
+    const missionPlayers=[null,null],sealLevels=[-1,-1];
+    // Brute shoves: one decaying push per survivor, moved through world.move.
+    const knock=[{x:0,z:0,t:0},{x:0,z:0,t:0}];
     const magazine=id=>({rounds:kit[id].capacity,until:0,duration:0,reserve:finiteGun(id)?kit[id].reserve:Infinity});
     function inventory(owner,guest){
       const magazines=Object.fromEntries(available.map(id=>[id,magazine(id)]));
       magazines.launcher=magazine('launcher');
       return {owner,guest,magazines,activeWeapon:owner.sword?'sword':'pistol',lastStandard:'pistol',lastInfinite:'pistol',
         sword:!!owner.sword,slash:3,slashProgress:-1,slashYaw:0,struck:new Set(),sheathed:'pistol',
+        // Samurai moves (docs §5): input state machine, Iaido charge, dash path.
+        moves:MOVES?.createState()||null,charge:-1,chargeFull:false,used:0,sweepX:0,sweepZ:0,
         lastFinite:available.find(finiteGun)||null,odPrev:'pistol',specialAmmo:0,shotWait:0,
         pickupSerial:0,lastPickup:null,pickupFood:null,pickupGain:0,personalKills:0,tauntKills:0};
     }
@@ -667,6 +731,8 @@
       if(bulletCam.active)return false;
       host.sword=player.sword=on;
       host.slashProgress=-1;host.struck.clear();
+      if(host.moves)MOVES.cancel(host.moves);
+      host.charge=-1;
       if(on){
         cuts??=window.UTSwordFX?.create(scene,world,fx);
         waveFX??=window.UTWaveFX?.create(scene,world,fx);
@@ -686,7 +752,8 @@
     // across the cut, including any impacts following the milestone kill.
     // Queued data outlives the ray, the pellet batch and the projectile slot.
     // Include independent ambushes in simultaneous contacts, never in the quota.
-    const pendingHits=Array.from({length:total+MAX_BOSSES+MAX_PROPS/2},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
+    // The open world never has more live actors than its cap: size by that, not by the 6-wave total.
+    const pendingHits=Array.from({length:(open?capacity+4:total)+MAX_BOSSES+MAX_PROPS/2},()=>({contact:makeContact(),opts:{at:new THREE.Vector3()}}));
     const pendingBurst={active:false,at:new THREE.Vector3(),flight:new THREE.Vector3(),hasFlight:false};
     let pendingCount=0,advancingCam=false;
     player.invulnerable=false;
@@ -704,17 +771,19 @@
     function movePlayer(dt,input,yaw){return advanceMotion(player,motion,dt,input,yaw)}
     function movePartner(dt,input,yaw){return coop?advanceMotion(partner,mateMotion,dt,input,yaw):null}
     function advanceMotion(owner,m,dt,input,yaw){
+      const gear=owner===player?host:mate,samurai=!!(gear.moves&&gear.sword);
       if(coop&&owner.hp<=0){
         input.roll=false;m.sprinting=m.rolling=m.iframe=false;m.vx=m.vz=m.rollProgress=0;
+        // A downed swordsman drops any charge, so a revive never unleashes it.
+        if(samurai){MOVES.cancel(gear.moves);gear.charge=-1;input.swordTap=input.dash=input.parry=false}
         return m;
       }
       if(!(dt>0)||finished){m.vx=m.vz=0;return m}
       const ix=input.x||0,iy=input.y||0,len=Math.hypot(ix,iy);
-      const attacking=(owner===player?host:mate).slashProgress>=0;
       const directed=len>.06,canMove=!bulletCam.active&&!riding(owner);
       const wantsRun=directed&&!!(input.sprint||(input.joystickEdge??(len>=.90)));
-      const sprint=canMove&&!attacking&&wantsRun;
-      const magnitude=directed?Math.min(1,len):sprint?1:0;
+      // Undirected input never sprints, so an idle stick has zero magnitude.
+      const magnitude=directed?Math.min(1,len):0;
       const side=directed?ix/len:0,forward=directed?iy/len:1;
       const sy=Math.sin(yaw),cy=Math.cos(yaw);
       const dx=sy*forward-cy*side,dz=cy*forward+sy*side;
@@ -728,6 +797,12 @@
       }
       m.rollCooldown=Math.max(0,m.rollCooldown-dt);
       if(m.rollCooldown<1e-8)m.rollCooldown=0;
+      // The sword reads the same controls after the roll edge, so a roll
+      // started this tick cancels a charge or a stroke before it begins.
+      if(samurai)swordControl(gear,m,dt,input,yaw,dx,dz,directed);
+      const attacking=gear.slashProgress>=0||gear.charge>=0;
+      const sprint=canMove&&!attacking&&wantsRun;
+      const dashing=samurai&&gear.slashProgress>=0&&gear.slash>=MOVES.first&&!!MOVES.moves[gear.slash].dash;
       m.sprinting=false;
       if(m.rolling){
         const prev=m.rollTime/ROLL_DURATION;
@@ -738,6 +813,14 @@
         m.iframe=m.rollTime+1e-9<ROLL_GUARD;
         m.rolling=m.rollTime+1e-9<ROLL_DURATION;
         m.rollProgress=m.rolling?t:0;
+      }else if(dashing){
+        // Iaido and dash: the move's own curve, along the stroke heading.
+        // world.move (14 cm substeps) keeps the run out of walls.
+        m.iframe=false;
+        const from=gear.slashProgress,to=Math.min(1,from+dt/MOVES.moves[gear.slash].duration);
+        const run=canMove?MOVES.dashStep(gear.slash,from,to,gear.used)/dt:0;
+        m.vx=Math.sin(gear.slashYaw)*run;m.vz=Math.cos(gear.slashYaw)*run;
+        m.regenDelay=Math.max(m.regenDelay,.3);
       }else{
         m.iframe=false;
         if(sprint&&!m.exhausted&&m.stamina>0){
@@ -751,14 +834,17 @@
           if(m.stamina>=1.5)m.exhausted=false;
         }
         const factor=heroFactor(owner);
-        const maxSpeed=factor*(attacking ? .52 : 1)*(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
+        // Charging the Iaido or holding a parry is a slow, planted walk.
+        const guarded=gear.charge>=0||samurai&&gear.slashProgress>=0&&gear.slash===MOVES.PARRY;
+        const maxSpeed=factor*(guarded ? (MOVES?.chargeWalk??.35) : attacking ? .52 : 1)*(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
           (!coop&&economy.has('speed')?1.3:1)*(m.sprinting?SPRINT_FACTOR:1);
         const speed=!canMove||magnitude<=.06?0:maxSpeed*Math.pow((magnitude-.06)/.94,1.28);
         const dvx=dx*speed-owner.vx,dvz=dz*speed-owner.vz;
         const change=Math.min(1,dt*factor*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
         m.vx=owner.vx+dvx*change;m.vz=owner.vz+dvz*change;
       }
-      owner.invulnerable=bulletCam.active||m.iframe;
+      owner.invulnerable=bulletCam.active||m.iframe||
+        samurai&&gear.slashProgress>=0&&MOVES.invulnerable(gear.slash,gear.slashProgress);
       return m;
     }
     const bodyPieces=window.ArcLooseHands?.create(scene,world,p=>fx?.pool?.(p.x,p.y,p.z,.26+cosmetic()*.12,4));
@@ -803,10 +889,29 @@
     const enemyVoices=seeded(level*31103+37),entryDraw=seeded(level*13591+(training?11:53));
     const propOrigin=new THREE.Vector3(),propDir=new THREE.Vector3(),propEdge=new THREE.Vector3();
     const healthBars=window.UTEncounters.eliteBars(group,capacity+1);
+    // Armoured, Brute and Sentinel bars reuse the elite sprites through fixed
+    // proxies lifted to each body's scaled height (no allocation per frame).
+    const heavyBars=open?window.UTEncounters.eliteBars(group,6):null;
+    const heavyList=[],heavyProxies=open?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
+    function updateHeavyBars(){
+      let n=0;
+      for(const e of npcs){
+        if(n===heavyProxies.length)break;
+        if(!e.heavy||e.isBoss||e.hp<=0)continue;
+        const q=heavyProxies[n];heavyList[n++]=q;
+        q.hp=e.hp;q.maxHp=e.maxHp;q.model=e.model;
+        q.p.x=e.p.x;q.p.z=e.p.z;q.p.y=e.p.y+1.66*(e.scale||1)+.42-2.06;
+      }
+      heavyList.length=n;heavyBars.update(heavyList);
+    }
     const scratchA=new THREE.Vector3(),scratchB=new THREE.Vector3();
     const clawContact={direction:new THREE.Vector3(),normal:new THREE.Vector3(),at:new THREE.Vector3(),zone:'shoulders',capsuleT:.5};
     const bosses=[];
-    if(!training){
+    if(open){
+      // Wave 6: the level 13 parliamentarian and the final rival (docs §3).
+      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),0));
+      bosses.push(prepareBoss(window.UTRoster.finalRival,1));
+    }else if(!training){
       bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level),0));
       if(duel)bosses.push(prepareBoss(window.UTRoster.finalRival,1));
     }
@@ -817,7 +922,7 @@
       return bosses[1]?.hp>0?bosses[1]:null;
     }
     function secondBoss(){
-      return !arrivalPending&&duel&&bosses[0].hp>0&&bosses[1].hp>0?bosses[1]:null;
+      return !arrivalPending&&pairBosses&&bosses[0].hp>0&&bosses[1].hp>0?bosses[1]:null;
     }
     function flushTaunt() {
       if(tauntBatch>0)return;
@@ -831,8 +936,20 @@
     const drops=createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
     const loot=createPickups(world,group,coop?world.spawn:player,level,(kind,p,food,value,who)=>{
       const gear=who===partner?mate:host;
-      if(gear.sword&&kind!=='health'&&kind!=='lek')return false;
-      if(kind==='lek'){
+      if(gear.sword&&kind!=='health'&&kind!=='lek'&&kind!=='supply')return false;
+      if(kind==='supply'){
+        // Open-world crate: 40% health, two magazines per finite gun, Lek alone.
+        let gained=false;gear.pickupGain=0;
+        if(who.hp>0&&who.hp<who.maxHp){const before=who.hp;who.hp=Math.min(who.maxHp,who.hp+who.maxHp*.4);gear.pickupGain=Math.round(who.hp-before);gained=true}
+        if(!gear.sword)for(const id of available){
+          if(!finiteGun(id))continue;
+          const m=gear.magazines[id],room=m?maxReserve(id)-m.reserve:0;
+          if(room>0){m.reserve+=Math.min(room,kit[id].capacity*2);gained=true}
+        }
+        if(!coop){economy.addPoints(SUPPLY_LEK);gained=true}
+        if(!gained)return false;
+        banner('Cassa di rifornimento'+(coop?'':' · +'+economy.format(SUPPLY_LEK)),gear.guest);
+      }else if(kind==='lek'){
         economy.addPoints(value);gear.pickupGain=value;
       }else if(kind==='health'){
         if(who.hp>=who.maxHp||who.hp<=0)return false;
@@ -879,8 +996,10 @@
       const waitingMate=coop&&(cleared&&atExit(player)&&!atExit(partner)||!!lift?.waitingMate);
       const mag=magazines[activeWeapon],od=overdriving(gear),endless=od||!finiteGun(activeWeapon);
       const ammoTable={};if(!gear.sword)for(const id of available){const m=magazines[id];ammoTable[id]=[m.rounds,m.reserve]}
-      return {hp:player.hp,maxHp:player.maxHp,pickupFood,
+      const out={hp:player.hp,maxHp:player.maxHp,pickupFood,
         sword:gear.sword,slash:gear.slash,slashProgress:gear.slashProgress,flaming:gear.sword&&overdrive>0,
+        swordCharge:gear.sword?gear.charge:-1,counterReady:!!gear.moves&&gear.sword&&gear.moves.counter>0,
+        dashCooldown:gear.moves&&gear.sword?gear.moves.cooldown:0,
         mateHp:partner?.hp||0,down:coop&&player.hp<=0,mateDown:coop&&partner.hp<=0,
         revive:coop&&player.hp<=0?reviveTime/2:0,mateRevive:coop&&partner.hp<=0?reviveTime/2:0,
         personalKills,mateKills:other?.personalKills||0,mateWeapon:other?.activeWeapon,
@@ -907,16 +1026,27 @@
         weapons:gear.sword?['sword']:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
         exitRequired:cleared&&!crossing, exitDistance:cleared ? Math.round(Math.hypot(player.x-exitPoint.x,player.y-exitPoint.y,player.z-exitPoint.z)) : 0,
         targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:null};
+      return open?openStatus(out,gear):out;
     }
     // A listener that ignores the snapshot (main.js) is not handed a fresh one on every shot.
     function notify() { if(onChange)onChange(onChange.length?state():undefined);lastNotify=age; }
     function finish(won) {
       if(finished)return;
       if(won)loot?.sweep();
-      finished=true;notify();if(onFinish)onFinish(won,state());
+      finished=true;notify();
+      const s=state();
+      if(open){
+        // The co-op result is exactly {won,kills,wave,seconds,mode:'open'} (docs §6).
+        const seconds=Math.round(age);
+        s.won=!!won;s.seconds=seconds;s.result={won:!!won,kills,wave,seconds,mode:'open'};
+        s.record=saveOpenRecord(!!won,wave,kills,seconds);
+      }
+      if(onFinish)onFinish(won,s);
     }
     const atExit=who=>who.hp>0&&flat(who,exitPoint)<=1.65&&Math.abs(who.y-exitPoint.y)<=.75;
     function checkEnd() {
+      // The open world ends from its own wave clock (stepOpen).
+      if(open)return;
       if(training || finished || bulletCam.active || kills<total || stage<quotas.length-1)return;
       if(arrivalPending){
         if(!lift?.riding&&!waveAnchor().vy&&age>=retryArrival)enterBoss();
@@ -1050,6 +1180,7 @@
       e.model.root.visible=false;group.remove(e.model.root);
       if(e.isBoss){e.model.dispose();return}
       e.model.setElite?.(false);
+      if(e.kind&&e.kind!=='normal'&&e.kind!=='runner')e.model.setKind?.('normal',1);
       for(let i=spurts.length-1;i>=0;i--)if(spurts[i].e===e)spurts.splice(i,1);
       if(!pools.has(e.lookIndex))pools.set(e.lookIndex,[]);
       pools.get(e.lookIndex).push(e.model);
@@ -1269,6 +1400,8 @@
     }
     // Placed as a job, one body per frame, so a level start never freezes on them all at once.
     function* placePropsJob(){
+      // The open world keeps its draw budget for the waves: no staged bodies.
+      if(open)return;
       if(!rags||!Array.isArray(world.rooms)||!world.rooms.length||typeof world.probe!=='function')return;
       // Private stream per run. A supplied seed replays a layout in tests.
       const seed=Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646);
@@ -1413,18 +1546,23 @@
     // A settled body beyond the dense part of the fog can cost several draw
     // calls. Distance only affects drawing, never contact tests or recycling.
     let culledBodies=false;
+    const OPEN_BODY_RANGE=38;
     function refreshBodies(){
       const low=!!window.UTQuality?.low;
-      if(!low&&!culledBodies)return;
+      if(!low&&!culledBodies&&!open)return;
       const density=scene.fog?.density||0;
       // Under 5% transmission, allowing for the camera boom and body length.
-      const range=low&&density>0?1.74/density+4:Infinity;
+      // The open world hides resting bodies beyond 38 m (about 30% fog there):
+      // up to 20 meshes each would otherwise crowd the draw calls.
+      const range=open?(low&&density>0?Math.min(OPEN_BODY_RANGE,1.74/density+4):OPEN_BODY_RANGE):low&&density>0?1.74/density+4:Infinity;
       for(const e of corpses){
         if(e.gibbed)continue;
         const dx=e.p.x-player.x,dz=e.p.z-player.z;
-        e.model.root.visible=!e.rag?.sleeping||dx*dx+dz*dz<range*range;
+        // A body without a ragdoll is already at rest in its last pose.
+        const resting=e.rag?e.rag.sleeping:open;
+        e.model.root.visible=!resting||dx*dx+dz*dz<range*range;
       }
-      culledBodies=low;
+      culledBodies=low||open;
     }
     function ambushNear(e,p){
       return p.hp>0&&Math.abs(e.p.y-p.y)<.85&&flat(e.p,p)<AMBUSH_RANGE&&visibleAt(e.p,p,1.08);
@@ -1582,6 +1720,7 @@
     }
     // Only the scheduled deck advances the runner draw and the tenth slot.
     function enemyTraits(e){
+      if(open&&!e.isExtra){openTraits(e);return}
       e.isRunner=!e.isExtra&&runnerBag.next();
       e.speedFactor=e.isRunner?1.55:1;e.animRate=e.isRunner?1.43:1;
       e.elite=eliteStage&&!e.isExtra&&(spawned+1)%10===0;
@@ -1589,6 +1728,26 @@
       e.meleeDamage=clawDamage;
       e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
       e.model.setElite?.(false);
+      e.kind=e.elite?'elite':e.isRunner?'runner':'normal';e.kindIndex=KIND_INDEX[e.kind];
+    }
+    // Open-world kinds: the wave's growth times the kind's traits (docs §3).
+    // e.kind is assigned by the wave deck before this call.
+    function openTraits(e){
+      const t=OW.TRAITS[e.kind]||OW.TRAITS.normal,g=openGrowth;
+      e.kindIndex=KIND_INDEX[e.kind];
+      e.isRunner=e.kind==='runner';e.elite=!!t.mutate;
+      e.isElite=false;e.mutation=0;e.waiting=0;e.sightCheck=0;
+      e.speedFactor=t.speed*g.speed;e.animRate=Math.min(2.5,t.anim*(1+(g.speed-1)*.5));
+      e.maxHp=e.hp=Math.round(e.hp*t.hp*g.hp);
+      e.baseDamage=clawDamage*g.dmg;e.meleeDamage=Math.round(e.baseDamage*t.dmg);
+      e.scale=t.scale;e.radius=.27*t.scale;e.height=1.66*t.scale;
+      e.heavy=!!t.heavy;e.shielded=!!t.shield;e.leapRange=t.leap||0;e.pushes=!!t.push;
+      e.leap=0;e.leapCool=1.2;e.hop=0;e.farTime=0;e.immuneAt=0;
+      e.steer||(e.steer={x:0,y:0,z:0});
+      e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
+      e.model.setElite?.(false);
+      e.model.setKind?.(e.kind,t.scale);
+      if(e.shielded)e.model.setShield?.(twinPower<=0);
     }
     function mutate(e,dt,player){
       if(!e.mutation){
@@ -1616,11 +1775,11 @@
       if(t<1)return;
       // Preserve every point of damage taken while changing. No resurrection.
       const lost=e.maxHp-e.hp;e.maxHp*=2.8;e.hp=e.maxHp-lost;
-      e.isElite=true;e.meleeDamage=clawDamage*1.3;
+      e.isElite=true;e.meleeDamage=(e.baseDamage??clawDamage)*1.3;
       e.navTimer=0;e.attackTimer=.3;e.model.setElite?.(true);
     }
     function spawn() {
-      const entry=pickSpawn(false);if(!entry)return false;
+      const entry=open?openEntry(null):pickSpawn(false);if(!entry)return false;
       const archetypeId=nextArchetype(),i=archetypeId-1;
       const pool=pools.get(i);
       if(!pool?.length){
@@ -1632,11 +1791,14 @@
       const model=pool.pop();
       model.damageLook?.reset();
       const p={x:entry.p.x,y:entry.p.y,z:entry.p.z};
-      const vitality=training?45:44+(level-1)*7;
+      const vitality=training?45:44+(tier)*7;
       const e=enemyRecord(model,i,p,entry.path,vitality,spawned);
+      if(open)e.kind=openDeck[spawned-waveStart]||'normal';
       enemyTraits(e);
       model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
-      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.elite,archetypeId});notify();return true;
+      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.elite,archetypeId,kind:e.kind});
+      if(open&&e.shielded)sentinelArrived(e);
+      notify();return true;
     }
     function enemyRecord(model,i,p,path,hp,id){
       return {p,model,lookIndex:i,archetypeId:library[i].archetypeId,hp,maxHp:hp,id,
@@ -1646,10 +1808,10 @@
         speedFactor:1,isRunner:false,animRate:1,vy:0};
     }
     function animate(e,dt,vx,vz,speed) {
-      e.model.update(dt,{...e.p,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
+      e.model.update(dt,{...e.p,y:e.hop?e.p.y+e.hop:e.p.y,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
         firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
         hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,footHeight:e.falling?null:groundFoot,
-        airborne:e.falling,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
+        airborne:e.falling||e.hop>.04,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
         isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
     }
     // The global stage selects the encounter.
@@ -1660,13 +1822,13 @@
       const settings={...library[i],sex:'Uomo',build:1,archetypeId:library[i].archetypeId};
       const model=ArcActors.create(settings,true,BOSS_SCALE,{boss:recipe});
       model.damageLook?.prepare?.();
-      const fortitude=duel?125:parliament?85+(level-10)*10:finalLevel?110:65;
+      const fortitude=open?OW.BOSS_FORTITUDE:duel?125:parliament?85+(level-10)*10:finalLevel?110:65;
       const bossMaxHp=Math.round(pistolBaseDamage*fortitude*(coop?1.2:1));
       const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total+slot);
       model.root.name=recipe.displayName;model.root.visible=false;group.add(model.root);
-      Object.assign(e,{isBoss:true,recipe,bossName:recipe.displayName,phase:1,scale:BOSS_SCALE,
+      Object.assign(e,{isBoss:true,kind:'boss',kindIndex:KIND_INDEX.boss,heavy:true,recipe,bossName:recipe.displayName,phase:1,scale:BOSS_SCALE,
         speedFactor:BOSS_SPEED_FACTOR,animRate:BOSS_SPEED_FACTOR,entered:false,falling:false,
-        slot,duel,charge:0,nextVoiceAt:Infinity,meleeDamage:duel?Math.round(clawDamage*1.12):clawDamage,
+        slot,duel:pairBosses,charge:0,nextVoiceAt:Infinity,meleeDamage:duel?Math.round(clawDamage*1.12):clawDamage,
         radius:.27*BOSS_SCALE,height:1.66*BOSS_SCALE,eyeHeight:model.eyeHeight,
         target:new THREE.Vector3(),origin:new THREE.Vector3(),eyes:new THREE.Vector3(),sightTarget:new THREE.Vector3()});
       e.encounter=window.UTEncounters.create(e,{world,player,partner,group,fx,emit,notify,capsuleEntry,
@@ -1799,7 +1961,7 @@
       const data={...contact,source,victim,targetId:e?e.id:extra?.partner?'partner':'player',actor:e?e.model:null,
         bone:boneForZone[contact.zone]||contact.zone,damage:amount*(torn?1.4:1),hp:life,killed:lethal,lethal,
         heavy:source==='launcher'||source==='shotgun'||!!kit[source]?.heavy||torn&&cosmetic()<.4,...extra};
-      if(e&&!data.split&&(!(e.isBoss||e.elite)||lethal)){
+      if(e&&!data.split&&(!(e.isBoss||e.elite||e.heavy)||lethal)){
         if(!data.burst)e.model.damageLook?.hit(data);
         data.detached=!!bodyPieces?.detach(e.model,data,e.p.y);
         if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
@@ -1938,19 +2100,24 @@
     }
     function damage(e,power,source,contact,opts,muzzle,factor=heroFactor(),guest=false) {
       if(e.hp<=0||e.falling||e.pendingImpact)return;
+      // The Sentinel's golden shield cancels every hit until the Twin Power.
+      if(e.shielded&&twinPower<=0){immune(e,contact,source,guest);return}
       if(bulletCam.active&&!bulletCam.impacted){
         queueImpact(e,power,source,contact,opts,factor);return;
       }
       // Store raw power and the shooter's multiplier separately through flight
       // and slow motion. Scale health loss just once, independently of wounds.
       const bladeHit=source==='sword'&&!!opts?.planeNormal;
-      const hitPower=power*factor;
+      // Heavy bodies take a blade hit as raw power: callers pass the base
+      // (122) and opts.mult (charged ×3, counter ×2.5); the Twin Power is ×3 on everyone.
+      const swordMult=bladeHit&&heavyBody(e)?(Number.isFinite(opts.mult)?opts.mult:opts.charged?3:1):1;
+      const hitPower=power*factor*swordMult*(twinPower>0?3:1);
       // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow&&!bladeHit?1.4:1);
       const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
-      const protectedBody=e.isBoss||e.elite;
+      const protectedBody=e.isBoss||e.elite||!!e.heavy;
       const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&hitPower>=e.hp);
       const sever=!bladeHit&&canFinish&&(key==='head'||limb&&after>=ZONE_LIMIT[kind]);
       const torsoBurst=!bladeHit&&canFinish&&kind==='torso'&&after>=ZONE_LIMIT.torso&&source!=='launcher';
@@ -1989,9 +2156,12 @@
       let split=false;
       if(bladeHit){
         const {planeNormal,flaming}=opts;
-        split=!!cuts?.hit(e,at,planeNormal,direction,flaming,killed);
+        // sword-fx keeps its legacy budget when no cut options are given.
+        const cut=opts.charged!==undefined||opts.impulse!==undefined||opts.force?cutOptions(opts):undefined;
+        split=!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
         emit('swordHit',{targetId:e.id,lookIndex:e.lookIndex,elite:!!e.isElite,yaw:e.yaw,center:e.p,at,
-          planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest});
+          planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest,charged:!!opts.charged,kind:e.kind,
+          impulse:cut?cut.impulse:.6});
         emit('goreSplash',{at,cinematic:false,partner:guest});
       }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
@@ -2007,6 +2177,7 @@
       e.impulse=(e.hp===0?3.5:e.isBoss?0:1.55)*(hollow&&!bladeHit?1.35:1)*(obliterate?1.6:1);
       if(e.hp===0){
         e.deadTime=.001;
+        e.hop=0;e.leap=0;
         if(!e.isExtra){
           lastFallUntil=Math.max(lastFallUntil,age+(detail.detached?1.12:.72));
           if(e.isBoss){
@@ -2014,6 +2185,7 @@
             const survivor=focusedBoss();
             if(survivor)survivor.encounter.enrage();
           }else{kills++;(guest?mate:host).personalKills++}
+          if(open&&e.shielded)sentinelDown(e);
           if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
         }
         if(!coop)score+=100+level*5;
@@ -2061,11 +2233,24 @@
       clawContact.at.set(player.x-dx*.19+sx*.3,player.y+1.30,player.z-dz*.19+sz*.3);
       clawContact.normal.set(-dx,.3,-dz).normalize();
       clawContact.attackerZone=e.swingSide?'handR':'handL';clawContact.attackerId=e.id;
+      const before=player.hp;
       hurtPlayer(e,clawContact,e.meleeDamage??clawDamage,e.p,true,player);
+      // The Brute's blow also throws the survivor back (applied in stepKnock).
+      if(e.pushes&&player.hp>0&&player.hp<before){
+        const k=player===partner?knock[1]:knock[0];k.x=dx*6.2;k.z=dz*6.2;k.t=.32;
+        emit('shove',{at:{x:e.p.x,y:e.p.y,z:e.p.z},partner:player===partner});
+      }
     }
     function hurtPlayer(e,contact,raw,origin,claw,victim){
       const guest=victim===partner;
       if(victim.hp<=0||victim.invulnerable||age+1e-8<(guest?mateGrace:grace)||finished)return;
+      // Skanderbeg's parry: a perfect one costs nothing, a late one a quarter.
+      const guard=MOVES?parried(victim,e,origin):1;
+      if(guard===0){
+        if(guest)mateGrace=age+.32;else grace=age+.32;
+        notify();return;
+      }
+      if(guard<1)raw=Math.max(1,Math.round(raw*guard));
       if(!guest&&armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
       const lost=Math.min(raw,victim.hp);victim.hp-=lost;
       if(guest)mateGrace=age+(e.isBoss?.5:.32);else grace=age+(e.isBoss?.5:.32);
@@ -2094,6 +2279,302 @@
       down.hp=down.maxHp*.5;reviveTime=0;
       if(guest)mateGrace=age+2;else grace=age+2;
       emit('revive',{partner:guest,hp:down.hp});notify();
+    }
+    // ---------------------------------------------------------------------------
+    // Open world (mode 'open'): spawn rings, flow-field pursuit, spatial
+    // separation, kinds, the six-wave clock and the twin seals. Levels never
+    // reach these functions.
+    const heavyBody=e=>!!(e.isBoss||e.heavy);
+    // Blade power before damage(): a heavy body takes the fixed stroke (122,
+    // ×mult for the legacy fourth stroke and wave), every other body dies.
+    function swordPower(e,mult=1){return heavyBody(e)?kit.launcher.power*mult:e.hp}
+    const cutOpts={charged:false,impulse:.6,force:false};
+    function cutOptions(opts){
+      cutOpts.charged=!!opts.charged;cutOpts.impulse=Number.isFinite(opts.impulse)?clamp(opts.impulse,0,1):.6;cutOpts.force=!!opts.force;
+      return cutOpts;
+    }
+    function immune(e,contact,source,guest){
+      if(age<e.immuneAt)return;
+      e.immuneAt=age+.15;e.model.flashShield?.();
+      const at=contact?.at;
+      if(at&&contact.direction)fx?.impact?.(at,contact.direction,'target');
+      emit('immune',{targetId:e.id,kind:e.kind,source,partner:guest,
+        at:at?{x:at.x,y:at.y,z:at.z}:{x:e.p.x,y:e.p.y+1.2*(e.scale||1),z:e.p.z}});
+    }
+    const ringPts=open?Array.from({length:8},()=>({x:0,y:0,z:0})):null;
+    const relocPts=open?Array.from({length:4},()=>({x:0,y:0,z:0})):null;
+    const openSite={label:'',sector:'A',floor:0,landing:false};
+    let ringCount=0,ringNext=0,ringClock=0,ringSeed=1,ringAnchor=0;
+    const alive=who=>!!who&&who.hp>0;
+    function nearestSurvivor(p){
+      if(!coop||!alive(partner))return alive(player)?player:null;
+      if(!alive(player))return partner;
+      return (p.x-player.x)**2+(p.z-player.z)**2<=(p.x-partner.x)**2+(p.z-partner.z)**2?player:partner;
+    }
+    // Never within 14 m of a survivor, never on top of another body.
+    function safeSpot(q){
+      const S=OW.SPAWN.safe*OW.SPAWN.safe;
+      if(alive(player)&&(q.x-player.x)**2+(q.z-player.z)**2<S)return false;
+      if(coop&&alive(partner)&&(q.x-partner.x)**2+(q.z-partner.z)**2<S)return false;
+      for(const o of npcs)if(o.hp>0&&Math.abs(o.p.y-q.y)<1.7&&(o.p.x-q.x)**2+(o.p.z-q.z)**2<1.06)return false;
+      return true;
+    }
+    function entryFor(q){
+      openSite.label=world.open.districtAt?.(q.x,q.z)?.name||'Piazza Grande';
+      return {p:{x:q.x,y:q.y,z:q.z},path:[],site:openSite};
+    }
+    // A new entry (e=null) comes from the ring of the anchor chosen in turn
+    // (24-45 m, out of sight first). A relocation (e) lands 20-45 m from the
+    // survivor nearest to it.
+    function openEntry(e){
+      const S=OW.SPAWN,O=world.open;
+      if(e){
+        const a=nearestSurvivor(e.p);if(!a)return null;
+        const n=O.spawnRing(a.x,a.z,S.relocateMin,S.relocateMax,relocPts,relocPts.length,++ringSeed);
+        for(let i=0;i<n;i++)if(safeSpot(relocPts[i]))return entryFor(relocPts[i]);
+        return null;
+      }
+      if(ringNext>=ringCount||age>=ringClock){
+        let a=alive(player)?player:partner;
+        if(coop){ringAnchor=1-ringAnchor;if(ringAnchor&&alive(partner))a=partner}
+        if(!a)return null;
+        ringCount=O.spawnRing(a.x,a.z,S.min,S.max,ringPts,ringPts.length,++ringSeed);ringNext=0;ringClock=age+2.5;
+      }
+      while(ringNext<ringCount){const q=ringPts[ringNext++];if(safeSpot(q))return entryFor(q)}
+      return null;
+    }
+    // Stragglers beyond 75 m of both survivors for 8 s come back closer, out of sight.
+    function openFar(e,dt){
+      const S=OW.SPAWN,limit=S.far*S.far;
+      let near=Infinity;
+      if(alive(player))near=(e.p.x-player.x)**2+(e.p.z-player.z)**2;
+      if(coop&&alive(partner))near=Math.min(near,(e.p.x-partner.x)**2+(e.p.z-partner.z)**2);
+      if(near<=limit){e.farTime=0;return}
+      e.farTime+=dt;if(e.farTime<S.farTime)return;
+      e.farTime=0;
+      const alt=openEntry(e);if(!alt)return;
+      e.p=alt.p;e.path.length=0;e.stuck=0;e.leap=0;e.hop=0;e.vy=0;
+      Object.assign(e.lastProgress,e.p);
+      emit('relocate',{targetId:e.id,at:{x:e.p.x,y:e.p.y,z:e.p.z}});
+    }
+    const flowDir={dx:0,dz:0};
+    function openSteer(e,target,distance){
+      if(distance<3.2&&Math.abs(e.p.y-target.y)<.6&&visibleAt(e.p,target,.72))return target;
+      const dir=world.open.flow(target===partner?1:0,e.p.x,e.p.z,flowDir);
+      if(!dir)return target;
+      e.steer.x=e.p.x+dir.dx*2;e.steer.y=e.p.y;e.steer.z=e.p.z+dir.dz*2;
+      return e.steer;
+    }
+    // Segugio: a 0.42 s pounce of up to 4 m once the prey is in clear view.
+    const LEAP_TIME=.42;
+    function stepLeap(e,dt,target,distance,sameFloor){
+      e.leapCool-=dt;
+      if(e.leap<=0){
+        if(e.leapCool>0||e.swing>0||!sameFloor||distance>e.leapRange||distance<1.3||!visibleAt(e.p,target,.9))return false;
+        const dx=target.x-e.p.x,dz=target.z-e.p.z,len=Math.hypot(dx,dz)||1;
+        e.leapX=dx/len;e.leapZ=dz/len;e.leapSpeed=Math.min(e.leapRange,distance-.55)/LEAP_TIME;e.leap=LEAP_TIME;
+        e.yaw=Math.atan2(dx,dz);
+        emit('leap',{targetId:e.id,at:{x:e.p.x,y:e.p.y,z:e.p.z}});
+      }
+      e.leap=Math.max(0,e.leap-dt);
+      const u=1-e.leap/LEAP_TIME,old=e.p,step=e.leapSpeed*dt;
+      e.hop=e.leap>0?Math.sin(Math.PI*u)*.62:0;
+      const moved=world.move(old,e.leapX*step,e.leapZ*step,e.radius||.27,true,e.height);
+      if(validPoint(moved))e.p=moved;   // world.move returns a fresh point
+      if(e.leap<=0){e.leapCool=2.4;e.attackTimer=Math.min(e.attackTimer,.05)}
+      const vx=(e.p.x-old.x)/dt,vz=(e.p.z-old.z)/dt;
+      animate(e,dt,vx,vz,Math.hypot(vx,vz));
+      return true;
+    }
+    // Separation through a hashed 1.5 m grid, rebuilt once per tick: each
+    // zombie reads its 3×3 neighbourhood instead of every other body.
+    const SEP_CELL=1.5,SEP_N=256,SEP_MAX=64,sepHead=new Int16Array(SEP_N),sepNext=new Int16Array(SEP_MAX),
+      sepItems=new Array(SEP_MAX).fill(null),sepOut={x:0,z:0};
+    let sepCount=0,sepStamp=0;
+    const sepKey=(i,j)=>(Math.imul(i,73856093)^Math.imul(j,19349663))&(SEP_N-1);
+    function buildSeparationGrid(){
+      sepHead.fill(-1);sepCount=0;
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||sepCount===SEP_MAX)continue;
+        const k=sepKey(Math.floor(e.p.x/SEP_CELL),Math.floor(e.p.z/SEP_CELL));
+        sepItems[sepCount]=e;sepNext[sepCount]=sepHead[k];sepHead[k]=sepCount++;
+      }
+      for(let i=sepCount;i<SEP_MAX&&sepItems[i];i++)sepItems[i]=null;
+    }
+    function gridSeparation(e,old){
+      let sx=0,sz=0;const ci=Math.floor(old.x/SEP_CELL),cj=Math.floor(old.z/SEP_CELL),stamp=++sepStamp;
+      for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
+        for(let n=sepHead[sepKey(ci+di,cj+dj)];n>=0;n=sepNext[n]){
+          const other=sepItems[n];
+          if(other===e||other.sepStamp===stamp)continue;
+          other.sepStamp=stamp;
+          if(other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
+          const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
+          const spacing=e.duel&&other.duel?e.radius+other.radius+.32:Math.max(.58,(e.radius||.27)+(other.radius||.27)+.04);
+          if(d<spacing&&d>.001){sx+=x/d*(spacing-d);sz+=z/d*(spacing-d)}
+        }
+      }
+      sepOut.x=sx;sepOut.z=sz;return sepOut;
+    }
+    function stepKnock(dt){
+      for(let i=0;i<2;i++){
+        const k=knock[i],who=i?partner:player;
+        if(k.t<=0)continue;
+        if(!alive(who)){k.t=0;continue}
+        k.t-=dt;
+        const moved=world.move(who,k.x*dt,k.z*dt,.28,true);
+        if(validPoint(moved)){who.x=moved.x;who.y=moved.y;who.z=moved.z}
+        const f=Math.exp(-dt*6);k.x*=f;k.z*=f;
+      }
+    }
+    // ---- Sigilli gemelli
+    function paintSeals(){
+      if(!mission)return;
+      for(let side=0;side<2;side++){
+        const s=side?mission.b:mission.a;
+        const raw=s.lit||mission.phase==='done'?1:s.on?.45+.55*mission.hold:.3;
+        const level=Math.round(raw*20)/20;
+        if(level!==sealLevels[side]){sealLevels[side]=level;world.open.setSeal?.(mission.pair,side,level)}
+      }
+    }
+    function startMission(){
+      const pairs=world.open.sealPairs;if(!pairs?.length)return;
+      const both=coop&&alive(partner)&&alive(player);
+      const mx=both?(player.x+partner.x)/2:player.x,mz=both?(player.z+partner.z)/2:player.z;
+      const i=OW.pickPair(pairs,mx,mz,lastPair);if(i<0)return;
+      lastPair=i;mission=OW.createMission(++missionSerial,pairs,i,!coop);
+      for(const s of [mission.a,mission.b]){const y=world.support(s.x,s.z,0);s.y=Number.isFinite(y)?y:0}
+      sealLevels[0]=sealLevels[1]=-1;paintSeals();
+      banner(coop?'Sigilli gemelli: un giocatore per sigillo!':'Sigilli gemelli: attiva il Sigillo A, poi il B');
+      emit('mission',{phase:'start',id:mission.id,solo:mission.solo,a:{x:mission.a.x,z:mission.a.z},b:{x:mission.b.x,z:mission.b.z}});
+      notify();
+    }
+    function endMission(){
+      if(!mission)return;
+      world.open.setSeal?.(mission.pair,0,0);world.open.setSeal?.(mission.pair,1,0);
+      emit('mission',{phase:'end',id:mission.id});
+      mission=null;sealLevels[0]=sealLevels[1]=-1;
+    }
+    function sentinelArrived(e){
+      if(twinPower>0){e.model.setShield?.(false);return}
+      if(!mission)startMission();
+    }
+    function sentinelDown(e){
+      for(const o of npcs)if(o!==e&&o.shielded&&o.hp>0)return;
+      endMission();
+      banner(twinPower>0?'Sentinella abbattuta!':'Sentinella abbattuta · sigilli spenti');
+    }
+    function startPower(){
+      twinPower=OW.SEAL.power;
+      for(const e of npcs)if(e.shielded&&e.hp>0)e.model.setShield?.(false);
+      paintSeals();
+      banner('POTERE GEMELLO · '+OW.SEAL.power+' s');emit('twinPower',{on:true,seconds:twinPower});notify();
+    }
+    function stepPower(dt){
+      if(twinPower<=0)return;
+      twinPower=Math.max(0,twinPower-dt);
+      if(twinPower>0)return;
+      emit('twinPower',{on:false,seconds:0});
+      let shielded=false;
+      for(const e of npcs)if(e.shielded&&e.hp>0){shielded=true;e.model.setShield?.(true)}
+      endMission();
+      if(shielded){startMission();banner('Lo scudo è tornato: riaccendete i Sigilli!')}
+      else banner('Il Potere Gemello si è esaurito');
+      notify();
+    }
+    function stepMissionOpen(dt){
+      if(!mission||mission.phase==='done')return;
+      missionPlayers[0]=player;missionPlayers[1]=coop?partner:null;
+      const event=OW.stepMission(mission,dt,missionPlayers);
+      paintSeals();
+      if(event==='power')startPower();
+      else if(event==='seal'){
+        banner('Sigillo A attivo · raggiungi il Sigillo B entro '+OW.SEAL.soloWindow+' s');
+        emit('mission',{phase:'seal',id:mission.id});notify();
+      }else if(event==='reset'){
+        banner('Tempo scaduto · riattiva il Sigillo A');
+        emit('mission',{phase:'reset',id:mission.id});notify();
+      }
+    }
+    // ---- wave clock
+    function beginWave(w){
+      wave=w;waveStart=spawned;waveEnd=Math.min(total,spawned+OW.waveTotal(w,coop));
+      waveKillBase=kills;OW.growth(w,openGrowth);OW.deck(w,coop,deckRng,openDeck);
+      bossCue=OW.bosses(w)>0;intermission=0;nextSpawn=.6;ringNext=ringCount;
+      banner('Ondata '+w+'/'+OW.WAVES);
+      emit('wave',{wave:w,waves:OW.WAVES,total:waveEnd-waveStart,bosses:OW.bosses(w)});notify();
+    }
+    function waveCleared(){
+      if(wave>=OW.WAVES){if(age>=lastFallUntil)finish(true);return}
+      const bonus=coop?0:OW.bonus(wave)*LEK;
+      if(bonus)economy.addPoints(bonus);
+      intermission=OW.INTERMISSION;
+      const crates=loot.restock?.('supply')||0;
+      banner('Ondata '+wave+' superata!'+(bonus?' +'+economy.format(bonus):''));
+      emit('waveClear',{wave,next:wave+1,bonus,seconds:intermission,crates});notify();
+    }
+    function waveLeftCount(){
+      if(intermission>0)return 0;
+      return Math.max(0,waveEnd-spawned)+liveCount()+(bossCue&&arrivalPending?bosses.length:0);
+    }
+    function stepOpen(dt,wdt){
+      // Each flow field is refreshed every 0.5 s. In co-op the two Dijkstra
+      // passes alternate 0.25 s apart instead of landing on the same tick.
+      flowClock-=dt;
+      if(flowClock<=0){
+        flowClock=coop?.25:.5;flowTurn=coop?1-flowTurn:0;
+        if(flowTurn===0){if(alive(player))world.open.setFlowTarget(0,player.x,player.z)}
+        else if(alive(partner))world.open.setFlowTarget(1,partner.x,partner.z);
+      }
+      buildSeparationGrid();stepKnock(dt);stepMissionOpen(dt);stepPower(dt);
+      if(intermission>0){
+        intermission=Math.max(0,intermission-dt);
+        if(intermission===0)beginWave(wave+1);
+      }else{
+        nextSpawn-=wdt;
+        if(nextSpawn<=0&&spawned<waveEnd&&liveCount()<capacity){
+          const ok=spawn();nextSpawn=ok?(spawned-waveStart<4?.3:.55):.45;
+        }
+        // Wave 6: both bosses drop from a nearby roof once 40% of the wave has fallen.
+        if(bossCue&&arrivalPending&&kills-waveKillBase>=Math.ceil(.4*(waveEnd-waveStart))&&age>=retryArrival&&!waveAnchor().vy){
+          enterBoss();if(!arrivalPending)bossCue=false;
+        }
+        if(spawned===waveEnd&&liveCount()===0&&!bossCue&&!focusedBoss())waveCleared();
+      }
+      if((mission||intermission>0||twinPower>0)&&age-lastNotify>.25)notify();
+    }
+    function districtName(p){return world.open.districtAt?.(p.x,p.z)?.name||'Piazza Grande'}
+    // state().open (docs §3) plus the HUD fields that change meaning in the open world.
+    function openStatus(out,gear){
+      const owner=gear.owner,left=waveLeftCount(),m=mission;
+      out.remaining=left;out.waves=OW.WAVES;out.zoneName=districtName(owner);out.coop=coop;
+      const kinds={elite:0,armored:0,hound:0,brute:0,sentinel:0,boss:0};
+      let near=null,best=Infinity;
+      for(const e of npcs){
+        if(e.hp<=0||e.isExtra)continue;
+        if(e.kind in kinds)kinds[e.kind]++;
+        const d=(e.p.x-owner.x)**2+(e.p.z-owner.z)**2;
+        if(d<best){best=d;near=e}
+      }
+      let seal=null;
+      if(m&&m.phase!=='done')seal=m.solo?(m.step===0?m.a:m.b):gear.guest?m.b:m.a;
+      // One object per seal: main.js recomputes the HUD route when the
+      // destination reference changes, so a fresh copy per state() would
+      // run world.route() at every HUD update.
+      out.destination=seal?seal.dest||(seal.dest={x:seal.x,y:seal.y,z:seal.z}):null;
+      const mine=seal?.on,mate=m&&!m.solo?(gear.guest?m.a:m.b):null;
+      out.objective=intermission>0?'Prossima ondata tra '+Math.ceil(intermission)+' s':
+        twinPower>0?'Potere Gemello · '+Math.ceil(twinPower)+' s':
+        !seal?'':m.solo?(m.step===0?(mine?'Resta sul Sigillo A':'Attiva il Sigillo A'):(mine?'Resta sul Sigillo B':'Sigillo B entro '+Math.ceil(m.timer)+' s')):
+        mine?(mate.on?'Resta sul sigillo!':'Aspetta il compagno sul suo sigillo'):'Raggiungi il Sigillo '+(gear.guest?'B':'A');
+      out.open={wave,waves:OW.WAVES,waveLeft:left,waveTotal:waveEnd-waveStart+OW.bosses(wave),
+        intermission:Math.round(intermission*100)/100,kinds,
+        mission:m?{id:m.id,phase:m.phase,a:{x:m.a.x,z:m.a.z,on:m.a.on||m.a.lit},b:{x:m.b.x,z:m.b.z,on:m.b.on||m.b.lit},
+          hold:Math.round(m.hold*1000)/1000,solo:m.solo,timer:Math.round(m.timer*100)/100}:null,
+        power:Math.round(twinPower*100)/100,
+        nearest:near&&left<=6&&intermission<=0?{bearing:Math.atan2(near.p.x-owner.x,near.p.z-owner.z),distance:Math.round(Math.sqrt(best))}:null,
+        supplyCrates:loot?.count('supply')||0};
+      return out;
     }
     function prey(e){
       if(!coop)return player;
@@ -2148,6 +2629,7 @@
         e.nextVoiceAt=age+(audible&&playZombieVoice(e)?14+enemyVoices()*7:.27);
       }
       e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
+      if(open&&!e.isBoss)openFar(e,dt);
       const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
       const reach=CLAW_REACH*(e.scale||1);
       const inRange=distance<reach+.22&&sameFloor;
@@ -2166,10 +2648,18 @@
         if(e.swing>=1){e.swing=0;e.attackTimer=swingRest}
       }else if(reaching&&e.attackTimer<=0){e.swing=.001;e.swingSide=1-e.swingSide;emit('swing',{at:{...e.p}})}
       if(touch(e,player)||reaching&&distance<(e.isBoss?1.25:.28)){
+        // A Hound that reaches its prey mid-pounce lands there: stepLeap no
+        // longer runs, so a pending leap would leave it hanging in the air.
+        if(e.leap>0||e.hop>0){e.leap=0;e.hop=0;e.leapCool=2.4}
         e.stuck=0;e.progressClock=0;e.lastProgress={...e.p};
         e.yaw=Math.atan2(player.x-e.p.x,player.z-e.p.z);
         animate(e,dt,0,0,0);return;
       }
+      if(e.leapRange&&stepLeap(e,dt,player,distance,sameFloor))return;
+      let to;
+      // Open world: the shared flow field replaces per-zombie routes (docs §2).
+      if(open&&!e.isBoss)to=openSteer(e,player,distance);
+      else{
       const close=flat(e.p,player)<1.50 && Math.abs(e.p.y-player.y)<.17 && visibleAt(e.p,player,.72);
       e.navTimer-=dt;
       // A route has approach waypoints at doors and switchbacks. Keep them
@@ -2179,7 +2669,8 @@
         e.path=e.isBoss?world.route(e.p,player,radius):pathBetween(e.p,player);e.goal={...player};e.navTimer=.70+(e.id%4)*.1;
       }
       while(e.path.length && flat(e.p,e.path[0])<.095 && Math.abs(e.p.y-e.path[0].y)<.44)e.path.shift();
-      const to=close?player:e.path[0];
+      to=close?player:e.path[0];
+      }
       // Shuffle while the arm goes up, lunge into the slash, then stagger.
       const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
       // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
@@ -2190,7 +2681,8 @@
         if(dist>.01) {
           dx/=dist;dz/=dist;
           let sx=0,sz=0;
-          for(const other of npcs) {
+          if(open){const push=gridSeparation(e,old);sx=push.x;sz=push.z}
+          else for(const other of npcs) {
             if(other===e||other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
             const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
             const spacing=e.duel&&other.duel?e.radius+other.radius+.32:.58;
@@ -2228,7 +2720,7 @@
           scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13))) {
           const rival=e.duel?bosses[1-e.slot]:null;
           const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height,rival?.hp>0?rival.p:null):null;
-          const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):pickSpawn(!stranded);
+          const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):open?openEntry(e):pickSpawn(!stranded);
           if(alt){e.p={x:alt.p.x,y:alt.p.y,z:alt.p.z};e.path=alt.path;e.stuck=0;e.lastProgress={...e.p}}
         }
       }
@@ -2487,7 +2979,7 @@
           if(wavePath(o,waveSample)<1)continue;
           surfaceContact(torsoPart,waveSample,waveDir,waveCut);
           waveCut.at.copy(waveSample);struck.add(e);
-          damage(e,e.isBoss?3*kit.launcher.power:e.hp,'sword',waveCut,
+          damage(e,swordPower(e,3),'sword',waveCut,
             {planeNormal:wavePlane,flaming:w.flaming,wave:true},null,1,!!w.slot);
         }
         for(const t of targets){
@@ -2500,22 +2992,206 @@
       if(fraction<1||to>=waveRange-1e-7)stopWave(w);
       else waveFX?.show(w.slot,w.x,w.y,w.z,w.yaw,to,w.flaming);
     }
+    // fire() on a sword: a tap. With sword-moves.js it goes through the same
+    // state machine as the held controls (combo cycle, counter after a parry).
+    const tapPad={held:false,tap:true,dash:false,parry:false,locked:false};
     function startSlash(gear,dir){
       if(!window.UTSword||Math.hypot(dir.x,dir.z)<1e-5)return false;
+      const heading=Math.atan2(dir.x,dir.z);
+      if(gear.moves){
+        const s=syncMoves(gear),act=MOVES.chain(s,0,tapPad);
+        if(act!==MOVES.ACT.SLASH&&act!==MOVES.ACT.COUNTER)return false;
+        beginMove(gear,s.move,heading,0);return true;
+      }
       gear.slash=(gear.slash+1)%window.UTSword.count;gear.slashProgress=0;
       if(gear.slash===3)waves[+gear.guest].struck.clear();
-      gear.slashYaw=Math.atan2(dir.x,dir.z);gear.struck.clear();
+      gear.slashYaw=heading;gear.struck.clear();
       gear.shotWait=window.UTSword.duration;
       emit('swordSwing',{slash:gear.slash,flaming:overdrive>0,partner:gear.guest});
       notify();return true;
+    }
+    // ---------------------------------------------------------------------------
+    // Skanderbeg samurai (docs §5). UTSwordMoves owns combo, buffer, charge,
+    // dash and parry timing; gear.slash/slashProgress (advanced only by
+    // stepSlash) stay the one clock read by the rig, the network pose and the
+    // collisions, so the state machine is re-synced from it on every read.
+    const strokeDuration=i=>i>=4&&MOVES?MOVES.moves[i].duration:window.UTSword.duration;
+    function syncMoves(gear){
+      const s=gear.moves;
+      if(gear.slashProgress>=0){s.move=gear.slash;s.t=gear.slashProgress;s.elapsed=s.t*strokeDuration(gear.slash)}
+      else if(s.move>=0){s.move=-1;s.t=-1;s.elapsed=0}
+      return s;
+    }
+    const pad={held:false,tap:false,dash:false,parry:false,locked:false};
+    // Once per tick from advanceMotion: held attack (input.fire), a press and
+    // release between ticks (swordTap) and the parry/dash edges, consumed here.
+    function swordControl(gear,m,dt,input,yaw,dx,dz,directed){
+      const s=syncMoves(gear),A=MOVES.ACT;
+      // Co-op input lost or paused (coop-game.js): forget the hold and any
+      // pending charge, so no release is seen and nothing is unleashed.
+      if(input.drop){input.drop=false;s.held=false;s.pending=false;s.hold=0;s.charge=-1;s.swallow=false}
+      pad.held=!!input.fire;pad.tap=!!input.swordTap;pad.dash=!!input.dash;pad.parry=!!input.parry;
+      pad.locked=m.rolling||bulletCam.active||finished;
+      input.swordTap=input.dash=input.parry=false;
+      const charging=gear.charge>=0,act=MOVES.chain(s,dt,pad);
+      if(act===A.SLASH||act===A.IAIDO||act===A.PARRY||act===A.COUNTER)beginMove(gear,s.move,yaw,act===A.IAIDO?s.used:0);
+      // The dash follows the stick, or the view when the stick is idle.
+      else if(act===A.DASH)beginMove(gear,s.move,directed?Math.atan2(dx,dz):yaw,0);
+      else if(act===A.CANCEL&&gear.slashProgress>=0){gear.slashProgress=-1;gear.struck.clear()}
+      gear.charge=s.charge;
+      if(act===A.CHARGE){gear.chargeFull=false;emit('swordCharge',{phase:'start',charge:0,partner:gear.guest})}
+      else if(s.charge>=1&&!gear.chargeFull){gear.chargeFull=true;emit('swordCharge',{phase:'full',charge:1,partner:gear.guest})}
+      else if(charging&&s.charge<0)emit('swordCharge',{phase:act===A.IAIDO?'release':'cancel',charge:gear.used,partner:gear.guest});
+    }
+    function beginMove(gear,index,heading,used){
+      const spec=MOVES.moves[index],o=gear.owner;
+      gear.slash=index;gear.slashProgress=0;gear.slashYaw=heading;gear.struck.clear();
+      if(index===3)waves[+gear.guest].struck.clear();
+      // Strokes 0-3 keep the 1.8 rate limit; the new moves are timed by the clock.
+      gear.shotWait=index<MOVES.first?spec.duration:0;
+      gear.used=used;gear.sweepX=o.x;gear.sweepZ=o.z;
+      emit('swordSwing',{slash:index,move:spec.name,charged:spec.charged,power:used,flaming:overdrive>0,partner:gear.guest});
+      notify();
+    }
+    // Claw or boss blow on a parrying swordsman, from the front only.
+    // Returns the damage factor: 0 perfect, .25 simple, 1 no parry.
+    function parried(victim,e,origin){
+      const gear=victim===player?host:victim===partner?mate:null;
+      if(!gear?.moves||!gear.sword||gear.slash!==MOVES.PARRY||gear.slashProgress<0)return 1;
+      const dx=origin.x-victim.x,dz=origin.z-victim.z,len=Math.hypot(dx,dz);
+      if(len>.05&&(dx*Math.sin(gear.slashYaw)+dz*Math.cos(gear.slashYaw))<-.2*len)return 1;
+      const result=MOVES.block(syncMoves(gear));
+      if(result==='none')return 1;
+      const perfect=result==='perfect';
+      // The opening: the attacker's arm is thrown back and it reels a step.
+      if(perfect&&e&&e.hp>0){
+        e.hitTime=e.isBoss?.22:1;
+        if(!e.isBoss){
+          e.swing=0;e.attackTimer=Math.max(e.attackTimer,1.1);
+          const ix=len>.05?dx/len:Math.sin(gear.slashYaw),iz=len>.05?dz/len:Math.cos(gear.slashYaw);
+          if(e.impactDir){e.impactDir.x=ix;e.impactDir.z=iz}else e.impactDir={x:ix,z:iz};
+          e.impulse=Math.max(e.impulse||0,1.4);
+        }
+      }
+      emit('swordParry',{perfect,partner:gear.guest,targetId:e?.id??-1,
+        at:{x:victim.x+Math.sin(gear.slashYaw)*.45,y:victim.y+1.6,z:victim.z+Math.cos(gear.slashYaw)*.45}});
+      return perfect?0:MOVES.parryFactor;
+    }
+    const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1};
+    function moveOptions(gear,spec,plane){
+      moveHit.planeNormal=plane;moveHit.flaming=overdrive>0;moveHit.charged=spec.charged;moveHit.mult=spec.damage;
+      // A full Iaido throws the halves hardest; the counter is a strong spin.
+      moveHit.impulse=gear.slash===MOVES.IAIDO?.35+.65*clamp(gear.used,0,1):spec.charged?.8:.6;
+      return moveHit;
+    }
+    function stepMove(gear,from,to){
+      const index=gear.slash,spec=MOVES.moves[index],o=gear.owner;
+      const lo=Math.max(spec.active[0],from),hi=Math.min(spec.active[1],to);
+      // The swept path starts where the move began, so the Iaido's first
+      // contact tick also covers the run made while the blade left the scabbard.
+      if(hi<=lo){if(from>=spec.active[0]){gear.sweepX=o.x;gear.sweepZ=o.z}return}
+      const x0=gear.sweepX,z0=gear.sweepZ;gear.sweepX=o.x;gear.sweepZ=o.z;
+      const before=gear.struck.size;
+      tauntBatch++;
+      try{
+        if(spec.dash)pathCut(gear,spec,x0,z0);
+        else bladeArc(gear,spec,lo,hi);
+      }finally{tauntBatch--;flushTaunt()}
+      if(gear.struck.size!==before)notify();
+    }
+    // Dash and Iaido cut while running: everything within the move's reach
+    // (1.5 / 2.6 m) of the path covered this tick is cut at the waist; at the
+    // two ends of the run only what is not behind it.
+    function pathCut(gear,spec,x0,z0){
+      const o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),struck=gear.struck;
+      const sx=o.x-x0,sz=o.z-z0,run=sx*sx+sz*sz;
+      // The dash cuts along the run, the Iaido's draw sweeps left to right.
+      if(gear.slash===MOVES.IAIDO)sweep.set(-cs,0,sn);else sweep.set(sn,0,cs);
+      plane.set(.24*cs,1,-.24*sn).normalize();
+      const opts=moveOptions(gear,spec,plane);
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65)continue;
+        const u=run>1e-8?clamp(((e.p.x-x0)*sx+(e.p.z-z0)*sz)/run,0,1):1;
+        const px=x0+sx*u,pz=z0+sz*u,ex=e.p.x-px,ez=e.p.z-pz;
+        if(ex*ex+ez*ez>(spec.reach+.3*(e.scale||1))**2)continue;
+        if((u>=1-1e-6||u<=1e-6)&&ex*sn+ez*cs<-.2)continue;
+        let shape=null;
+        for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
+        if(!shape)continue;
+        const {a,b}=shape,k=Math.abs(b.y-a.y)<.001?.5:clamp((o.y+1.02-a.y)/(b.y-a.y),.1,.9);
+        point.lerpVectors(a,b,k);torso.set(px,o.y+1.1,pz);
+        if(!canSee(torso,point))continue;
+        surfaceContact(shape,point,sweep,cutContact);cutContact.at.copy(point);
+        struck.add(e);
+        damage(e,swordPower(e),'sword',cutContact,opts,null,1,gear.guest);
+      }
+      for(const target of targets){
+        if(target.cooldown>0||struck.has(target))continue;
+        const u=run>1e-8?clamp(((target.p.x-x0)*sx+(target.p.z-z0)*sz)/run,0,1):1;
+        const ex=target.p.x-x0-sx*u,ez=target.p.z-z0-sz*u;
+        if(ex*ex+ez*ez>spec.reach*spec.reach)continue;
+        center.set(target.p.x,target.p.y+1.28,target.p.z);torso.set(x0+sx*u,o.y+1.1,z0+sz*u);
+        if(canSee(torso,center)){struck.add(target);markTarget(target)}
+      }
+    }
+    // Counter: the blade of the shared pose, lengthened to the move's reach
+    // (2.4 m) and swept with the same capsule test as the strokes. No
+    // frontal cone: the spin goes all round.
+    function bladeArc(gear,spec,lo,hi){
+      const o=gear.owner,index=gear.slash,struck=gear.struck;
+      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),length=Math.max(1.21,spec.reach-.55);
+      torso.set(o.x,o.y+1.23,o.z);
+      const samples=Math.ceil((hi-lo)/.004);
+      for(let i=1;i<=samples;i++){
+        const u=lo+(hi-lo)*i/samples;
+        MOVES.pose(index,u,grip);MOVES.pose(index,u-.003,previousGrip);
+        blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
+        edge.set(o.x+cs*grip.x+sn*grip.z,o.y+grip.y,o.z+cs*grip.z-sn*grip.x).addScaledVector(blade,.19);
+        const vx=grip.x-previousGrip.x+(grip.dx-previousGrip.dx)*length*.5,
+          vy=grip.y-previousGrip.y+(grip.dy-previousGrip.dy)*length*.5,
+          vz=grip.z-previousGrip.z+(grip.dz-previousGrip.dz)*length*.5;
+        sweep.set(cs*vx+sn*vz,vy,cs*vz-sn*vx);
+        if(sweep.lengthSq()<1e-12)continue;
+        sweep.normalize();
+        plane.crossVectors(blade,sweep);
+        if(plane.lengthSq()<1e-8)continue;
+        plane.normalize();
+        if(plane.y<0)plane.negate();
+        const opts=moveOptions(gear,spec,plane);
+        for(const e of npcs){
+          if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65||
+            flat(e.p,o)>spec.reach+.4+.55*(e.scale||1))continue;
+          let nearest=length,shape=null;
+          for(const part of npcBody(e)){
+            const distance=capsuleEntry(edge,blade,part,.05);
+            if(distance<nearest){nearest=distance;shape=part}
+          }
+          if(!shape)continue;
+          point.copy(edge).addScaledVector(blade,nearest);
+          center.set(e.p.x,point.y,e.p.z);
+          if(!canSee(torso,edge)||!canSee(edge,point)||!canSee(torso,center))continue;
+          surfaceContact(shape,point,sweep,cutContact);
+          cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
+          struck.add(e);
+          damage(e,swordPower(e),'sword',cutContact,opts,null,1,gear.guest);
+        }
+        for(const target of targets){
+          if(target.cooldown>0||struck.has(target))continue;
+          center.set(target.p.x,target.p.y+1.28,target.p.z);
+          const distance=clamp(point.subVectors(center,edge).dot(blade),0,length);
+          point.copy(edge).addScaledVector(blade,distance);
+          if(point.distanceToSquared(center)<.24&&canSee(torso,center)){struck.add(target);markTarget(target)}
+        }
+      }
     }
     function stepSlash(gear,dt){
       const owner=gear.owner;
       if(owner.hp<=0||(gear.guest?mateMotion:motion).rolling){
         gear.slashProgress=-1;gear.struck.clear();return;
       }
-      const from=gear.slashProgress,to=from+dt/window.UTSword.duration;
+      const from=gear.slashProgress,to=from+dt/strokeDuration(gear.slash);
       gear.slashProgress=to>=1-1e-8?-1:to;
+      if(gear.slash>=4){stepMove(gear,from,Math.min(1,to));return}
       const special=gear.slash===3,w=waves[+gear.guest],struck=special?w.struck:gear.struck;
       const release=window.UTSword.waveStart;
       if(special&&from<release&&to>=release)launchWave(w,gear,(to-release)*window.UTSword.duration);
@@ -2557,7 +3233,7 @@
             // Put the section through the contacted capsule, not tangent to its skin.
             cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
             struck.add(e);
-            damage(e,e.isBoss?kit.launcher.power*(special?3:1):e.hp,'sword',cutContact,
+            damage(e,swordPower(e,special?3:1),'sword',cutContact,
               {planeNormal:plane,flaming:overdrive>0},null,1,gear.guest);
           }
           for(const target of targets){
@@ -2578,7 +3254,9 @@
       if(coop&&gear.owner.hp<=0)return false;
       if((gear.guest?mateMotion:motion).rolling)return false;
       if(finished||bulletCam.active||gear.shotWait>0)return false;
-      if(gear.sword)return gear.slashProgress<0&&gear.owner.hp>0;
+      // A held attack belongs to the state machine (charge or release), never to fire().
+      if(gear.sword)return gear.slashProgress<0&&gear.owner.hp>0&&
+        (!gear.moves||!gear.moves.held&&!gear.moves.pending&&gear.charge<0);
       if(gear.activeWeapon==='launcher'&&!overdriving(gear))return false;
       if(gear.activeWeapon==='shotgun')return gear.specialAmmo>0;
       const mag=gear.magazines[gear.activeWeapon];
@@ -2630,7 +3308,7 @@
       return ends;
     }
     const fan=[[-.43,.08],[-.26,-.12],[-.11,.20],[.10,-.18],[.28,.15],[.45,-.04],[0,0]];
-    const fanSlots=Array.from({length:fan.length+Math.max(total+MAX_BOSSES,capacity*2)+MAX_PROPS/2},()=>new THREE.Vector3());
+    const fanSlots=Array.from({length:fan.length+(open?capacity+4+MAX_BOSSES:Math.max(total+MAX_BOSSES,capacity*2))+MAX_PROPS/2},()=>new THREE.Vector3());
     const fanUp=new THREE.Vector3(),fanRight=new THREE.Vector3(),fanEnds=[],fanBodies=[];
     function shotgun(start,ray,factor,guest) {
       const reach=10,cos=Math.cos(.52);
@@ -2808,12 +3486,15 @@
         if(t.cooldown>0){t.cooldown=Math.max(0,t.cooldown-dt);if(t.cooldown===0)t.core.color.setHex(0x88e9ce)}
       }
       stepSpurts(wdt);tickEffects(dt,wdt);stepProps(wdt);
+      if(open)stepOpen(dt,wdt);
+      else{
       if(!training && spawned===waveEnd && waveEnd<total && liveCount()===0) {
         wave++;waveStart=spawned;waveEnd=Math.min(total,waveEnd+waveSize);squads=[];nextSpawn=1.10;notify();
       }
       nextSpawn-=wdt;
       if(nextSpawn<=0 && spawned<spawnLimit() && liveCount()<capacity) {
         const ok=spawn();nextSpawn=ok?(spawned-waveStart<3?.32:training?.48:Math.max(.7,1.48-level*.07)):.55;
+      }
       }
       for(const e of bosses)if(e.entered&&e.hp>0&&!e.pendingImpact)stepBoss(e,wdt);
       for(let i=npcs.length-1;i>=0;i--) {
@@ -2823,6 +3504,7 @@
         if(e.deadTime>.93){if(e.gibbed)recycle(e);else lay(e);npcs.splice(i,1)}
       }
       healthBars.update(npcs,age);
+      if(heavyBars)updateHeavyBars();
       rags?.update(wdt);
       if(cleared) {
         marker.children[1].position.y=1.65+.14*Math.sin(age*3);marker.rotation.y=age*.8;
@@ -2844,7 +3526,8 @@
         if(!boss.entered)boss.model.dispose();
         boss.encounter.dispose();
       }
-      healthBars.dispose();
+      healthBars.dispose();heavyBars?.dispose();
+      if(open&&mission){world.open.setSeal?.(mission.pair,0,0);world.open.setSeal?.(mission.pair,1,0);mission=null}
       for(const list of pools.values())for(const model of list)model.dispose();
       boltMat.dispose();
       pools.clear();bolts.length=0;npcs.length=0;
@@ -2856,7 +3539,7 @@
     // Longer waves reuse matching old bodies. Keep the preloaded actor
     // budget bounded by the simultaneous live, falling and resting bodies.
     const poolBudget=maxCorpses+2*capacity;
-    const budget=training?poolBudget:(parliament||coop)?Math.min(total,poolBudget):total;
+    const budget=training||open?poolBudget:(parliament||coop)?Math.min(total,poolBudget):total;
     const poolLimit=library.length*Math.ceil(budget/library.length);
     function prepareStage(budget=Infinity){
       if(prepared)return true;
@@ -2867,7 +3550,7 @@
           // Reserve a complete shuffled bag even on a short final wave.
           const i=poolCursor++%library.length;
           if(!pools.has(i))pools.set(i,[]);
-          const pool=pools.get(i),model=ArcActors.create(library[i],true);
+          const pool=pools.get(i),model=open?ArcActors.create(library[i],true,1,{kinds:true}):ArcActors.create(library[i],true);
           model.root.visible=false;model.damageLook?.prepare?.();
           if(!pool.length)group.add(model.root);
           pool.push(model);
@@ -2898,11 +3581,27 @@
       get reloadProgress(){return reloadProgress(host.magazines[host.activeWeapon])},
       get level(){return level},get total(){return total},bolts,
       setSword,waves,
+      // Open world and sword hooks (docs §3-§5).
+      get open(){return open},get mode(){return mode},get twinPower(){return twinPower},get mission(){return mission},
+      get intermission(){return intermission},heavyBody,swordPower,
+      // Test hook: jump to wave w as if the earlier waves had been cleared.
+      _skipToWave(w){
+        if(!open||finished||!(w>=1&&w<=OW.WAVES))return false;
+        for(let i=npcs.length-1;i>=0;i--)if(!npcs[i].isBoss){recycle(npcs[i]);npcs.splice(i,1)}
+        let n=0;for(let k=1;k<w;k++)n+=OW.waveTotal(k,coop);
+        spawned=kills=host.personalKills=host.tauntKills=n;if(mate)mate.personalKills=mate.tauntKills=0;
+        endMission();twinPower=0;beginWave(w);return true;
+      },
+      _startPower:()=>{if(open)startPower()},
       get weapon(){return host.activeWeapon},get mateWeapon(){return mate?.activeWeapon},
       get slash(){return host.slash},get slashProgress(){return host.slashProgress},get slashYaw(){return host.slashYaw},
       get flaming(){return host.sword&&overdrive>0},
       get mateSlash(){return mate?.slash??3},get mateSlashProgress(){return mate?.slashProgress??-1},
       get mateSlashYaw(){return mate?.slashYaw??0},get mateFlaming(){return !!mate?.sword&&overdrive>0},
+      // Rig state of the samurai moves: Iaido charge (-1 idle, 0..1) and the
+      // Twin Power aura (seconds left, 0 when off).
+      get swordCharge(){return host.sword?host.charge:-1},get mateSwordCharge(){return mate?.sword?mate.charge:-1},
+      get swordAura(){return host.sword?twinPower:0},get mateSwordAura(){return mate?.sword?twinPower:0},
       partnerState:()=>coop?state(mate):null,equipPartner:id=>coop&&equip(id,mate),
       pickupFrame:()=>[...loot.frame(),drops.frame()],
       movePlayer,motion,movePartner,mateMotion,firePartner,canFirePartner,reloadPartner,
@@ -2913,6 +3612,6 @@
       targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
   }
   window.ArcEconomy=economy;
-  window.ArcCombat={create,coopQuota,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
+  window.ArcCombat={create,coopQuota,openRecord,saveOpenRecord,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
     menuStore:{status:()=>storeStatus(),buy:id=>purchase(id)}};
 })();

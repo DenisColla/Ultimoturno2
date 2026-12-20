@@ -95,6 +95,10 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
+  // The scene never moves. Without this its identity matrix is recomposed
+  // every frame and forces a world-matrix update of every static object
+  // (thousands in the open world); moving objects still update themselves.
+  scene.matrixAutoUpdate = false;
   const camera = new T.PerspectiveCamera(54,1,.045,150);
   const hemisphere = new T.HemisphereLight(0xfff0da,0xb5b7aa,1.65);
   const sun = new T.DirectionalLight(0xffe6ad,1.75);
@@ -161,7 +165,7 @@
     if(studioEnvRT?.texture)scene.environment=studioEnvRT.texture;
   }
   const DAY={hemi:1.65,sun:1.75,side:.74,exposure:1.06};
-  const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,parliament:.038,empty:.055},openHemi:1.8};
+  const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,parliament:.038,empty:.055,openworld:.016},openHemi:1.8};
   const nightSky=new T.Color(NIGHT.fog),dayHemi=new T.Color(0xfff0da),dayGround=new T.Color(0xb5b7aa);
   const nightHemi=new T.Color(0x6f7f96),nightGround=new T.Color(0x2b241d);
   let horror=false;
@@ -179,15 +183,19 @@
   const climates = {
     house:['#a4bac4','#f2dbc0',0xd1c4ae], ship:['#739db5','#ead1ad',0xc2d0cb],
     office:['#8da8b0','#ddd9c6',0xc3d0c8], parliament:['#495471','#dca873',0x695b62],
-    empty:['#8caaab','#d6daca',0xc2d3c8]
+    empty:['#8caaab','#d6daca',0xc2d3c8],openworld:['#3a4458','#b39a7c',0x2a303c]
   };
+  // The city sets its own view (docs §2): far plane, fog density and no floor mirror.
+  const openView=()=>world?.open?.view||null;
+  const fogDensity=kind=>kind==='openworld'?openView()?.fogDensity||NIGHT.density.openworld:NIGHT.density[kind]||.085;
   function lightWorld(kind) {
     const [top,bottom,fog] = climates[kind];
     sun.castShadow=!horror&&quality.high;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
-      scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,NIGHT.density[kind]||.085);
-      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:kind==='parliament'?1.12:NIGHT.hemi; // the open training floor has no lamps
+      scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,fogDensity(kind));
+      // The open training floor has no lamps; the city's streets read like the outdoor parliament.
+      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi;
       hemisphere.color.copy(nightHemi);hemisphere.groundColor.copy(nightGround);
       sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=NIGHT.exposure;
       world?.setGlow?.(.42);return;
@@ -218,6 +226,8 @@
   let heroTime=0;
   const player={x:0,y:0,z:0,currentFloorIndex:0,vy:0,yaw:0,vx:0,vz:0,speed:0,hp:100,maxHp:100,invulnerable:false};
   const prior={x:0,y:0,z:0,yaw:0};
+  // Live data for the city minimap (ui.js polls it at about 6 Hz).
+  const mapSource={player,yaw:()=>yaw,partner:()=>session?.mode==='coop'?combat?.partner||null:null,actors:()=>combat?combat.actors():[]};
   const smooth={x:0,y:0,z:0,yaw:0};
   const pivot=new T.Vector3(), forward=new T.Vector3(), right=new T.Vector3(), arm=new T.Vector3();
   const camGoal=new T.Vector3(), focus=new T.Vector3();
@@ -927,7 +937,7 @@
       }
       return;
     }
-    if(type==='hurt'||(type==='pickup'&&data.kind==='health')){
+    if(type==='hurt'||(type==='pickup'&&(data.kind==='health'||data.kind==='supply'))){
       if(Number.isFinite(data.hp))setHealth(data.hp);
     }
     if(type==='lens'){if(!combat?.bulletCam.active)ui.lens?.(data.amount);return;}
@@ -964,7 +974,17 @@
       kick=Math.min(1,Math.max(kick,amplitude[data.weapon]||.71));
       if(data.at&&data.end)lastShot={weapon:data.weapon,origin:{...data.at},end:{...data.end},aim:{x:impact.x,y:impact.y,z:impact.z}};
     }
+    // Open world and samurai moves (docs §5, §7) reuse the existing tones:
+    // a wave or the Twin Power is a stage chime, a Sentinel shield a hit.
+    if(type==='shove'||type==='leap'){
+      if(data.at&&!data.partner){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.5-d/14,0,.35);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0}}
+      return;
+    }
+    if(type==='swordParry'&&!data.partner){blastPower=Math.max(blastPower*(1-Math.min(1,blastAge/.9)),data.perfect?.24:.14);blastAge=0}
     if(!audio||audio.state!=='running')return;
+    if(type==='swordParry'||type==='swordCharge'&&data.phase==='release'){noiseCue('sword',data);return;}
+    if(type==='wave'||type==='waveClear'||type==='twinPower'&&data.on||type==='mission'&&data.phase!=='end')type='stage';
+    else if(type==='immune')type='hit';
     if(['shot','burst','hurt','pickup'].includes(type)){window.ArcFX.playAudio(audio,type,data);return;}
     if(type==='swing'||type==='miss'||type==='crumble'){noiseCue(type,data);return;}
     if(type==='overdrive'||type==='unlock'||type==='purchase'||type==='adrenaline')type='stage';
@@ -1022,6 +1042,9 @@
       onPropBreak:prop=>environmentAudio?.broken(prop)});
     world.setLowQuality(quality.low,quality.profile);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
+    // 400 m of streets need a longer far plane than the 150 m interiors.
+    const far=world.open?.view?.far||150;
+    if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
     lightWorld(kind);
   }
   function makeActor(look) {
@@ -1107,8 +1130,15 @@
     try{await screen.finished}
     finally{if(story===screen)story=null}
   }
+  // netSuspended: coop-link's resume window. Both phones freeze the fixed
+  // step (the host stops simulating and sending) until the link returns.
+  let netSuspended=false;
   const coopLink=(window.TurnoLAN||window.UTRelay?.available())?window.UTCoop.create({
     status:(kind,data)=>ui.coopStatus(kind,data),
+    suspend(on){
+      on=!!on;if(netSuspended===on)return;
+      netSuspended=on;acc=0;clock=0;resetInput();combat?.reset?.();hudClock=1;
+    },
     async load(info){
       const retry=section==='result'&&session?.mode==='coop'&&session.level===info.level;
       if(info.continuing){
@@ -1150,7 +1180,8 @@
   function menu(){leaveSession(false)}
   function leaveSession(keepResult){
     // Exit locally even on a failed write from inside the simulation tick.
-    loadingId++;section='menu';session=null;acc=0;
+    loadingId++;section='menu';session=null;acc=0;netSuspended=false;
+    ui.setOpenWorld?.(null);
     story?.finish();story=null;
     coopLink?.leave();
     resetInput();
@@ -1182,20 +1213,31 @@
       const b=data.bossPosition;
       data.exitBearing=shortest(yaw-Math.atan2(b.x-player.x,b.z-player.z));
     }
+    if(data.open){
+      // Seal distance and the nearest-zombie arrow, relative to the lens.
+      const d=data.destination,n=data.open.nearest;
+      data.sealDistance=d?Math.hypot(d.x-player.x,d.z-player.z):NaN;
+      data.nearestBearing=n?shortest(yaw-n.bearing):NaN;
+      data.guest=!!combat.guest;
+    }
     if(session.mode==='coop'&&section==='playing'){
       combat.guideRescue(data,yaw);
       menuAudio?.team(data.down,data.mateDown);
+      data.netState=netSuspended||coopLink?.suspended?'lost':(combat.netAge??0)>.6?'slow':'ok';
     }
-    ui.updateHUD({...data,room:world.room(player),mode:session.mode});
+    ui.updateHUD({...data,room:world.room(player),mode:session.open&&session.mode!=='coop'?'open':session.mode});
   }
   async function start(request) {
     if(section==='loading'||section==='boot')return;
     const id=++loadingId,coop=request?.mode==='coop'&&!!request.info&&!!coopLink;
-    const mode=coop?'coop':request?.mode==='arcade'?'arcade':'training';
-    const arcade=mode==='arcade'||coop;
+    // Mondo aperto: single ('open') or co-op when the host's hello says so.
+    const openWorld=coop?request.info.mode==='open':request?.mode==='open'&&!!window.UTOpenWorld&&!!window.UTOpenWaves;
+    const mode=coop?'coop':openWorld?'open':request?.mode==='arcade'?'arcade':'training';
+    // The city uses the same timed loading screen as the campaign.
+    const arcade=mode==='arcade'||coop||openWorld;
     // The host chooses from their co-op save. Both devices load that exact map.
-    const level=coop?request.info.level:arcade?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
-    const kind=arcade?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
+    const level=openWorld?1:coop?request.info.level:arcade?clamp(Math.trunc(Number(request.level)||1),1,progress.unlocked):1;
+    const kind=openWorld?'openworld':arcade?LEVELS[level-1]:WORLDS.includes(request.world)?request.world:'empty';
     const chapter=window.UTStory?.eligible(kind,level,mode,request.retry);
     const deadline=performance.now()+LEVEL_LOAD_MS;
     if(chapter)menuAudio?.menu(false,.55);
@@ -1209,8 +1251,9 @@
     }
     cleanCombat();
     splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
-    warmLines(arcade?window.UTRoster.levelBosses[level-1]:null);
-    session={mode,world:kind,level};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
+    // The city's wave 6 brings the final pair: warm the level-13 lines (and the rival's).
+    warmLines(openWorld?window.UTRoster.levelBosses[LEVELS.length-1]:arcade?window.UTRoster.levelBosses[level-1]:null);
+    session={mode,world:kind,level,open:openWorld};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
     horror=true;
     // Only a pristine world prepared under the intro may be reused.
     if(!preparedHero||worldKind!==kind||kind==='parliament'&&world.parliamentStage!==parliamentStage(level)){
@@ -1227,6 +1270,7 @@
     if(id!==loadingId)return;
     hero.damageLook.prepare();
     const options={scene,world,player,mode,level,playZombieVoice,releaseZombieVoice,getPlayerBody:()=>hero.contactBody(),effect:cue,
+      openSettings:openWorld?{low:quality.low}:undefined,
       onChange(){hudClock=1;},onFinish(won,stats){
       if(coop){coopLink.end(won,stats);return}
       stopZombieAudio();stopAmbience();
@@ -1240,6 +1284,7 @@
       combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
       Object.assign(prior,player);
     }else combat=window.ArcCombat.create(options);
+    ui.setOpenWorld?.(openWorld?world.open:null,openWorld?mapSource:null);
     if(arcade){
       while(!combat.prepareStage(9)){
         await nextFrame();if(id!==loadingId)return;
@@ -1281,6 +1326,7 @@
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
     session.won=won;section='result';resetInput();
+    if(session.open){finishOpen(won,stats);return}
     if(won&&(session.mode==='arcade'||session.mode==='coop')) {
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
@@ -1296,6 +1342,18 @@
     if(session.mode==='coop'){
       voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
     }
+    voiceAttempt(stopTauntAudio);voiceAttempt(()=>cue(won?'win':'lose'));
+  }
+  // Open world: no campaign progress, only turno.openworld (docs §6). The host
+  // (or the solo player) saved it inside combat; the guest saves its own copy.
+  function finishOpen(won,stats){
+    const coop=session.mode==='coop';
+    const r=stats?.result||stats||{};
+    const wave=Math.trunc(Number(r.wave)||1),kills=Math.trunc(Number(r.kills)||0),seconds=Math.round(Number(r.seconds)||0);
+    const record=coop&&combat?.guest?window.ArcCombat.saveOpenRecord?.(!!won,wave,kills,seconds)||null:
+      stats?.record||window.ArcCombat.openRecord?.()||null;
+    ui.finish(won,{mode:'open',coop,level:1,wave,kills,seconds,score:Number(stats?.score)||0,record});
+    if(coop){voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience)}
     voiceAttempt(stopTauntAudio);voiceAttempt(()=>cue(won?'win':'lose'));
   }
   async function nextLevel(){
@@ -1329,7 +1387,12 @@
     story?.pause();pause();devicePaused=true;clock=0;acc=0;
     window.UTAccess.stopPreview();menuAudio?.menu(false,.05);environmentAudio?.stop();
   }
-  function foreground(){devicePaused=false;clock=0;acc=0;showMenuAudio(.36);story?.resume()}
+  function foreground(){
+    devicePaused=false;clock=0;acc=0;showMenuAudio(.36);story?.resume();
+    // Back from the background in co-op: the shared pause is still on; refresh
+    // the panel so Riprendi is available once both phones have confirmed it.
+    if(session?.mode==='coop'&&section==='paused'&&coopLink?.paused)ui.confirmPause?.();
+  }
   function back(){
     if(story){story.finish();return true}
     if(ui.back?.())return true;
@@ -1496,7 +1559,11 @@
   }
   function updateAtmosphere(dt){
     if(!horror)return;
-    if(world&&world.kind!=='empty'){
+    if(world&&world.open){
+      const blend=1-Math.exp(-dt*3.2);
+      scene.fog.density+=(fogDensity('openworld')-scene.fog.density)*blend;
+      hemisphere.intensity+=(1.44-hemisphere.intensity)*blend;
+    }else if(world&&world.kind!=='empty'){
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?NIGHT.density[world.kind]:world.kind==='ship'?.025:.039;
       scene.fog.density+=(density-scene.fog.density)*blend;
@@ -1515,7 +1582,9 @@
     const canAim=!down&&section==='playing'&&!combat?.motion.rolling;
     const slashProgress=down?-1:combat?.slashProgress??-1;
     const facing=slashProgress>=0?combat.slashYaw:yaw;
+    // Samurai moves: Iaido charge (-1 idle) and the Twin Power aura on the blade.
     hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,
+      charge:down?-1:combat?.swordCharge??-1,power:down?0:combat?.swordAura||0,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
       reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0?facing:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
       moving:player.speed>.035,footHeight:floorSample,aiming:canAim&&!player.sword,
@@ -1821,7 +1890,9 @@
       const x=(shakenReticle.x-screenAim.x)*viewWidth*.5,y=(screenAim.y-shakenReticle.y)*viewHeight*.5;
       reticleNode.style.translate=x.toFixed(2)+'px '+y.toFixed(2)+'px';reticleShifted=true;
     }else if(reticleShifted){reticleNode.style.translate='';reticleShifted=false;}
-    if(quality.high)renderFloorReflection();
+    const mirror=openView()?.reflections!==false;
+    if(quality.high&&mirror)renderFloorReflection();
+    else if(quality.high)reflectionUniforms.uHasReflection.value=0;
     else if(quality.medium)reflectionUniforms.uWetTime.value=wetTime;
     if(quality.high&&bloomPass)bloomPass.render(scene,camera,horror?.50:.20);
     else renderer.render(scene,camera);
@@ -1923,6 +1994,7 @@
       acc=0;
     }else{
       if(!defeat)processLook(dt);acc=Math.min(.14,acc+dt);
+      if(netSuspended&&session?.mode==='coop')acc=0;
       while(acc>=STEP&&section==='playing'){
         tick(STEP);acc-=STEP;
         if(cine.active){acc=0;break}
@@ -1978,8 +2050,10 @@
   window.addEventListener('focus',foreground);
   ui.setAutoQuality?.(autoQuality);
   ui.init({start,selectHero,buyHero,
-    coopHost(level){return coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
-    coopHostOnline(level){return coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},
+    // The open world passes its mode; the campaign keeps the three-argument call.
+    coopHost(level,mode){return mode==='open'?coopLink?.host(selectedHeroId,undefined,1,'open'):coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
+    coopHostOnline(level,mode){return mode==='open'?coopLink?.host(selectedHeroId,window.UTRelay,1,'open'):coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},
+    openRecord(){return window.ArcCombat?.openRecord?.()||{best:null,clears:0}},
     coopNext(){return coopLink?.next()},
     coopJoinOnline(code){coopLink?.join('',code,selectedHeroId,window.UTRelay)},
     coopJoin(ip,code){coopLink?.join(ip,code,selectedHeroId)},

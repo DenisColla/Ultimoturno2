@@ -906,7 +906,7 @@
   const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_adidas_3stripes'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
-  const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,
+  const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:!!options.kinds&&!boss,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
   const hipRest=bones.hips.position.clone(),hipQInv=new T.Quaternion();
@@ -1021,6 +1021,8 @@
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
   const footRest={};for(const side of ['L','R'])footRest[side]=v(...d.joints['foot'+side]);
   let lastX=NaN,lastZ=NaN,lastYaw=0,elapsed=0,walkPhase=0,effort=0,deviceKick=0;
+  // Open-world kinds (Segugio, Bruto): 0 = upright, 1 = low hunting crouch.
+  let posture=0;
   let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0;
   let pelvisDrop=0,lastHeadingX=0,lastHeadingZ=1;
   let gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
@@ -1492,6 +1494,8 @@
    const lift=zombie?.021*walkBounce*(1-run)+.048*runBounce*run:.007*walkBounce*(1-run)+.011*runBounce*run;
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
    bones.hips.position.x+=swing*(zombie?.018:.007)*effort+(zombie?.005:.001)*idle;
+   // A crouching kind sinks and tips the pelvis; leg IK below folds the knees.
+   if(posture){bones.hips.position.y-=.13*posture;bones.hips.position.z+=.05*posture;bones.hips.rotation.x+=.3*posture}
    // The feet stay planted. Shift the pelvis before leg IK, then let the upper
    // body snap back as the shoulder swells and recoil into the first stride.
    const mutation=zombie&&!boss&&!dead?state.mutation:0;
@@ -1596,6 +1600,8 @@
     bones.neck.rotation.set(-.018+(zombie?.045:0)+fallZ*flinch*.10,0,(zombie?off*1.2:0)-fallX*flinch*.09,'YXZ');
     bones.head.rotation.set(-.024+.018*idle+(zombie?.043*Math.sin(elapsed*factor+variation):0)+fallZ*bend*.43,
      zombie?.077*Math.sin(elapsed*.83+variation):-.023*swing*effort,-off-fallX*bend*.45,'YXZ');
+    // The crouch bends the back forward while the head keeps watching the prey.
+    if(posture&&!dead){bones.spine.rotation.x+=.5*posture;bones.neck.rotation.x-=.34*posture;bones.head.rotation.x-=.28*posture}
     applyHeadTaunt();
     // Overhead claw: the leading arm cocks high behind the head, then rips down
     // and across the target while the other hand grabs forward. Torso and head
@@ -1801,6 +1807,26 @@
     foreR.r=mix(.046,.082,growth.fore)*actorScale;
    };
    actor.setElite=on=>actor.setEliteProgress(on?1:0);
+   if(!boss){
+    // Open-world kinds reuse pooled bodies: rescale the skin, contacts and
+    // ragdoll rest at spawn time only (never per frame).
+    actor.setScale=value=>{
+     const next=clamp(Number(value)||1,.5,3);
+     if(Math.abs(next-actorScale)<1e-6)return;
+     const ratio=next/actorScale;actorScale=next;root.scale.setScalar(actorScale);
+     actor.eyeHeight=d.eyes[0][1]*actorScale;
+     for(const c of bodyCapsules)c.r*=ratio;
+     if(actor.ragdollRest===ragRest)actor.ragdollRest=new Float32Array(ragRest.length);
+     for(let i=0;i<ragRest.length;i++)actor.ragdollRest[i]=ragRest[i]*actorScale;
+     lastX=NaN;contactsFresh=false;
+    };
+    actor.setKind=(kind,scale=1)=>{
+     posture=kind==='hound'?1:kind==='brute'?.32:0;
+     enemyRig.setKind?.(kind);actor.setScale(scale);
+    };
+    actor.setShield=on=>enemyRig.setShield?.(on);
+    actor.flashShield=()=>enemyRig.flashShield?.();
+   }
    actor.prepareRise=prepareRise;actor.beginRise=beginRise;
    actor.speak=enemyRig.speak;actor.stopSpeaking=enemyRig.stopSpeaking;
    actor.setBossPhase=phase=>{

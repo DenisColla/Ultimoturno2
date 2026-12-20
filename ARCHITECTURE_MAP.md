@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 374 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 377 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 52 file
+## JavaScript · 55 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -15,19 +15,21 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `boss-encounters.js` | 21.9 | Fasi e ingressi dei boss | 33 · `clamp`, `eliteBars`, `update`, `create`, `geo` |
 | `campaign-stills.js` | 0.1 | Libreria | Solo metadati |
 | `campaign.js` | 6.7 | Anteprime dei livelli e confronti in armeria | 8 · `plan`, `shape`, `close`, `preview`, `fallback` |
-| `combat.js` | 162.3 | Combattimento | 197 · `setSword`, `startSlash`, `stepSlash`, `launchWave`, `stepWave`, `waveProps`, `coopQuota`, `hasElite`, `createPickupReplica`, `nextArchetype`, `placePropsJob`, `wake`, `mutationEntrance`, `mutate`, `bodyImpact`, `bossCaption`, `prepareBoss`, `enterBoss`, `stepBoss`, `startReload` |
-| `coop-game.js` | 18.3 | Simulazione e comandi di squadra nei quattro mondi | 30 · `create`, `pack`, `validStatus`, `unpack`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
+| `combat.js` | 197.4 | Combattimento; modalità `open` (ondate, tipi, Sigilli gemelli, record `turno.openworld`) | 230 · `setSword`, `startSlash`, `stepSlash`, `launchWave`, `stepWave`, `waveProps`, `coopQuota`, `hasElite`, `createPickupReplica`, `openRecord`, `saveOpenRecord`, `beginWave`, `startMission`, `paintSeals`, `openStatus`, `nextArchetype`, `wake`, `mutate`, `bodyImpact`, `enterBoss`, `stepBoss` |
+| `coop-game.js` | 26.9 | Simulazione e comandi di squadra nei quattro mondi e nella città (blocco HUD `o`, sigilli e banner del guest) | 38 · `create`, `pack`, `packOpen`, `validOpen`, `validStatus`, `unpack`, `paintSeals`, `openCues`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
 | `coop-link.js` | 13.8 | Stanza e protocollo co-op | 29 · `create`, `heartbeat`, `load`, `pause`, `finish`, `readiness`, `advance`, `packet`, `receive`, `open` |
 | `coop-relay.js` | 3.5 | Client WebSocket per le stanze Internet | 8 · `endpoint`, `open`, `connect`, `disconnect`, `close`, `fail` |
-| `coop-replica.js` | 30.7 | Replica della scena sul secondo telefono | 27 · `capture`, `snapshot`, `valid`, `syncFronts`, `animateFronts`, `prepareStage`, `replay`, `apply`, `update` |
+| `coop-replica.js` | 37.2 | Replica della scena sul secondo telefono; in città interest culling (70 m, 40 attori, 12 cadaveri) e tipo replicato | 31 · `capture`, `snapshot`, `interesting`, `pickCorpses`, `valid`, `syncFronts`, `animateFronts`, `prepareStage`, `replay`, `apply`, `update` |
 | `damage-look.js` | 18.9 | Aspetto dei danni | 24 · `surfaceGrid`, `prepareInfluences`, `pigmentMaterial`, `setHealth`, `removePart` |
 | `enemy-rigs.js` | 15.5 | Scheletri dei nemici | 15 · `create`, `muscle`, `vessel`, `setEliteProgress`, `transform`, `speak` |
 | `environment-sfx.js` | 8.9 | Rotture e fiamme posizionali | 16 · `create`, `warm`, `broken`, `update`, `locate`, `impact`, `stop` |
 | `graphics.js` | 2.9 | Scelta automatica del profilo e risoluzione adattiva | 8 · `preference`, `ceiling`, `limit`, `adapt`, `classify`, `sample` |
 | `hero-preview.js` | 8.0 | Anteprima dei personaggi e posa dimostrativa | 15 · `studio`, `light`, `release`, `select`, `frame` |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 105.7 | Avvio, ciclo di gioco, audio | 129 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 108.5 | Avvio, ciclo di gioco, audio; modalità `open` (città, fine partita, pausa per riconnessione) | 131 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `finishOpen`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `menu-sound.js` | 4.3 | Musica di menu, pulsanti e feedback di gioco | 12 · `create`, `envelope`, `play`, `menu`, `motion`, `team`, `bind` |
+| `openworld.js` | 108.8 | Mondo aperto: città procedurale su un disco di 400 m, otto quartieri, minimappa, sigilli e flow field | `create`, `nearestFree`, `route`, `flow`, `setFlowTarget`, `setSeal`, `minimap` |
+| `ow-waves.js` | 6.5 | Regole delle sei ondate, tipi di zombie e missione «Sigilli gemelli» (nessun THREE) | `count`, `composition`, `deck`, `total`, `cap`, `growth`, `createMission`, `stepMission`, `pickPair` |
 | `parliament.js` | 41.3 | Emiciclo, ali laterali e strada | 44 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street`, `boulevard` |
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
@@ -39,11 +41,12 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `story-house.js` | 12.7 | Casa, televisione in diretta e regia | 19 · `sat`, `sm`, `create`, `texture`, `paint` |
 | `story.js` | 10.7 | Capitoli, tempi delle battute, parlato e transizioni | 19 · `eligible`, `clip`, `envelope`, `timeline`, `schedule` |
 | `sword-fx.js` | 23.1 | Taglio della mesh animata, caduta e fiamme | 30 · `capture`, `freeze`, `polygon`, `seal`, `fireBatch`, `hit`, `landing`, `launch`, `tumble`, `plume`, `update`, `dispose` |
+| `sword-moves.js` | 12.7 | Mosse samurai di Skanderbeg: Iaido caricato, Scatto, Parata e contrattacco | `moves`, `pose`, `createState`, `chain`, `block`, `parryResult`, `heavyDamage`, `dashStep` |
 | `sword-pose.js` | 2.5 | Traiettoria condivisa fra posa e simulazione | 2 · `pose` |
 | `sword-wave.js` | 5.2 | Onda d’urto, scia e particelle | 6 · `profile`, `strip`, `create`, `show`, `hide`, `dispose` |
 | `three.js` | 654.2 | Libreria | Solo metadati |
 | `touch-layout.js` | 5.7 | Dimensioni e posizione dei comandi touch | 8 · `$`, `clamp`, `px`, `position`, `arrange` |
-| `ui.js` | 70.9 | Menu e HUD | 104 · `campaignLabel`, `continueCampaign`, `startSession`, `pauseFooter`, `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 85.9 | Menu e HUD; Mondo aperto (scheda, minimappa, sigilli, Potere Gemello, risultati), Parata/Scatto, stato della rete | 118 · `campaignLabel`, `continueCampaign`, `openWorldSetup`, `startSession`, `pauseFooter`, `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `openHUD`, `drawMinimap`, `samuraiHUD`, `netHUD`, `openResult`, `confirmPause`, `showRevive`, `settingsPanel`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `wave-hud.js` | 1.4 | Indicatori della sequenza al mirino e impulso tattile | 2 · `settings`, `update` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |

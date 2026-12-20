@@ -60,3 +60,6 @@ body.lefty .touchPreview i{transform:scaleX(-1)}
 @media (orientation:landscape) and (max-width:590px){
  .touchSpecimen{position:static;transform:none;padding:0}
 }
+/* Parata and Scatto (1.9.0) follow ROTOLA in every layout. */
+#hud.touchLarge :is(#parryBtn,#dashBtn){min-width:67px;min-height:56px}
+#hud.touchCompact :is(#parryBtn,#dashBtn){min-width:50px}
