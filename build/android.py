@@ -23,7 +23,7 @@ VARIANTS = {
     'online': (BASE_PACKAGE + '.online', 'Ultimo Turno Online'),
 }
 NETWORK_VARIANTS = ('coop', 'online')
-ONLINE_RELAY = 'wss://ultimo-turno-coop.onrender.com/room'
+ONLINE_RELAY = 'wss://ultimo-turno-relay.whatsapp-bridge.workers.dev/room'
 
 
 def relay_endpoint(value):

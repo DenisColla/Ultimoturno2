@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as work:
         assert manifest.find("application").get(key + "label") == label
         relay = manifest.find("application/meta-data")
         if variant == "online":
-            assert relay.get(key + "value") == "wss://ultimo-turno-coop.onrender.com/room"
+            assert relay.get(key + "value") == "wss://ultimo-turno-relay.whatsapp-bridge.workers.dev/room"
         else:
             assert relay is None
         permissions = [e.get(key + "name") for e in manifest.findall("uses-permission")]
