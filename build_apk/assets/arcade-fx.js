@@ -1481,6 +1481,17 @@
         cloud(origin,velocity,.35+cosmetic()*.45,1.4+cosmetic()*1.4,tintColor||0xb9ad9b,.42,.4);
       }
     }
+    // 2.0: a building collapsing into rubble. Big slow clouds over the footprint, from the
+    // same haze pool as dust() (no allocation): at most 18 puffs.
+    function collapseDust(x,z,sx,sz){
+      if(!Number.isFinite(x+z))return;
+      const w=Math.max(2,Math.min(40,+sx||6)),d=Math.max(2,Math.min(40,+sz||6)),n=Math.min(18,6+Math.round((w+d)*.3));
+      for(let i=0;i<n;i++){
+        origin.set(x+(cosmetic()-.5)*w,.4+cosmetic()*2.2,z+(cosmetic()-.5)*d);
+        velocity.set((cosmetic()-.5)*2.4,.3+cosmetic()*.9,(cosmetic()-.5)*2.4);
+        cloud(origin,velocity,1.6+cosmetic()*1.8,3.2+cosmetic()*2.6,0xa89c8a,.5,.55);
+      }
+    }
     // Blood pools spread slowly beneath corpses and severed parts and stay for the level.
     const poolTextures=[],poolMats=[],poolGeo=new T.CircleGeometry(1,28),pools=[];
     const sparePools=[],floorRandom=fxRandom(32145);
@@ -1631,7 +1642,7 @@
       group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,pool,light,update,dispose,
+    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
       get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
@@ -1747,11 +1758,18 @@
       return Math.max(0,Math.min(1.1,f));
     }
     function storeyOf(y){return Math.max(0,Math.floor((y+.03)/storeyH))}
+    // 2.0: a street lamp knocked down in the open world goes dark for good.
+    function killLight(i){
+      const s=sites[i];if(!s)return false;
+      s.level=0;s.outUntil=Infinity;s.next=Infinity;s.popUntil=0;
+      if(tubes){tubes.setColorAt(i,dead);tubes.instanceColor.needsUpdate=true}
+      return true;
+    }
     const ranked=[],want=[],free=[],byRank=(a,b)=>a.rank-b.rank;
     // A few times a second: the LAMPS fixtures nearest the player (own storey first).
     function assign(player){
       const k=storeyOf(player.y);ranked.length=want.length=free.length=0;
-      for(const s of sites){s.rank=(s.x-player.x)**2+(s.z-player.z)**2+(s.k===k?0:400);ranked.push(s)}
+      for(const s of sites){s.rank=(s.x-player.x)**2+(s.z-player.z)**2+(s.k===k?0:400)+(s.outUntil===Infinity?1e9:0);ranked.push(s)}
       ranked.sort(byRank);
       for(let i=0;i<activeLamps&&i<ranked.length;i++)want.push(ranked[i]);
       // Keep lamps whose fixture is still wanted; move the others to the missing ones.
@@ -1809,7 +1827,7 @@
       if(tubes){scene.remove(tubes);tubes.dispose()}
       tubeGeo.dispose();tubeMat.dispose();sparkGeo.dispose();sparkMat.dispose();sparkMesh.dispose();
     }
-    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,
+    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,killLight,
       get stats(){return {lamps:lamps.map(l=>l.site?{room:l.site.room,k:l.site.k,i:+l.light.intensity.toFixed(2)}:null),sites:sites.length,
         blackouts,sparks:sparksAlive,out:sites.filter(s=>s.outUntil>clock).length,spot:+spot.intensity.toFixed(2)}},
       _sites:()=>sites,_force(i){const s=sites[i];if(s){s.next=clock;s.outUntil=0}}};

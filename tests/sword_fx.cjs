@@ -27,7 +27,12 @@ const world={floorRevision:0,bloodFloor:()=>floor,pushOut:()=>false,bloodDistanc
 const cuts=UTSwordFX.create(scene,world,{pool(...args){splash.push(args)}});
 const group=scene.getObjectByName('Tagli · spada');
 const flames=group.getObjectByName('Fiamme sui corpi');
-const meshes=group.children.filter(m=>m!==flames);
+// 2.0: the kunai InstancedMesh lives in the same group.
+const kunaiMesh=group.getObjectByName('Lame lanciate');
+assert.ok(kunaiMesh&&kunaiMesh.isInstancedMesh&&!kunaiMesh.visible);
+const meshes=group.children.filter(m=>m!==flames&&m!==kunaiMesh);
+// Pool of half pairs per quality (Alta 10, Media 8, Bassa 6).
+assert.equal(meshes.length,2*cuts.slots);assert.equal(cuts.slots,10);
 const buffers=meshes.map(m=>m.geometry.attributes.position.array);
 function tick(n){for(let i=0;i<n;i++)cuts.update(1/60)}
 const P=new T.Vector3(),N=new T.Vector3(),D=new T.Vector3(),A=new T.Vector3();
@@ -115,7 +120,7 @@ floor=0;
 for(let i=0;i<meshes.length+5;i++)assert.equal(strike(enemies[1],i%3),true);
 tick(2);
 assert.ok(meshes.every((m,i)=>m.visible&&buffers[i]===m.geometry.attributes.position.array));
-assert.equal(group.children.length,meshes.length+1);
+assert.equal(group.children.length,meshes.length+2);
 const resources=new Set([flames.material.uniforms.grain.value]);
 for(const m of group.children){resources.add(m.geometry);resources.add(m.material)}
 for(const asset of resources)asset.addEventListener('dispose',()=>resources.delete(asset));

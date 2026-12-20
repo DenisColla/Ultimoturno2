@@ -18,6 +18,23 @@
  // means a congested uplink, so skip them rather than add latency.
  const SAMPLE_MAX=16*1024,sample=t=>t.startsWith('["frame",')||t.startsWith('["input",');
  const codeOK=v=>typeof v==='string'&&/^\d{8}$/.test(v);
+ // Cloudflare's free daily quota resets at 00:00 UTC: 1:00 in Italy, 2:00 in
+ // summer. Same function as relay-cf/src/quota.js (docs/V2_0.md §1.6-1.7).
+ function quotaHour(now){
+  const reset=Math.floor(now/86400000)*86400000+86400000;
+  let h=1;try{h=Number(new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'numeric',hourCycle:'h23'}).format(reset))}catch(_){}
+  return h===2?'le 2:00':"l'1:00";
+ }
+ function quotaText(now){return 'Server gratuito: limite giornaliero raggiunto, riprova dopo '+quotaHour(now)}
+ // The Worker's own quota (error 1027) answers the upgrade with HTTP 429,
+ // which a WebSocket cannot see: only a guess after repeated early failures.
+ const QUOTA_GUESS=now=>'Server non raggiungibile: forse è stato raggiunto il limite giornaliero gratuito. Riprova dopo '+quotaHour(now);
+ // Cloudflare Workers have no cold start (unlike Render): three closures before
+ // onopen on *.workers.dev, with the network up, are reported at once (≈7 s).
+ const cloudflare=url=>/\.workers\.dev\/room$/.test(url);
+ const EARLY_QUOTA=3;
+ const quotaLikely=s=>s.early>=EARLY_QUOTA&&host.navigator?.onLine!==false&&cloudflare(s.url);
+ const refusal=msg=>typeof msg.message==='string'?msg.message.slice(0,160):msg.quota===true?quotaText(Date.now()):FAILED;
  const ticketOK=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
  let active=null;
  function endpoint(){
@@ -59,9 +76,9 @@
   const url=endpoint();
   if(!url||(!leader&&!codeOK(code)))return false;
   const s=active={ws:null,url,role:leader?'host':'guest',code:leader?null:code,ticket:null,
-   connected:false,waiting:false,state:'opening',suspended:false,timer:null,retry:null,budget:null,delay:1000};
+   connected:false,waiting:false,state:'opening',suspended:false,timer:null,retry:null,budget:null,delay:1000,early:0};
   // The host may be asleep. All opening attempts share one time budget.
-  s.timer=setTimeout(()=>fail(s,FAILED),90000);
+  s.timer=setTimeout(()=>fail(s,quotaLikely(s)?QUOTA_GUESS(Date.now()):FAILED),90000);
   const request=JSON.stringify(leader?{action:'create',version:1}:{action:'join',version:1,code});
   connect(s,leader,request);
   return active===s;
@@ -76,6 +93,8 @@
    // Once a room request may have been sent, never replay it. In particular,
    // an occupied room or an expired invitation always goes back to the lobby.
    if(opened)return fail(s,s.waiting?'La stanza è scaduta o la connessione si è interrotta.':FAILED);
+   s.early++;
+   if(quotaLikely(s))return fail(s,QUOTA_GUESS(Date.now()));
    disconnect(s);
    s.retry=setTimeout(()=>connect(s,leader,request),s.delay);
    s.delay=Math.min(s.delay*2,8000);
@@ -94,7 +113,9 @@
    if(s.connected)return relayed(s,ws,text);
    let msg;
    try{if(text.length<1024)msg=JSON.parse(text)}catch(_){}
-   if(msg?.event==='error')return fail(s,typeof msg.message==='string'?msg.message.slice(0,160):FAILED);
+   if(msg?.event==='error')return fail(s,refusal(msg));
+   // Relay keepalive while the partner has not joined yet (Cloudflare).
+   if(leader&&s.waiting&&msg?.event==='waiting'&&msg.code===s.code)return;
    if(leader&&!s.waiting&&msg?.event==='waiting'&&codeOK(msg.code)){
     clearTimeout(s.timer);s.waiting=true;s.code=msg.code;
     return host.UTCoop.receive('waiting',JSON.stringify({online:true,ip:'',code:msg.code}));
@@ -191,13 +212,17 @@
     return;
    case 'error':
     // A full server or a rate limit may clear before the rejoin window ends.
-    if(retry&&s.state==='resuming'&&msg.retry===true)return retry();
-    return fail(s,typeof msg.message==='string'?msg.message.slice(0,160):FAILED);
+    // The daily quota never clears before the rejoin window ends.
+    if(retry&&s.state==='resuming'&&msg.retry===true&&msg.quota!==true)return retry();
+    return fail(s,refusal(msg));
   }
   fail(s,FAILED);
  }
  host.UTRelay={
-  available:()=>!!endpoint(),host:()=>open(true),join:(ip,code)=>ip===''&&open(false,code),close,
+  available:()=>!!endpoint(),
+  // The first connection may wait for a cold start (Render), not on Cloudflare.
+  coldStart(){const url=endpoint();return !!url&&!cloudflare(url)},
+  host:()=>open(true),join:(ip,code)=>ip===''&&open(false,code),close,
   // coop-link heard nothing for a while. A half-open socket never reports
   // its own death, so replace it and let the ticket restore the seat.
   suspect(){

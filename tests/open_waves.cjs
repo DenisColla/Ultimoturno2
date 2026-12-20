@@ -9,7 +9,7 @@ const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
 const saved=new Map();
 global.localStorage={getItem:k=>saved.get(k)??null,setItem(k,v){saved.set(k,v)},removeItem(k){saved.delete(k)}};
-for(const name of ['roster','actor-data','worlds','openworld','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','ow-waves','combat'])
+for(const name of ['roster','actor-data','worlds','openworld','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','ow-waves','powerups','combat'])
  require('../build_apk/assets/'+name+'.js');
 const actorFactory=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -193,6 +193,10 @@ function checkComposition(seen,coop){
   assert.equal(find('wave').length,5);assert.equal(find('waveClear').length,5);
   assert.deepEqual(find('waveClear').map(c=>c.bonus),[1,2,3,4,5].map(w=>1500*w*1000));
   assert.equal(find('bossEnter').length,2);
+  // 2.0: new power-up sites at every wave (24 alone), no co-op Lek in single player.
+  assert.deepEqual(find('powerSites').map(p=>p.wave),[1,2,3,4,5,6]);
+  assert(find('powerSites').every(p=>p.count===24));
+  assert.equal(end.coopLek,undefined);
   const rec=JSON.parse(saved.get('turno.openworld'));
   assert.deepEqual(rec,{best:{wave:6,kills:OW.total(false),seconds:end.result.seconds},clears:1});
   assert.deepEqual(ArcCombat.openRecord(),rec);
@@ -243,7 +247,7 @@ function checkComposition(seen,coop){
 {
  const f=match(true),{game,find}=f;
  try{
-  const s=game.state();
+  const s=game.state(),lek0=ArcEconomy.points;
   assert.equal(s.mode,'open');assert.equal(s.coop,true);assert.equal(s.open.waveTotal,24);
   assert.deepEqual(s.weapons,['pistol','mp5','m870','python']);
   assert.equal(s.points,0);
@@ -257,6 +261,11 @@ function checkComposition(seen,coop){
   assert.equal(find('twinPower').filter(p=>p.on).length,3);
   assert(find('waveClear').every(c=>c.bonus===0),'nessun bonus Lek in co-op');
   assert.equal(end.points,0);
+  // 2.0 co-op Lek (docs/V2_0.md §2.6): personal kills × 50 + 750·w for the six waves, credited once.
+  assert(find('powerSites').length===6&&find('powerSites').every(p=>p.count===30));
+  assert(end.coopLek>=ArcCombat.coopLek(0,6,true),'co-op Lek '+end.coopLek);
+  assert.equal(ArcEconomy.points-lek0,end.coopLek);
+  assert.equal(game.creditCoopLek(true),end.coopLek);assert.equal(ArcEconomy.points-lek0,end.coopLek);
   console.log('co-op: 6 ondate, '+end.result.kills+' uccisioni, '+end.result.seconds+' s di gioco');
  }finally{f.dispose()}
 }

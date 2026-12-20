@@ -334,7 +334,9 @@
  function create(scene,world,fx){
   const group=new T.Group();
   group.name='Tagli · spada';scene.add(group);
-  const slots=host.UTQuality?.low?5:host.UTQuality?.medium?6:7;
+  // 2.0: 10/8/6 pairs so the eagle fury (3 new cuts per frame at most)
+  // does not recycle halves still in flight.
+  const slots=host.UTQuality?.low?6:host.UTQuality?.medium?8:10;
   const flames=fireBatch(group,slots),slice=capture();
   const pool=Array.from({length:slots},(_,i)=>{
    const {m,u}=skin();
@@ -466,7 +468,9 @@
     f.e=f.rig=null;
    }
    pair.u.heat.value=Math.min(1,pair.burn);pair.u.scorch.value=0;
-   const charged=!!opts?.charged,impulse=clamp(Number.isFinite(opts?.impulse)?opts.impulse:.6,0,1);
+   // impulse 0..1; values above 1 are percentages (the network CUT uses 0..100).
+   const raw=Number.isFinite(opts?.impulse)?opts.impulse:.6;
+   const charged=!!opts?.charged,impulse=clamp(raw>1?raw/100:raw,0,1);
    pair.charged=charged;
    launch(pair.top,e,at,charged,impulse);launch(pair.bottom,e,at,charged,impulse);
    return true;
@@ -663,8 +667,38 @@
    }
    flames.finish(dt);
   }
+  // Thrown blades of the ninja fan: one InstancedMesh of 16 built here, fed
+  // from the pure pool of UTSwordMoves (sync once per frame, no allocation).
+  const kunaiMesh=(()=>{
+   const g=new T.BufferGeometry(),L=.28,W=.026,H=.006;
+   // Diamond blade with a short wrapped grip and ring, tip along +Z.
+   const p=[0,0,L*.62, W,0,0, 0,H,0, -W,0,0, 0,-H,0, 0,0,-L*.18, .008,0,-L*.38, -.008,0,-L*.38];
+   const idx=[0,1,2, 0,2,3, 0,3,4, 0,4,1, 5,2,1, 5,3,2, 5,4,3, 5,1,4, 5,6,7, 5,7,6];
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
+   const m=new T.MeshStandardMaterial({color:0xb9c4cc,metalness:.8,roughness:.3,emissive:0x1b2026,side:T.DoubleSide});
+   const mesh=new T.InstancedMesh(g,m,16);
+   mesh.name='Lame lanciate';mesh.count=0;mesh.frustumCulled=false;mesh.visible=false;group.add(mesh);
+   return mesh;
+  })();
+  const kM=new T.Matrix4(),kQ=new T.Quaternion(),kP=vec(),kS=vec().set(1,1,1),kE=new T.Euler();
+  const kunaiSpin=new Float64Array(1); // typed slot: no boxed double per frame
+  const kunai={mesh:kunaiMesh,capacity:16,sync(pool,dt=1/60){
+   if(disposed||!pool)return 0;
+   let n=0;
+   kunaiSpin[0]=(kunaiSpin[0]+(dt>0&&dt<1?dt:0)*28)%(Math.PI*2);
+   for(let i=0;i<pool.n&&n<16;i++){
+    if(!pool.alive[i])continue;
+    kP.set(pool.x[i],pool.y[i],pool.z[i]);
+    kE.set(0,Math.atan2(pool.vx[i],pool.vz[i]),kunaiSpin[0]+i,'YXZ');kQ.setFromEuler(kE);
+    kunaiMesh.setMatrixAt(n++,kM.compose(kP,kQ,kS));
+   }
+   kunaiMesh.count=n;kunaiMesh.visible=n>0;
+   if(n)kunaiMesh.instanceMatrix.needsUpdate=true;
+   return n;
+  }};
   function dispose(){
    if(disposed)return;disposed=true;
+   kunaiMesh.geometry.dispose();kunaiMesh.material.dispose();kunaiMesh.dispose?.();
    for(const pair of pool){
     pair.top.mesh.geometry.dispose();pair.bottom.mesh.geometry.dispose();pair.m.dispose();
     pair.u.faceMap.value=pair.u.hairMap.value=pair.u.outfit.value=null;
@@ -672,7 +706,7 @@
    for(const f of targets)f.e=f.rig=null;
    flames.dispose();group.removeFromParent();group.clear();
   }
-  return {hit,update,dispose,capacity:room,budget};
+  return {hit,update,dispose,capacity:room,budget,kunai,slots};
  }
  host.UTSwordFX={create,budget};
 })(typeof window==='undefined'?globalThis:window);

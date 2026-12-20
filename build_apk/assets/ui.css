@@ -235,7 +235,7 @@ body[data-screen="pause"] .drawerBody>*{flex:none}
  .campaignActions #homeArcade{font-size:14px}
 }
 @media(orientation:landscape) and (max-height:340px){
- .homeWrap:has(#homeCoop:not([hidden])) .campaignActions #homeArcade{font-size:14px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .campaignActions #homeArcade{font-size:14px}
  .campaignActions #homeContinue,.campaignActions #homeArcade{min-height:44px}
 }
 #reloadBtn.dim:has(.moveTrack:not([hidden])){opacity:1}
@@ -383,21 +383,21 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 #homeCoop small{margin-left:auto;font-size:12px;letter-spacing:.07em;color:#a6bbb9}
 #homeCoop>i:last-child{margin-left:0}
 @media(orientation:landscape){
- .homeWrap:has(#homeCoop:not([hidden])){max-height:100%;overflow:auto;scrollbar-width:none;touch-action:pan-y}
- .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,13.3vh);padding-left:4px;padding-block:4px}
- .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{margin-top:clamp(7px,2.4vh,24px)}
- .homeWrap:has(#homeCoop:not([hidden])) .menuAction{min-height:clamp(44px,10.5vh,78px)}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])){max-height:100%;overflow:auto;scrollbar-width:none;touch-action:pan-y}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .wordmark{font-size:min(9vw,13.3vh);padding-left:4px;padding-block:4px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .homeLinks{margin-top:clamp(7px,2.4vh,24px)}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .menuAction{min-height:clamp(44px,10.5vh,78px)}
 }
 @media(orientation:landscape) and (max-height:345px){
- .homeWrap:has(#homeCoop:not([hidden])){width:min(54%,320px)}
- .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(7vw,12vh);line-height:1;white-space:nowrap;min-height:44px}
- .homeWrap:has(#homeCoop:not([hidden])) .wordmark>*{display:inline}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])){width:min(54%,320px)}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .wordmark{font-size:min(7vw,12vh);line-height:1;white-space:nowrap;min-height:44px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .wordmark>*{display:inline}
 }
 @media(orientation:landscape) and (max-height:320px){
- .homeWrap:has(#homeCoop:not([hidden])){width:min(85%,420px)}
- .homeWrap:has(#homeCoop:not([hidden])) .homeLinks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
- .homeWrap:has(#homeCoop:not([hidden])) .menuAction{font-size:15px;gap:6px;padding:0 6px}
- .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])){width:min(85%,420px)}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .homeLinks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .menuAction{font-size:15px;gap:6px;padding:0 6px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) #heroName{display:none}
 }
 .coopBrief{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-left:3px solid #ef424d;background:#291a21;color:#ffeadd;border-radius:3px;text-align:left}
 .coopBrief strong,.coopSignal,.coopTicket small{font:700 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.045em;text-transform:uppercase}
@@ -485,9 +485,9 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
  #hud.coop #vitals{width:max-content}
  #hud.coop #objective{max-width:none;min-width:0;flex-wrap:wrap;justify-content:center}
  #hud.coop .objectiveText{min-width:0;overflow-wrap:anywhere}
- .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,8vh);line-height:1;min-height:44px}
- .homeWrap:has(#homeCoop:not([hidden])) .menuAction{min-height:clamp(44px,7.6vh,72px)}
- .homeWrap:has(#homeCoop:not([hidden])) #heroName{display:none}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .wordmark{font-size:min(9vw,8vh);line-height:1;min-height:44px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .menuAction{min-height:clamp(44px,7.6vh,72px)}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) #heroName{display:none}
 }
 
 @media(max-width:350px){
@@ -649,7 +649,58 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 @media(orientation:landscape) and (max-height:330px){#openMap{top:42px}#minimap{width:84px;height:84px}#openMission{min-height:32px}}
 /* Home with Co-op and Mondo aperto: one more row, so the wordmark gives way first. */
 @media(orientation:landscape) and (max-height:390px) and (min-height:346px){
- .homeWrap:has(#homeCoop:not([hidden])) .wordmark{font-size:min(9vw,11.2vh);padding-block:2px}
+ .homeWrap:has(#homeCoop:not([hidden]),#homeWardrobe:not([hidden])) .wordmark{font-size:min(9vw,11.2vh);padding-block:2px}
 }
 #openBadge{margin-left:auto;font-size:12px;letter-spacing:.07em;color:#a6bbb9}
 #homeOpenWorld>i:last-child{margin-left:0}
+/* 2.0: power-up HUD, pickup banner, LAME / FURIA buttons, Potenziamenti and Guardaroba. */
+#powerHUD{position:absolute;bottom:calc(clamp(9px,2.3vh,25px) + 44px);left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
+#powerHUD:not([hidden])~#pickupMessage{bottom:calc(clamp(9px,2.3vh,25px) + 86px)}
+.powerChip{--c:#ffd36a;--t:1;position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:var(--c);
+ background:radial-gradient(circle,#10201df2 58%,transparent 60%),conic-gradient(var(--c) calc(var(--t)*360deg),#ffffff22 0);box-shadow:0 2px 8px #0005}
+.powerChip i{font-size:17px}
+.powerChip b{position:absolute;right:-4px;bottom:-4px;min-width:17px;padding:1px 3px;border-radius:8px;background:#10201d;border:1px solid var(--c);color:#fff5dc;font:700 10px/1.1 'Barlow Condensed',sans-serif;text-align:center}
+#powerBanner{--c:#ffd36a;display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:5px;background:#10201df2;border:2px solid var(--c);color:var(--c);font:700 18px/1.1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.03em;box-shadow:0 4px 16px #0006}
+#powerBanner i{font-size:20px}
+#powerBanner span{color:#fff5dc}
+#furyBtn{--fill:0;overflow:hidden}
+#furyRing{position:absolute;inset:3px;border-radius:50%;pointer-events:none;opacity:.55;
+ background:radial-gradient(circle,transparent 56%,#0000 57%),conic-gradient(#ff5a2a calc(var(--fill)*360deg),#ffffff1c 0);
+ -webkit-mask:radial-gradient(circle,transparent 55%,#000 57%);mask:radial-gradient(circle,transparent 55%,#000 57%)}
+#furyBtn>:not(#furyRing){position:relative}
+#furyBtn.ready{color:#ffd69b;border-color:#ff7a3a;animation:furyPulse .9s ease-in-out infinite}
+#furyBtn.ready #furyRing{opacity:1}
+#furyBtn.active{color:#fff;background:#7a2412e8;border-color:#ff7a3a}
+#furyBtn.locked{color:#8e9e96;opacity:.75}
+@keyframes furyPulse{50%{box-shadow:0 0 14px #ff6a2acc}}
+@media(prefers-reduced-motion:reduce){#furyBtn.ready{animation:none;box-shadow:0 0 10px #ff6a2acc}}
+#kunaiBtn.cooling{color:#a7bdb2}
+.heroTabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.heroTabs .tabBtn{display:flex;align-items:center;justify-content:center;gap:4px}
+.heroTabs .tabBtn i{font-size:13px;opacity:.7}
+.heroLinks{display:grid;gap:6px}
+.upgradeList{display:grid;gap:6px}
+.upgradeRow .shopInfo{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.notches{display:flex;gap:3px}
+.notch{width:18px;height:6px;border-radius:2px;background:#ffffff22}
+.notch.on{background:var(--amber)}
+.tierList{display:grid;gap:8px}
+.tierCard{display:flex;flex-direction:column;gap:4px;opacity:.78}
+.tierCard.next{opacity:1;border-color:var(--amber)}
+.tierCard.done{opacity:1;border-color:#6fae86}
+.tierCard .tierState{color:var(--muted)}
+.tierCard.done .tierState{color:#a6e2b0}
+.tierCard.next .tierState{color:var(--amber)}
+.tierBuy{margin-top:4px}
+.slotTabs{display:flex;flex:none;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.slotTabs::-webkit-scrollbar{display:none}
+.slotTabs .tabBtn{flex:1 0 auto;min-width:48px;padding:0 7px;font-size:13px;white-space:nowrap}
+.wardrobeChips{display:flex;flex-wrap:wrap;gap:6px}
+.wardrobeChip{display:flex;align-items:center;gap:6px;min-height:40px;padding:5px 9px;border-radius:4px;border:1px solid var(--border);background:#1c2b28;font-size:13px}
+.wardrobeChip.chosen{border-color:var(--amber);color:var(--amber)}
+.wardrobeChip.worn{box-shadow:inset 0 -2px 0 #6fae86}
+.wardrobeChip.locked{color:#c3cbc5}
+.wardrobeChip i{font-size:12px}
+.wardrobeChip small{color:var(--amber);font-size:11px}
+.swatch{width:16px;height:16px;border-radius:50%;border:1px solid #ffffff55;flex:none}
+.swatch.plain{background:repeating-linear-gradient(45deg,#ffffff33 0 3px,transparent 3px 6px)}

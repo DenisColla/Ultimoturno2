@@ -38,11 +38,13 @@ function patchFacade(shader,kind){
 #ifdef USE_INSTANCING
  vec3 owS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
  vec2 owO=instanceMatrix[3].xz;
+ // Tall boxes count storeys from the ground (upper part of an enterable house).
+ float owB=owS.y>2.7?instanceMatrix[3].y-owS.y*.5:0.;
 #else
- vec3 owS=vec3(1.);vec2 owO=vec2(0.);
+ vec3 owS=vec3(1.);vec2 owO=vec2(0.);float owB=0.;
 #endif
  vec3 owL=position*owS;float owSide=step(.5,abs(normal.x));
- vOwFace=vec4(mix(owL.x+owS.x*.5,owL.z+owS.z*.5,owSide),owL.y+owS.y*.5,mix(owS.x,owS.z,owSide),owS.y);
+ vOwFace=vec4(mix(owL.x+owS.x*.5,owL.z+owS.z*.5,owSide),owL.y+owS.y*.5+owB,mix(owS.x,owS.z,owSide),owS.y+owB);
  vOwTop=normal.y;vOwSeed=fract(sin(dot(owO,vec2(12.9898,78.233)))*43758.5453);`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vOwFace;varying float vOwTop,vOwSeed;')
   .replace('#include <color_fragment>',`#include <color_fragment>
@@ -52,6 +54,7 @@ function patchFacade(shader,kind){
   float owN=max(1.,floor(vOwFace.z/2.8)),owCu=vOwFace.x/vOwFace.z*owN,owRow=vOwFace.y/3.2;
   vec2 owC=vec2(floor(owCu),floor(owRow)),owQ=vec2(fract(owCu),fract(owRow));
   float owRows=floor((vOwFace.w-.5)/3.2),owShop=1.-step(.5,owC.y);
+  if(vOwFace.w>3.1&&vOwFace.w<3.3)owRows=1.;   // ground-floor shell of an enterable house
   float owIn=step(owC.y+.5,owRows)*step(mix(.2,.08,owShop),owQ.x)*step(owQ.x,mix(.8,.92,owShop))*step(mix(.3,.08,owShop),owQ.y)*step(owQ.y,mix(.85,.78,owShop));
   float owH=fract(sin(dot(owC+vec2(vOwSeed*91.7,vOwSeed*13.1),vec2(127.1,311.7)))*43758.5453);
   float owSill=step(owC.y+.5,owRows)*step(.17,owQ.x)*step(owQ.x,.83)*step(.22,owQ.y)*step(owQ.y,.3)*(1.-owShop);
@@ -123,6 +126,19 @@ function markCanvas(kind,seed){
  }else if(kind==='scorch'){
   const grad=g.createRadialGradient(c,c,2,c,c,62);grad.addColorStop(0,'rgba(10,8,6,.92)');grad.addColorStop(.55,'rgba(18,14,10,.6)');grad.addColorStop(1,'rgba(20,16,12,0)');
   g.fillStyle=grad;g.fillRect(0,0,128,128);
+ }else if(kind==='brokenGlass'){ // a shattered pane: dark hole, shards and radial cracks
+  g.fillStyle='rgba(6,8,10,.9)';g.beginPath();
+  for(let i=0;i<9;i++){const a=i/9*6.28+R()*.4,r=30+R()*26;i?g.lineTo(c+Math.cos(a)*r,c+Math.sin(a)*r):g.moveTo(c+Math.cos(a)*r,c+Math.sin(a)*r)}
+  g.closePath();g.fill();g.strokeStyle='rgba(200,214,222,.75)';g.lineWidth=1.6;
+  for(let i=0;i<12;i++){const a=R()*6.28;g.beginPath();g.moveTo(c+Math.cos(a)*20,c+Math.sin(a)*20);g.lineTo(c+Math.cos(a+(R()-.5)*.3)*62,c+Math.sin(a+(R()-.5)*.3)*62);g.stroke()}
+  g.fillStyle='rgba(150,176,190,.55)';
+  for(let i=0;i<7;i++){const a=R()*6.28,r=42+R()*18;g.beginPath();g.moveTo(c+Math.cos(a)*r,c+Math.sin(a)*r);g.lineTo(c+Math.cos(a+.18)*(r+14),c+Math.sin(a+.18)*(r+14));g.lineTo(c+Math.cos(a+.3)*(r-6),c+Math.sin(a+.3)*(r-6));g.fill()}
+ }else if(kind==='crack'){ // blast crack in a facade panel
+  g.strokeStyle='rgba(14,12,10,.85)';g.lineCap='round';
+  for(let i=0;i<9;i++){let a=R()*6.28,r=4,x=c,y=c;g.lineWidth=3.2;g.beginPath();g.moveTo(x,y);
+   while(r<60){r+=6+R()*8;a+=(R()-.5)*.8;x=c+Math.cos(a)*r;y=c+Math.sin(a)*r;g.lineTo(x,y);g.lineWidth=Math.max(.8,3.2-r*.05)}g.stroke()}
+  const grad=g.createRadialGradient(c,c,1,c,c,22);grad.addColorStop(0,'rgba(20,18,15,.7)');grad.addColorStop(1,'rgba(30,26,22,0)');
+  g.fillStyle=grad;g.fillRect(0,0,128,128);
  }else{ // bullet hole with a crumbled rim
   const grad=g.createRadialGradient(c,c,1,c,c,34);grad.addColorStop(0,'rgba(8,7,6,.95)');grad.addColorStop(.35,'rgba(40,36,32,.8)');grad.addColorStop(1,'rgba(60,55,50,0)');
   g.fillStyle=grad;g.fillRect(0,0,128,128);g.strokeStyle='rgba(20,18,16,.7)';g.lineWidth=1.4;
@@ -186,7 +202,9 @@ function create(scene,options={}){
  // ---------------------------------------------------------------- render chunks
  const chunks=new Array(CN*CN),allChunks=[];
  const _m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(0,0,0,'YXZ'),_p=new T.Vector3(),_s=new T.Vector3(),_c=new T.Color();
- let activeProp=null;
+ // activeProp / activeStruct collect the instances and solids of a prop or a structure;
+ // forceChunk keeps every piece of a building in its own chunk (same batches, no new draws).
+ let activeProp=null,activeStruct=null,forceChunk=null;
  function chunkAt(x,z){
   const cx=clamp(Math.floor((x+COFF)/CHUNK),0,CN-1),cz=clamp(Math.floor((z+COFF)/CHUNK),0,CN-1),i=cz*CN+cx;
   let c=chunks[i];
@@ -198,7 +216,7 @@ function create(scene,options={}){
  }
  // Accumulate one instance. Plain number arrays until flush(): no Matrix4 per instance.
  function put(geo,type,lod,col,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0){
-  const c=chunkAt(x,z),key=geo+':'+type+':c'+c.i+lod;
+  const c=forceChunk||chunkAt(x,z),key=geo+':'+type+':c'+c.i+lod;
   let b=c.batches.get(key);
   if(!b)c.batches.set(key,b={geo,type,lod,m:[],col:[],mesh:null,chunk:c});
   _e.set(rx,ry,rz);_q.setFromEuler(_e);_m.compose(_p.set(x,y,z),_q,_s.set(sx,sy,sz));
@@ -206,7 +224,33 @@ function create(scene,options={}){
   _c.setHex(col);b.col.push(_c.r,_c.g,_c.b);
   const ref={b,i:b.col.length/3-1};
   if(activeProp)activeProp.instanceRefs.push(ref);
+  if(activeStruct)activeStruct.refs.push(ref);
   return ref;
+ }
+ // An instance shown only later (stump, rubble): written with its true matrix so the
+ // batch bounding sphere stays right, hidden just after flush() (matrix kept in `stash`).
+ const lateHide=[];let stash=null;
+ function putHidden(geo,type,lod,col,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0){
+  const ap=activeProp,as=activeStruct;activeProp=activeStruct=null;
+  const ref=put(geo,type,lod,col,x,y,z,sx,sy,sz,ry,rx,rz);
+  activeProp=ap;activeStruct=as;lateHide.push(ref);return ref;
+ }
+ function hideLate(){
+  stash=new Float32Array(lateHide.length*16);
+  for(let k=0;k<lateHide.length;k++){const r=lateHide[k],a=r.b.mesh.instanceMatrix.array;r.s=k;
+   for(let i=0;i<16;i++)stash[k*16+i]=a[r.i*16+i];a.fill(0,r.i*16,r.i*16+16);r.b.mesh.instanceMatrix.needsUpdate=true}
+ }
+ function showRef(ref){const m=ref.b.mesh;if(!m||ref.s===undefined)return;const a=m.instanceMatrix.array;for(let i=0;i<16;i++)a[ref.i*16+i]=stash[ref.s*16+i];m.instanceMatrix.needsUpdate=true}
+ // Scales the colour of one instance (damage stages), before or after flush().
+ function tintRef(ref,f){
+  const m=ref.b.mesh;
+  if(m){const a=m.instanceColor.array;a[ref.i*3]*=f;a[ref.i*3+1]*=f;a[ref.i*3+2]*=f;m.instanceColor.needsUpdate=true}
+  else if(ref.b.col){const a=ref.b.col;a[ref.i*3]*=f;a[ref.i*3+1]*=f;a[ref.i*3+2]*=f}
+ }
+ // Rewrites the matrix of an instance that is not flushed yet (enterable houses, at build).
+ function reshapeRef(ref,x,y,z,sx,sy,sz,ry){
+  _e.set(0,ry,0);_q.setFromEuler(_e);_m.compose(_p.set(x,y,z),_q,_s.set(sx,sy,sz));
+  const e=_m.elements;for(let i=0;i<16;i++)ref.b.m[ref.i*16+i]=e[i];
  }
  function flush(){
   for(const c of allChunks)for(const b of c.batches.values()){
@@ -229,6 +273,7 @@ function create(scene,options={}){
   const o={x1:x-ex,x2:x+ex,z1:z-ez,z2:z+ez,y1,y2,cx:x,cz:z,c,s,hx,hz,exact:true,tint,prop:null,destroyed:false,seen:0,nav:true};
   solids.push(o);index(hash,o,o.x1,o.x2,o.z1,o.z2);
   if(activeProp){activeProp.solidRefs.push(o);o.prop=activeProp}
+  else if(activeStruct){activeStruct.solids.push(o);o.structure=activeStruct}
   return o;
  }
  // Walkable raised surfaces (quays, wall walks, ramps) and voids (water). Height runs
@@ -385,23 +430,43 @@ function create(scene,options={}){
  const lightSites=[],landmarks=[],spawns=[],supply=[],akAmmo=[],seals=[];
  const roomName=(x,z)=>{const r2=x*x+z*z;return r2<45*45?'Piazza Grande':r2<76*76?"Viale dell'Anello":DISTRICTS[districtIndex(x,z)].name};
  // ---------------------------------------------------------------- street furniture
+ // Every piece of street furniture is a destructible prop (2.0): ids are stable on both phones.
  function tree(x,z,s=1,col=0x2f5b2a){
-  put('cyl','matte','all',0x4a3828,x,1.3*s,z,.34*s,2.6*s,.34*s);
-  put('leaf','leaf','all',col,x,3.5*s,z,3.4*s,2.7*s,3.4*s,x*.7);
-  put('leaf','leaf','all',col+0x060a04,x+.6*s,4.5*s,z-.4*s,2.2*s,1.9*s,2.2*s,z*.3);
-  solid(x,z,0,2.6*s,.42*s,.42*s,0,0x4a3828).tree=true;
+  return prop('tree',60,'wood',0x4a3828,true,p=>{
+   put('cyl','matte','all',0x4a3828,x,1.3*s,z,.34*s,2.6*s,.34*s);
+   put('leaf','leaf','all',col,x,3.5*s,z,3.4*s,2.7*s,3.4*s,x*.7);
+   put('leaf','leaf','all',col+0x060a04,x+.6*s,4.5*s,z-.4*s,2.2*s,1.9*s,2.2*s,z*.3);
+   solid(x,z,0,2.6*s,.42*s,.42*s,0,0x4a3828).tree=true;
+   p.showRefs=[putHidden('cyl','matte','all',0x3a2a1c,x,.22*s,z,.44*s,.44*s,.44*s,x)];   // the stump left behind
+  });
  }
  function lamp(x,z,ax,az,y=0){
   const yaw=Math.atan2(ax,az),hx=x+ax*.9,hz=z+az*.9;
-  put('pole','metal','near',0x2b3033,x,y+2.9,z,.17,5.8,.17);
-  put('box','metal','near',0x2b3033,x+ax*.5,y+5.78,z+az*.5,.09,.09,1.1,yaw);
-  put('box','glow','all',0xffd7a0,hx,y+5.62,hz,.34,.12,.56,yaw);
-  solid(x,z,y,y+5.8,.26,.26,0,0x2b3033).pole=true;
-  lightSites.push({k:0,x:hx,y:y+5.5,z:hz,room:roomName(x,z)});
+  return prop('lamp',50,'metal',0x2b3033,true,p=>{
+   put('pole','metal','near',0x2b3033,x,y+2.9,z,.17,5.8,.17);
+   put('box','metal','near',0x2b3033,x+ax*.5,y+5.78,z+az*.5,.09,.09,1.1,yaw);
+   put('box','glow','all',0xffd7a0,hx,y+5.62,hz,.34,.12,.56,yaw);
+   solid(x,z,y,y+5.8,.26,.26,0,0x2b3033).pole=true;
+   p.light={k:0,x:hx,y:y+5.5,z:hz,room:roomName(x,z),index:-1,dead:false};lightSites.push(p.light);
+  });
  }
  function bench(x,z,yaw){
-  put('box','matte','near',0x5d4630,x,.45,z,1.8,.08,.5,yaw);put('box','matte','near',0x5d4630,x+Math.sin(yaw)*-.22,.78,z+Math.cos(yaw)*-.22,1.8,.42,.07,yaw);
-  put('box','metal','near',0x262a2c,x,.22,z,1.6,.44,.42,yaw);solid(x,z,0,.95,1.8,.52,yaw,0x5d4630);
+  return prop('bench',40,'wood',0x5d4630,true,()=>{
+   put('box','matte','near',0x5d4630,x,.45,z,1.8,.08,.5,yaw);put('box','matte','near',0x5d4630,x+Math.sin(yaw)*-.22,.78,z+Math.cos(yaw)*-.22,1.8,.42,.07,yaw);
+   put('box','metal','near',0x262a2c,x,.22,z,1.6,.44,.42,yaw);solid(x,z,0,.95,1.8,.52,yaw,0x5d4630);
+  });
+ }
+ // A 2.4 m fence run along (dx,dz): two posts and two rails, same batches as the trunks
+ // (wood) or the lamp poles (metal). Never more than FENCE_MAX in the city.
+ const FENCE_MAX=320;let fences=0;
+ function fence(x,z,dx,dz,metal,y=0){
+  if(fences>=FENCE_MAX)return null;fences++;
+  const yaw=Math.atan2(-dz,dx),geo=metal?'pole':'cyl',type=metal?'metal':'matte',lod=metal?'near':'all',col=metal?0x3b4246:0x6a4e32;
+  return prop('fence',25,metal?'metal':'wood',col,true,()=>{
+   for(const t of [-1.12,1.12])put(geo,type,lod,col,x+dx*t,y+.55,z+dz*t,.1,1.1,.1);
+   for(const h of [.42,.9])put(geo,type,lod,col,x,y+h,z,.07,2.4,.07,yaw,0,Math.PI/2);
+   solid(x,z,y,y+1.1,2.4,.12,yaw,col);
+  });
  }
  const local=(x,z,yaw,lx,lz)=>[x+lx*Math.cos(yaw)+lz*Math.sin(yaw),z-lx*Math.sin(yaw)+lz*Math.cos(yaw)];
  function car(x,z,yaw,col,y=0){
@@ -449,8 +514,10 @@ function create(scene,options={}){
   });
  }
  function container(x,z,yaw,col,y=0,lod='all'){
-  put('box','metal',lod,col,x,y+1.3,z,2.44,2.6,6.06,yaw);put('box','metal','near',col-0x101010,x,y+2.62,z,2.5,.06,6.1,yaw);
-  solid(x,z,y,y+2.6,2.44,6.06,yaw,col);
+  return prop('container',400,'metal',col,true,()=>{
+   put('box','metal',lod,col,x,y+1.3,z,2.44,2.6,6.06,yaw);put('box','metal','near',col-0x101010,x,y+2.62,z,2.5,.06,6.1,yaw);
+   solid(x,z,y,y+2.6,2.44,6.06,yaw,col);
+  });
  }
  // Cylinders collide as the union of two boxes (an octagon).
  function round(x,z,y1,y2,d){solid(x,z,y1,y2,d*.83,d*.83,0);solid(x,z,y1,y2,d*.83,d*.83,Math.PI/4)}
@@ -459,12 +526,15 @@ function create(scene,options={}){
   const tex=new T.CanvasTexture(signCanvas(title,sub));tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;
   const m=new T.MeshBasicMaterial({map:tex}),g=new T.PlaneGeometry(4.2,4.2*144/512),mesh=new T.Mesh(g,m);
   mesh.position.set(x,y,z);mesh.rotation.y=yaw;mesh.name='Insegna '+title;chunkAt(x,z).near.add(mesh);resources.push(tex,m,g);
+  if(activeProp)activeProp.meshRoot=mesh;
  }
  function signPost(x,z,yaw,title,sub){
-  put('pole','metal','near',0x2b3033,x-Math.cos(yaw)*1.9,1.4,z+Math.sin(yaw)*1.9,.1,2.8,.1);
-  put('pole','metal','near',0x2b3033,x+Math.cos(yaw)*1.9,1.4,z-Math.sin(yaw)*1.9,.1,2.8,.1);
-  sign(x,2.55,z,yaw,title,sub);
-  solid(x,z,0,3.2,4.3,.2,yaw).propOnlyRay=true;
+  return prop('signPost',30,'metal',0x2b3033,false,()=>{
+   put('pole','metal','near',0x2b3033,x-Math.cos(yaw)*1.9,1.4,z+Math.sin(yaw)*1.9,.1,2.8,.1);
+   put('pole','metal','near',0x2b3033,x+Math.cos(yaw)*1.9,1.4,z-Math.sin(yaw)*1.9,.1,2.8,.1);
+   sign(x,2.55,z,yaw,title,sub);
+   solid(x,z,0,3.2,4.3,.2,yaw).propOnlyRay=true;
+  });
  }
  function landmark(k,x,z,y=0){
   const d=DISTRICTS[k],p={id:d.id,name:d.landmark,label:d.landmark,district:d.name,x,y,z};
@@ -472,11 +542,38 @@ function create(scene,options={}){
  }
  // ---------------------------------------------------------------- buildings
  const darken=(c,f)=>((((c>>16)&255)*f)<<16)|((((c>>8)&255)*f)<<8)|((c&255)*f);
+ // ---------------------------------------------------------------- structures (2.0: damage stages, collapse)
+ // Every building is a structure: explosions wear it down (blast), stages darken it and
+ // the houses, sheds and warehouses collapse into rubble. Landmarks, walls and stands only
+ // take the damage stages. Kept apart from the props (waveProps, frame.b never see them).
+ const structures=[],houseCands=[],HOUSE_K=[1,2,4,5,6];
+ function structure(x,z,sx,sz,yaw,h,col,landmark,box){
+  const floors=Math.max(1,Math.round((h-.6)/3.2)),maxHp=220*floors+1.5*sx*sz;
+  const rec={id:structures.length,solid:null,solids:[],refs:[],rubbleRefs:[],decals:[],maxDecals:720,hp:maxHp,maxHp,stage:0,collapsed:false,house:-1,landmark:!!landmark,
+   x,z,sx,sz,yaw,c:Math.cos(yaw),s:Math.sin(yaw),h,floors,box:!!box,col,footprint:-1,block:-1,seen:0,queued:false,stageSer:-99,collapseSer:-99,
+   walls:null,door:null,doorProp:null,face:-1,shift:0,windows:null};
+  structures.push(rec);return rec;
+ }
+ // Rubble heap: 4 dark pieces in the building's own facade batch, shown on collapse.
+ function rubble(rec){
+  const {x,z,sx,sz,yaw,col}=rec,dark=darken(col,.5),R=rng(0x7B0B+rec.id*977);
+  rec.rubbleRefs.push(putHidden('box','facade','near',dark,x,.45,z,sx*.78,.9,sz*.78,yaw));
+  for(let i=0;i<3;i++){const [px,pz]=local(x,z,yaw,(R()-.5)*sx*.5,(R()-.5)*sz*.5),w=1.4+R()*Math.min(sx,sz)*.28;
+   rec.rubbleRefs.push(putHidden('box','facade','near',darken(col,.42+R()*.2),px,.9+R()*.5,pz,w,.7+R()*.9,w*(.6+R()*.6),yaw+R()*3,(R()-.5)*.7,(R()-.5)*.7))}
+ }
  function building(F,u,v,su,sv,h,col,R,opts={}){
-  const x=F.x(u,v),z=F.z(u,v),yaw=F.yaw;
+  const x=F.x(u,v),z=F.z(u,v),yaw=F.yaw,rec=structure(x,z,sv,su,yaw,h,col,opts.landmark,true);
+  activeStruct=rec;forceChunk=chunkAt(x,z);
+  try{buildingParts(x,z,yaw,su,sv,h,col,R,opts,rec)}finally{activeStruct=null}
+  if(!rec.landmark)rubble(rec);
+  forceChunk=null;
+  if(opts.block!==undefined){rec.block=opts.block;if(HOUSE_K.includes(opts.block))houseCands.push(rec)}
+  return rec;
+ }
+ function buildingParts(x,z,yaw,su,sv,h,col,R,opts,rec){
   put('box','facade','near',col,x,h/2,z,sv,h,su,yaw);
   put('box','far','far',col,x,h/2,z,sv,h,su,yaw);
-  solid(x,z,0,h,sv,su,yaw,col).building=true;footprints.push([x,z,sv,su,yaw,h]);
+  const o=solid(x,z,0,h,sv,su,yaw,col);o.building=true;rec.solid=o;rec.footprint=footprints.length;footprints.push([x,z,sv,su,yaw,h]);
   if(opts.roof){ // pitched tiles
    const rh=Math.min(3.2,Math.min(su,sv)*.35);
    if(su>=sv)put('prism','matte','near',opts.roof,x,h+rh/2,z,su+.5,rh,sv+.5,yaw+Math.PI/2);
@@ -514,8 +611,31 @@ function create(scene,options={}){
    if(!f)continue;
    const r=Math.hypot(u,v),boost=1+st.center*clamp((260-r)/180,0,1);
    const h=Math.round((st.h0+R()*(st.h1-st.h0))*boost/3.2)*3.2+.6;
-   building(F,f.u,f.v,f.su,f.sv,h,st.palette[Math.floor(R()*st.palette.length)],R,{roof:st.roof&&R()<st.roofChance?st.roof:0});
+   building(F,f.u,f.v,f.su,f.sv,h,st.palette[Math.floor(R()*st.palette.length)],R,{roof:st.roof&&R()<st.roofChance?st.roof:0,block:k});
   }
+  if(st.court&&nu>2&&nv>2)courtFence(F,u1+lu+1.4,u2-lu-1.4,v1+lv+1.4,v2-lv-1.4,[v1+(nv>>1)*lv,v1+((nv>>1)+1)*lv],[v1+((nv-1)>>1)*lv,v1+(((nv-1)>>1)+1)*lv]);
+ }
+ // Fences (2.0): their own generator, so the rest of the city keeps its layout.
+ const fenceR=rng(0xFE7CE);let courtFences=0,parkFences=0,portFences=0;
+ function fenceRun(F,ua,va,ub,vb,metal,skip,cap,count){
+  const len=Math.hypot(ub-ua,vb-va),n=Math.floor(len/2.4),du=(ub-ua)/len,dv=(vb-va)/len;
+  const dx=F.x(du,dv),dz=F.z(du,dv);let placed=0;
+  for(let i=0;i<n&&count+placed<cap;i++){
+   const t=(i+.5)*len/n,u=ua+du*t,v=va+dv*t;
+   if(skip(i,u,v)||fenceR()<.18)continue;
+   const x=F.x(u,v),z=F.z(u,v),y=topHeight(x,z)||0;
+   if(!freeSolids(x,y,z,.4,2)||!freeSolids(x+dx*1.1,y,z+dz*1.1,.3,2)||!freeSolids(x-dx*1.1,y,z-dz*1.1,.3,2))continue;
+   if(fence(x,z,dx,dz,metal,y))placed++;
+  }
+  return placed;
+ }
+ // Courtyards: a metal fence around the inner garden, open in front of the two passages.
+ function courtFence(F,ua,ub,va,vb,gateA,gateB){
+  const shut=(g,v)=>v>g[0]-.6&&v<g[1]+.6;
+  courtFences+=fenceRun(F,ua,va,ua,vb,true,(i,u,v)=>shut(gateA,v),200,courtFences);
+  courtFences+=fenceRun(F,ub,va,ub,vb,true,(i,u,v)=>shut(gateB,v),200,courtFences);
+  courtFences+=fenceRun(F,ua,va,ub,va,true,()=>false,200,courtFences);
+  courtFences+=fenceRun(F,ua,vb,ub,vb,true,()=>false,200,courtFences);
  }
  // Largest footprint (up to su×sv) inside the lot that keeps clear of avenues, rings and
  // reserved areas: shrink toward the district axis and outward, where the wedge is wider.
@@ -701,7 +821,7 @@ function create(scene,options={}){
   // Terrace, ceremonial stairs, colonnade and pediment, dome over the palace.
   platform(F,143,0,14,80,1.6,0xb9ad92);
   flight(F,124,136,0,34,0,1.6,0xbfb39a,true);
-  building(F,163,0,26,84,18,stone,R,{plain:true});
+  building(F,163,0,26,84,18,stone,R,{plain:true,landmark:true});
   for(let v=-30;v<=30;v+=5){lput(F,'cyl','matte','near',cream,148.4,v,5.8,1,8.4,1);lsolid(F,148.4,v,1.6,10,.82,.82)}
   lbox(F,'matte','all',stone,147.6,0,10,11,5.2,66);
   lput(F,'prism','matte','all',cream,147.6,0,12.6,5.2,3.2,40);
@@ -725,7 +845,7 @@ function create(scene,options={}){
    if(R()<.45)cart(F.x(u,v),F.z(u,v),R()*6.3);else crate(F.x(u,v),F.z(u,v),.75+R()*.3,R()*6.3);
   }
   for(let u=120;u<=172;u+=17)for(const s of [-1,1])llamp(F,u,s*16.5,0,-s);
-  building(F,180,0,7,7,22.6,0xc2a27a,R,{roof:0x7a3a22});
+  building(F,180,0,7,7,22.6,0xc2a27a,R,{roof:0x7a3a22,landmark:true});
   lput(F,'box','glow','all',0xf0e2b0,176.4,0,18.5,.12,2.2,2.2);
   signPost(F.x(112,14),F.z(112,14),F.yaw,'Bazar Vecchio','Mercato');
   landmark(k,F.x(146,0),F.z(146,0));
@@ -752,7 +872,8 @@ function create(scene,options={}){
  // ---------------------------------------------------------------- SE · Zona Industriale
  const BOXES=[0x8a2e22,0x2e5a8a,0x3a7a3a,0xb07a20,0x5a5a5e,0x7a4a2a,0x2a6a6a];
  function stack(F,u,v,levels,R,y=0,along=false,lod='all'){
-  for(let i=0;i<levels;i++)container(F.x(u,v),F.z(u,v),F.yaw+(along?Math.PI/2:0),BOXES[Math.floor(R()*BOXES.length)],y+i*2.6,i?'near':lod);
+  let below=null;
+  for(let i=0;i<levels;i++){const p=container(F.x(u,v),F.z(u,v),F.yaw+(along?Math.PI/2:0),BOXES[Math.floor(R()*BOXES.length)],y+i*2.6,i?'near':lod);if(below)below.above=p;below=p}
  }
  function shed(k,F,R,u1,u2,v1,v2){
   let u=(u1+u2)/2,v=(v1+v2)/2,su=u2-u1-4,sv=v2-v1-4;
@@ -821,6 +942,8 @@ function create(scene,options={}){
   for(const v of [-70,70])for(let u=348;u<=384;u+=18)lamp(F.x(u,v+7),F.z(u,v+7),F.x(0,-1),F.z(0,-1),1.4);
   for(const [u,v] of [[300,-90],[296,-40],[298,40],[294,90]])if(freeSolids(F.x(u,v),0,F.z(u,v),2.6,2))car(F.x(u,v),F.z(u,v),F.yaw+Math.PI/2,CARS[Math.floor(R()*CARS.length)]);
   signPost(F.x(296,9),F.z(296,9),F.yaw,'Porto Vecchio','Banchina');
+  // Metal fences along the pier edges over the basins.
+  for(const v of [-70,0,70])for(const s of [-7.6,7.6])portFences+=fenceRun(F,340,v+s,398,v+s,true,i=>i%3===2,40,portFences);
   landmark(k,F.x(320,-20),F.z(320,-20),1.4);
   district(k,{u0:80,bu:30,su:9,bv:26,sv:8,spine:6,lotU:15,lotV:13,gap:1,empty:.12,jitter:2,center:.4,h0:7,h1:15,
    palette:[0x9aa4a8,0xb0a088,0x8c96a0,0xc2b49a,0xa89880],roof:0x5a3a2a,roofChance:.35,streetCars:.4,cars:CARS,ground:CAT.side});
@@ -860,6 +983,9 @@ function create(scene,options={}){
   landmark(k,F.x(LAKE.u-42,-3),F.z(LAKE.u-42,-3));
   district(k,{u0:304,bu:30,su:10,bv:30,sv:10,spine:6,lotU:15,lotV:15,gap:4,empty:.25,jitter:3,center:0,h0:6,h1:9.5,
    palette:[0xe0d8c8,0xd8c8b0,0xc8c0b0,0xe8e0d0],roof:0x7a3a2a,roofChance:.85,streetCars:.2,cars:CARS,ground:CAT.grass});
+  // Wooden fences along the main path through the wood, with gaps every third run.
+  for(const v of [-4.2,4.2])for(const [a,b] of [[88,LAKE.u-40],[LAKE.u+42,212],[256,298]])
+   parkFences+=fenceRun(F,a,v,b,v,false,i=>i%3===2,80,parkFences);
  }
  // ---------------------------------------------------------------- W · Fortezza
  function fortezza(){
@@ -868,6 +994,9 @@ function create(scene,options={}){
   paintLocal(F,U1,U2,-V,V,CAT.dirt);paintLocal(F,232,U1,-8,8,CAT.cobble);
   // Wall runs: [u1,u2,v1,v2]. The east wall has the gate; the west wall a breach.
   const runs=[[U1,U1+T,-V,-6],[U1,U1+T,6,V],[U2-T,U2,-V,-21],[U2-T,U2,-11,V],[U1,U2,-V,-V+T],[U1,U2,V-T,V]];
+  const walls=structure(F.x(304,0),F.z(304,0),2*V,U2-U1,F.yaw,H,stone,true,false);walls.sx=2*V;walls.sz=U2-U1;
+  walls.maxHp=walls.hp=220*2+1.5*(2*V*T*2+(U2-U1)*T*4);
+  activeStruct=walls;
   for(const [a,b,c,d] of runs){
    const u=(a+b)/2,v=(c+d)/2,su=b-a,sv=d-c;
    lbox(F,'matte','all',stone,u,v,0,H,su,sv);lsurf(F,u,v,su,sv,H,H,{hideGround:true});footprints.push([F.x(u,v),F.z(u,v),sv,su,F.yaw,H*2]);
@@ -877,6 +1006,7 @@ function create(scene,options={}){
    const n=Math.floor((su>sv?su:sv)/2.4);
    for(let i=0;i<n;i++){const t=(i+.5)/n;lput(F,'box','matte','near',darken(stone,.9),su>sv?a+t*su:ou,su>sv?ov:c+t*sv,H+1.3,su>sv?1.2:.5,.7,su>sv?.5:1.2)}
   }
+  activeStruct=null;walls.solid=walls.solids[0];
   // Corner bastions, walkable at the wall-walk height.
   for(const [u,v] of [[U1+2.5,-V+2.5],[U1+2.5,V-2.5],[U2-2.5,-V+2.5],[U2-2.5,V-2.5]]){
    platform(F,u,v,9,9,H,darken(stone,.95),0);lbox(F,'matte','all',darken(stone,.9),u+Math.sign(u-304)*3.6,v+Math.sign(v)*3.6,H,H+2.4,1.8,1.8);
@@ -890,7 +1020,7 @@ function create(scene,options={}){
    platform(F,267,s*(V-T-2.5),16,5,H,0x8a8276,0);
   }
   // Keep, well and stores in the courtyard.
-  building(F,332,0,16,16,18,0x6e685e,R,{plain:true});
+  building(F,332,0,16,16,18,0x6e685e,R,{plain:true,landmark:true});
   for(let i=0;i<6;i++)lput(F,'box','matte','near',0x6e685e,332+(i%3-1)*6,(i<3?-1:1)*7.8,18.6,1.4,1.2,.5);
   lput(F,'cyl','matte','near',0x5e584e,300,12,.5,3,1,3);round(F.x(300,12),F.z(300,12),0,1,3);
   for(let i=0;i<9;i++){const u=270+R()*50,v=(R()-.5)*60;if(Math.abs(Math.abs(v)-42)<5||!freeSolids(F.x(u,v),0,F.z(u,v),1.5,2))continue;
@@ -910,7 +1040,9 @@ function create(scene,options={}){
   paintLocal(F,UC-30,UC+30,-50,50,CAT.pitch,(u,v)=>Math.floor((v+50)/10)%2===0);
   paintLocal(F,UC-30,UC+30,-50,50,CAT.pitch2,(u,v)=>Math.floor((v+50)/10)%2===1);
   paintLocal(F,UC-.3,UC+.3,-50,50,CAT.paint);
-  // Stands: three stepped tiers per segment, open at the four entrances.
+  // Stands: three stepped tiers per segment, open at the four entrances (one structure).
+  const stands=structure(F.x(UC,0),F.z(UC,0),2*A,2*B,F.yaw,7.8,0x8a8e92,true,false);stands.maxHp=stands.hp=3200;
+  activeStruct=stands;
   for(let i=0;i<SEG;i++){
    if(i%8===0)continue;
    const f=(i/SEG)*Math.PI*2,d=Math.PI/SEG;
@@ -922,6 +1054,7 @@ function create(scene,options={}){
     if(j===1)solid(x,z,0,7.8,len,12,yaw,0x8a8e92);
    }
   }
+  activeStruct=null;stands.solid=stands.solids[0];
   for(const [cu,cv] of [[UC-B-3,-A*.72],[UC-B-3,A*.72],[UC+B+1,-A*.72],[UC+B+1,A*.72]].map(([u,v])=>[u+(u<UC?10:-10)*.4,v])){
    lbox(F,'metal','all',0x5a5e62,cu,cv,0,30,1.2,1.2);lput(F,'box','glow','all',0xf8f4e0,cu,cv,30.5,1.6,1.8,4.2);
    lightSites.push({k:0,x:F.x(cu,cv),y:30,z:F.z(cu,cv),room:'Stadio Nazionale'});
@@ -934,7 +1067,7 @@ function create(scene,options={}){
   landmark(k,F.x(UC,0),F.z(UC,0));
   // Hospital: main block with an emergency bay, ambulances in the yard.
   lpaint(F,160,0,72,80,CAT.concrete);
-  building(F,166,-14,36,40,22.6,0xe4e2da,R,{});
+  building(F,166,-14,36,40,22.6,0xe4e2da,R,{landmark:true});
   lput(F,'box','glow','all',0xd02020,147.85,-14,19,.1,3.2,1);lput(F,'box','glow','all',0xd02020,147.85,-14,19,.1,1,3.2);
   signAt(F,147.8,-4,3.1,'Ospedale Civile','Pronto soccorso');
   lbox(F,'matte','all',0xcfccc4,144,14,3.6,4,8,12,false);
@@ -996,19 +1129,73 @@ function create(scene,options={}){
   };
   root.add(sky);
  }
+
+ // ---------------------------------------------------------------- enterable houses (2.0)
+ // Half of the dwellings of the bazar, fortress, residences, park and harbour: the full
+ // collider becomes six 0.3 m walls (door side in two pieces plus the lintel) and a ceiling
+ // block from 3.2 m up; the near facade splits into the upper storeys and a ground-floor
+ // shell. Choice, doors and power sites are seeded: identical on both co-op phones.
+ const WALL_T=.3,WALL_H=3.2,DOOR_W=2.8,DOOR_H=2.6;
+ const houses=[],powerSites=[];let houseTarget=0,houseShuffled=[],houseNext=0,provisional=[];
+ const toWorld=(rec,lx,lz,out)=>{out[0]=rec.x+lx*rec.c+lz*rec.s;out[1]=rec.z-lx*rec.s+lz*rec.c;return out};
+ const tw=[0,0];
+ function maxShift(rec,f){return (f<2?rec.sx/2:rec.sz/2)-DOOR_W/2-WALL_T-.3}
+ // Wall pieces in the house frame: fn(lx,lz,sx,sz,y1,y2). Faces: 0 +z, 1 -z, 2 +x, 3 -x.
+ function wallPieces(rec,f,d,fn){
+  const hx=rec.sx/2,hz=rec.sz/2,t=WALL_T;
+  for(let w=0;w<4;w++){
+   const alongX=w<2,sg=w%2?-1:1,cx=alongX?0:sg*(hx-t/2),cz=alongX?sg*(hz-t/2):0,L=alongX?2*hx:2*hz-2*t;
+   if(w!==f){fn(cx,cz,alongX?L:t,alongX?t:L,0,WALL_H);continue}
+   const a=-L/2,b=L/2,d0=d-DOOR_W/2,d1=d+DOOR_W/2,p1=(a+d0)/2,l1=d0-a,p2=(d1+b)/2,l2=b-d1;
+   if(alongX){fn(p1,cz,l1,t,0,WALL_H);fn(p2,cz,l2,t,0,WALL_H);fn(d,cz,DOOR_W,t,DOOR_H,WALL_H)}
+   else{fn(cx,p1,t,l1,0,WALL_H);fn(cx,p2,t,l2,0,WALL_H);fn(cx,d,t,DOOR_W,DOOR_H,WALL_H)}
+  }
+ }
+ function faceNormal(rec,f,out){const lx=f===2?1:f===3?-1:0,lz=f===0?1:f===1?-1:0;out[0]=lx*rec.c+lz*rec.s;out[1]=-lx*rec.s+lz*rec.c;return out}
+ const fnrm=[0,0];
+ function hollow(rec,f,d){
+  const walls=[];
+  wallPieces(rec,f,d,(lx,lz,sx,sz,y1,y2)=>{toWorld(rec,lx,lz,tw);const o=solid(tw[0],tw[1],y1,y2,sx,sz,rec.yaw,rec.col);o.structure=rec;o.wall=true;walls.push(o)});
+  const ceil=solid(rec.x,rec.z,WALL_H,rec.h,rec.sx,rec.sz,rec.yaw,rec.col);ceil.structure=rec;ceil.building=true;walls.push(ceil);
+  rec.solid.destroyed=true;rec.walls=walls;rec.face=f;rec.shift=d;
+  const hx=rec.sx/2,hz=rec.sz/2;
+  toWorld(rec,f===2?hx:f===3?-hx:d,f===0?hz:f===1?-hz:d,tw);faceNormal(rec,f,fnrm);
+  rec.door={x:tw[0],z:tw[1],nx:fnrm[0],nz:fnrm[1],w:DOOR_W};
+ }
+ function unhollow(rec){if(rec.walls)for(const o of rec.walls)o.destroyed=true;rec.walls=null;rec.door=null;rec.solid.destroyed=false}
+ // Faces ordered by how open the street is in front of them.
+ function faceOrder(rec){
+  const score=[0,0,0,0];
+  for(let f=0;f<4;f++){
+   const hx=rec.sx/2,hz=rec.sz/2;toWorld(rec,f===2?hx:f===3?-hx:0,f===0?hz:f===1?-hz:0,tw);faceNormal(rec,f,fnrm);
+   for(const [d,r] of [[1.6,.6],[2.6,1],[5,1.6]]){const x=tw[0]+fnrm[0]*d,z=tw[1]+fnrm[1]*d;if(sample(x,z,0)===0&&freeSolids(x,0,z,r,2))score[f]++}
+  }
+  return [0,1,2,3].sort((a,b)=>score[b]-score[a]||a-b);
+ }
+ function hollowProvisional(){
+  const R=rng(0x2000C0DE);houseShuffled=houseCands.slice();
+  for(let i=houseShuffled.length-1;i>0;i--){const j=Math.floor(R()*(i+1)),t=houseShuffled[i];houseShuffled[i]=houseShuffled[j];houseShuffled[j]=t}
+  houseTarget=Math.round(.5*houseCands.length);
+  while(provisional.length<houseTarget){const rec=nextHouse();if(!rec)break;provisional.push(rec)}
+ }
+ function nextHouse(){
+  while(houseNext<houseShuffled.length){
+   const rec=houseShuffled[houseNext++];
+   if(Math.min(rec.sx,rec.sz)<6)continue;
+   rec.faces=faceOrder(rec);hollow(rec,rec.faces[0],0);return rec;
+  }
+  return null;
+ }
  // ---------------------------------------------------------------- build
  const t0=Date.now();
  palazzi();bazar();residenze();industria();porto();parco();fortezza();stadio();
  plaza();rings();avenues();supplies();sealSpots();border();
- flush();infrastructure();
- // Ground texture from the category map (alpha = surface pattern for the shader).
- {const d=groundMap.image.data;for(let i=0;i<cat.length;i++){const c=CAT_RGBA[cat[i]],o=i*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3]}groundMap.needsUpdate=true}
- // Plaza lamps first: the lighting FX drives only the first sites of the list.
- lightSites.sort((a,b)=>(a.x*a.x+a.z*a.z)-(b.x*b.x+b.z*b.z));
- const buildMs=Date.now()-t0;
+ hollowProvisional();
  // ---------------------------------------------------------------- navigation grid (2 m cells)
  const navFree=new Uint8Array(NC),navH=new Float32Array(NC),navComp=new Int32Array(NC);
- let mainComp=1,compDirty=true,navRevision=0;
+ // navRoom: cells inside an enterable house (house index + 1); no spawns, boss drops there.
+ const navRoom=new Uint8Array(NC);
+ let mainComp=1,compDirty=true,navRevision=0,relabelDeferred=false,relabelAt=0,lastRelabel=-1;
  const cellOf=v=>Math.floor((v+NOFF)/NAV),cellC=i=>-NOFF+(i+.5)*NAV;
  const inGrid=(i,j)=>i>=0&&j>=0&&i<NN&&j<NN;
  function navCell(i,j){
@@ -1076,19 +1263,20 @@ function create(scene,options={}){
    compSize[label]=size;
    if(size>best){best=size;mainComp=label}
   }
-  labels=label;compDirty=false;
+  labels=label;compDirty=false;relabelDeferred=false;lastRelabel=clock.value;
  }
  labelComponents();
  const freeCount=()=>{let n=0;for(let i=0;i<NC;i++)n+=navFree[i];return n};
- function ensureComponents(){if(compDirty)labelComponents()}
+ // A relabel caused by a collapse waits for update() (next frame, at most one every 0.5 s).
+ function ensureComponents(){if(compDirty&&!(relabelDeferred&&clock.value<relabelAt))labelComponents()}
  // Nearest walkable cell to (x,z) within `reach` cells, optionally of one component and near height y.
- function nearestCell(x,z,reach=4,comp=0,y=null){
+ function nearestCell(x,z,reach=4,comp=0,y=null,outdoor=false){
   const ci=cellOf(x),cj=cellOf(z);let best=-1,bd=Infinity;
   for(let r=0;r<=reach;r++){
    for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){
     if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;
     const i=ci+di,j=cj+dj;if(!inGrid(i,j))continue;const id=j*NN+i;
-    if(!navFree[id]||(comp&&navComp[id]!==comp)||(y!==null&&Math.abs(navH[id]-y)>1.2))continue;
+    if(!navFree[id]||(comp&&navComp[id]!==comp)||(y!==null&&Math.abs(navH[id]-y)>1.2)||(outdoor&&navRoom[id]))continue;
     const d=(cellC(i)-x)**2+(cellC(j)-z)**2;if(d<bd){bd=d;best=id}
    }
    if(best>=0&&r*NAV>=Math.sqrt(bd)-NAV)return best;
@@ -1158,6 +1346,99 @@ function create(scene,options={}){
   }
   return true;
  }
+ // ---------------------------------------------------------------- houses: door validation, then the static build
+ // Every chosen house must open on the main walkable network. A local search from the room
+ // reaches a labelled street cell; otherwise the door slides ±0.7 m, then moves to another
+ // face, and in the end the house is dropped for the next candidate.
+ function renav(rec){
+  const r=Math.max(rec.sx,rec.sz)*.75+2.5,i0=Math.max(0,cellOf(rec.x-r)),i1=Math.min(NN-1,cellOf(rec.x+r)),j0=Math.max(0,cellOf(rec.z-r)),j1=Math.min(NN-1,cellOf(rec.z+r));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)navCell(i,j);
+  for(let j=Math.max(0,j0-1);j<=j1;j++)for(let i=Math.max(0,i0-1);i<=i1;i++)navEdges(i,j);
+ }
+ function insideHouse(rec,id,m){
+  const dx=cellC(id%NN)-rec.x,dz=cellC((id-id%NN)/NN)-rec.z,lx=rec.c*dx-rec.s*dz,lz=rec.s*dx+rec.c*dz;
+  return Math.abs(lx)<rec.sx/2+m&&Math.abs(lz)<rec.sz/2+m;
+ }
+ function houseLinked(rec){
+  const s=nearestCell(rec.x,rec.z,1);if(s<0||!insideHouse(rec,s,0))return false;
+  aGen++;let head=0,tail=0;queue[tail++]=s;aClosed[s]=aGen;
+  while(head<tail&&tail<1200){
+   const id=queue[head++];
+   if(!insideHouse(rec,id,1.2)&&navComp[id]===mainComp)return true;
+   for(let n=0;n<4;n++){const m=link(id,n);if(m>=0&&aClosed[m]!==aGen){aClosed[m]=aGen;queue[tail++]=m}}
+  }
+  return false;
+ }
+ function tryLink(rec){
+  if(houseLinked(rec))return true;
+  for(const f of rec.faces){
+   const lim=maxShift(rec,f);
+   for(const d of [0,.7,-.7]){
+    if(Math.abs(d)>lim||(f===rec.faces[0]&&d===0))continue;
+    unhollow(rec);hollow(rec,f,d);renav(rec);
+    if(houseLinked(rec))return true;
+   }
+  }
+  return false;
+ }
+ const houseList=[];
+ {
+  const work=provisional.slice();
+  for(let w=0;w<work.length;w++){
+   const rec=work[w];
+   if(tryLink(rec)){houseList.push(rec);continue}
+   unhollow(rec);renav(rec);
+   if(houseList.length+work.length-w-1<houseTarget){const next=nextHouse();if(next){renav(next);work.push(next)}}
+  }
+  houseList.sort((a,b)=>a.id-b.id);
+  labelComponents();
+ }
+ let houseLinkedCount=0;
+ function finalizeHouses(){
+  const swatch=[0x6a4a2e,0x5a3e26,0x7a5434,0x4e3a2a,0x3e4a52];
+  for(const rec of houseList){
+   const id=houses.length,d=DISTRICTS[rec.block],hx=rec.sx/2,hz=rec.sz/2;
+   rec.house=id;
+   // Room cells (inside the walls) and the connectivity statistic.
+   const r=Math.max(hx,hz)+1,i0=cellOf(rec.x-r),i1=cellOf(rec.x+r),j0=cellOf(rec.z-r),j1=cellOf(rec.z+r);
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const cid=j*NN+i,dx=cellC(i)-rec.x,dz=cellC(j)-rec.z,lx=rec.c*dx-rec.s*dz,lz=rec.s*dx+rec.c*dz;
+    if(Math.abs(lx)<hx-WALL_T&&Math.abs(lz)<hz-WALL_T)navRoom[cid]=id+1;
+   }
+   const c0=nearestCell(rec.x,rec.z,1);if(c0>=0&&navComp[c0]===mainComp)houseLinkedCount++;
+   // Near facade: upper storeys plus a ground-floor shell with the doorway (same batch).
+   forceChunk=chunkAt(rec.x,rec.z);
+   reshapeRef(rec.refs[0],rec.x,(WALL_H+rec.h)/2,rec.z,rec.sx,rec.h-WALL_H,rec.sz,rec.yaw);
+   activeStruct=rec;
+   wallPieces(rec,rec.face,rec.shift,(lx,lz,sx,sz,y1,y2)=>{toWorld(rec,lx,lz,tw);put('box','facade','near',rec.col,tw[0],(y1+y2)/2,tw[1],sx,y2-y1,sz,rec.yaw)});
+   activeStruct=null;
+   // Door: two wooden leaves ajar at 75° against the inner wall. Bullets and the camera
+   // stop on them, walkers pass (noWalk): the navigation keeps the doorway open.
+   const dr=rec.door,ax=-dr.nz,az=dr.nx,col=swatch[rec.id%swatch.length];
+   rec.doorProp=prop('door',60,'wood',col,false,()=>{
+    for(const sg of [-1,1]){
+     const hxp=dr.x-dr.nx*WALL_T+ax*sg*(DOOR_W/2-.05),hzp=dr.z-dr.nz*WALL_T+az*sg*(DOOR_W/2-.05);
+     const c75=Math.cos(75*D2R),s75=Math.sin(75*D2R),ex=-sg*ax*c75-dr.nx*s75,ez=-sg*az*c75-dr.nz*s75;
+     const cx=hxp+ex*.68,cz=hzp+ez*.68,yaw=Math.atan2(-ez,ex);
+     put('box','facade','near',col,cx,1.25,cz,1.36,2.5,.07,yaw);
+     solid(cx,cz,0,2.5,1.36,.07,yaw,col).noWalk=true;
+    }
+   });
+   rec.doorProp.house=id;
+   forceChunk=null;
+   const site={id:powerSites.length,house:id,district:d.id,x:rec.x,y:.52,z:rec.z};powerSites.push(site);
+   houses.push({id,district:d.id,districtName:d.name,x:rec.x,z:rec.z,yaw:rec.yaw,sx:rec.sx,sz:rec.sz,floors:rec.floors,
+    door:{x:dr.x,z:dr.z,nx:dr.nx,nz:dr.nz,w:DOOR_W},site:site.id,structure:rec.id});
+  }
+ }
+ finalizeHouses();
+ flush();hideLate();infrastructure();
+ // Ground texture from the category map (alpha = surface pattern for the shader).
+ {const d=groundMap.image.data;for(let i=0;i<cat.length;i++){const c=CAT_RGBA[cat[i]],o=i*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3]}groundMap.needsUpdate=true}
+ // Plaza lamps first: the lighting FX drives only the first sites of the list.
+ lightSites.sort((a,b)=>(a.x*a.x+a.z*a.z)-(b.x*b.x+b.z*b.z));
+ for(let i=0;i<lightSites.length;i++)lightSites[i].index=i;
+ const buildMs=Date.now()-t0;
  // ---------------------------------------------------------------- road graph (long routes)
  const roads=[];
  function roadNode(x,z){
@@ -1238,7 +1519,7 @@ function create(scene,options={}){
  }
  function nearestFree(x,z,out){
   ensureComponents();
-  const id=nearestCell(x,z,40,mainComp);if(id<0)return null;
+  const id=nearestCell(x,z,40,mainComp,null,true);if(id<0)return null;
   out=out||{x:0,y:0,z:0};out.x=cellC(id%NN);out.z=cellC((id-id%NN)/NN);out.y=navH[id];return out;
  }
  for(const p of landmarks){
@@ -1484,10 +1765,12 @@ function create(scene,options={}){
   }
   return markMats[kind];
  }
+ const markSets=[];   // every decal set, for the sweep of a collapsing building
  function decalSet(kind,cap,name){
   const mesh=new T.InstancedMesh(markPlane,markMaterial(kind),cap);mesh.count=0;mesh.frustumCulled=false;mesh.renderOrder=2;mesh.name=name;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.setColorAt(0,white);root.add(mesh);
-  return {mesh,cap,serial:0,owner:new Array(cap).fill(null)};
+  const set={mesh,cap,serial:0,owner:new Array(cap).fill(null)};markSets.push(set);
+  return set;
  }
  let bloodSplats=null,bloodStains=null,bloodRuns=null,marks=null,scorches=null;
  function bloodSets(){
@@ -1512,11 +1795,22 @@ function create(scene,options={}){
   set.mesh.setMatrixAt(i,orient(p,n,size,lift,spin,tall));set.mesh.setColorAt(i,color);
   set.mesh.count=Math.min(set.cap,set.serial);set.mesh.instanceMatrix.needsUpdate=true;set.mesh.instanceColor.needsUpdate=true;
   set.owner[i]=owner||null;
-  if(owner&&owner.decals.length<96)owner.decals.push(set,i);
+  if(owner&&owner.decals.length<(owner.maxDecals||96))owner.decals.push(set,i);
  }
  function forgetMarks(prop){
   for(let k=0;k<prop.decals.length;k+=2){const set=prop.decals[k],i=prop.decals[k+1];if(set.owner[i]!==prop)continue;set.owner[i]=null;set.mesh.setMatrixAt(i,ZERO);set.mesh.instanceMatrix.needsUpdate=true}
   prop.decals.length=0;
+ }
+ // A building's list stops at maxDecals and keeps entries the ring has already reused, so a
+ // long fight fills it with stale ones: a collapse sweeps every set's owners instead
+ // (≈1.4k slots, once per collapse, no allocation).
+ function sweepMarks(owner){
+  for(let k=0;k<markSets.length;k++){
+   const set=markSets[k],o=set.owner;let hit=false;
+   for(let i=0;i<set.cap;i++)if(o[i]===owner){o[i]=null;set.mesh.setMatrixAt(i,ZERO);hit=true}
+   if(hit)set.mesh.instanceMatrix.needsUpdate=true;
+  }
+  owner.decals.length=0;
  }
  // Room left on the face of an oriented box around a point (half extents along the face).
  const room2={u:0,v:0};
@@ -1538,12 +1832,12 @@ function create(scene,options={}){
   if(n.y>.9){
    const r=Math.min(s/Math.SQRT2,f.u-.002,f.v-.002,2.2);
    if(!(r>.013))return false;
-   stamp(set,p,n,r*Math.SQRT2,bloodTint,b.prop,b.ground?.018:.005,true);return true;
+   stamp(set,p,n,r*Math.SQRT2,bloodTint,b.prop||b.structure,b.ground?.018:.005,true);return true;
   }
   if(Math.abs(n.y)>.1)return false;
   const scale=Math.sqrt(clamp(aspect,.5,1.6)),w=Math.min(s*scale,2*f.u-.004),h=Math.min(s/scale,2*f.v-.004);
   if(w<.04||h<.04)return false;
-  stamp(set,p,n,w,bloodTint,b.prop,.006,'upright',h);return true;
+  stamp(set,p,n,w,bloodTint,b.prop||b.structure,.006,'upright',h);return true;
  }
  const runPoint=point(0,0,0),upN=point(0,1,0);
  function bloodStreak(hit,width=.45,length=1.6){
@@ -1555,7 +1849,7 @@ function create(scene,options={}){
   runPoint.x=p.x;runPoint.y=p.y-length*.4;runPoint.z=p.z;
   const f=faceRoom(b,runPoint,hit.normal);width=Math.min(width,2*f.u-.004);if(width<.04)return false;
   bloodSets();bloodTint.setRGB(1,1,1).multiplyScalar(.75+markRandom()*.25);
-  stamp(bloodRuns,runPoint,hit.normal,width,bloodTint,b.prop,.006,'upright',length);return true;
+  stamp(bloodRuns,runPoint,hit.normal,width,bloodTint,b.prop||b.structure,.006,'upright',length);return true;
  }
  // Largest disc of floor around (x,z) at height y, clipped to raised surfaces and water.
  function bloodPoolRadius(x,y,z,r){
@@ -1590,7 +1884,8 @@ function create(scene,options={}){
   stamp(scorches,p,n,size,white,null,n.y>.7?.019:.006);
  }
  // ---------------------------------------------------------------- destruction
- const blank=()=>({cells:[],count:0,walls:0,doors:0,propBreaks:[],floorBroken:[]});
+ // collapses: {id,x,z,yaw,sx,sz,h}; structureHits: {id,stage}; windows: {x,y,z,nx,ny,nz,materialType,count}.
+ const blank=()=>({cells:[],count:0,walls:0,doors:0,propBreaks:[],floorBroken:[],collapses:[],structureHits:[],windows:[]});
  // A broken prop only frees cells and edges, so components can only merge,
  // and only through the edges of its window: join them there instead of
  // relabelling the 160k-cell grid. Anything else falls back to a full pass.
@@ -1642,18 +1937,27 @@ function create(scene,options={}){
   }
   return true;
  }
+ let propRev=0;
  function destroyProp(prop,out,origin=null,isBlast=false){
   if(!prop||prop.destroyed)return false;
-  prop.destroyed=true;prop.hp=0;prop.alive[0]=0;forgetMarks(prop);
-  for(const s of prop.solidRefs)s.destroyed=true;
+  prop.destroyed=true;prop.hp=0;prop.alive[0]=0;forgetMarks(prop);propRev++;
+  let walk=false;
+  for(const s of prop.solidRefs){s.destroyed=true;if(!s.noWalk&&!s.propOnlyRay)walk=true}
   for(const ref of prop.instanceRefs)hideRef(ref);
+  if(prop.showRefs)for(const ref of prop.showRefs)showRef(ref);
+  if(prop.meshRoot)prop.meshRoot.visible=false;
   const b=prop.bounds;
-  if(b)refreshNav(b);
+  if(b&&walk)refreshNav(b);
   const center=b?point((b.x1+b.x2)*.5,(b.y1+b.y2)*.5,(b.z1+b.z2)*.5):point(0,.5,0);
   const {kind,id,materialType,tint:col}=prop;
-  const count=(kind==='car'?28:kind==='stall'?24:16)+(isBlast?4:0);
-  out.propBreaks.push({center,materialType,count,origin,kind,id,tint:col,bounds:b,width:b?b.x2-b.x1:0,height:b?b.y2-b.y1:0,depth:b?b.z2-b.z1:0});
-  options.onPropBreak?.(out.propBreaks[out.propBreaks.length-1]);
+  const count=(kind==='car'?28:kind==='stall'?24:kind==='container'?24:kind==='fence'||kind==='signPost'?10:16)+(isBlast?4:0);
+  const e={center,materialType,count,origin,kind,id,tint:col,bounds:b,width:b?b.x2-b.x1:0,height:b?b.y2-b.y1:0,depth:b?b.z2-b.z1:0,
+   light:prop.light?prop.light.index:-1,explode:isBlast&&kind==='car'?.7:isBlast&&kind==='barrel'?.55:0};
+  if(prop.light)prop.light.dead=true;
+  out.propBreaks.push(e);
+  options.onPropBreak?.(e);
+  // A stacked container brings down the one above it.
+  if(prop.above&&!prop.above.destroyed)destroyProp(prop.above,out,origin,isBlast);
   return true;
  }
  function breakProp(id){
@@ -1672,17 +1976,47 @@ function create(scene,options={}){
    else if(p&&n)addMark(p,n,shotgun?.17:.13,tint.set(hit.solid?.tint??0xaaaaaa).lerp(white,.4),hit.prop);
    out.color=hit.solid?.tint!=null?new T.Color(hit.solid.tint):null;
   }else if(hit.solid&&!hit.solid.destroyed&&p&&n){
-   addMark(p,n,shotgun?.17:.13,tint.set(hit.solid.tint??0xaaaaaa).lerp(white,.4),null);
+   const rec=hit.solid.structure;
+   if(!(rec&&rec.box&&!rec.collapsed&&hitWindow(rec,p,n,out)))addMark(p,n,shotgun?.17:.13,tint.set(hit.solid.tint??0xaaaaaa).lerp(white,.4),rec||null);
    out.color=new T.Color(hit.solid.tint??0x888888);
   }
   return out;
  }
- function blast(c,power=1){
-  const out=blank(),reach=3*power;
+ // A shot on a window pane of the facade shader (same grid: 2.8 m columns, 3.2 m storeys,
+ // glass rectangle inside the cell): shards and a broken-glass decal, cosmetic only.
+ function hitWindow(rec,p,n,out){
+  const dx=p.x-rec.x,dz=p.z-rec.z,lx=rec.c*dx-rec.s*dz,lz=rec.s*dx+rec.c*dz,nlx=rec.c*n.x-rec.s*n.z,nlz=rec.s*n.x+rec.c*n.z;
+  if(Math.abs(n.y)>.5)return false;
+  const side=Math.abs(nlx)>Math.abs(nlz),width=side?rec.sz:rec.sx,coord=(side?lz:lx)+width/2,y=p.y;
+  if(!(width>2)||rec.h<=2.7||y<0||y>rec.h)return false;
+  const cols=Math.max(1,Math.floor(width/2.8)),cu=coord/width*cols,col=Math.floor(cu),row=Math.floor(y/3.2),qx=cu-col,qy=y/3.2-row;
+  const rows=Math.floor((rec.h-.5)/3.2),shop=row===0;
+  if(row>=rows||qx<(shop?.08:.2)||qx>(shop?.92:.8)||qy<(shop?.08:.3)||qy>(shop?.78:.85))return false;
+  const key=((side?2:0)+((side?nlx:nlz)>0?1:0))*100000+col*100+row;
+  if(!rec.windows)rec.windows=new Set();
+  if(rec.windows.has(key))return true;
+  rec.windows.add(key);
+  out.windows.push({x:p.x,y:p.y,z:p.z,nx:n.x,ny:n.y,nz:n.z,materialType:'glass',count:8,structure:rec.id});
+  if(glassSet){
+   const cw=width/cols,wx=(col+.5)*cw-width/2,wy=(row+(shop?.43:.575))*3.2,ww=cw*(shop?.84:.6),wh=3.2*(shop?.7:.55);
+   const off=(side?rec.sx:rec.sz)/2+.002,olx=side?Math.sign(nlx)*off:wx,olz=side?wx:Math.sign(nlz)*off;
+   winPt.x=rec.x+olx*rec.c+olz*rec.s;winPt.z=rec.z-olx*rec.s+olz*rec.c;winPt.y=wy;
+   stamp(glassSet,winPt,n,ww,white,rec,.006,'upright',wh);
+  }
+  return true;
+ }
+ const winPt=point(0,0,0),crackPt=point(0,0,0),crackN=point(0,0,0);
+ // Explosions: props as before, plus cumulative damage to structures (only explosive damage
+ // wears buildings down). structK: rocket 1.6, explosive rounds 0.4, chain explosions 1.0.
+ function blast(c,power=1,structK=1.6,out){
+  out=out||blank();const reach=3*power;
+  if(!c||!Number.isFinite(c.x+c.y+c.z)||!(power>0))return out;
   const i0=hcell(c.x-reach),i1=hcell(c.x+reach),j0=hcell(c.z-reach),j1=hcell(c.z+reach),ser=++serial;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
    const list=hash[j*HN+i];if(!list)continue;
-   for(const s of list){
+   for(let k=0;k<list.length;k++){
+    const s=list[k],rec=s.structure;
+    if(rec){if(!rec.collapsed&&rec.seen!==ser){rec.seen=ser;if(structK>0)damageStructure(rec,c,power,structK,reach,out)}continue}
     const prop=s.prop;if(!prop||prop.destroyed||prop.seen===ser||!prop.bounds)continue;prop.seen=ser;
     const b=prop.bounds,dist=Math.hypot(c.x-clamp(c.x,b.x1,b.x2),c.y-clamp(c.y,b.y1,b.y2),c.z-clamp(c.z,b.z1,b.z2));
     if(dist>reach)continue;
@@ -1692,10 +2026,143 @@ function create(scene,options={}){
   }
   return out;
  }
+ // ---------------------------------------------------------------- structures: damage, stages, collapse
+ const STAGE_TINT=[1,.72,.5];
+ let obbX=0,obbY=0,obbZ=0,obbAxis=0;   // nearest point (local) of the last obbDistance
+ function obbDistance(cx,cz,cc,ss,hx,hz,y1,y2,p){
+  const dx=p.x-cx,dz=p.z-cz,lx=cc*dx-ss*dz,lz=ss*dx+cc*dz;
+  const ox=Math.max(0,Math.abs(lx)-hx),oz=Math.max(0,Math.abs(lz)-hz),oy=p.y<y1?y1-p.y:p.y>y2?p.y-y2:0;
+  obbX=clamp(lx,-hx,hx);obbZ=clamp(lz,-hz,hz);obbY=clamp(p.y,y1,y2);obbAxis=ox>=oz?0:2;
+  return Math.sqrt(ox*ox+oy*oy+oz*oz);
+ }
+ function damageStructure(rec,c,power,structK,reach,out){
+  let dist;
+  if(rec.box)dist=obbDistance(rec.x,rec.z,rec.c,rec.s,rec.sx/2,rec.sz/2,0,rec.h,c);
+  else{dist=Infinity;for(let i=0;i<rec.solids.length;i++){const o=rec.solids[i];const d=obbDistance(o.cx,o.cz,o.c,o.s,o.hx,o.hz,o.y1,o.y2,c);if(d<dist)dist=d}}
+  if(dist>reach)return;
+  const dmg=(1-dist/(3.2*power))*145*power*structK;if(!(dmg>0))return;
+  rec.hp-=dmg;
+  if(rec.landmark&&rec.hp<1)rec.hp=1;
+  // Blast crack on the facade panel facing the explosion.
+  if(crackSet&&rec.box&&dist>0&&power>=.6){
+   const sx=obbAxis===0?Math.sign(obbX):0,sz=obbAxis===2?Math.sign(obbZ):0;
+   crackPt.x=rec.x+obbX*rec.c+obbZ*rec.s;crackPt.z=rec.z-obbX*rec.s+obbZ*rec.c;crackPt.y=clamp(obbY,.4,rec.h-.4);
+   crackN.x=sx*rec.c+sz*rec.s;crackN.y=0;crackN.z=-sx*rec.s+sz*rec.c;
+   stamp(crackSet,crackPt,crackN,1.2+power*1.4,white,rec,.008,true);
+  }
+  const stage=rec.hp<=rec.maxHp*.33?2:rec.hp<=rec.maxHp*.66?1:0;
+  if(stage>rec.stage){setStage(rec,stage);out.structureHits.push({id:rec.id,stage})}
+  if(!rec.landmark&&rec.hp<=0)requestCollapse(rec,out);
+ }
+ const damaged=[];
+ function setStage(rec,stage){
+  if(stage<=rec.stage)return;
+  const f=STAGE_TINT[stage]/STAGE_TINT[rec.stage];
+  for(let i=0;i<rec.refs.length;i++)tintRef(rec.refs[i],f);
+  if(rec.stage===0)damaged.push(rec.id);
+  rec.stage=stage;rec.stageSer=sceneSer;sceneRev++;
+  if(scorches||img){crackPt.x=rec.x;crackPt.y=0;crackPt.z=rec.z;crackN.x=crackN.z=0;crackN.y=1;scorch(crackPt,crackN,Math.min(6,Math.max(rec.sx,rec.sz)*.6))}
+ }
+ // At most one collapse per frame; the others wait in a small preallocated queue.
+ const CQ=16,cq=new Int16Array(CQ);let cqHead=0,cqN=0,frameNo=0,lastCollapseFrame=-1;
+ function requestCollapse(rec,out){
+  if(rec.collapsed||rec.queued||rec.landmark)return;
+  if(lastCollapseFrame!==frameNo||cqN>=CQ){collapseStructure(rec,out);return}
+  rec.queued=true;cq[(cqHead+cqN)%CQ]=rec.id;cqN++;
+ }
+ const collapsedIds=new Int16Array(512);let collapsedN=0;
+ const RUBBLE_MINI='#4a443c';
+ function collapseStructure(rec,out){
+  if(rec.collapsed||rec.landmark)return false;
+  rec.collapsed=true;rec.queued=false;rec.hp=0;lastCollapseFrame=frameNo;
+  for(let i=0;i<rec.refs.length;i++)hideRef(rec.refs[i]);
+  for(let i=0;i<rec.rubbleRefs.length;i++)showRef(rec.rubbleRefs[i]);
+  sweepMarks(rec);    // cracks, glass, bullet holes and blood on the walls go with them
+  // The collider shrinks in place to a heap (it stays in the same hash buckets).
+  const o=rec.solid;o.destroyed=false;o.hx*=.6;o.hz*=.6;o.y1=0;o.y2=1.8;
+  const ex=Math.abs(o.c)*o.hx+Math.abs(o.s)*o.hz,ez=Math.abs(o.s)*o.hx+Math.abs(o.c)*o.hz;
+  o.x1=o.cx-ex;o.x2=o.cx+ex;o.z1=o.cz-ez;o.z2=o.cz+ez;
+  if(rec.walls)for(let i=0;i<rec.walls.length;i++)rec.walls[i].destroyed=true;
+  if(rec.doorProp&&!rec.doorProp.destroyed)destroyProp(rec.doorProp,out,null,true);
+  // A power-up inside goes with the house: takePower hides its beacon and ring instance too.
+  if(rec.house>=0){releaseHouse(rec.house);takePower(houses[rec.house].site)}
+  // Navigation: rubble frees the ring around a solid block (local merge) but fills a hollow
+  // room; a full relabel then waits for the next frame, at most one every 0.5 s.
+  const r=Math.max(rec.sx,rec.sz)*.75+.5;
+  nb.x1=rec.x-r;nb.x2=rec.x+r;nb.z1=rec.z-r;nb.z2=rec.z+r;
+  const was=compDirty;refreshNav(nb);
+  if(compDirty&&!was){relabelDeferred=true;relabelAt=Math.max(clock.value+1e-6,lastRelabel+.5)}
+  if(collapsedN<collapsedIds.length)collapsedIds[collapsedN++]=rec.id;
+  rec.collapseSer=sceneSer;sceneRev++;
+  out.collapses.push({id:rec.id,x:rec.x,z:rec.z,yaw:rec.yaw,sx:rec.sx,sz:rec.sz,h:rec.h});
+  if(miniCanvas){try{const g=miniCanvas.getContext('2d');g.save();g.translate((rec.x+RADIUS)*miniK,(rec.z+RADIUS)*miniK);g.rotate(-rec.yaw);g.fillStyle=RUBBLE_MINI;
+   g.fillRect(-rec.sx*miniK/2,-rec.sz*miniK/2,rec.sx*miniK,rec.sz*miniK);g.restore()}catch(e){}}
+  return true;
+ }
+ const nb={x1:0,x2:0,z1:0,z2:0};
+ // Events produced outside a blast (queued collapses, run by update()).
+ const late=blank();
+ function flushEvents(out){
+  if(!out)return 0;
+  const n=late.collapses.length+late.structureHits.length+late.propBreaks.length;
+  if(!n)return 0;
+  moveAll(late.collapses,out.collapses);moveAll(late.structureHits,out.structureHits);moveAll(late.propBreaks,out.propBreaks);
+  return n;
+ }
+ function moveAll(a,b){if(b)for(let i=0;i<a.length;i++)b.push(a[i]);a.length=0}
+ // ---------------------------------------------------------------- prop queries (combat: sword, wave, chains)
+ function propsInBox(x1,z1,x2,z2,cb){
+  if(typeof cb!=='function')return 0;
+  const ser=++serial;let n=0;
+  for(let j=hcell(z1);j<=hcell(z2);j++)for(let i=hcell(x1);i<=hcell(x2);i++){
+   const list=hash[j*HN+i];if(!list)continue;
+   for(let k=0;k<list.length;k++){
+    const p=list[k].prop;if(!p||p.destroyed||p.seen===ser||!p.bounds)continue;p.seen=ser;
+    const b=p.bounds;if(b.x2<x1||b.x1>x2||b.z2<z1||b.z1>z2)continue;
+    n++;cb(p);
+   }
+  }
+  return n;
+ }
+ function hitProp(prop,dmg,out,origin=null){
+  if(!prop||prop.destroyed||!(dmg>0))return false;
+  prop.hp-=dmg;
+  if(prop.hp>0)return false;
+  return destroyProp(prop,out||late,origin,false);
+ }
+ function damagePropsNear(x,z,r,dmg,out,origin=null){
+  if(!Number.isFinite(x+z+r)||!(r>0)||!(dmg>0))return 0;
+  const ser=++serial;let n=0;out=out||late;
+  for(let j=hcell(z-r);j<=hcell(z+r);j++)for(let i=hcell(x-r);i<=hcell(x+r);i++){
+   const list=hash[j*HN+i];if(!list)continue;
+   for(let k=0;k<list.length;k++){
+    const p=list[k].prop;if(!p||p.destroyed||p.seen===ser||!p.bounds)continue;p.seen=ser;
+    const b=p.bounds,dx=x-clamp(x,b.x1,b.x2),dz=z-clamp(z,b.z1,b.z2);
+    if(dx*dx+dz*dz>r*r)continue;
+    if(hitProp(p,dmg,out,origin))n++;
+   }
+  }
+  return n;
+ }
  // ---------------------------------------------------------------- routes
  function cellPoint(id){return [cellC(id%NN),cellC((id-id%NN)/NN),navH[id]]}
  // Pull the string: keep a point only when the straight walk to the next one is blocked.
+ // Grid steps into or out of a house room go straight through the doorway: two waypoints
+ // one metre either side of the door, so a diagonal step never clips a jamb.
+ function doorSteps(from,pts){
+  let prev=roomAt(from.x,from.z);
+  for(let k=0;k<pts.length;k++){
+   const cur=roomAt(pts[k][0],pts[k][1]);
+   if(cur!==prev&&(cur<0||prev<0)){
+    const h=houses[cur>=0?cur:prev],d=h.door,sg=cur>=0?1:-1,y=pts[k][2];
+    pts.splice(k,0,[d.x+d.nx*sg,d.z+d.nz*sg,y],[d.x-d.nx*sg,d.z-d.nz*sg,y]);k+=2;
+   }
+   prev=cur;
+  }
+ }
+ function roomAt(x,z){const i=cellOf(x),j=cellOf(z);return inGrid(i,j)?navRoom[j*NN+i]-1:-1}
  function smooth(from,pts,to){
+  if(houses.length)doorSteps(from,pts);
   const out=[];let ax=from.x,az=from.z,ay=from.y,i=0;
   while(i<pts.length){
    let next=i;
@@ -1785,7 +2252,7 @@ function create(scene,options={}){
    for(let tries=0;tries<count*16&&n<count;tries++){
     const a=R()*Math.PI*2,r=minR+(maxR-minR)*Math.sqrt(R()),i=cellOf(ax+Math.sin(a)*r),j=cellOf(az-Math.cos(a)*r);
     if(!inGrid(i,j))continue;
-    const id=j*NN+i;if(!navFree[id]||navComp[id]!==comp)continue;
+    const id=j*NN+i;if(!navFree[id]||navComp[id]!==comp||navRoom[id])continue;
     const x=cellC(i),z=cellC(j),y=navH[id],d=Math.hypot(x-ax,z-az);
     if(d<minR||d>maxR)continue;
     feet.x=x;feet.y=y;feet.z=z;if(!canSpawnAt(feet))continue;
@@ -1818,7 +2285,7 @@ function create(scene,options={}){
   let top=0;const ser=++serial;
   for(let j=hcell(z-reach);j<=hcell(z+reach);j++)for(let i=hcell(x-reach);i<=hcell(x+reach);i++){
    const list=hash[j*HN+i];if(!list)continue;
-   for(const o of list){if(o.seen===ser)continue;o.seen=ser;if(o.building&&!o.destroyed&&o.y2>top)top=o.y2}
+   for(const o of list){if(o.seen===ser)continue;o.seen=ser;if(o.building&&!o.destroyed&&!(o.structure&&o.structure.collapsed)&&o.y2>top)top=o.y2}
   }
   return top;
  }
@@ -1836,7 +2303,7 @@ function create(scene,options={}){
    const dx=x-px,dz=z-pz,d2=dx*dx+dz*dz;
    if(d2<49||d2>100||(avoid&&(x-avoid.x)**2+(z-avoid.z)**2<16))continue;
    const y=sample(x,z,py);if(y===undefined||Math.abs(y-py)>1.6)continue;
-   const c=nearestCell(x,z,0);if(c<0||navComp[c]!==comp)continue;
+   const c=nearestCell(x,z,0);if(c<0||navComp[c]!==comp||navRoom[c])continue;
    const dist=Math.sqrt(d2);let score=3*(sx*dx+sz*dz)/dist-Math.abs(dist-8.5);
    if(score+10<=best||!free(x,y,z,radius,height))continue;
    bossTo.x=x;bossTo.y=y+1.5;bossTo.z=z;if(clearLine(bossFrom,bossTo))score+=8;
@@ -1887,13 +2354,283 @@ function create(scene,options={}){
    const w=ctx.canvas?ctx.canvas.width:MINI,h=ctx.canvas?ctx.canvas.height:MINI,hw=w/2/scale*miniK,hh=h/2/scale*miniK;
    ctx.drawImage(miniCanvas,(cx+RADIUS)*miniK-hw,(cz+RADIUS)*miniK-hh,hw*2,hh*2,0,0,w,h);
   }};
+
+ // ---------------------------------------------------------------- 2.0 decals created at build (1 draw each once used)
+ let glassSet=null,crackSet=null;
+ if(img){glassSet=decalSet('brokenGlass',160,'Vetri rotti');crackSet=decalSet('crack',120,'Crepe')}
+ // ---------------------------------------------------------------- interiors on demand (visual only)
+ // A pool of INTERIORS rooms shared by every house: six instanced meshes created here,
+ // at most 32 instances per room. Furniture stands only along the walls, in the band the
+ // navigation already keeps free of walkers, so activating a room changes nothing for AI.
+ const INTERIORS=4,ICAPS=[6,12,4,2,3,5],IGEO=['box','box','box','box','box','cyl'],ITYPE=['matte','wood','metal','glow','beacon','metal'];
+ const ACT_R2=18*18,REL_R2=26*26;
+ const iMeshes=[],iUsed=new Uint8Array(INTERIORS*6),slotHouse=new Int16Array(INTERIORS).fill(-1),houseSlot=new Int8Array(Math.max(1,houses.length)).fill(-1);
+ let interiorsActive=0,interiorTimer=0,lastActivateMs=0;
+ for(let k=0;k<6;k++){
+  const n=ICAPS[k]*INTERIORS,m=new T.InstancedMesh(unit[IGEO[k]],material(ITYPE[k]).full,n);
+  m.name='Interni · '+ITYPE[k]+(IGEO[k]==='cyl'?' (cilindri)':'');m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  _m.makeScale(0,0,0);for(let i=0;i<n;i++){m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0xffffff))}
+  m.visible=false;root.add(track(m,ITYPE[k]));iMeshes.push(m);
+ }
+ // Integer hash in [0,1): per-house furniture without a generator object.
+ function ih(n){n|=0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);n^=n>>>16;return (n>>>0)/4294967296}
+ let iRec=null,iSlot=0;
+ function iPut(k,col,lx,ly,lz,sx,sy,sz,ry){
+  const u=iUsed[iSlot*6+k];if(u>=ICAPS[k])return;
+  iUsed[iSlot*6+k]=u+1;
+  const r=iRec,wx=r.x+lx*r.c+lz*r.s,wz=r.z-lx*r.s+lz*r.c;
+  _e.set(0,r.yaw+ry,0);_q.setFromEuler(_e);_m.compose(_p.set(wx,ly,wz),_q,_s.set(sx,sy,sz));
+  const m=iMeshes[k],i=iSlot*ICAPS[k]+u;m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(col));
+ }
+ const FLOORS=[0x6b5a46,0x7a6a58,0x5c5048,0x8a7a62,0x5e6064],RUGS=[0x7a2a26,0x2a4a6a,0x6a5a2a,0x3a5a3a,0x5a3a5a],FABRIC=[0x5a6a7a,0x7a4a3a,0x4a5a3a,0x6a6a62],WOOD=[0x5a3e28,0x6e4c30,0x4a3424,0x7a5a3a];
+ // Lays out house h in slot `slot`: floor, ceiling, rug, pedestal, lamp, wall furniture.
+ function layoutInterior(slot,h){
+  const house=houses[h],rec=structures[house.structure],seed=h*7919+17,ix=rec.sx/2-WALL_T,iz=rec.sz/2-WALL_T;
+  iRec=rec;iSlot=slot;for(let k=0;k<6;k++)iUsed[slot*6+k]=0;
+  iPut(0,FLOORS[ih(seed)*5|0],0,.025,0,2*ix,.05,2*iz,0);
+  iPut(0,0xd8d0c0,0,3.165,0,2*ix,.05,2*iz,0);
+  iPut(0,RUGS[ih(seed+1)*5|0],0,.056,0,Math.min(2.8,ix*1.3),.012,Math.min(2,iz*1.2),0);
+  iPut(0,0x8a8478,0,.24,0,.7,.48,.7,0);
+  iPut(0,0x5e5a54,0,.5,0,.86,.05,.86,0);
+  iPut(3,0xfff0d0,0,3.1,0,.7,.06,.7,0);
+  for(let w=0;w<4;w++){
+   if(w===rec.face)continue;
+   const alongX=w<2,sg=w%2?-1:1,L=(alongX?2*ix:2*iz)-.4,ry=alongX?0:Math.PI/2;
+   let cur=-L/2+ih(seed+w*13)*.8;
+   for(let n=0;n<6;n++){
+    const t=ih(seed+w*31+n*7)*6|0,W=[1,1.4,1.8,.9,1.6,.45][t],D=[.34,.44,.6,.5,.5,.45][t];
+    if(cur+W>L/2)break;
+    const a=cur+W/2,off=(alongX?iz:ix)-D/2-.02,lx=alongX?a:sg*off,lz=alongX?sg*off:a;
+    const bx=alongX?0:sg,bz=alongX?sg:0,wood=WOOD[ih(seed+n)*4|0];
+    if(t===0)iPut(1,wood,lx,.95,lz,W,1.9,D,ry);
+    else if(t===1){iPut(1,wood,lx,.4,lz,W,.8,D,ry);iPut(4,0x6fb4ff,lx+bx*(D/2-.06),1.08,lz+bz*(D/2-.06),.9,.5,.04,ry)}
+    else if(t===2){const f=FABRIC[ih(seed+n*3)*4|0];iPut(1,f,lx-bx*.05,.21,lz-bz*.05,W,.42,D-.1,ry);iPut(1,f,lx+bx*(D/2-.07),.62,lz+bz*(D/2-.07),W,.5,.14,ry)}
+    else if(t===3)iPut(2,0x6e7478,lx,1,lz,W,2,D,ry);
+    else if(t===4){iPut(1,0xc8c2b4,lx,.45,lz,W,.9,D,ry);iPut(5,0x9aa0a4,lx-bx*.05,.98,lz-bz*.05,.32,.16,.32,0)}
+    else iPut(5,0x4a5a4a,lx,.35,lz,W,.7,W,0);
+    cur+=W+.2+ih(seed+w*5+n)*1.1;
+   }
+  }
+  // Unused instances of the slot stay at zero scale.
+  _m.makeScale(0,0,0);
+  for(let k=0;k<6;k++){const m=iMeshes[k];for(let u=iUsed[slot*6+k];u<ICAPS[k];u++)m.setMatrixAt(slot*ICAPS[k]+u,_m);m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+ }
+ function setInteriorsVisible(){const on=interiorsActive>0;for(let k=0;k<6;k++)if(iMeshes[k].visible!==on)iMeshes[k].visible=on}
+ function activateHouse(h){
+  let slot=-1;for(let s=0;s<INTERIORS;s++)if(slotHouse[s]<0){slot=s;break}
+  if(slot<0)return false;
+  const t=typeof performance!=='undefined'?performance.now():0;
+  layoutInterior(slot,h);slotHouse[slot]=h;houseSlot[h]=slot;interiorsActive++;setInteriorsVisible();
+  if(t)lastActivateMs=performance.now()-t;
+  return true;
+ }
+ function releaseSlot(slot){
+  const h=slotHouse[slot];if(h<0)return;
+  _m.makeScale(0,0,0);
+  for(let k=0;k<6;k++){const m=iMeshes[k];for(let u=0;u<ICAPS[k];u++)m.setMatrixAt(slot*ICAPS[k]+u,_m);m.instanceMatrix.needsUpdate=true}
+  slotHouse[slot]=-1;houseSlot[h]=-1;interiorsActive--;setInteriorsVisible();
+ }
+ function releaseHouse(h){if(h>=0&&h<houses.length&&houseSlot[h]>=0)releaseSlot(houseSlot[h])}
+ // Houses by the hash cell of their door, for the 18 m activation search.
+ const houseGrid=new Array(HN*HN);
+ for(const h of houses)(houseGrid[hcell(h.door.z)*HN+hcell(h.door.x)]??=[]).push(h.id);
+ // Each player (at most two) is owed the 2 nearest houses within 18 m, active or not, so the
+ // pool of 4 always covers both. A room nobody is within 26 m of is released; a room within
+ // 26 m that is no one's nearest pair stays (hysteresis) until a wanted house needs its slot.
+ const want=new Int16Array(4);let nWant=0;
+ function doorDist2(h,actors,na){
+  const d=houses[h].door;let best=Infinity;
+  for(let a=0;a<na;a++){const p=actors[a];if(!p||!Number.isFinite(p.x+p.z))continue;const q=(p.x-d.x)**2+(p.z-d.z)**2;if(q<best)best=q}
+  return best;
+ }
+ function wanted(h){for(let i=0;i<nWant;i++)if(want[i]===h)return true;return false}
+ function checkInteriors(actors){
+  const na=Math.min(2,actors.length);nWant=0;
+  for(let a=0;a<na;a++){
+   const p=actors[a];if(!p||!Number.isFinite(p.x+p.z))continue;
+   let b1=-1,d1=ACT_R2,b2=-1,d2=ACT_R2;
+   for(let j=hcell(p.z-18);j<=hcell(p.z+18);j++)for(let i=hcell(p.x-18);i<=hcell(p.x+18);i++){
+    const list=houseGrid[j*HN+i];if(!list)continue;
+    for(let k=0;k<list.length;k++){
+     const h=list[k];if(structures[houses[h].structure].collapsed)continue;
+     const d=houses[h].door,q=(p.x-d.x)**2+(p.z-d.z)**2;
+     if(q<d1){b2=b1;d2=d1;b1=h;d1=q}else if(q<d2){b2=h;d2=q}
+    }
+   }
+   if(b1>=0&&!wanted(b1))want[nWant++]=b1;
+   if(b2>=0&&!wanted(b2))want[nWant++]=b2;
+  }
+  let missing=0,free=0;
+  for(let i=0;i<nWant;i++)if(houseSlot[want[i]]<0)missing++;
+  for(let s=0;s<INTERIORS;s++){
+   const h=slotHouse[s];if(h<0){free++;continue}
+   if(structures[houses[h].structure].collapsed||!wanted(h)&&doorDist2(h,actors,na)>REL_R2){releaseSlot(s);free++}
+  }
+  // Still short: the farthest rooms outside everyone's nearest pair make way.
+  while(free<missing){
+   let worst=-1,wd=-1;
+   for(let s=0;s<INTERIORS;s++){const h=slotHouse[s];if(h<0||wanted(h))continue;const q=doorDist2(h,actors,na);if(q>wd){wd=q;worst=s}}
+   if(worst<0)break;
+   releaseSlot(worst);free++;
+  }
+  for(let i=0;i<nWant;i++)if(houseSlot[want[i]]<0)activateHouse(want[i]);
+ }
+ function houseAt(x,z){const i=cellOf(x),j=cellOf(z);return inGrid(i,j)?navRoom[j*NN+i]-1:-1}
+ function indoor(p){
+  if(!p||!Number.isFinite(p.x+p.z))return false;
+  const h=houseAt(p.x,p.z);
+  return h>=0&&!structures[houses[h].structure].collapsed&&!(p.y>=WALL_H);
+ }
+ // ---------------------------------------------------------------- power-up sites (beacon + ring: 2 draw calls)
+ const BEACONS=32,POWER_MAX=30,KIND_COLORS=[0xff7a1a,0x3ad1ff,0xff3b3b,0x6aa8ff,0xffd23a,0x9be8ff,0xc06bff,0x46e07a,0xfff27a,0xff9a2a];
+ const siteKind=new Int8Array(Math.max(1,powerSites.length)).fill(-1),beaconSite=new Int16Array(BEACONS).fill(-1);
+ const powerFlat=[];let powerCount=0,powersRev=0;
+ const beaconMesh=new T.InstancedMesh(unit.box,material('beacon').full,BEACONS),ringMesh=new T.InstancedMesh(unit.ring,material('beacon').full,BEACONS);
+ beaconMesh.name='Power-up';ringMesh.name='Anelli dei power-up';
+ for(const m of [beaconMesh,ringMesh]){m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);_m.makeScale(0,0,0);
+  for(let i=0;i<BEACONS;i++){m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0xffffff))}m.visible=false;root.add(track(m,'beacon'))}
+ function writeBeacon(n,spin){
+  const id=beaconSite[n];
+  if(id<0||siteKind[id]<0){_m.makeScale(0,0,0);beaconMesh.setMatrixAt(n,_m);ringMesh.setMatrixAt(n,_m);return}
+  const site=powerSites[id];
+  _e.set(.6155,spin,.7854);_q.setFromEuler(_e);_m.compose(_p.set(site.x,site.y+.62+.06*Math.sin(spin*1.7),site.z),_q,_s.set(.38,.38,.38));beaconMesh.setMatrixAt(n,_m);
+  _q.identity();_m.compose(_p.set(site.x,site.y+.05,site.z),_q,_s.set(1.15,1,1.15));ringMesh.setMatrixAt(n,_m);
+ }
+ function powersChanged(){
+  powersRev++;sceneRev++;powerFlat.length=0;powerCount=0;
+  for(let n=0;n<BEACONS;n++){const id=beaconSite[n];if(id>=0&&siteKind[id]>=0){powerFlat.push(id,siteKind[id]);powerCount++}}
+  beaconMesh.visible=ringMesh.visible=powerCount>0;
+ }
+ function setPowers(flat){
+  siteKind.fill(-1);beaconSite.fill(-1);
+  let n=0;
+  if(Array.isArray(flat))for(let i=0;i+1<flat.length&&n<POWER_MAX;i+=2){
+   const id=flat[i],k=flat[i+1];
+   if(!Number.isInteger(id)||id<0||id>=powerSites.length||!Number.isInteger(k)||k<0||k>9||siteKind[id]>=0)continue;
+   if(structures[houses[powerSites[id].house].structure].collapsed)continue;
+   siteKind[id]=k;beaconSite[n]=id;beaconMesh.setColorAt(n,_c.setHex(KIND_COLORS[k]));ringMesh.setColorAt(n,_c);n++;
+  }
+  for(let i=0;i<BEACONS;i++)writeBeacon(i,i*.7);
+  beaconMesh.instanceMatrix.needsUpdate=ringMesh.instanceMatrix.needsUpdate=true;beaconMesh.instanceColor.needsUpdate=ringMesh.instanceColor.needsUpdate=true;
+  powersChanged();
+  return powerCount;
+ }
+ function takePower(id){
+  if(!Number.isInteger(id)||id<0||id>=powerSites.length||siteKind[id]<0)return -1;
+  const k=siteKind[id];siteKind[id]=-1;
+  for(let n=0;n<BEACONS;n++)if(beaconSite[n]===id){writeBeacon(n,0);beaconMesh.instanceMatrix.needsUpdate=ringMesh.instanceMatrix.needsUpdate=true}
+  powersChanged();return k;
+ }
+ function powerNear(x,y,z,r=1.3){
+  const h=houseAt(x,z);if(h<0)return -1;
+  const site=powerSites[houses[h].site];if(siteKind[site.id]<0)return -1;
+  const dx=x-site.x,dz=z-site.z;
+  return dx*dx+dz*dz<=r*r&&Math.abs((y||0)-site.y)<2?site.id:-1;
+ }
+ function spinBeacons(p){
+  let any=false;
+  for(let n=0;n<BEACONS;n++){
+   const id=beaconSite[n];if(id<0||siteKind[id]<0)continue;
+   const site=powerSites[id];if((site.x-p.x)**2+(site.z-p.z)**2>1600)continue;
+   writeBeacon(n,clock.value*2.2+n);any=true;
+  }
+  if(any)beaconMesh.instanceMatrix.needsUpdate=true;
+ }
+ // ---------------------------------------------------------------- co-op world state (host → guest deltas, docs/V2_0.md §5.5)
+ // sceneFrame() = [C, S, P, B, R]: collapsed ids (recent + rotating window), damage stages,
+ // the active power-up set when it changes and every 40 snapshots, the bitset of every
+ // broken prop every 40 snapshots, a revision. Arrays are reused: serialise at once.
+ const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',B64I=new Int8Array(128).fill(-1);
+ for(let i=0;i<64;i++)B64I[B64.charCodeAt(i)]=i;
+ const BIT_CHARS=Math.ceil(props.length/6),bitBuf=new Uint16Array(BIT_CHARS);
+ const scC=[],scS=[],scP=[],sceneOut=[scC,scS,null,null,0];
+ let sceneSer=0,sceneRev=0,powersSent=-1,bitsetRev=-1,bitsetStr='';
+ function propBitset(){
+  if(bitsetRev===propRev)return bitsetStr;
+  for(let c=0;c<BIT_CHARS;c++){let v=0;for(let b=0;b<6;b++){const i=c*6+b;if(i<props.length&&props[i].destroyed)v|=1<<b}bitBuf[c]=B64.charCodeAt(v)}
+  bitsetStr=String.fromCharCode.apply(null,bitBuf);bitsetRev=propRev;return bitsetStr;
+ }
+ function sceneFrame(){
+  const ser=++sceneSer,refresh=ser%40===1;
+  scC.length=0;scS.length=0;
+  for(let i=collapsedN-1;i>=0&&scC.length<16;i--){const rec=structures[collapsedIds[i]];if(ser-rec.collapseSer>3)break;scC.push(rec.id)}
+  if(collapsedN){const start=(ser*8)%collapsedN,n=Math.min(8,collapsedN);for(let k=0;k<n;k++)scC.push(collapsedIds[(start+k)%collapsedN])}
+  for(let i=0;i<damaged.length&&scS.length<32;i++){const rec=structures[damaged[i]];if(ser-rec.stageSer<=3)scS.push(rec.id,rec.stage)}
+  if(damaged.length){const start=(ser*8)%damaged.length,n=Math.min(8,damaged.length);for(let k=0;k<n;k++){const rec=structures[damaged[(start+k)%damaged.length]];scS.push(rec.id,rec.stage)}}
+  if(powersRev!==powersSent||refresh){scP.length=0;for(let i=0;i<powerFlat.length;i++)scP.push(powerFlat[i]);sceneOut[2]=scP;powersSent=powersRev}else sceneOut[2]=null;
+  sceneOut[3]=refresh?propBitset():null;
+  sceneOut[4]=sceneRev&65535;
+  return sceneOut;
+ }
+ const isInt=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
+ function validScene(f){
+  if(!Array.isArray(f)||f.length!==5)return false;
+  const C=f[0],S=f[1],P=f[2],B=f[3];
+  if(!Array.isArray(C)||C.length>24||!Array.isArray(S)||S.length>48||S.length%2)return false;
+  for(let i=0;i<C.length;i++)if(!isInt(C[i],0,structures.length-1))return false;
+  for(let i=0;i<S.length;i+=2)if(!isInt(S[i],0,structures.length-1)||!isInt(S[i+1],1,2))return false;
+  if(P!==null){
+   if(!Array.isArray(P)||P.length>POWER_MAX*2||P.length%2)return false;
+   for(let i=0;i<P.length;i+=2)if(!isInt(P[i],0,powerSites.length-1)||!isInt(P[i+1],0,9))return false;
+  }
+  if(B!==null){
+   if(typeof B!=='string'||B.length!==BIT_CHARS)return false;
+   for(let i=0;i<B.length;i++){const c=B.charCodeAt(i);if(c>127||B64I[c]<0)return false}
+  }
+  return isInt(f[4],0,65535);
+ }
+ // Guest side: converge on the host's world. Effects only near the local player.
+ const sceneEvents=blank(),fxPt=point(0,0,0),fxInfo={kind:'building',width:0,height:0,depth:0,tint:0x7d766a};
+ let sceneFx=null,viewX=0,viewZ=0;
+ function sceneEffects(fx){
+  const ev=sceneEvents;
+  if(fx)for(let i=0;i<ev.collapses.length;i++){
+   const e=ev.collapses[i];if((e.x-viewX)**2+(e.z-viewZ)**2>6400)continue;
+   fx.collapseDust?.(e.x,e.z,e.sx,e.sz);
+   fxPt.x=e.x;fxPt.y=1.2;fxPt.z=e.z;fxInfo.width=e.sx*.7;fxInfo.depth=e.sz*.7;fxInfo.height=2.4;fxInfo.tint=structures[e.id].col;
+   fx.propDebris?.(fxPt,'stone',40,null,fxInfo);
+  }
+  if(fx)for(let i=0;i<ev.propBreaks.length;i++){
+   const b=ev.propBreaks[i];
+   if(b.light>=0)fx.killLight?.(b.light);
+   if((b.center.x-viewX)**2+(b.center.z-viewZ)**2<=3600)fx.propDebris?.(b.center,b.materialType,b.count,b.origin,b);
+  }
+  ev.collapses.length=ev.structureHits.length=ev.propBreaks.length=ev.windows.length=0;
+ }
+ function applyScene(f,fx){
+  if(!validScene(f))return false;
+  if(fx)sceneFx=fx;
+  const C=f[0],S=f[1],P=f[2],B=f[3];
+  for(let i=0;i<C.length;i++){const rec=structures[C[i]];if(rec.collapsed||rec.queued||rec.landmark)continue;rec.fromScene=true;requestCollapse(rec,sceneEvents)}
+  for(let i=0;i<S.length;i+=2){const rec=structures[S[i]];if(!rec.collapsed&&S[i+1]>rec.stage)setStage(rec,S[i+1])}
+  if(P)setPowers(P);
+  if(B)for(let c=0;c<BIT_CHARS;c++){
+   const v=B64I[B.charCodeAt(c)];if(!v)continue;
+   for(let b=0;b<6;b++)if(v>>b&1){const p=props[c*6+b];if(p&&!p.destroyed)destroyProp(p,sceneEvents,null,false)}
+  }
+  sceneEffects(fx);
+  return true;
+ }
+ function popCollapse(){
+  const rec=structures[cq[cqHead]];cqHead=(cqHead+1)%CQ;cqN--;rec.queued=false;
+  if(rec.collapsed)return;
+  if(rec.fromScene){collapseStructure(rec,sceneEvents);sceneEffects(sceneFx)}
+  else collapseStructure(rec,late);
+ }
  // ---------------------------------------------------------------- per frame, quality, disposal
  let visX=Infinity,visZ=Infinity,visRev=0,qualityRev=1;
+ let updateMs=0;
  function update(dt,actors){
   if(disposed)return;
-  clock.value+=dt||0;
+  clock.value+=dt||0;frameNo++;
+  // Deferred relabel after a collapse, then at most one queued collapse per frame.
+  if(compDirty&&relabelDeferred&&clock.value>=relabelAt)labelComponents();
+  if(cqN&&lastCollapseFrame!==frameNo)popCollapse();
   const primary=actors&&actors[0];
   if(!primary||!Number.isFinite(primary.x+primary.z))return;
+  viewX=primary.x;viewZ=primary.z;
+  if((interiorTimer-=dt||0)<=0){interiorTimer=.2;checkInteriors(actors)}
+  if(powerCount)spinBeacons(primary);
   if(visRev===qualityRev&&(primary.x-visX)**2+(primary.z-visZ)**2<9)return;
   visX=primary.x;visZ=primary.z;visRev=qualityRev;
   for(let i=0;i<allChunks.length;i++){
@@ -1934,19 +2671,26 @@ function create(scene,options={}){
   spawnRing,flow,setFlowTarget,nearestFree,minimap,setSeal,
   view:{far:140,fogDensity:.016,reflections:false},
   _footprints:footprints,_cat:cat,
+  // 2.0: devastation, enterable houses, power-up sites.
+  structures,houses,powerSites,houseAt,indoor,propsInBox,hitProp,damagePropsNear,flushEvents,
+  setPowers,takePower,powerNear,powerList:()=>powerFlat,
+  houseCollapsed:h=>h>=0&&h<houses.length&&structures[houses[h].structure].collapsed,
+  collapseStructure:id=>{const rec=structures[id];if(!rec||rec.collapsed||rec.landmark)return null;const out=blank();collapseStructure(rec,out);return out},
+  get navRevision(){return navRevision},
+  _interiors:{meshes:iMeshes,slots:slotHouse,get active(){return interiorsActive},get lastMs(){return lastActivateMs},check:checkInteriors,INTERIORS},
+  _powers:{beacon:beaconMesh,ring:ringMesh,kinds:siteKind},
   // Tests: the component labels and a forced full pass (refreshNav merges locally).
-  _nav:{comp:navComp,relabel:labelComponents,get main(){return mainComp},get dirty(){return compDirty}},
-  stats:{buildMs,solids:solids.length,props:props.length,walkableCells:freeCount(),roadNodes:roads.length,lastExpanded:()=>lastExpanded}};
+  _nav:{comp:navComp,free:navFree,room:navRoom,relabel:labelComponents,cellOf,cellC,NN,get main(){return mainComp},get dirty(){return compDirty},get deferred(){return relabelDeferred}},
+  stats:{buildMs,solids:solids.length,props:props.length,walkableCells:freeCount(),roadNodes:roads.length,lastExpanded:()=>lastExpanded,
+   structures:structures.length,houses:houses.length,houseCandidates:houseCands.length,houseTarget,houseLinked:houseLinkedCount,fences,lightSites:lightSites.length}};
  return {spawn,bindCoopPartner:p=>{coopPartner=p},bindReplica:on=>{replicating=!!on},
-  sceneFrame:()=>[[],[],[],[],null],
-  validScene:f=>Array.isArray(f)&&f.length===5&&f.slice(0,4).every(a=>Array.isArray(a)&&a.length===0)&&f[4]===null,
-  applyScene:()=>{},parliamentStage:0,presidencyFlag:undefined,get spawns(){return spawns},sectorGate,openSectorGate:()=>{},
+  sceneFrame,validScene,applyScene,parliamentStage:0,presidencyFlag:undefined,get spawns(){return spawns},sectorGate,openSectorGate:()=>{},
   sectorAt:()=>'A',foodSites:[supply],floorIndexAt:()=>0,roofTopY:SKY_H*2,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return 0},
-  walkableTileMask:[navFree],tile,hasCeiling:()=>false,isPerimeterSafe:(k,x,z)=>tile(k,x,z)>0,safeZones:[[]],lift:null,unlockLift:()=>{},liftTarget:()=>null,recoverLanding,
+  walkableTileMask:[navFree],tile,hasCeiling:p=>indoor(p),isPerimeterSafe:(k,x,z)=>tile(k,x,z)>0,safeZones:[[]],lift:null,unlockLift:()=>{},liftTarget:()=>null,recoverLanding,
   get activeStage(){return 0},akAmmoSpawns:akAmmo,spawnSites,canSpawnAt,stairs:[],doors:[],landmarks,exit,rooms,lightSites,kind:'openworld',storeys:1,
   setLowQuality,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt:()=>false,update,route,prepareRoutes:()=>{},clearLine,wavePath,rayDistance,
-  cameraCast,room:p=>roomName(p.x,p.z),probe,shoot,blast,breakProp,scorch,bloodMark,bloodStain,storeyHeight:SKY_H,R_PLAYER:.28,
+  cameraCast,room:p=>{const h=indoor(p)?houseAt(p.x,p.z):-1;return h>=0?'Casa · '+houses[h].districtName:roomName(p.x,p.z)},probe,shoot,blast,breakProp,scorch,bloodMark,bloodStain,storeyHeight:SKY_H,R_PLAYER:.28,
   _props:props,_floorCells:[],_stairZones:[],_doorZones:[],open,dispose};
 }
 host.UTOpenWorld={create,RADIUS,LIMIT,DISTRICTS};

@@ -121,7 +121,7 @@
       grantWeapon(id){if(SHOP_WEAPONS.includes(id)&&!data.owned.includes(id)){data.owned.push(id);save('owned',data.owned)}},
       grantUpgrade(id){if(ACCESSORIES[id]?.scope==='perm'&&!data.upgrades.includes(id)){data.upgrades.push(id);save('upgrades',data.upgrades)}},
       setAdrenaline(n){data.adrenaline=Math.max(0,Math.min(2,n|0));save('adrenaline',data.adrenaline)},
-      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills'])try{localStorage.removeItem('turno.'+k)}catch(e){}
+      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills','heroUpgrades','wardrobe','wardrobeOwned'])try{localStorage.removeItem('turno.'+k)}catch(e){}
         Object.assign(data,{points:0,skanderbeg:false,owned:[],upgrades:[],adrenaline:0})}
     };
   })();
@@ -458,6 +458,18 @@
           const s=slots[i],r=food[i];s.x=r[0];s.y=r[1];s.z=r[2];s.food=foods[r[3]];s.phase=r[4];
         }
       },
+      // «Calamita Lek» (2.0): banknotes and food within `radius` drift to `who` at `speed` m/s.
+      magnet(who,radius,speed,dt){
+        if(!who||who.hp<=0||!(dt>0))return 0;
+        let n=0;
+        for(const s of slots){
+          if(!s.value&&!s.food)continue;
+          const dx=who.x-s.x,dz=who.z-s.z,d=Math.hypot(dx,dz);
+          if(d>radius||d<.05||Math.abs(who.y-s.y)>2.5)continue;
+          const step=Math.min(d,speed*dt);s.x+=dx/d*step;s.z+=dz/d*step;s.y+=(who.y-s.y)*Math.min(1,dt*4);n++;
+        }
+        return n;
+      },
       // Bring back every taken crate of a kind (open-world intermission).
       // Indices stay ascending for the co-op pickup frame.
       restock(kind){
@@ -575,12 +587,21 @@
       list:loot.list,ammo:boxes.list,dispose(){loot.dispose();boxes.dispose()}};
   }
 
+  // Co-op Lek (docs/V2_0.md §2.6, D4): each phone credits its own at the end
+  // of the match: personal kills × 50 Lek and, in the open world, 750·w Lek
+  // for every wave w cleared. Returns internal units (×LEK).
+  function coopLek(kills,wavesCleared,open){
+    const k=Math.max(0,Math.floor(+kills||0)),w=open?clamp(Math.floor(+wavesCleared||0),0,6):0;
+    return (k*50+375*w*(w+1))*LEK;
+  }
   function create({scene, world, player, getPlayerBody, partner, getPartnerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed, openSettings}) {
     // Open world (docs/OPEN_WORLD.md §3): six waves on the 400 m city, alone
     // or with a partner. It never touches the level <-> map pairing.
     const open=mode==='open',OW=open?window.UTOpenWaves:null;
     // Without sword-moves.js the sword keeps the four-stroke cycle of 1.8.
     const MOVES=window.UTSwordMoves||null;
+    // 2.0 power-ups exist only in the open world (docs/V2_0.md D5).
+    const PW=open?window.UTPowerUps||null:null;
     if(open&&(!OW||!world.open))throw new Error('Il mondo aperto richiede ow-waves.js e la mappa openworld');
     level = open?1:clamp(Math.floor(level) || 1, 1, levels.length);
     const training=mode==='training',coop=mode==='coop'||open&&partner!=null;
@@ -648,10 +669,14 @@
     const sectors=['A','B','C'];
     let stage=0;
     if(training)world.openSectorGate?.(true);
-    if(!Number.isFinite(player.maxHp)||player.maxHp<=0)player.maxHp=100;
+    // 2.0: the upgrades' maximum health (owner.stats from main.js, or from
+    // the co-op kit in coop-game.js); without stats the 1.9 rules hold.
+    const statHp=o=>Number.isFinite(o?.stats?.maxHp)&&o.stats.maxHp>0?Math.round(o.stats.maxHp):0;
+    if(statHp(player))player.maxHp=statHp(player);
+    else if(!Number.isFinite(player.maxHp)||player.maxHp<=0)player.maxHp=100;
     player.hp=player.maxHp;
     if(coop){
-      player.hp=player.maxHp=partner.hp=partner.maxHp=100;partner.invulnerable=false;
+      player.hp=player.maxHp=statHp(player)||100;partner.hp=partner.maxHp=statHp(partner)||100;partner.invulnerable=false;
     }
     let reviveTime=0,mateGrace=0;
     let score=0, spawned=0, kills=0, tauntBatch=0, wave=1, waveStart=0, nextSpawn=.38;
@@ -661,7 +686,8 @@
     // twinPower also gates damage(), so it exists (at 0) in every mode.
     let twinPower=0,intermission=0,waveKillBase=0,bossCue=false,flowClock=0,flowTurn=1,missionSerial=0,lastPair=-1,mission=null;
     const openGrowth=open?OW.growth(1):null,openDeck=[];
-    const deckRng=open?seeded((Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646))+(coop?7151:911)):null;
+    const openSeed=Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646);
+    const deckRng=open?seeded(openSeed+(coop?7151:911)):null;
     if(open){OW.deck(1,coop,deckRng,openDeck);bossCue=OW.bosses(1)>0}
     const missionPlayers=[null,null],sealLevels=[-1,-1];
     // Brute shoves: one decaying push per survivor, moved through world.move.
@@ -674,11 +700,17 @@
         sword:!!owner.sword,slash:3,slashProgress:-1,slashYaw:0,struck:new Set(),sheathed:'pistol',
         // Samurai moves (docs §5): input state machine, Iaido charge, dash path.
         moves:MOVES?.createState()||null,charge:-1,chargeFull:false,used:0,sweepX:0,sweepZ:0,
+        // 2.0: flurry thrust in contact, timed power-ups, explosive-round cooldown.
+        stab:-1,power:PW?PW.createState():null,boomAt:0,
         lastFinite:available.find(finiteGun)||null,odPrev:'pistol',specialAmmo:0,shotWait:0,
         pickupSerial:0,lastPickup:null,pickupFood:null,pickupGain:0,personalKills:0,tauntKills:0};
     }
     const host=inventory(player,false),mate=coop?inventory(partner,true):null;
     const inventories=coop?[host,mate]:[host];
+    // Skanderbeg's tier (0..3, docs/V2_0.md §2.3): owner.stats.tier from the
+    // local upgrades or, for the partner, from the co-op kit.
+    function tierOf(owner){const t=owner?.stats?.tier;return Number.isInteger(t)?clamp(t,0,3):0}
+    for(const gear of inventories)if(gear.moves)gear.moves.tier=gear.sword?tierOf(gear.owner):0;
     // Store effects. Armour and hollow points last for this game/level only.
     let armor=0,hollow=false,overdrive=0,odClock=0,bulletTime=0,pointsGain=0;
     const OVERDRIVE_EVERY=60,OVERDRIVE_TIME=15,pierced=[];
@@ -711,6 +743,23 @@
       const bonus=owner.heroBonus;
       return bonus===.03||bonus===.06?1+bonus:1;
     }
+    // 2.0 (docs/V2_0.md §2.6): owner.stats from the upgrades when present
+    // (damage, speed), otherwise the hero bonus above.
+    function statFactor(owner=player,key='dmg'){
+      const v=owner?.stats?.[key];
+      return Number.isFinite(v)&&v>0?v:heroFactor(owner);
+    }
+    // Shots, blades, blades thrown and the fury: upgrades × «Danno doppio».
+    function damageFactor(gear){return statFactor(gear.owner,'dmg')*(gear.power?PW.damage(gear.power):1)}
+    // Walking: upgrades × «Super velocità» (×1.6, total capped at 2), × 1.15 in the fury.
+    function moveFactor(gear,samurai){
+      let f=statFactor(gear.owner,'spd');
+      if(gear.power&&PW.speed(gear.power)>1)f=Math.min(2,f*PW.speed(gear.power));
+      if(samurai&&gear.moves.fury>0)f*=MOVES.furySpeed;
+      return f;
+    }
+    // The blade burns in the overdrive or with the «Lama ardente» power-up.
+    const flameOn=gear=>overdrive>0||!!gear?.power&&PW.blade(gear.power);
     const reloadTime=id=>kit[id].reload*(!coop&&economy.has('speed')?.75:1);
     function reloadProgress(m){
       return m&&m.duration>0&&m.until>age?clamp(1-(m.until-age)/m.duration,0,1):-1;
@@ -775,7 +824,7 @@
       if(coop&&owner.hp<=0){
         input.roll=false;m.sprinting=m.rolling=m.iframe=false;m.vx=m.vz=m.rollProgress=0;
         // A downed swordsman drops any charge, so a revive never unleashes it.
-        if(samurai){MOVES.cancel(gear.moves);gear.charge=-1;input.swordTap=input.dash=input.parry=false}
+        if(samurai){MOVES.cancel(gear.moves);gear.charge=-1;input.swordTap=input.dash=input.parry=input.kunai=input.fury=false}
         return m;
       }
       if(!(dt>0)||finished){m.vx=m.vz=0;return m}
@@ -800,8 +849,10 @@
       // The sword reads the same controls after the roll edge, so a roll
       // started this tick cancels a charge or a stroke before it begins.
       if(samurai)swordControl(gear,m,dt,input,yaw,dx,dz,directed);
-      const attacking=gear.slashProgress>=0||gear.charge>=0;
-      const sprint=canMove&&!attacking&&wantsRun;
+      // The fury's whirlwind is a free walk (×1.15), not a planted stroke.
+      const whirl=samurai&&gear.slash===MOVES.TURBINE&&gear.slashProgress>=0;
+      const attacking=gear.slashProgress>=0&&!whirl||gear.charge>=0;
+      const sprint=canMove&&!attacking&&wantsRun,freeRun=!!gear.power&&PW.speed(gear.power)>1;
       const dashing=samurai&&gear.slashProgress>=0&&gear.slash>=MOVES.first&&!!MOVES.moves[gear.slash].dash;
       m.sprinting=false;
       if(m.rolling){
@@ -817,15 +868,17 @@
         // Iaido and dash: the move's own curve, along the stroke heading.
         // world.move (14 cm substeps) keeps the run out of walls.
         m.iframe=false;
-        const from=gear.slashProgress,to=Math.min(1,from+dt/MOVES.moves[gear.slash].duration);
+        const from=gear.slashProgress,to=Math.min(1,from+dt/MOVES.duration(gear.slash,gear.moves.tier));
         const run=canMove?MOVES.dashStep(gear.slash,from,to,gear.used)/dt:0;
         m.vx=Math.sin(gear.slashYaw)*run;m.vz=Math.cos(gear.slashYaw)*run;
         m.regenDelay=Math.max(m.regenDelay,.3);
       }else{
         m.iframe=false;
-        if(sprint&&!m.exhausted&&m.stamina>0){
-          m.sprinting=true;m.stamina=Math.max(0,m.stamina-dt);m.regenDelay=.45;
-          if(m.stamina<1e-8){m.stamina=0;m.exhausted=true}
+        if(sprint&&(freeRun||!m.exhausted&&m.stamina>0)){
+          // «Super velocità»: the sprint costs no stamina.
+          m.sprinting=true;
+          if(!freeRun){m.stamina=Math.max(0,m.stamina-dt);m.regenDelay=.45}
+          if(!freeRun&&m.stamina<1e-8){m.stamina=0;m.exhausted=true}
         }else{
           // Ease off or stop after exhaustion, avoiding automatic repeat sprints.
           const rest=m.exhausted&&wantsRun?0:Math.max(0,dt-m.regenDelay);
@@ -833,7 +886,7 @@
           m.stamina=Math.min(STAMINA_MAX,m.stamina+rest);
           if(m.stamina>=1.5)m.exhausted=false;
         }
-        const factor=heroFactor(owner);
+        const factor=moveFactor(gear,samurai);
         // Charging the Iaido or holding a parry is a slow, planted walk.
         const guarded=gear.charge>=0||samurai&&gear.slashProgress>=0&&gear.slash===MOVES.PARRY;
         const maxSpeed=factor*(guarded ? (MOVES?.chargeWalk??.35) : attacking ? .52 : 1)*(2.10+.75*Math.max(0,forward)+.30*Math.min(0,forward))*
@@ -843,7 +896,7 @@
         const change=Math.min(1,dt*factor*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
         m.vx=owner.vx+dvx*change;m.vz=owner.vz+dvz*change;
       }
-      owner.invulnerable=bulletCam.active||m.iframe||
+      owner.invulnerable=bulletCam.active||m.iframe||!!gear.power&&PW.invulnerable(gear.power)||
         samurai&&gear.slashProgress>=0&&MOVES.invulnerable(gear.slash,gear.slashProgress);
       return m;
     }
@@ -997,10 +1050,11 @@
       const mag=magazines[activeWeapon],od=overdriving(gear),endless=od||!finiteGun(activeWeapon);
       const ammoTable={};if(!gear.sword)for(const id of available){const m=magazines[id];ammoTable[id]=[m.rounds,m.reserve]}
       const out={hp:player.hp,maxHp:player.maxHp,pickupFood,
-        sword:gear.sword,slash:gear.slash,slashProgress:gear.slashProgress,flaming:gear.sword&&overdrive>0,
+        sword:gear.sword,slash:gear.slash,slashProgress:gear.slashProgress,flaming:gear.sword&&flameOn(gear),
         swordCharge:gear.sword?gear.charge:-1,counterReady:!!gear.moves&&gear.sword&&gear.moves.counter>0,
         dashCooldown:gear.moves&&gear.sword?gear.moves.cooldown:0,
-        mateHp:partner?.hp||0,down:coop&&player.hp<=0,mateDown:coop&&partner.hp<=0,
+        // Percentage, like the co-op pose (coop-game percent()): the HUD bar reads 0..100 (2.0 Vita upgrades).
+        mateHp:partner?(partner.hp>0?Math.max(1,Math.min(100,Math.round(100*partner.hp/(partner.maxHp>0?partner.maxHp:100)))):0):0,down:coop&&player.hp<=0,mateDown:coop&&partner.hp<=0,
         revive:coop&&player.hp<=0?reviveTime/2:0,mateRevive:coop&&partner.hp<=0?reviveTime/2:0,
         personalKills,mateKills:other?.personalKills||0,mateWeapon:other?.activeWeapon,
         mateAmmo:other?.activeWeapon==='shotgun'?other.specialAmmo:mateMag?.rounds||0,mateReload:coop?reloadProgress(mateMag):-1,
@@ -1026,7 +1080,34 @@
         weapons:gear.sword?['sword']:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
         exitRequired:cleared&&!crossing, exitDistance:cleared ? Math.round(Math.hypot(player.x-exitPoint.x,player.y-exitPoint.y,player.z-exitPoint.z)) : 0,
         targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:null};
+      heroStatus(out,gear);
       return open?openStatus(out,gear):out;
+    }
+    // 2.0 HUD fields (docs/V2_0.md §5.4, §6): Skanderbeg's tier moves and fury,
+    // the timed power-ups (pw0..pw9 seconds, mask, up to 5 chips) and the
+    // upgrade factors in use.
+    const pwSeconds=new Float32Array(10),pwTop=new Float32Array(10);
+    function heroStatus(out,gear){
+      const mv=gear.sword?gear.moves:null;
+      out.swordTier=mv?mv.tier:0;out.fury=!!mv&&mv.fury>0;
+      out.furyGauge=mv?Math.round(mv.furyGauge*1000)/1000:0;out.furyLeft=mv?Math.round(mv.fury*100)/100:0;
+      out.furyLock=mv?Math.round(mv.furyLock*100)/100:0;out.kunaiCooldown=mv?Math.round(mv.kunaiCooldown*100)/100:0;
+      out.dmgFactor=damageFactor(gear);out.spdFactor=statFactor(gear.owner,'spd');
+      const pw=gear.power;
+      PW?.numbers(pw,pwSeconds);
+      out.powerMask=pw?PW.mask(pw):0;
+      out.pw0=PW?pwSeconds[0]:0;out.pw1=PW?pwSeconds[1]:0;out.pw2=PW?pwSeconds[2]:0;out.pw3=PW?pwSeconds[3]:0;out.pw4=PW?pwSeconds[4]:0;
+      out.pw5=PW?pwSeconds[5]:0;out.pw6=PW?pwSeconds[6]:0;out.pw7=PW?pwSeconds[7]:0;out.pw8=PW?pwSeconds[8]:0;out.pw9=PW?pwSeconds[9]:0;
+      const list=[];
+      if(pw){
+        const n=PW.top(pw,pwTop);
+        for(let i=0;i<n;i++){
+          const c=PW.catalog[pwTop[2*i]];
+          list.push({kind:c.index,id:c.id,name:c.name,icon:c.icon,color:c.color,seconds:Math.round(pwTop[2*i+1]*10)/10,base:c.seconds});
+        }
+      }
+      out.powers=list;
+      return out;
     }
     // A listener that ignores the snapshot (main.js) is not handed a fresh one on every shot.
     function notify() { if(onChange)onChange(onChange.length?state():undefined);lastNotify=age; }
@@ -1035,6 +1116,12 @@
       if(won)loot?.sweep();
       finished=true;notify();
       const s=state();
+      if(coop){
+        // D4: the host credits its own co-op Lek here; the guest computes the
+        // same from its last HUD (ArcCombat.coopLek). Never twice per match.
+        s.coopLek=creditCoopLek(won);
+        if(s.coopLek)banner('+'+economy.format(s.coopLek)+' guadagnati in co-op');
+      }
       if(open){
         // The co-op result is exactly {won,kills,wave,seconds,mode:'open'} (docs §6).
         const seconds=Math.round(age);
@@ -1042,6 +1129,16 @@
         s.record=saveOpenRecord(!!won,wave,kills,seconds);
       }
       if(onFinish)onFinish(won,s);
+    }
+    let coopCredit=-1;
+    // Host share of the co-op Lek (also called by main.js when leaving from the menu).
+    function creditCoopLek(won=false){
+      if(!coop)return 0;
+      if(coopCredit>=0)return coopCredit;
+      const cleared=open?(won?OW.WAVES:Math.max(0,wave-1)):0;
+      coopCredit=coopLek(host.personalKills,cleared,open);
+      if(coopCredit)economy.addPoints(coopCredit);
+      return coopCredit;
     }
     const atExit=who=>who.hp>0&&flat(who,exitPoint)<=1.65&&Math.abs(who.y-exitPoint.y)<=.75;
     function checkEnd() {
@@ -1266,7 +1363,7 @@
     // torn often enough bursts.
     function hitCorpse(e,power,source,contact,muzzle,guest=false) {
       if(!e.rag||e.gibbed)return;
-      if(e.ambush&&wake(e,true)){damage(e,power,source,contact,null,muzzle,heroFactor(guest?partner:player),guest);return}
+      if(e.ambush&&wake(e,true)){damage(e,power,source,contact,null,muzzle,damageFactor(guest?mate:host),guest);return}
       e.rag.impulseAt(contact.at,contact.direction,(RAG_FORCE[source]||30)*.8*(hollow?1.35:1));
       const gore=GORE[source]||1,key=zoneGroup(contact.zone);
       const zones=e.zones||(e.zones={}),after=(zones[key]||0)+power*gore*(hollow?1.4:1);zones[key]=after;
@@ -1742,7 +1839,7 @@
       e.baseDamage=clawDamage*g.dmg;e.meleeDamage=Math.round(e.baseDamage*t.dmg);
       e.scale=t.scale;e.radius=.27*t.scale;e.height=1.66*t.scale;
       e.heavy=!!t.heavy;e.shielded=!!t.shield;e.leapRange=t.leap||0;e.pushes=!!t.push;
-      e.leap=0;e.leapCool=1.2;e.hop=0;e.farTime=0;e.immuneAt=0;
+      e.leap=0;e.leapCool=1.2;e.hop=0;e.farTime=0;e.immuneAt=0;e.frozen=0;e.slowed=0;
       e.steer||(e.steer={x:0,y:0,z:0});
       e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
       e.model.setElite?.(false);
@@ -2098,7 +2195,7 @@
       if(!c.active){checkEnd();notify()}
       return simulated;
     }
-    function damage(e,power,source,contact,opts,muzzle,factor=heroFactor(),guest=false) {
+    function damage(e,power,source,contact,opts,muzzle,factor=damageFactor(host),guest=false) {
       if(e.hp<=0||e.falling||e.pendingImpact)return;
       // The Sentinel's golden shield cancels every hit until the Twin Power.
       if(e.shielded&&twinPower<=0){immune(e,contact,source,guest);return}
@@ -2131,6 +2228,9 @@
       }
       zones[key]=after;
       e.hp-=lost;e.hitTime=e.isBoss?.22:1;if(!e.isBoss&&e.swing<STRIKE)e.swing=0;
+      // «Colpi congelanti»: every hit slows the target to ×0.3 for 3 s (not the shielded Sentinel).
+      const shooter=guest?mate:host;
+      if(shooter?.power&&PW.frost(shooter.power)&&!e.shielded&&e.hp>0)e.slowed=PW.catalog[PW.FROST].values.slowSeconds;
       if(phaseGate&&e.hp<=phaseGate){
         e.encounter.transform();
         // A change of deck before the transformation can leave a low slab above
@@ -2161,7 +2261,7 @@
         split=!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
         emit('swordHit',{targetId:e.id,lookIndex:e.lookIndex,elite:!!e.isElite,yaw:e.yaw,center:e.p,at,
           planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest,charged:!!opts.charged,kind:e.kind,
-          impulse:cut?cut.impulse:.6});
+          impulse:cut?cut.impulse:.6,fury:!!opts.fury,kunai:!!opts.kunai});
         emit('goreSplash',{at,cinematic:false,partner:guest});
       }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
@@ -2185,6 +2285,9 @@
             const survivor=focusedBoss();
             if(survivor)survivor.encounter.enrage();
           }else{kills++;(guest?mate:host).personalKills++}
+          // Fury gauge (T3): +0.06 for a common kill, +0.20 for a heavy one.
+          const killer=guest?mate:host;
+          if(killer?.moves&&killer.sword)MOVES.gain(killer.moves,heavyBody(e));
           if(open&&e.shielded)sentinelDown(e);
           if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
         }
@@ -2198,6 +2301,7 @@
           if(stagePistolKills===5)unlockAk();
         }
         maybeDropAmmo(e);
+        maybeBoom(e,source,at,guest,opts,true);
         emit('kill',{...detail,at:{...e.p},impactAt:at,points:pointsGain,headshot:head,ragdoll:!burst&&!split&&!!rags,boss:!!e.isBoss,extra:!!e.isExtra});
         flushTaunt();
         if(split){
@@ -2210,7 +2314,7 @@
           if(detail.cinematic)tearEffect(at,direction,e.p.y,12,false,true);
         }
       }
-      else {if(!coop)score+=12;emit('hit',{...detail,at:{...e.p},impactAt:at})}
+      else {if(!coop)score+=12;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at})}
     }
     // Bodies pressing together stop the walk. Damage only comes from a landed claw.
     function touch(e,player) {
@@ -2251,6 +2355,11 @@
         notify();return;
       }
       if(guard<1)raw=Math.max(1,Math.round(raw*guard));
+      // «Invincibile» takes nothing, «Scudo» ×0.3, the fury ×0.5 (docs/V2_0.md §3.4, §2b.4).
+      const vg=guest?mate:host,taken=vg?.power?PW.taken(vg.power):1;
+      if(taken<=0){if(guest)mateGrace=age+.32;else grace=age+.32;return}
+      if(taken<1)raw=Math.max(1,Math.round(raw*taken));
+      if(vg?.moves&&vg.sword&&vg.moves.fury>0)raw=Math.max(1,Math.round(raw*MOVES.furyTaken));
       if(!guest&&armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
       const lost=Math.min(raw,victim.hp);victim.hp-=lost;
       if(guest)mateGrace=age+(e.isBoss?.5:.32);else grace=age+(e.isBoss?.5:.32);
@@ -2501,6 +2610,7 @@
       wave=w;waveStart=spawned;waveEnd=Math.min(total,spawned+OW.waveTotal(w,coop));
       waveKillBase=kills;OW.growth(w,openGrowth);OW.deck(w,coop,deckRng,openDeck);
       bossCue=OW.bosses(w)>0;intermission=0;nextSpawn=.6;ringNext=ringCount;
+      refreshPowers(w);
       banner('Ondata '+w+'/'+OW.WAVES);
       emit('wave',{wave:w,waves:OW.WAVES,total:waveEnd-waveStart,bosses:OW.bosses(w)});notify();
     }
@@ -2527,6 +2637,9 @@
         else if(alive(partner))world.open.setFlowTarget(1,partner.x,partner.z);
       }
       buildSeparationGrid();stepKnock(dt);stepMissionOpen(dt);stepPower(dt);
+      if(PW)stepPowers(dt);
+      // Collapses queued by world.blast (at most one per frame) surface here.
+      if(world.open.flushEvents?.(worldOut))flushWorldOut(null,false);
       if(intermission>0){
         intermission=Math.max(0,intermission-dt);
         if(intermission===0)beginWave(wave+1);
@@ -2542,6 +2655,93 @@
         if(spawned===waveEnd&&liveCount()===0&&!bossCue&&!focusedBoss())waveCleared();
       }
       if((mission||intermission>0||twinPower>0)&&age-lastNotify>.25)notify();
+    }
+    // ---- Power-ups (docs/V2_0.md §3.4): a new set of sites at the start of
+    // every wave (host only; the guest gets it through world.sceneFrame),
+    // pickup checks every 0.1 s for both survivors, timed effects per player.
+    const powerFlat=[];let powerClock=0;
+    const starOrigin=new THREE.Vector3(),starContact=makeContact();
+    function refreshPowers(w){
+      if(!PW||!world.open?.setPowers||!world.open.powerSites)return 0;
+      const n=PW.pickSites(world.open.powerSites,w,openSeed,coop,world.open.houseCollapsed,powerFlat);
+      world.open.setPowers(powerFlat);
+      emit('powerSites',{wave:w,count:n});
+      return n;
+    }
+    function givePower(gear,kind,site=-1){
+      const o=gear.owner,k=PW.give(gear.power,kind,gear.sword);
+      if(k<0)return -1;
+      const c=PW.catalog[k];
+      let gain=0;
+      if(k===PW.HEAL){const before=o.hp;o.hp=Math.min(o.maxHp,o.hp+o.maxHp*c.values.heal);gain=Math.round(o.hp-before)}
+      else if(k===PW.FROST)frostNova(o,c.values,gear.guest);
+      const seconds=k===PW.HEAL?0:PW.left(gear.power,k);
+      emit('power',{partner:gear.guest,kind:k,id:c.id,name:c.name,icon:c.icon,color:c.color,seconds,site,gain,
+        text:k===PW.HEAL?c.name+'! +'+gain:c.name+'! '+Math.ceil(seconds)+' s',at:{x:o.x,y:o.y,z:o.z}});
+      notify();
+      return k;
+    }
+    // Frost nova at pickup: 8 m, frozen for 2.5 s (never the shielded Sentinel).
+    function frostNova(o,values,guest){
+      const r2=values.novaRadius*values.novaRadius;let n=0;
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||e.shielded&&twinPower<=0)continue;
+        if((e.p.x-o.x)**2+(e.p.z-o.z)**2>r2||Math.abs(e.p.y-o.y)>3)continue;
+        e.frozen=Math.max(e.frozen||0,values.novaFreeze);e.swing=0;n++;
+      }
+      emit('frostNova',{at:{x:o.x,y:o.y,z:o.z},radius:values.novaRadius,count:n,partner:guest});
+    }
+    // «Invincibile»: 200 damage/s to bodies touching the player (within 1 m), in 0.1 s steps.
+    function starTouch(gear,step){
+      const o=gear.owner,v=PW.catalog[PW.STAR].values;
+      starOrigin.set(o.x,o.y+1.1,o.z);
+      tauntBatch++;
+      try{
+        for(const e of npcs){
+          if(e.hp<=0||e.falling||e.pendingImpact||Math.abs(e.p.y-o.y)>1.6)continue;
+          const reach=v.contactRadius+(e.radius||.27)+.28;
+          if((e.p.x-o.x)**2+(e.p.z-o.z)**2>reach*reach)continue;
+          if(e.shielded&&twinPower<=0)continue;
+          starContact.at.set(e.p.x,e.p.y+1.1*(e.scale||1),e.p.z);
+          starContact.direction.set(e.p.x-o.x,0,e.p.z-o.z);
+          if(starContact.direction.lengthSq()<1e-8)starContact.direction.set(0,0,1);
+          starContact.direction.normalize();starContact.normal.copy(starContact.direction).negate();
+          starContact.zone='torso';starContact.capsuleT=.5;
+          damage(e,v.contactDps*step,'pistol',starContact,null,null,1,gear.guest);
+        }
+      }finally{tauntBatch--;flushTaunt()}
+    }
+    function stepPowers(dt){
+      for(const gear of inventories){
+        const gone=PW.tick(gear.power,dt);
+        if(gone){emit('powerEnd',{partner:gear.guest,mask:gone});notify()}
+        // «Munizioni infinite»: nothing to reload, an emptied magazine refills at once.
+        if(PW.infinite(gear.power)&&!gear.sword){
+          const m=gear.magazines[gear.activeWeapon];
+          if(m&&gear.activeWeapon!=='shotgun'){if(m.until>age){m.until=0;m.duration=0}if(m.rounds<=0)m.rounds=kit[gear.activeWeapon].capacity}
+        }
+      }
+      if(!coop&&PW.magnet(host.power)){const v=PW.catalog[PW.MAGNET].values;loot.magnet?.(player,v.radius,v.pull,dt)}
+      powerClock-=dt;
+      if(powerClock>0)return;
+      const step=.1-powerClock;powerClock=.1;
+      for(const gear of inventories){
+        const o=gear.owner;
+        if(o.hp<=0)continue;
+        if(PW.invulnerable(gear.power))starTouch(gear,Math.min(.2,step));
+        const site=world.open.powerNear(o.x,o.y,o.z,PW.PICKUP_RADIUS);
+        if(site<0)continue;
+        const kind=world.open.takePower(site);
+        if(kind>=0)givePower(gear,kind,site);
+      }
+    }
+    // World events produced outside a blast: sword/fury/wave props and queued
+    // collapses (world.open.flushEvents), drained into one reused record.
+    const worldOut={cells:[],count:0,walls:0,doors:0,propBreaks:[],floorBroken:[],collapses:[],structureHits:[],windows:[]};
+    function flushWorldOut(origin,guest){
+      const o=worldOut;
+      if(o.propBreaks.length||o.collapses.length||o.structureHits.length||o.windows.length)applyWorldBreakFX(o,origin,guest,0);
+      o.propBreaks.length=o.collapses.length=o.structureHits.length=o.windows.length=o.floorBroken.length=o.cells.length=0;
     }
     function districtName(p){return world.open.districtAt?.(p.x,p.z)?.name||'Piazza Grande'}
     // state().open (docs §3) plus the HUD fields that change meaning in the open world.
@@ -2623,6 +2823,12 @@
         e.rising=e.rising<=dt+1e-8?0:e.rising-dt;
         e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
       }
+      // Frost nova: frozen still (no claw), then slowed to ×0.3.
+      if(e.frozen>0){
+        e.frozen=Math.max(0,e.frozen-dt);e.swing=0;e.attackTimer=Math.max(e.attackTimer,.25);
+        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
+      }
+      if(e.slowed>0)e.slowed=Math.max(0,e.slowed-dt);
       if(!e.isBoss&&playZombieVoice&&age>=e.nextVoiceAt){
         const dx=e.p.x-player.x,dy=e.p.y-player.y,dz=e.p.z-player.z;
         const audible=dx*dx+dy*dy+dz*dz<40*40;
@@ -2674,7 +2880,7 @@
       // Shuffle while the arm goes up, lunge into the slash, then stagger.
       const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
       // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
-      const pace=pursuit*e.speedFactor,speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge;
+      const pace=pursuit*e.speedFactor*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge;
       const old=e.p;
       if(to) {
         let dx=to.x-old.x,dz=to.z-old.z,dist=Math.hypot(dx,dz);
@@ -2829,9 +3035,17 @@
     }
     // Surfaces react to every round: marks, worn cells, open holes and rubble.
     const pale=new THREE.Color(1,1,1),dustColor=new THREE.Color(),debrisPush=new THREE.Vector3();
-    function applyWorldBreakFX(out,origin){
+    function applyWorldBreakFX(out,origin,guest=false,depth=0){
       if(!out)return;
-      if(out.propBreaks?.length)for(const b of out.propBreaks)fx?.propDebris?.(b.center,b.materialType,b.count,b.origin||origin,b);
+      if(out.propBreaks?.length)for(const b of out.propBreaks){
+        fx?.propDebris?.(b.center,b.materialType,b.count,b.origin||origin,b);
+        // Arcade chain (docs/V2_0.md §3.2): a car or barrel broken by a blast
+        // goes off 0.25 s later, at most 3 links deep.
+        if(b.explode>0&&depth<3)queueBlast(b.center.x,b.center.y,b.center.z,.25,BLAST_CHAIN,b.explode,guest,depth+1);
+      }
+      if(out.windows?.length)for(const w of out.windows)fx?.propDebris?.(glassAt.set(w.x,w.y,w.z),'glass',w.count||8,origin);
+      if(out.structureHits?.length)for(const h of out.structureHits)emit('structureHit',{id:h.id,stage:h.stage,partner:guest});
+      if(out.collapses?.length)for(const c of out.collapses)collapseHit(c,guest);
       if(out.floorBroken?.length){
         for(const b of out.floorBroken){
           for(const rBody of ragBodies(bodyList)){
@@ -2856,14 +3070,20 @@
       }
       return hit;
     }
-    function blastEffects(at,flight) {
+    function blastEffects(at,flight,cfg) {
       let surface=null;
       if(world.probe&&flight){
         const back=blastProbe.copy(at).addScaledVector(flight,-.35);surface=world.probe(back,flight,.7);
       }
-      fx?.explode(at,surface?.normal);emit('burst',{at:{x:at.x,y:at.y,z:at.z}});
-      const broken=world.blast?.(at,1);
-      applyWorldBreakFX(broken,at);
+      const small=!!cfg?.small;
+      // Explosive rounds fire up to 8 times a second: the full fireball at most every 0.35 s.
+      if(!small||age>=smallFxAt){fx?.explode(at,surface?.normal);if(small)smallFxAt=age+.35}
+      else fx?.dust?.(at,3);
+      emit('burst',{at:{x:at.x,y:at.y,z:at.z},small,chain:!!cfg?.chain});
+      // Open world (docs/V2_0.md §3.2): rocket 1 / 1.6, explosive rounds .45 / .4, chains .55-.7 / 1.
+      const broken=cfg?world.blast?.(at,cfg.blast,cfg.structK):world.blast?.(at,1);
+      applyWorldBreakFX(broken,at,!!cfg?.guest,cfg?.depth||0);
+      if(small){kickBodies(at,(RAG_FORCE.launcher||165)*.4,3);return}
       if(broken?.count){fx?.debris?.(broken,at,1.75);fx?.dust?.(at,4+broken.count/12);emit('crumble',{at:{x:at.x,y:at.y,z:at.z},count:broken.count,doors:broken.doors,blast:true})}
       // Soot only where a surface still stands after the breach.
       const still=surface&&world.probe(blastProbe.copy(at).addScaledVector(flight,-.35),flight,.7);
@@ -2879,24 +3099,104 @@
         if(center.distanceTo(at)<2.8&&canSee(at,center))markTarget(t);
       }
     }
-    function explosion(at,power,direct,flight,muzzle,factor=heroFactor(),guest=false) {
+    // cfg (2.0, optional): {radius scale, blast/structK for world.blast, small, chain, guest, depth}.
+    function explosion(at,power,direct,flight,muzzle,factor=damageFactor(host),guest=false,cfg=null) {
+      const k=cfg?.radius||1,reach=4.1*k,fall=2.8*k;
       tauntBatch++;
       try {
         for(const e of npcs) {
           if(e.hp<=0)continue;
           const center=blastCenter.set(e.p.x,e.p.y+.96*(e.scale||1),e.p.z),dist=center.distanceTo(at);
-          if(dist>4.1)continue;
+          if(dist>reach)continue;
           const directHit=direct?.npc===e;
-          const contact=directHit?surfaceContact(direct.capsule,direct.end,flight):areaContact(e,at,2.8,null);
-          if(contact)damage(e,power*(1-.45*clamp(dist/2.8,0,1)),'launcher',contact,{direct:directHit,blast:dist,at},muzzle,factor,guest);
+          const contact=directHit?surfaceContact(direct.capsule,direct.end,flight):areaContact(e,at,fall,null);
+          if(contact)damage(e,power*(1-.45*clamp(dist/fall,0,1)),'launcher',contact,{direct:directHit,blast:dist/k,at},muzzle,factor,guest);
         }
       } finally { tauntBatch--; flushTaunt(); }
-      if(bulletCam.phase==='flight'){
+      if(bulletCam.phase==='flight'&&!cfg){
         pendingBurst.active=true;pendingBurst.at.copy(at);pendingBurst.hasFlight=!!flight;
         if(flight)pendingBurst.flight.copy(flight);
       }
-      else blastEffects(at,flight);
+      else blastEffects(at,flight,cfg);
       checkEnd();notify();
+    }
+    // ---- Delayed blasts (docs/V2_0.md §3.2, §3.4): explosive rounds (next
+    // tick, outside the hit loops) and arcade chains (0.25 s, ≤2 per frame).
+    const BLAST_BOOM=1,BLAST_CHAIN=2,BLAST_Q=24;
+    const blastQ=Array.from({length:BLAST_Q},()=>({on:false,t:0,x:0,y:0,z:0,kind:0,power:0,guest:false,depth:0}));
+    const blastAts=Array.from({length:4},()=>new THREE.Vector3()),glassAt=new THREE.Vector3();
+    const boomCfg={radius:.55,blast:.45,structK:.4,small:true,chain:false,guest:false,depth:0};
+    const chainCfg={radius:1,blast:.7,structK:1,small:false,chain:true,guest:false,depth:0};
+    let blastCursor=0,smallFxAt=0;
+    function queueBlast(x,y,z,delay,kind,power,guest,depth){
+      if(!Number.isFinite(x+y+z))return false;
+      for(const q of blastQ){
+        if(q.on)continue;
+        q.on=true;q.t=delay;q.x=x;q.y=y;q.z=z;q.kind=kind;q.power=power;q.guest=!!guest;q.depth=depth|0;
+        return true;
+      }
+      return false;
+    }
+    function stepBlasts(dt){
+      let chains=0;
+      for(const q of blastQ){
+        if(!q.on)continue;
+        q.t-=dt;if(q.t>0)continue;
+        if(q.kind===BLAST_CHAIN&&chains>=2)continue;
+        q.on=false;
+        const at=blastAts[blastCursor++&3].set(q.x,q.y,q.z),gear=q.guest&&mate?mate:host;
+        if(q.kind===BLAST_CHAIN){
+          chains++;chainCfg.blast=q.power;chainCfg.guest=q.guest;chainCfg.depth=q.depth;
+          explosion(at,kit.launcher.power*q.power,null,null,null,1,q.guest,chainCfg);
+        }else{
+          boomCfg.guest=q.guest;boomCfg.depth=0;
+          explosion(at,BOOM_DAMAGE,null,null,null,damageFactor(gear),q.guest,boomCfg);
+        }
+      }
+    }
+    // «Proiettili esplosivi»: a hit that lands (a kill with the sword) bursts
+    // there, at most every 0.12 s per player (0.2 s with the sword).
+    const BOOM_DAMAGE=40;
+    function maybeBoom(e,source,at,guest,opts,killed){
+      const gear=guest?mate:host;
+      if(!gear?.power||!PW.explosive(gear.power)||source==='launcher'||opts?.boom)return;
+      const sword=source==='sword';
+      if(sword&&!killed||age<gear.boomAt)return;
+      const v=PW.catalog[PW.BOOM].values;
+      gear.boomAt=age+(sword?v.swordCooldown:v.cooldown);
+      if(sword)queueBlast(e.p.x,e.p.y+1,e.p.z,0,BLAST_BOOM,v.power,guest,0);
+      else if(at)queueBlast(at.x,at.y,at.z,0,BLAST_BOOM,v.power,guest,0);
+    }
+    // ---- Collapse (docs/V2_0.md §3.2 point 4): dust, stone, a shake/sound
+    // event, commons in the footprint die, heavies take 400, survivors are
+    // pushed to the nearest free cell.
+    const rubbleAt=new THREE.Vector3(),rubblePart={tint:0x8a8174,width:4,depth:4,height:2,kind:'rubble'},
+      crushContact=makeContact(),crushAt=new THREE.Vector3(),crushOpts={direct:false,blast:0,at:crushAt},freeSpot={x:0,y:0,z:0};
+    function collapseHit(c,guest){
+      fx?.collapseDust?.(c.x,c.z,c.sx,c.sz);
+      rubbleAt.set(c.x,Math.min(3,(c.h||4)*.4),c.z);
+      rubblePart.width=Math.min(8,c.sx||4);rubblePart.depth=Math.min(8,c.sz||4);
+      fx?.propDebris?.(rubbleAt,'wood',40,null,rubblePart);
+      fx?.dust?.(rubbleAt,10);
+      emit('collapse',{id:c.id,at:{x:c.x,y:0,z:c.z},sx:c.sx,sz:c.sz,yaw:c.yaw,h:c.h,kind:'building',partner:guest});
+      const cs=Math.cos(c.yaw||0),sn=Math.sin(c.yaw||0),hx=c.sx*.5+.35,hz=c.sz*.5+.35;
+      const inside=p=>{const dx=p.x-c.x,dz=p.z-c.z,lx=cs*dx-sn*dz,lz=sn*dx+cs*dz;return Math.abs(lx)<=hx&&Math.abs(lz)<=hz};
+      tauntBatch++;
+      try{
+        for(const e of npcs){
+          if(e.hp<=0||e.falling||e.pendingImpact||!inside(e.p))continue;
+          crushAt.set(e.p.x,e.p.y+3,e.p.z);
+          crushContact.at.set(e.p.x,e.p.y+1.1,e.p.z);crushContact.direction.set(0,-1,0);crushContact.normal.set(0,1,0);
+          crushContact.zone='torso';crushContact.capsuleT=.5;
+          damage(e,heavyBody(e)?400:e.hp,'launcher',crushContact,crushOpts,null,1,guest);
+        }
+      }finally{tauntBatch--;flushTaunt()}
+      for(const who of inventories){
+        const o=who.owner;
+        if(o.hp<=0||!inside(o)||!world.open?.nearestFree)continue;
+        const q=world.open.nearestFree(o.x,o.z,freeSpot);
+        if(q){o.x=q.x;o.y=q.y;o.z=q.z;o.vx=o.vz=0;emit('shove',{at:{x:c.x,y:0,z:c.z},partner:who.guest,collapse:true})}
+      }
     }
     // The blade is a finite segment. Sample the same curve as the two-hand
     // rig, including substeps on a delayed frame. Hit each victim once per swing,
@@ -2917,7 +3217,7 @@
       const o=gear.owner;
       w.origin.set(o.x,o.y+1.14,o.z);
       w.yaw=gear.slashYaw;w.forward.set(Math.sin(w.yaw),0,Math.cos(w.yaw));
-      w.active=true;w.distance=0;w.firstStep=remainder;w.flaming=overdrive>0;
+      w.active=true;w.distance=0;w.firstStep=remainder;w.flaming=flameOn(gear);
       emit('swordWave',{at:w.origin,partner:gear.guest,flaming:w.flaming});
     }
     function stopWave(w){
@@ -2925,7 +3225,32 @@
     }
     // Project the whole swept strip onto each breakable's bounds. A wall
     // between the release point and a lateral prop shields that prop.
+    // Open world: hash query over the strip's box; each prop keeps its hp.
+    const waveCtx={w:null,from:0,to:0,radius:0};
+    function waveProp(prop){
+      const {w,from,to,radius}=waveCtx,b=prop.bounds,{origin:o,forward:f}=w;
+      if(b.y1>o.y+.9||b.y2<o.y-.92)return;
+      const dx=(b.x1+b.x2)*.5-o.x,dz=(b.z1+b.z2)*.5-o.z;
+      const u=dx*f.x+dz*f.z,v=dx*f.z-dz*f.x;
+      const hx=(b.x2-b.x1)*.5,hz=(b.z2-b.z1)*.5;
+      const depth=hx*Math.abs(f.x)+hz*Math.abs(f.z);
+      if(u+depth<from||u-depth>to||Math.abs(v)>radius+hx*Math.abs(f.z)+hz*Math.abs(f.x))return;
+      const t=clamp(u,from,to);
+      waveSample.set(clamp(o.x+t*f.x,b.x1,b.x2),clamp(o.y,b.y1,b.y2),clamp(o.z+t*f.z,b.z1,b.z2));
+      if(wavePath(o,waveSample)<1)return;
+      world.open.hitProp(prop,WAVE_PROP_DAMAGE,worldOut,o);
+    }
+    const WAVE_PROP_DAMAGE=120;
     function waveProps(w,from,to,radius){
+      if(open&&world.open?.propsInBox){
+        const o=w.origin,f=w.forward,r=radius+1;
+        const ax=o.x+f.x*from,az=o.z+f.z*from,bx=o.x+f.x*to,bz=o.z+f.z*to;
+        waveCtx.w=w;waveCtx.from=from;waveCtx.to=to;waveCtx.radius=radius;
+        world.open.propsInBox(Math.min(ax,bx)-r,Math.min(az,bz)-r,Math.max(ax,bx)+r,Math.max(az,bz)+r,waveProp);
+        waveCtx.w=null;
+        flushWorldOut(o,!!w.slot);
+        return;
+      }
       if(!world._props||!world.breakProp)return;
       const {origin:o,forward:f}=w;
       for(const prop of world._props){
@@ -2980,7 +3305,7 @@
           surfaceContact(torsoPart,waveSample,waveDir,waveCut);
           waveCut.at.copy(waveSample);struck.add(e);
           damage(e,swordPower(e,3),'sword',waveCut,
-            {planeNormal:wavePlane,flaming:w.flaming,wave:true},null,1,!!w.slot);
+            {planeNormal:wavePlane,flaming:w.flaming,wave:true},null,damageFactor(w.slot&&mate?mate:host),!!w.slot);
         }
         for(const t of targets){
           if(t.cooldown>0||struck.has(t)||!inWave(w,t.p,from,to,waveRadius))continue;
@@ -2994,7 +3319,7 @@
     }
     // fire() on a sword: a tap. With sword-moves.js it goes through the same
     // state machine as the held controls (combo cycle, counter after a parry).
-    const tapPad={held:false,tap:true,dash:false,parry:false,locked:false};
+    const tapPad={held:false,tap:true,dash:false,parry:false,locked:false,kunai:false,fury:false};
     function startSlash(gear,dir){
       if(!window.UTSword||Math.hypot(dir.x,dir.z)<1e-5)return false;
       const heading=Math.atan2(dir.x,dir.z);
@@ -3007,7 +3332,7 @@
       if(gear.slash===3)waves[+gear.guest].struck.clear();
       gear.slashYaw=heading;gear.struck.clear();
       gear.shotWait=window.UTSword.duration;
-      emit('swordSwing',{slash:gear.slash,flaming:overdrive>0,partner:gear.guest});
+      emit('swordSwing',{slash:gear.slash,flaming:flameOn(gear),partner:gear.guest});
       notify();return true;
     }
     // ---------------------------------------------------------------------------
@@ -3015,14 +3340,16 @@
     // dash and parry timing; gear.slash/slashProgress (advanced only by
     // stepSlash) stay the one clock read by the rig, the network pose and the
     // collisions, so the state machine is re-synced from it on every read.
-    const strokeDuration=i=>i>=4&&MOVES?MOVES.moves[i].duration:window.UTSword.duration;
+    // 2.0: UTSwordMoves.duration(i,tier) (twin blades: strokes 0-3 ×0.9).
+    const strokeDuration=(i,tier=0)=>MOVES?MOVES.duration(i,tier):window.UTSword.duration;
     function syncMoves(gear){
       const s=gear.moves;
-      if(gear.slashProgress>=0){s.move=gear.slash;s.t=gear.slashProgress;s.elapsed=s.t*strokeDuration(gear.slash)}
+      s.tier=gear.sword?tierOf(gear.owner):0;
+      if(gear.slashProgress>=0){s.move=gear.slash;s.t=gear.slashProgress;s.elapsed=s.t*strokeDuration(gear.slash,s.tier)}
       else if(s.move>=0){s.move=-1;s.t=-1;s.elapsed=0}
       return s;
     }
-    const pad={held:false,tap:false,dash:false,parry:false,locked:false};
+    const pad={held:false,tap:false,dash:false,parry:false,locked:false,kunai:false,fury:false};
     // Once per tick from advanceMotion: held attack (input.fire), a press and
     // release between ticks (swordTap) and the parry/dash edges, consumed here.
     function swordControl(gear,m,dt,input,yaw,dx,dz,directed){
@@ -3031,13 +3358,30 @@
       // pending charge, so no release is seen and nothing is unleashed.
       if(input.drop){input.drop=false;s.held=false;s.pending=false;s.hold=0;s.charge=-1;s.swallow=false}
       pad.held=!!input.fire;pad.tap=!!input.swordTap;pad.dash=!!input.dash;pad.parry=!!input.parry;
+      // 2.0 edges: E/«Lame» throws the blade fan, G/«Furia» starts the fury.
+      pad.kunai=!!input.kunai;pad.fury=!!input.fury;
       pad.locked=m.rolling||bulletCam.active||finished;
-      input.swordTap=input.dash=input.parry=false;
+      input.swordTap=input.dash=input.parry=input.kunai=input.fury=false;
       const charging=gear.charge>=0,act=MOVES.chain(s,dt,pad);
-      if(act===A.SLASH||act===A.IAIDO||act===A.PARRY||act===A.COUNTER)beginMove(gear,s.move,yaw,act===A.IAIDO?s.used:0);
+      if(act===A.SLASH||act===A.IAIDO||act===A.PARRY||act===A.COUNTER||act===A.FLURRY||act===A.KUNAI)
+        beginMove(gear,s.move,yaw,act===A.IAIDO?s.used:0);
       // The dash follows the stick, or the view when the stick is idle.
       else if(act===A.DASH)beginMove(gear,s.move,directed?Math.atan2(dx,dz):yaw,0);
+      // The flying kick leaps on along the dash it comes from.
+      else if(act===A.FLYKICK)beginMove(gear,s.move,gear.slashYaw,0);
+      else if(act===A.FURY){
+        beginMove(gear,MOVES.TURBINE,yaw,0);
+        banner("FURIA DELL'AQUILA · "+MOVES.furySeconds+' s',gear.guest);
+        emit('swordFury',{phase:'start',seconds:s.fury,partner:gear.guest});
+      }
+      else if(act===A.FURY_TICK)furyTick(gear);
+      else if(act===A.FURY_END){
+        if(gear.slash===MOVES.TURBINE&&gear.slashProgress>=0){gear.slashProgress=-1;gear.struck.clear()}
+        emit('swordFury',{phase:'end',lock:s.furyLock,partner:gear.guest});notify();
+      }
       else if(act===A.CANCEL&&gear.slashProgress>=0){gear.slashProgress=-1;gear.struck.clear()}
+      // The whirlwind resumes after a dash in the fury (the machine restarts it silently).
+      if(s.fury>0&&s.move===MOVES.TURBINE&&!(gear.slash===MOVES.TURBINE&&gear.slashProgress>=0))beginMove(gear,MOVES.TURBINE,yaw,0);
       gear.charge=s.charge;
       if(act===A.CHARGE){gear.chargeFull=false;emit('swordCharge',{phase:'start',charge:0,partner:gear.guest})}
       else if(s.charge>=1&&!gear.chargeFull){gear.chargeFull=true;emit('swordCharge',{phase:'full',charge:1,partner:gear.guest})}
@@ -3045,12 +3389,13 @@
     }
     function beginMove(gear,index,heading,used){
       const spec=MOVES.moves[index],o=gear.owner;
-      gear.slash=index;gear.slashProgress=0;gear.slashYaw=heading;gear.struck.clear();
+      gear.slash=index;gear.slashProgress=0;gear.slashYaw=heading;gear.struck.clear();gear.stab=-1;
       if(index===3)waves[+gear.guest].struck.clear();
       // Strokes 0-3 keep the 1.8 rate limit; the new moves are timed by the clock.
-      gear.shotWait=index<MOVES.first?spec.duration:0;
+      gear.shotWait=index<MOVES.first?MOVES.duration(index,gear.moves.tier):0;
       gear.used=used;gear.sweepX=o.x;gear.sweepZ=o.z;
-      emit('swordSwing',{slash:index,move:spec.name,charged:spec.charged,power:used,flaming:overdrive>0,partner:gear.guest});
+      emit('swordSwing',{slash:index,move:spec.name,charged:spec.charged,power:used,flaming:flameOn(gear),partner:gear.guest,
+        tier:gear.moves.tier,fury:gear.moves.fury>0});
       notify();
     }
     // Claw or boss blow on a parrying swordsman, from the front only.
@@ -3079,13 +3424,22 @@
     }
     const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1};
     function moveOptions(gear,spec,plane){
-      moveHit.planeNormal=plane;moveHit.flaming=overdrive>0;moveHit.charged=spec.charged;moveHit.mult=spec.damage;
+      moveHit.planeNormal=plane;moveHit.flaming=flameOn(gear);moveHit.charged=spec.charged;moveHit.mult=spec.damage;
       // A full Iaido throws the halves hardest; the counter is a strong spin.
       moveHit.impulse=gear.slash===MOVES.IAIDO?.35+.65*clamp(gear.used,0,1):spec.charged?.8:.6;
       return moveHit;
     }
     function stepMove(gear,from,to){
       const index=gear.slash,spec=MOVES.moves[index],o=gear.owner;
+      // 2.0 tier moves (docs/V2_0.md §2b.2): the fan throws at t=.30, the
+      // flying kick lands at t=.62, the flurry thrusts, the whirlwind ticks.
+      if(spec.throwAt>=0){if(from<spec.throwAt&&to>=spec.throwAt)throwFan(gear);return}
+      if(spec.land&&from<spec.land&&to>=spec.land)landShock(gear,spec);
+      // World props: once per move, as the contact window passes its middle.
+      const mid=(spec.active[0]+spec.active[1])*.5;
+      if(!spec.area&&spec.active[1]>spec.active[0]&&from<mid&&to>=mid)swordProps(gear,spec.reach);
+      if(spec.area)return;
+      if(spec.stabs){stepStabs(gear,spec,from,to);return}
       const lo=Math.max(spec.active[0],from),hi=Math.min(spec.active[1],to);
       // The swept path starts where the move began, so the Iaido's first
       // contact tick also covers the run made while the blade left the scabbard.
@@ -3094,7 +3448,7 @@
       const before=gear.struck.size;
       tauntBatch++;
       try{
-        if(spec.dash)pathCut(gear,spec,x0,z0);
+        if(spec.dash&&!spec.cone)pathCut(gear,spec,x0,z0);
         else bladeArc(gear,spec,lo,hi);
       }finally{tauntBatch--;flushTaunt()}
       if(gear.struck.size!==before)notify();
@@ -3123,7 +3477,7 @@
         if(!canSee(torso,point))continue;
         surfaceContact(shape,point,sweep,cutContact);cutContact.at.copy(point);
         struck.add(e);
-        damage(e,swordPower(e),'sword',cutContact,opts,null,1,gear.guest);
+        damage(e,swordPower(e),'sword',cutContact,opts,null,damageFactor(gear),gear.guest);
       }
       for(const target of targets){
         if(target.cooldown>0||struck.has(target))continue;
@@ -3136,76 +3490,264 @@
     }
     // Counter: the blade of the shared pose, lengthened to the move's reach
     // (2.4 m) and swept with the same capsule test as the strokes. No
-    // frontal cone: the spin goes all round.
+    // frontal cone: the spin goes all round. 2.0: the flying kick samples
+    // the same way inside its 120° cone, its blade raised by the leap
+    // (MOVES.lift; the player's own y never leaves the ground), and with
+    // twin blades (T2) the second one (MOVES.offhand) cuts too, sharing the
+    // stroke's single hit set.
+    const grip2={},previousGrip2={};
     function bladeArc(gear,spec,lo,hi){
       const o=gear.owner,index=gear.slash,struck=gear.struck;
       const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),length=Math.max(1.21,spec.reach-.55);
+      const blades=gear.moves.tier>=2?2:1,cone=spec.cone>0?Math.cos(spec.cone):-2,factor=damageFactor(gear);
       torso.set(o.x,o.y+1.23,o.z);
       const samples=Math.ceil((hi-lo)/.004);
-      for(let i=1;i<=samples;i++){
-        const u=lo+(hi-lo)*i/samples;
-        MOVES.pose(index,u,grip);MOVES.pose(index,u-.003,previousGrip);
-        blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
-        edge.set(o.x+cs*grip.x+sn*grip.z,o.y+grip.y,o.z+cs*grip.z-sn*grip.x).addScaledVector(blade,.19);
-        const vx=grip.x-previousGrip.x+(grip.dx-previousGrip.dx)*length*.5,
-          vy=grip.y-previousGrip.y+(grip.dy-previousGrip.dy)*length*.5,
-          vz=grip.z-previousGrip.z+(grip.dz-previousGrip.dz)*length*.5;
-        sweep.set(cs*vx+sn*vz,vy,cs*vz-sn*vx);
-        if(sweep.lengthSq()<1e-12)continue;
-        sweep.normalize();
-        plane.crossVectors(blade,sweep);
-        if(plane.lengthSq()<1e-8)continue;
-        plane.normalize();
-        if(plane.y<0)plane.negate();
-        const opts=moveOptions(gear,spec,plane);
-        for(const e of npcs){
-          if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65||
-            flat(e.p,o)>spec.reach+.4+.55*(e.scale||1))continue;
-          let nearest=length,shape=null;
-          for(const part of npcBody(e)){
-            const distance=capsuleEntry(edge,blade,part,.05);
-            if(distance<nearest){nearest=distance;shape=part}
+      for(let b=0;b<blades;b++){
+        const g=b?grip2:grip,pg=b?previousGrip2:previousGrip;
+        for(let i=1;i<=samples;i++){
+          const u=lo+(hi-lo)*i/samples;
+          if(b){MOVES.offhand(index,u,g);MOVES.offhand(index,u-.003,pg)}
+          else{MOVES.pose(index,u,g);MOVES.pose(index,u-.003,pg)}
+          const up=spec.lift?MOVES.lift(index,u):0,upPrev=spec.lift?MOVES.lift(index,u-.003):0;
+          blade.set(cs*g.dx+sn*g.dz,g.dy,cs*g.dz-sn*g.dx);
+          edge.set(o.x+cs*g.x+sn*g.z,o.y+g.y+up,o.z+cs*g.z-sn*g.x).addScaledVector(blade,.19);
+          const vx=g.x-pg.x+(g.dx-pg.dx)*length*.5,
+            vy=g.y-pg.y+up-upPrev+(g.dy-pg.dy)*length*.5,
+            vz=g.z-pg.z+(g.dz-pg.dz)*length*.5;
+          sweep.set(cs*vx+sn*vz,vy,cs*vz-sn*vx);
+          if(sweep.lengthSq()<1e-12)continue;
+          sweep.normalize();
+          plane.crossVectors(blade,sweep);
+          if(plane.lengthSq()<1e-8)continue;
+          plane.normalize();
+          if(plane.y<0)plane.negate();
+          const opts=moveOptions(gear,spec,plane);
+          for(const e of npcs){
+            if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65||
+              flat(e.p,o)>spec.reach+.4+.55*(e.scale||1))continue;
+            if(cone>-2){
+              const tx=e.p.x-o.x,tz=e.p.z-o.z,d=Math.hypot(tx,tz);
+              if(d>.35&&tx*sn+tz*cs<cone*d)continue;
+            }
+            let nearest=length,shape=null;
+            for(const part of npcBody(e)){
+              const distance=capsuleEntry(edge,blade,part,.05);
+              if(distance<nearest){nearest=distance;shape=part}
+            }
+            if(!shape)continue;
+            point.copy(edge).addScaledVector(blade,nearest);
+            center.set(e.p.x,point.y,e.p.z);
+            if(!canSee(torso,edge)||!canSee(edge,point)||!canSee(torso,center))continue;
+            surfaceContact(shape,point,sweep,cutContact);
+            cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
+            struck.add(e);
+            damage(e,swordPower(e),'sword',cutContact,opts,null,factor,gear.guest);
           }
-          if(!shape)continue;
-          point.copy(edge).addScaledVector(blade,nearest);
-          center.set(e.p.x,point.y,e.p.z);
-          if(!canSee(torso,edge)||!canSee(edge,point)||!canSee(torso,center))continue;
-          surfaceContact(shape,point,sweep,cutContact);
-          cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
-          struck.add(e);
-          damage(e,swordPower(e),'sword',cutContact,opts,null,1,gear.guest);
-        }
-        for(const target of targets){
-          if(target.cooldown>0||struck.has(target))continue;
-          center.set(target.p.x,target.p.y+1.28,target.p.z);
-          const distance=clamp(point.subVectors(center,edge).dot(blade),0,length);
-          point.copy(edge).addScaledVector(blade,distance);
-          if(point.distanceToSquared(center)<.24&&canSee(torso,center)){struck.add(target);markTarget(target)}
+          for(const target of targets){
+            if(target.cooldown>0||struck.has(target))continue;
+            center.set(target.p.x,target.p.y+1.28,target.p.z);
+            const distance=clamp(point.subVectors(center,edge).dot(blade),0,length);
+            point.copy(edge).addScaledVector(blade,distance);
+            if(point.distanceToSquared(center)<.24&&canSee(torso,center)){struck.add(target);markTarget(target)}
+          }
         }
       }
+    }
+    // ---- 2.0 tier moves (docs/V2_0.md §2b.2-§2b.5)
+    // Flurry: six thrusts (T2: twelve, the second blade in between), each a
+    // fresh hit set; 2.5 m inside ±14° of the move's heading.
+    function stepStabs(gear,spec,from,to){
+      const o=gear.owner,tier=gear.moves.tier,struck=gear.struck,before=struck.size;
+      const n=Math.max(1,Math.ceil((to-from)/.02));
+      tauntBatch++;
+      try{
+        for(let i=1;i<=n;i++){
+          const k=MOVES.stabActive(gear.slash,from+(to-from)*i/n,tier);
+          if(k<0)continue;
+          if(k!==gear.stab){gear.stab=k;struck.clear()}
+          stabHits(gear,spec,o,k>=spec.stabs.length);
+        }
+      }finally{tauntBatch--;flushTaunt()}
+      if(struck.size!==before)notify();
+    }
+    function stabHits(gear,spec,o,second){
+      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),slope=Math.tan(spec.cone),struck=gear.struck;
+      sweep.set(sn,0,cs);plane.set((second?-.24:.24)*cs,1,(second?.24:-.24)*sn).normalize();
+      torso.set(o.x,o.y+1.23,o.z);
+      const opts=moveOptions(gear,spec,plane),factor=damageFactor(gear);
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65)continue;
+        const tx=e.p.x-o.x,tz=e.p.z-o.z,u=tx*sn+tz*cs,v=Math.abs(tx*cs-tz*sn),r=.3*(e.scale||1);
+        if(u<-r||u>spec.reach+r||v>Math.max(0,u)*slope+r)continue;
+        let shape=null;
+        for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
+        if(!shape)continue;
+        const {a,b}=shape,k=Math.abs(b.y-a.y)<.001?.5:clamp((o.y+1.2-a.y)/(b.y-a.y),.1,.9);
+        point.lerpVectors(a,b,k);
+        if(!canSee(torso,point))continue;
+        surfaceContact(shape,point,sweep,cutContact);cutContact.at.copy(point);
+        struck.add(e);
+        damage(e,swordPower(e),'sword',cutContact,opts,null,factor,gear.guest);
+      }
+      for(const target of targets){
+        if(target.cooldown>0||struck.has(target))continue;
+        const tx=target.p.x-o.x,tz=target.p.z-o.z,u=tx*sn+tz*cs,v=Math.abs(tx*cs-tz*sn);
+        if(u<0||u>spec.reach||v>u*slope+.3)continue;
+        center.set(target.p.x,target.p.y+1.28,target.p.z);
+        if(canSee(torso,center)){struck.add(target);markTarget(target)}
+      }
+    }
+    // Flying kick landing: everything within 2.2 m staggers for 0.6 s (no damage).
+    function landShock(gear,spec){
+      const o=gear.owner,r2=spec.shock*spec.shock;
+      for(const e of npcs){
+        if(e.hp<=0||e.isBoss||e.falling||e.pendingImpact||Math.abs(e.p.y-o.y)>1.2)continue;
+        const dx=e.p.x-o.x,dz=e.p.z-o.z,d2=dx*dx+dz*dz;
+        if(d2>r2)continue;
+        const d=Math.sqrt(d2)||1;
+        e.swing=0;e.attackTimer=Math.max(e.attackTimer,spec.stagger);e.hitTime=Math.max(e.hitTime,spec.stagger);
+        if(e.impactDir){e.impactDir.x=dx/d;e.impactDir.z=dz/d}else e.impactDir={x:dx/d,z:dz/d};
+        e.impulse=Math.max(e.impulse||0,1.2);
+      }
+      emit('swordLand',{at:{x:o.x,y:o.y,z:o.z},radius:spec.shock,partner:gear.guest});
+      if(open&&world.open?.damagePropsNear){world.open.damagePropsNear(o.x,o.z,spec.shock,30,worldOut,o);flushWorldOut(o,gear.guest)}
+    }
+    // Sword on the open world's furniture: damagePropsNear around the blade,
+    // once per stroke (docs/V2_0.md §3.1).
+    const SWORD_PROP_DAMAGE=40;
+    function swordProps(gear,reach){
+      if(!open||!world.open?.damagePropsNear)return;
+      const o=gear.owner,r=Math.max(1.2,reach);
+      const x=o.x+Math.sin(gear.slashYaw)*r*.6,z=o.z+Math.cos(gear.slashYaw)*r*.6;
+      if(world.open.damagePropsNear(x,z,r*.75,SWORD_PROP_DAMAGE,worldOut,o))flushWorldOut(o,gear.guest);
+      else flushWorldOut(o,gear.guest);
+    }
+    // Blade fan (move 9): 5 blades over 50° (T2: 8 over 70°) from the free
+    // hand, one pool shared by both swordsmen. The 'kunai' event lets the
+    // co-op guest spawn the same blades as visuals only.
+    const kunaiPool=(host.sword||mate?.sword)&&MOVES?.createKunai?MOVES.createKunai(16):null;
+    function throwFan(gear){
+      if(!kunaiPool)return;
+      const o=gear.owner,fan=MOVES.kunaiFan(gear.moves.tier);
+      const n=MOVES.throwKunai(kunaiPool,o.x,o.y,o.z,gear.slashYaw,fan.count,fan.spread,gear.guest?1:0);
+      emit('kunai',{at:{x:o.x,y:o.y,z:o.z},yaw:gear.slashYaw,count:n,spread:fan.spread,partner:gear.guest});
+    }
+    // One stable callback for stepKunai (no closures per frame): the first
+    // body along the step takes the blade, a wall stops it.
+    const kunaiFrom=new THREE.Vector3(),kunaiTo=new THREE.Vector3(),kunaiDir=new THREE.Vector3(),kunaiPlane=new THREE.Vector3(0,1,0),
+      kunaiCut=makeContact(),kunaiOpts={planeNormal:kunaiPlane,flaming:false,charged:false,impulse:.6,mult:.6,kunai:true};
+    function kunaiHit(i,x0,y0,z0,x1,y1,z1){
+      kunaiFrom.set(x0,y0,z0);kunaiTo.set(x1,y1,z1);
+      const len=kunaiFrom.distanceTo(kunaiTo);if(len<1e-6)return false;
+      kunaiDir.subVectors(kunaiTo,kunaiFrom).multiplyScalar(1/len);
+      let best=len,hit=null,shape=null;
+      for(const e of npcs){
+        if(e.hp<=0||e.falling||e.pendingImpact)continue;
+        const s=e.scale||1,mx=(x0+x1)*.5-e.p.x,mz=(z0+z1)*.5-e.p.z;
+        if(mx*mx+mz*mz>(len*.5+.9*s)**2||y0<e.p.y-.2||y0>e.p.y+2*s)continue;
+        for(const part of npcBody(e)){const d=capsuleEntry(kunaiFrom,kunaiDir,part,.04);if(d<best){best=d;hit=e;shape=part}}
+      }
+      let mark=null;
+      for(const target of targets){
+        if(target.cooldown>0)continue;
+        const dx=target.p.x-x0,dz=target.p.z-z0,u=clamp(dx*kunaiDir.x+dz*kunaiDir.z,0,len);
+        if(u<best&&Math.abs(y0-target.p.y-1.28)<.6&&(dx-u*kunaiDir.x)**2+(dz-u*kunaiDir.z)**2<.25){best=u;mark=target;hit=null}
+      }
+      kunaiTo.copy(kunaiFrom).addScaledVector(kunaiDir,best);
+      if(!canSee(kunaiFrom,kunaiTo)){fx?.impact?.(lastClear(kunaiFrom,kunaiTo),kunaiDir,'surface');return true}
+      if(mark){markTarget(mark);return true}
+      if(!hit)return false;
+      const owner=kunaiPool.owner[i],gear=owner&&mate?mate:host;
+      surfaceContact(shape,kunaiTo,kunaiDir,kunaiCut);
+      kunaiPlane.set(-kunaiDir.z*.3,1,kunaiDir.x*.3).normalize();
+      kunaiOpts.flaming=flameOn(gear);
+      damage(hit,swordPower(hit),'sword',kunaiCut,kunaiOpts,null,damageFactor(gear),!!owner);
+      return true;
+    }
+    function stepKunaiPool(dt){
+      if(!kunaiPool)return;
+      tauntBatch++;
+      try{MOVES.stepKunai(kunaiPool,dt,kunaiHit)}finally{tauntBatch--;flushTaunt()}
+      cuts?.kunai?.sync?.(kunaiPool,dt);
+    }
+    // Eagle fury (move 11): a tick every 0.125 s cuts everything alive within
+    // 3.5 m (|dy| ≤ 1.6, clear line): commons and elites in half (the
+    // sword-fx budget of 3 new cuts per frame applies, the rest fall as
+    // ragdolls), heavies 122·0.5·dmg; at most 8 kills per tick.
+    const furyPlane=new THREE.Vector3(),furyDir=new THREE.Vector3(),furyCut=makeContact(),
+      furyOpts={planeNormal:furyPlane,flaming:false,charged:true,impulse:.6,mult:.5,force:false,fury:true};
+    function furyTick(gear){
+      const o=gear.owner,R=MOVES.furyRadius,factor=damageFactor(gear),struck=gear.struck,before=struck.size;
+      torso.set(o.x,o.y+1.1,o.z);furyOpts.flaming=flameOn(gear);
+      let killed=0;
+      tauntBatch++;
+      try{
+        for(const e of npcs){
+          if(killed>=MOVES.furyKills)break;
+          if(e.hp<=0||e.falling||e.pendingImpact||Math.abs(e.p.y-o.y)>MOVES.furyDy)continue;
+          const dx=e.p.x-o.x,dz=e.p.z-o.z,d2=dx*dx+dz*dz,reach=R+(e.radius||.27);
+          if(d2>reach*reach)continue;
+          let shape=null;
+          for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
+          if(!shape)continue;
+          const {a,b}=shape,k=Math.abs(b.y-a.y)<.001?.5:clamp((o.y+1.05-a.y)/(b.y-a.y),.1,.9);
+          point.lerpVectors(a,b,k);
+          if(!canSee(torso,point))continue;
+          const d=Math.sqrt(d2)||1;
+          // Tangent of the turn (the whirlwind spins to the right) and a cut plane level with it.
+          furyDir.set(-dz/d,0,dx/d);furyPlane.set(dx/d*.18,1,dz/d*.18).normalize();
+          surfaceContact(shape,point,furyDir,furyCut);furyCut.at.copy(point);
+          const alive=e.hp>0;struck.add(e);
+          damage(e,swordPower(e),'sword',furyCut,furyOpts,null,factor,gear.guest);
+          if(alive&&e.hp<=0)killed++;
+        }
+        for(const target of targets){
+          if(target.cooldown>0)continue;
+          if((target.p.x-o.x)**2+(target.p.z-o.z)**2<=R*R){center.set(target.p.x,target.p.y+1.28,target.p.z);if(canSee(torso,center))markTarget(target)}
+        }
+      }finally{tauntBatch--;flushTaunt()}
+      struck.clear();
+      if(open&&world.open?.damagePropsNear){world.open.damagePropsNear(o.x,o.z,R,45,worldOut,o);flushWorldOut(o,gear.guest)}
+      if(killed||struck.size!==before)notify();
+      return killed;
     }
     function stepSlash(gear,dt){
       const owner=gear.owner;
       if(owner.hp<=0||(gear.guest?mateMotion:motion).rolling){
         gear.slashProgress=-1;gear.struck.clear();return;
       }
-      const from=gear.slashProgress,to=from+dt/strokeDuration(gear.slash);
+      const tier=gear.moves?.tier||0;
+      const from=gear.slashProgress,to=from+dt/strokeDuration(gear.slash,tier);
+      // The whirlwind loops while the fury lasts: one swing event per turn.
+      if(MOVES&&gear.slash===MOVES.TURBINE&&gear.moves?.fury>0&&to>=1-1e-8){
+        gear.slashProgress=to%1;
+        emit('swordSwing',{slash:MOVES.TURBINE,move:MOVES.moves[MOVES.TURBINE].name,charged:true,power:0,flaming:flameOn(gear),
+          partner:gear.guest,tier,fury:true,loop:true});
+        return;
+      }
       gear.slashProgress=to>=1-1e-8?-1:to;
       if(gear.slash>=4){stepMove(gear,from,Math.min(1,to));return}
       const special=gear.slash===3,w=waves[+gear.guest],struck=special?w.struck:gear.struck;
       const release=window.UTSword.waveStart;
-      if(special&&from<release&&to>=release)launchWave(w,gear,(to-release)*window.UTSword.duration);
-      const lo=Math.max(.30,from),hi=Math.min(.72,to);
-      if(hi<=lo)return;
-      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw);
+      if(special&&from<release&&to>=release)launchWave(w,gear,(to-release)*strokeDuration(gear.slash,tier));
+      if(from<.51&&to>=.51)swordProps(gear,1.4);
+      // T2: the second blade cuts in its own window, .12 later (MOVES.offhand).
+      const twin=tier>=2&&!!MOVES;
+      const lo=Math.max(.30,from),hi=Math.min(.72,to),lo2=twin?Math.max(.42,from):1,hi2=twin?Math.min(.84,to):0;
+      if(hi<=lo&&hi2<=lo2)return;
+      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),factor=damageFactor(gear),flaming=flameOn(gear);
       torso.set(owner.x,owner.y+1.23,owner.z);
-      const before=struck.size,samples=Math.ceil((hi-lo)/.007);
+      const before=struck.size;
       tauntBatch++;
       try{
-        for(let i=1;i<=samples;i++){
-          const u=lo+(hi-lo)*i/samples;
-          window.UTSword.pose(gear.slash,u,grip);
-          window.UTSword.pose(gear.slash,u-.003,previousGrip);
+        for(let bladeIndex=0;bladeIndex<2;bladeIndex++){
+          const a0=bladeIndex?lo2:lo,a1=bladeIndex?hi2:hi;
+          if(a1<=a0)continue;
+          const samples=Math.ceil((a1-a0)/.007);
+          for(let i=1;i<=samples;i++){
+          const u=a0+(a1-a0)*i/samples;
+          if(bladeIndex){MOVES.offhand(gear.slash,u,grip);MOVES.offhand(gear.slash,u-.003,previousGrip)}
+          else{window.UTSword.pose(gear.slash,u,grip);window.UTSword.pose(gear.slash,u-.003,previousGrip)}
           blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
           edge.set(owner.x+cs*grip.x+sn*grip.z,owner.y+grip.y,owner.z+cs*grip.z-sn*grip.x).addScaledVector(blade,.19);
           const vx=grip.x-previousGrip.x+grip.dx-previousGrip.dx,
@@ -3233,8 +3775,8 @@
             // Put the section through the contacted capsule, not tangent to its skin.
             cutContact.at.lerpVectors(shape.a,shape.b,cutContact.capsuleT);
             struck.add(e);
-            damage(e,swordPower(e,special?3:1),'sword',cutContact,
-              {planeNormal:plane,flaming:overdrive>0},null,1,gear.guest);
+            slashHit.planeNormal=plane;slashHit.flaming=flaming;
+            damage(e,swordPower(e,special?3:1),'sword',cutContact,slashHit,null,factor,gear.guest);
           }
           for(const target of targets){
             if(target.cooldown>0||struck.has(target))continue;
@@ -3245,10 +3787,12 @@
               struck.add(target);markTarget(target);
             }
           }
+          }
         }
       }finally{tauntBatch--;flushTaunt()}
       if(struck.size!==before)notify();
     }
+    const slashHit={planeNormal:null,flaming:false};
     function canFirePartner(){return coop&&canFire(mate)}
     function canFire(gear=host) {
       if(coop&&gear.owner.hp<=0)return false;
@@ -3377,7 +3921,7 @@
     function firePartner(origin,direction){return shootAs(origin,direction,true)}
     function shootAs(origin,direction,guest){
       if(!(guest?canFirePartner():canFire())||!validPoint(origin)||!validPoint(direction))return false;
-      const gear=guest?mate:host,owner=gear.owner,factor=heroFactor(owner);
+      const gear=guest?mate:host,owner=gear.owner,factor=damageFactor(gear);
       if(gear.sword)return startSlash(gear,direction);
       const id=gear.activeWeapon,weapon=kit[id],ray=shotRay.copy(direction);
       if(ray.lengthSq()<.0001)return false;
@@ -3386,11 +3930,13 @@
       if(id==='launcher'&&!freeBlast)return false;
       gear.shotWait=freeBlast?.55:weapon.wait;
       if(!weapon.pellets)scatter(ray,(weapon.spread||0)*spreadFactor());
-      if(id==='shotgun')gear.specialAmmo--;
+      // «Munizioni infinite» (open world): no round is spent.
+      const endless=!!gear.power&&PW.infinite(gear.power);
+      if(id==='shotgun'){if(!endless)gear.specialAmmo--}
       else{
         const mag=gear.magazines[id];
         if(finiteGun(id))gear.lastFinite=id;
-        if(--mag.rounds===0){if(!startReload(id,guest)&&finiteGun(id)&&mag.reserve<=0)outOfAmmo(id,gear)}
+        if(!endless&&--mag.rounds===0){if(!startReload(id,guest)&&finiteGun(id)&&mag.reserve<=0)outOfAmmo(id,gear)}
       }
       const wallClass=weapon.wall||id;
       const start=shotOrigin.copy(origin),chest=shotChest.set(owner.x,owner.y+1.24,owner.z);
@@ -3466,6 +4012,7 @@
       }
       for(const gear of inventories)if(gear.slashProgress>=0)stepSlash(gear,dt);
       for(const w of waves)if(w.active)stepWave(w,dt);
+      stepKunaiPool(dt);stepBlasts(dt);
       if(finished)return;
       drops.update(dt,age,player,collectAmmo,partner);
       for(const {activeWeapon,magazines,guest} of inventories){
@@ -3563,6 +4110,8 @@
       try{if(propJob.next().done)propJob=null}catch(err){propJob=null;console.warn('Oggetti di scena non piazzati',err)}
     }
     try{propJob=placePropsJob()}catch(err){console.warn('Oggetti di scena non piazzati',err)}
+    // Wave 1 power-up sites (later waves refresh in beginWave).
+    if(open)refreshPowers(1);
     const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
     return {prepareStage,_npcs:npcs,_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
       _ragdolls:()=>rags?rags.stats():null,_propsList:props,
@@ -3595,9 +4144,23 @@
       _startPower:()=>{if(open)startPower()},
       get weapon(){return host.activeWeapon},get mateWeapon(){return mate?.activeWeapon},
       get slash(){return host.slash},get slashProgress(){return host.slashProgress},get slashYaw(){return host.slashYaw},
-      get flaming(){return host.sword&&overdrive>0},
+      get flaming(){return host.sword&&flameOn(host)},
       get mateSlash(){return mate?.slash??3},get mateSlashProgress(){return mate?.slashProgress??-1},
-      get mateSlashYaw(){return mate?.slashYaw??0},get mateFlaming(){return !!mate?.sword&&overdrive>0},
+      get mateSlashYaw(){return mate?.slashYaw??0},get mateFlaming(){return !!mate?.sword&&flameOn(mate)},
+      // 2.0 (docs/V2_0.md §5.3): fury flag for the rig and pose bit1, tier for
+      // the twin blade, power-up bitmask for p[20], the shared blade pool.
+      get fury(){return host.sword&&host.moves?.fury>0?1:0},get mateFury(){return mate?.sword&&mate.moves?.fury>0?1:0},
+      get swordTier(){return host.sword&&host.moves?host.moves.tier:0},get mateSwordTier(){return mate?.sword&&mate.moves?mate.moves.tier:0},
+      get furyGauge(){return host.moves?.furyGauge||0},get mateFuryGauge(){return mate?.moves?.furyGauge||0},
+      get powerMask(){return host.power?PW.mask(host.power):0},get matePowerMask(){return mate?.power?PW.mask(mate.power):0},
+      kunaiPool,powerSites:()=>powerFlat,statFactor:(guest,key)=>statFactor((guest&&mate?mate:host).owner,key),
+      damageFactor:guest=>damageFactor(guest&&mate?mate:host),creditCoopLek,
+      // Test hooks: give a power-up, queue a blast, fire a fury tick.
+      _givePower:(kind,guest=false)=>PW?givePower(guest&&mate?mate:host,kind):-1,
+      _powerState:(guest=false)=>(guest&&mate?mate:host).power,_refreshPowers:w=>refreshPowers(w),
+      _strike:(e,guest=false)=>strike(e,guest&&mate?partner:player),
+      _queueBlast:(p,kind='boom',power=.45,guest=false)=>queueBlast(p.x,p.y,p.z,0,kind==='chain'?BLAST_CHAIN:BLAST_BOOM,power,guest,0),
+      _furyTick:(guest=false)=>furyTick(guest&&mate?mate:host),_moves:(guest=false)=>(guest&&mate?mate:host).moves,
       // Rig state of the samurai moves: Iaido charge (-1 idle, 0..1) and the
       // Twin Power aura (seconds left, 0 when off).
       get swordCharge(){return host.sword?host.charge:-1},get mateSwordCharge(){return mate?.sword?mate.charge:-1},
@@ -3612,6 +4175,6 @@
       targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
   }
   window.ArcEconomy=economy;
-  window.ArcCombat={create,coopQuota,openRecord,saveOpenRecord,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
+  window.ArcCombat={create,coopQuota,coopLek,openRecord,saveOpenRecord,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
     menuStore:{status:()=>storeStatus(),buy:id=>purchase(id)}};
 })();

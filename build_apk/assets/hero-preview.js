@@ -21,12 +21,14 @@
    actor?.dispose();actor=null;id='';
    pose.slashProgress=-1;
   }
+  // Cache key: hero, wardrobe look and sword tier (2.0), not just the id.
   function select(look){
-   if(id===look.id)return;
+   const key=lookKey(look);
+   if(id===key)return;
    release();
    knight=!!look.sword;
    actor=host.ArcActors.create(look,false);
-   id=look.id;
+   id=key;
    pivot.add(actor.root);
    baseHeight=actor.eyeHeight+(knight?.53:.21);
    pivot.rotation.y=knight?-.19:-.37;
@@ -69,13 +71,28 @@
   camera.position.z=1;scene.add(card);live.release();
   return {scene,camera,release(){rt.dispose();card.material.dispose();card.geometry.dispose()}};
  }
+ function lookKey(look){
+  const w=host.UTWardrobe;
+  return w&&look?.id?w.key(look.id,look.wardrobe,look.tier|0):String(look?.id||'');
+ }
+ // The hero as currently dressed: saved wardrobe and Skanderbeg's tier.
+ function dressed(base){
+  const w=host.UTWardrobe,u=host.UTUpgrades;
+  if(!w||!base)return base;
+  const tier=base.sword&&u?u.levels(base.id).tier:0;
+  return w.compose(tier?Object.assign({},base,{tier}):base,w.look(base.id));
+ }
+ // Default outfit and a single blade: the pre-rendered still still matches.
+ const plain=look=>!(look?.tier>=2)&&!(Array.isArray(look?.wardrobe)&&look.wardrobe.some(v=>v));
  function create(looks,quality){
   const $=id=>document.getElementById(id);
   const box=$('heroPreview'),turn=$('heroTurn'),photo=$('heroStill'),demo=$('heroDemo');
   const panel=$('panelView'),name=$('previewName'),hint=$('previewHint');
   const T=host.THREE,viewport=new T.Vector4();
   const r={x:0,y:0,w:0,h:0};
-  let live=null,still=null,pending=[],stillUntil=0,selected=null,previous=0,elapsed=-1,origin=null;
+  let live=null,still=null,pending=[],stillUntil=0,selected=null,selectedKey='',forced=false,previous=0,elapsed=-1,origin=null;
+  // Low quality draws a still unless the wardrobe screen forces the turntable.
+  const lowNow=()=>quality.low&&!forced;
   function layout(){
    const rect=turn.getBoundingClientRect();
    r.x=rect.left;r.y=host.innerHeight-rect.bottom;r.w=rect.width;r.h=rect.height;
@@ -100,10 +117,16 @@
    });
    stillUntil=performance.now()+1200;layout();
   }
-  function show(h){
-   const look=h&&looks.find(v=>v.id===h.id);
-   if(!look)return;
-   const low=quality.low;
+  /* show(h, opts): h.look (optional) is a composed look; otherwise the hero
+   * is dressed from the saved wardrobe. opts.live keeps the 3D turntable on
+   * Low too (wardrobe screen). */
+  function show(h,opts){
+   const base=h&&looks.find(v=>v.id===h.id);
+   if(!base)return;
+   const look=h.look&&h.look.id===h.id?h.look:dressed(base),key=lookKey(look),liveWanted=!!opts?.live;
+   const changed=key!==selectedKey||liveWanted!==forced;
+   forced=liveWanted;
+   const low=lowNow(),photoOk=preRendered&&plain(look);
    panel.classList.add('showingHero');
    box.hidden=false;box.dataset.hero=h.id;
    if(selected!==h.id)delete box.dataset.frozen;
@@ -111,21 +134,21 @@
    name.textContent=h.name;
    hint.textContent=low?(h.unlocked?'In uso':h.lockText):'Trascina per ruotare';
    demo.hidden=low||!look.sword;
-   photo.hidden=!low||!preRendered;
+   photo.hidden=!low||!photoOk;
    turn.tabIndex=low?-1:0;
    turn.setAttribute('role',low?'img':'slider');
    turn.setAttribute('aria-label',low?h.name:'Ruota '+h.name);
    for(const b of document.querySelectorAll('#heroChoices .heroCard')){
     b.classList.toggle('inspected',b.dataset.hero===h.id&&!h.unlocked);
    }
-   if(selected===h.id)return;
-   still?.release();still=null;pending=[];
-   finishDemo();origin=null;selected=h.id;previous=0;
+   if(selected===h.id&&!changed)return;
+   still?.release();still=null;pending=[];delete box.dataset.frozen;
+   finishDemo();origin=null;selected=h.id;selectedKey=key;previous=0;
    if(low){
     live?.release();live=null;
-    if(preRendered){
+    if(photoOk){
      photo.onerror=()=>{
-      if(selected===h.id&&quality.low&&!live&&!still){photo.hidden=true;freezeSoon(look)}
+      if(selected===h.id&&lowNow()&&!live&&!still){photo.hidden=true;freezeSoon(look)}
      };
      photo.src='ui-media/hero-'+h.id+'.webp';
     }else freezeSoon(look);
@@ -137,14 +160,14 @@
   function hide(){
    if(!selected)return;
    box.hidden=true;panel.classList.remove('showingHero');
-   selected=null;origin=null;finishDemo();
+   selected=null;selectedKey='';forced=false;origin=null;finishDemo();
    live?.release();live=null;
    still?.release();still=null;pending=[];photo.onerror=null;
    photo.removeAttribute('src');delete box.dataset.hero;delete box.dataset.frozen;
   }
   function draw(renderer,time){
    if((!live&&!still)||r.w<1||r.h<1)return;
-   if(quality.low){
+   if(lowNow()){
     if(!still){
      if(time<stillUntil&&pending.some(texture=>!texture.image))return;
      still=freeze(T,renderer,live);live=null;pending=[];
@@ -181,7 +204,7 @@
    }
   }
   turn.addEventListener('pointerdown',e=>{
-   if(quality.low||!live||!e.isPrimary||elapsed>=0)return;
+   if(lowNow()||!live||!e.isPrimary||elapsed>=0)return;
    turn.setPointerCapture(e.pointerId);
    origin={x:e.clientX,angle:live.pivot.rotation.y,id:e.pointerId};
   });
@@ -190,7 +213,7 @@
   });
   turn.addEventListener('lostpointercapture',()=>{origin=null});
   turn.addEventListener('keydown',e=>{
-   if(quality.low||!live||elapsed>=0)return;
+   if(lowNow()||!live||elapsed>=0)return;
    if(e.key==='Home')rotate(0);
    else if(e.key==='ArrowRight'||e.key==='ArrowLeft')rotate(live.pivot.rotation.y+(e.key==='ArrowRight'?1:-1)*Math.PI/12);
    else return;
@@ -205,5 +228,5 @@
   current={show,hide,draw,get visible(){return !!selected}};
   return current;
  }
- host.UTHeroPreview={create,studio,show:h=>current?.show(h),hide:()=>current?.hide()};
+ host.UTHeroPreview={create,studio,lookKey,dressed,show:(h,o)=>current?.show(h,o),hide:()=>current?.hide()};
 })(window);

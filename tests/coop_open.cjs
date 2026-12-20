@@ -11,6 +11,14 @@ const {spawn}=require('node:child_process');
 const {setTimeout:sleep}=require('node:timers/promises');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..'),assets=path.join(root,'build_apk/assets');
+// RELAY_CMD="node relay-cf/test/dev.cjs" runs this test against the Cloudflare
+// relay instead of Python (docs/V2_0.md §1.4). PORT=0 and HOST are always set.
+function relayCommand(){
+ const parts=(process.env.RELAY_CMD||'').trim().split(/\s+/).filter(Boolean);
+ if(!parts.length)return [process.platform==='win32'?'python':'python3',['-u','relay/server.py']];
+ if(parts.some(p=>p.includes('relay-cf'))&&!fs.existsSync(path.join(root,'relay-cf','node_modules')))throw Error('Esegui npm ci in relay-cf');
+ return [parts[0]==='node'?process.execPath:parts[0],parts.slice(1)];
+}
 const endpoint='wss://relay.example/room';
 const WebSocketClient=globalThis.WebSocket;
 const clean=v=>JSON.parse(JSON.stringify(v));
@@ -50,7 +58,7 @@ async function until(predicate,description,timeout=8000,pump){
  }
 }
 async function boot(){
- server=spawn(process.platform==='win32'?'python':'python3',['-u','relay/server.py'],{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
+ server=spawn(...relayCommand(),{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
   stdio:['ignore','pipe','pipe']});
  server.on('error',e=>{startupError=e});
  server.stderr.on('data',data=>{stderr=(stderr+data).slice(-600)});
@@ -380,7 +388,7 @@ function direct(){
   p.dispose();
  }
  // 5. Long-session traffic: resting corpses omit their joints, broken props
- // travel as new breaks (full list every 2 s) and the guest still agrees.
+ // travel as new breaks (the scene bitset resends them) and the guest still agrees.
  {
   const p=pair();
   p.step(30);
@@ -397,7 +405,9 @@ function direct(){
   for(const r of rest)assert.equal(r.length,19);
   if(props.length){
    const frames=[];for(let i=0;i<40;i++){p.step(3);frames.push(p.last.entities.b.length)}
-   assert(frames.some(n=>n===0)&&frames.some(n=>n>=props.length),'prop rotte non inviate come delta: '+frames.join(','));
+   // 2.0: in the city the periodic full list is replaced by the scene bitset B
+   // (world.sceneFrame, docs/V2_0.md §5.5); entities.b only carries new breaks.
+   assert(frames.some(n=>n===0),'prop rotte non inviate come delta: '+frames.join(','));
    for(const o of props)assert(p.guest.world._props[o.id-1].destroyed,'prop rotta non replicata');
   }
   p.dispose();

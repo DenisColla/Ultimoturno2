@@ -12,7 +12,7 @@ name: APK Android Cloud
           - coop
           - online
       relay_url:
-        description: Indirizzo HTTPS di Render o WSS del server (coop e online)
+        description: "Indirizzo del server co-op: https://….workers.dev, https://….onrender.com oppure wss://…/room"
         type: string
         required: false
 

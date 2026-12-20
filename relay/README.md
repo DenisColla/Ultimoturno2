@@ -2,6 +2,8 @@
 
 Il relay abbina due telefoni con un codice casuale di otto cifre. L'host simula la partita. Il processo mantiene in memoria le stanze e i contatori dei tentativi, senza database. Il riavvio chiude tutte le partite attive.
 
+Per giocare via Internet senza costi la soluzione consigliata è il **relay su Cloudflare Workers** in [`relay-cf/`](../relay-cf/README.md): piano gratuito, pubblicazione da GitHub con un pulsante, stesso protocollo `UT/2.0/5`. Questo server Python resta l'alternativa per la rete locale, per un proprio server (self-host, Docker, Render) e per le prove. I due server sono intercambiabili: l'app non cambia.
+
 ## Prova locale
 
 Dalla radice del progetto, con Python 3.11 o successivo, un ambiente virtuale attivo e Node.js 22 o successivo per il test del client, installa la dipendenza ed esegui le prove.
@@ -13,6 +15,8 @@ node tests/coop_online.cjs
 node tests/coop_resume.cjs
 HOST=127.0.0.1 python3 relay/server.py
 ```
+
+I test del gioco `tests/coop_open.cjs`, `tests/coop_resume.cjs` e `tests/coop_online.cjs` avviano questo server. Con `RELAY_CMD="node relay-cf/test/dev.cjs"` usano invece il relay Cloudflare in locale (serve `npm ci` in `relay-cf`).
 
 Il server ascolta sulla porta indicata da `PORT`, normalmente 8080. Senza `HOST` ascolta su tutte le interfacce IPv4. Il controllo `GET /healthz` restituisce HTTP 200 con corpo `ok`. I test avviano istanze temporanee su porte locali libere.
 
@@ -39,7 +43,7 @@ L'applicazione scrive su console solo la porta all'avvio. Anche sul proxy evita 
 - Entro 8 secondi il primo messaggio deve essere `{"action":"create","version":1}` oppure `{"action":"join","version":1,"code":"01234567"}`. Il codice è una stringa per mantenere gli zeri iniziali.
 - Il creatore riceve `{"event":"waiting","code":"01234567"}`. La stanza scade dopo 10 minuti di attesa. Quando entra il secondo giocatore ciascuno riceve `{"event":"connected","role":"host"}` o `{"event":"connected","role":"guest"}`. Prima dell'abbinamento gli errori riportano `event` uguale a `error` e una spiegazione in `message`.
 - Dopo l'abbinamento il relay inoltra il testo originale. I messaggi di gioco sono array JSON; gli eventi del relay e i comandi di controllo sono oggetti JSON. Ogni direzione ammette fino a 64 messaggi e 4 MiB al secondo, con una riserva di 256 messaggi e 6 MiB per recuperare dopo uno stallo. Un messaggio può occupare al massimo 131072 byte UTF-8. Il client invia un segnale ogni 2 secondi, anche durante le pause.
-- Il relay controlla il socket con un ping ogni 5 secondi e lo considera perso se la risposta non arriva entro 10. Una scrittura bloccata verso un telefono lento scade dopo 6 secondi; 150 secondi senza dati da un telefono chiudono il suo socket.
+- Il relay controlla il socket con un ping ogni 5 secondi e lo considera perso se la risposta non arriva entro 10. Una scrittura bloccata verso un telefono lento scade dopo 6 secondi; 150 secondi senza dati da un telefono chiudono il suo socket. Il relay Cloudflare non può inviare ping di protocollo: ripete invece `waiting`, `sync` o `reconnecting` ogni 40 secondi e scarta i campioni verso un telefono rimasto muto per 256 KiB (dettagli in [relay-cf](../relay-cf/README.md#comportamento)).
 - `{"action":"leave"}` chiude subito la stanza per entrambi con il messaggio «Il compagno ha lasciato la stanza.».
 - Gli errori temporanei («Troppi tentativi», «Server occupato») riportano anche `"retry": true`: un client in fase di rientro può ritentare con lo stesso biglietto.
 
@@ -53,5 +57,7 @@ Quando entrambi i primi messaggi di gioco sono `["hello",seq,["UT/2.0/5",...]]`,
 4. Con le due conferme il relay invia `{"event":"resumed"}` e riprende a inoltrare i messaggi. Nuove cadute durante la barriera non prolungano la scadenza iniziale.
 5. Senza rientro entro la scadenza la stanza termina con «Tempo di rientro scaduto. Crea una nuova stanza.». Un biglietto errato o scaduto riceve «Rientro non disponibile. Crea una nuova stanza.».
 
-Il riavvio del processo perde le stanze e quindi anche i biglietti.
+Il riavvio del processo perde le stanze e quindi anche i biglietti. Il relay Cloudflare invece le conserva in SQLite: dopo un riavvio i telefoni rientrano con i loro biglietti.
+
+Solo il relay Cloudflare ha una quota giornaliera. A quota esaurita invia `{"event":"error","message":"Server gratuito: limite giornaliero raggiunto, riprova dopo l'1:00","quota":true,"reset":<ms>}` e chiude con 1008. Il client non ritenta e mostra il messaggio.
 - La capacità è di 128 giocatori contemporanei, inclusi quelli in attesa. Uno stesso IP può occupare 16 connessioni e tentare 20 accessi al minuto.

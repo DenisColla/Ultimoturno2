@@ -63,3 +63,7 @@ body.lefty .touchPreview i{transform:scaleX(-1)}
 /* Parata and Scatto (1.9.0) follow ROTOLA in every layout. */
 #hud.touchLarge :is(#parryBtn,#dashBtn){min-width:67px;min-height:56px}
 #hud.touchCompact :is(#parryBtn,#dashBtn){min-width:50px}
+/* 2.0: LAME / FURIA follow the sword buttons' sizes. */
+#hud.touchLarge :is(#kunaiBtn,#furyBtn){min-width:67px;min-height:56px}
+#hud.touchCompact :is(#kunaiBtn,#furyBtn){min-width:50px}
+#hud.touchCompact #powerHUD .powerChip{width:30px;height:30px}

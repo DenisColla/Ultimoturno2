@@ -8,7 +8,9 @@ const order=['coop-link','coop-replica','coop-game','main'].map(n=>html.indexOf(
 assert(order.every((x,i)=>x>=0&&(!i||x>order[i-1])));
 // 1.9.0: the city before worlds.js, the samurai moves after the sword pose,
 // the wave rules before combat.js (docs/OPEN_WORLD.md §1).
-for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','worlds'],['ow-waves','combat','coop-replica']]){
+// 2.0.0: upgrades and wardrobe after the enemy rigs, the power-ups after the wave rules (docs/V2_0.md §7).
+for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','worlds'],['ow-waves','combat','coop-replica'],
+ ['enemy-rigs','upgrades','wardrobe','sword-pose'],['ow-waves','powerups','combat']]){
  const at=chain.map(n=>html.indexOf('src="'+n+'.js"'));
  assert(at.every((x,i)=>x>=0&&(!i||x>at[i-1])),'ordine degli script: '+chain.join(' < '));
 }
@@ -50,7 +52,7 @@ function start(lan,online=false,heroes={},globals={}){
   equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload'),...heroes});
  ui.openMenu();
  const key=(code,type='keydown')=>window.dispatchEvent(Object.assign(new Event(type),{code}));
- return {$,ui,events,key,eco:window.ArcEconomy,bridge:window.TurnoLAN}
+ return {$,ui,events,key,eco:window.ArcEconomy,bridge:window.TurnoLAN,win:window}
 }
 for(const online of [true,false]){
  const {$,ui,events}=start(true,online);
@@ -84,11 +86,18 @@ solo.ui.openCoop();assert.equal(solo.ui.screen,'home');
 solo.ui.showGame();assert(!solo.$('storeBtn').hidden&&!solo.$('armsBtn').hidden&&solo.$('mateMeter').hidden);
 solo.$('pauseBtn').click();assert.equal(solo.ui.screen,'pause');assert(solo.$('pauseHeroes'));
 for(const lan of [false,true]){
- const {$,ui,events}=start(lan,true);
+ const {$,ui,events,win}=start(lan,true);
  assert(!$('homeCoop').hidden);assert.equal($('coopBadge').textContent,'Online');
  $('homeCoop').click();assert.equal($('coopInternet').attrs['aria-pressed'],'true');
  assert.equal($('coopLocal').disabled,!lan);assert(!$('coopNoInternet'));
  $('coopHost').click();assert.deepEqual(events,[['host-online',1]]);
+ // The joining hint: Render's cold start, none on Cloudflare (review 2.0).
+ const note=()=>$('panelBody').children.find(c=>c.className==='sceneNote')?.textContent;
+ ui.coopStatus('joining',{hosting:true,online:true});assert.match(note(),/circa un minuto/);
+ win.UTRelay.coldStart=()=>false;
+ ui.coopStatus('joining',{hosting:true,online:true});
+ assert.equal(note(),'Collegamento al server in corso. Il gioco riprova automaticamente.');
+ delete win.UTRelay.coldStart;
  ui.coopStatus('waiting',{ip:'',online:true,code:'00000012'});
  assert.equal($('coopRoomCode').textContent,'0000 0012');assert(!$('coopRoomIP'));
  ui.back();$('coopJoin').click();assert(!$('coopIP'));
@@ -484,6 +493,73 @@ for(const inPause of [false,true]){
  assert.equal($('coopCampaign').attrs['aria-pressed'],'true');
  $('coopHost').click();assert.deepEqual(events.pop(),['host-online',1,undefined]);
 }
+// 2.0: Potenziamenti, Guardaroba, LAME / FURIA and the power-up HUD (docs/V2_0.md §6).
+{
+ const fresh=['homeUpgrades','homeWardrobe','powerBanner','powerBannerIcon','powerBannerText','kunaiBtn','kunaiBar','furyBtn','furyRing','furyLabel','powerHUD',
+  'powerChip0','powerChip1','powerChip2','powerChip3','powerChip4'];
+ const uiSource=load('ui.js');
+ for(const id of fresh){
+  assert(html.includes('id="'+id+'"'),'id mancante in index.html: '+id);
+  assert(uiSource.includes("'"+id+"'")||/powerChip\d/.test(id),'id non usato da ui.js: '+id);
+ }
+ const saved=new Map(),store={getItem:k=>saved.get(k)??null,setItem(k,v){saved.set(k,String(v))},removeItem(k){saved.delete(k)}};
+ const eco={points:20000000,format:n=>Math.round(n)+' Lek',spend(n){if(!(n<=this.points))return false;this.points-=n;return true},addPoints(n){this.points+=n},ownsHero:id=>id==='skanderbeg'};
+ const host={localStorage:store,ArcEconomy:eco};
+ vm.runInNewContext(load('upgrades.js'),{window:host});vm.runInNewContext(load('wardrobe.js'),{window:host});
+ const U=host.UTUpgrades,W=host.UTWardrobe,looks=[];
+ const {$,ui,key}=start(false,false,{lookFor(id,look){looks.push([id,look.slice()]);return {id,wardrobe:look}}},{UTUpgrades:U,UTWardrobe:W,ArcEconomy:eco,UTSwordMoves:{KUNAI_COOLDOWN:4,FURY_SECONDS:8}});
+ const all=(n,out=[])=>{out.push(n);for(const c of n.children||[])all(c,out);return out};
+ const pick=(root,test)=>all(root).find(test);
+ ui.setHeroes([{id:'edo',name:'Edo Ramo',unlocked:true,active:true,lockText:'Sbloccato'},{id:'salo',name:'Salo Beriso',unlocked:false,lockText:'Sblocca al Mondo 2'},
+  {id:'aaron',name:'Aaron Velai',unlocked:false,lockText:'Sblocca al Mondo 3'},{id:'skanderbeg',name:'Skanderbeg',unlocked:true,sword:true,lockText:'7000000 Lek'}]);
+ assert(!$('homeUpgrades').hidden&&!$('homeWardrobe').hidden);
+ $('homeUpgrades').click();assert.equal(ui.screen,'upgrades');assert.equal($('pageTitle').textContent,'Potenziamenti');
+ let buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');
+ assert.equal(buy.textContent,'Potenzia · 1000000 Lek');assert(!buy.disabled);
+ buy.click();assert.equal(U.levels('edo').dmg,1);assert.equal(eco.points,19000000);
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');assert.equal(buy.textContent,'Potenzia · 2000000 Lek');
+ eco.points=500;ui.upgradesPanel('edo');
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='hp');assert.equal(buy.textContent,'Ti mancano 999500 Lek');assert(buy.disabled);
+ eco.points=40000000;ui.upgradesPanel('skanderbeg');
+ assert.equal($('tierList').children.length,3);
+ const tier=pick($('tierList'),n=>n.dataset?.tierBuy==='1');assert.equal(tier.textContent,'Sblocca · 8000000 Lek');
+ tier.click();assert.equal(U.levels('skanderbeg').tier,1);assert.equal(eco.points,32000000);
+ assert.match(all($('tierList').children[0]).map(n=>n.textContent).join(' '),/Acquistato/);
+ assert.match(all($('tierList').children[1]).map(n=>n.textContent).join(' '),/Disponibile/);
+ assert.match(all($('tierList').children[2]).map(n=>n.textContent).join(' '),/Richiede il potenziamento precedente/);
+ ui.back();assert.equal(ui.screen,'home');
+ $('homeWardrobe').click();assert.equal(ui.screen,'wardrobe');assert.equal(looks.at(-1)[0],'edo');
+ const chips=$('wardrobeChips');assert.equal(chips.children.length,W.slots('edo')[0].items.length);
+ chips.children[6].click();
+ assert.equal(JSON.stringify(looks.at(-1)),'["edo",[6,0,0,0,0]]','anteprima del capo provato');
+ assert.equal($('wardrobeAction').textContent,'Compra · 1000000 Lek');
+ $('wardrobeAction').click();assert.equal(W.look('edo')[0],6);assert.equal(eco.points,31000000);
+ assert.equal($('wardrobeAction').textContent,'Indossato');assert($('wardrobeAction').disabled);
+ ui.back();assert.equal(ui.screen,'home');
+ // LAME with tier ≥ 1, FURIA with tier 3; E and G as on the touch buttons.
+ ui.showGame();
+ ui.updateHUD({mode:'training',weapon:'sword',weapons:['sword'],swordTier:1,kunaiCooldown:2});
+ assert(!$('kunaiBtn').hidden&&$('furyBtn').hidden);assert.equal($('kunaiBar').style.transform,'scaleX(0.500)');
+ key('KeyG');assert.equal(ui.input.fury,false,'Furia senza il terzo potenziamento');
+ key('KeyE');assert.equal(ui.input.kunai,true);
+ ui.updateHUD({swordTier:3,kunaiCooldown:0,furyGauge:1,furyLeft:0,furyLock:0,fury:false});
+ assert(!$('furyBtn').hidden&&$('furyBtn').classList.has('ready'));assert.equal($('furyLabel').textContent,'FURIA');
+ key('KeyG');assert.equal(ui.input.fury,true);
+ ui.updateHUD({furyGauge:0,furyLeft:5.2,fury:true});
+ assert($('furyBtn').classList.has('active')&&!$('furyBtn').classList.has('ready'));assert.equal($('furyLabel').textContent,'6 s');
+ ui.updateHUD({furyLeft:0,fury:false,furyLock:11.5});
+ assert($('furyBtn').classList.has('locked'));assert.equal($('furyLabel').textContent,'12 s');
+ $('kunaiBtn').dispatchEvent(Object.assign(new Event('click'),{detail:0}));assert.equal(ui.input.kunai,true);
+ // Power-up chips (≤ 5) and the pickup banner.
+ ui.updateHUD({powers:[{kind:1,id:'speed',name:'Super velocità',icon:'pwSpeed',color:'#3ad1ff',seconds:6,base:12}]});
+ assert(!$('powerHUD').hidden&&!$('powerChip0').hidden&&$('powerChip1').hidden);assert.equal($('powerChip0').dataset.kind,'1');
+ ui.powerBanner({name:'Super velocità',seconds:12,icon:'pwSpeed',color:'#3ad1ff'});
+ assert(!$('powerBanner').hidden);assert.equal($('powerBannerText').textContent,'Super velocità! 12 s');
+ ui.updateHUD({powers:[]});assert($('powerHUD').hidden);
+ ui.updateHUD({weapon:'pistol',weapons:['pistol'],swordTier:0});assert($('kunaiBtn').hidden&&$('furyBtn').hidden);
+ ui.openMenu();assert($('powerBanner').hidden);
+}
+console.log('OK · 2.0: Potenziamenti, Guardaroba, LAME/FURIA, chip dei power-up e banner');
 console.log('OK · Mondo aperto: home, setup, HUD, Parata/Scatto, selettore co-op, riconnessione, risultati');
 console.log('OK · Skanderbeg offer, wallet, sword-only HUD, four swings, shockwave and bonus in all modes');
 console.log('OK · Both transports, 13 levels, independent co-op progress, guest, ready, exit, revive, arms, duo and finale');

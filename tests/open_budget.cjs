@@ -91,4 +91,28 @@ const ms=f=>{const t=process.hrtime.bigint();f();return Number(process.hrtime.bi
  console.log('draw call per corpo: '+JSON.stringify(counts));
  m.dispose?.();
 }
+
+// ---- 4. 2.0 (docs/V2_0.md §3.5): world.update with interiors, beacons, collapse queue; limits
+{
+ const scene=new T.Scene();scene.matrixAutoUpdate=false;
+ const world=ArcWorld.create('openworld',scene),open=world.open,H=open.houses;
+ assert(world._props.length<=1800,'prop '+world._props.length);
+ assert(open.structures.length<=480,'strutture '+open.structures.length);
+ const flat=[];for(let i=0;i<30;i++)flat.push(H[(i*5)%H.length].site,i%10);open.setPowers(flat);
+ const a={x:0,y:0,z:0},b={x:0,y:0,z:0},actors=[a,b];
+ const place=f=>{const h=H[(f>>7)%H.length],t=f/40;a.x=h.door.x+Math.sin(t)*9;a.z=h.door.z+Math.cos(t)*9;b.x=a.x+4;b.z=a.z-3};
+ for(let f=0;f<600;f++){place(f);world.update(1/60,actors)}
+ const names=['Vector3','Vector2','Matrix4','Quaternion','Euler','Color','Object3D','Mesh','InstancedMesh','BufferGeometry','Box3','Sphere'],orig={};let built=0;
+ for(const k of names){const C=orig[k]=T[k];T[k]=class extends C{constructor(...q){super(...q);built++}}}
+ let each=0;
+ try{
+  const t=process.hrtime.bigint();
+  for(let f=600;f<6600;f++){place(f);world.update(1/60,actors)}
+  each=Number(process.hrtime.bigint()-t)/1e6/6000;
+ }finally{for(const k of names)T[k]=orig[k]}
+ console.log('update 2.0: '+each.toFixed(4)+' ms per fotogramma (2 giocatori, interni e power-up), oggetti THREE '+built+', stanze attive '+open._interiors.active);
+ assert.equal(built,0,'world.update crea oggetti THREE');
+ assert(each<=.3,'world.update troppo lento: '+each.toFixed(3)+' ms');
+ world.dispose();
+}
 console.log('open budget ok');

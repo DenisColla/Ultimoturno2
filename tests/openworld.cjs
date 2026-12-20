@@ -62,6 +62,13 @@ for(const key of ['spawn','bindCoopPartner','bindReplica','sceneFrame','validSce
  'prepareRoutes','clearLine','wavePath','rayDistance','cameraCast','room','probe','shoot','blast','breakProp','scorch','bloodMark','bloodStain','storeyHeight',
  'R_PLAYER','_props','dispose','open'])assert(key in world,'missing '+key);
 assert(world.validScene(world.sceneFrame()));
+// 2.0 (docs/V2_0.md §3): destructible structures, enterable houses, power-up sites, budgets.
+for(const key of ['structures','houses','powerSites','houseAt','indoor','propsInBox','hitProp','damagePropsNear','flushEvents','setPowers','takePower',
+ 'powerNear','powerList','houseCollapsed','collapseStructure','navRevision','_interiors','_powers'])assert(key in world.open,'missing open.'+key);
+console.log('build 2.0:',buildMs.toFixed(0),'ms (riferimento 1.9: 450 ms), strutture',world.open.stats.structures,'case',world.open.stats.houses);
+assert(buildMs<1500,'build 2.0 oltre 1,5 s: '+buildMs);
+assert(world._props.length<=1800&&world.open.structures.length<=480);
+{const h=world.open.houses[0];assert(world.hasCeiling({x:h.x,y:0,z:h.z})&&world.room({x:h.x,y:0,z:h.z}).startsWith('Casa · '))}
 // Landmarks, seals and supply crates sit on the walkable network.
 const open=world.open;
 assert.equal(open.landmarks.length,8);
@@ -233,6 +240,21 @@ assert.equal(world.room({x:-250,z:0}),'Fortezza');
   for(const yaw of [0,1.57,3.14,-1.57]){const v=visible(world,scene,x,z,yaw);if(v.calls>worst.calls)worst.calls=v.calls;if(v.tris>worst.tris)worst.tris=v.tris}
  console.log('worst view',JSON.stringify(worst));
  assert(worst.calls<=150&&worst.tris<=300000);
+ // 2.0: the same views with power-up beacons on and interiors active (players at house doors).
+ {
+  const H=world.open.houses,flatP=[];for(let i=0;i<32;i++)flatP.push(H[(i*6)%H.length].site,i%10);
+  assert.equal(world.open.setPowers(flatP),30,'al massimo 30 siti attivi (co-op)');
+  let w2={calls:0,tris:0},active=0;
+  for(let i=0;i<H.length;i+=12){
+   const h=H[i],x=h.door.x+h.door.nx*2,z=h.door.z+h.door.nz*2;
+   for(const yaw of [0,1.57,3.14,-1.57]){const v=visible(world,scene,x,z,yaw);w2.calls=Math.max(w2.calls,v.calls);w2.tris=Math.max(w2.tris,v.tris)}
+   active=Math.max(active,world.open._interiors.active);
+  }
+  console.log('worst view 2.0 (interni + power-up)',JSON.stringify(w2),'stanze attive',active);
+  assert(active>=1&&w2.calls<=150&&w2.tris<=300000);
+  assert(world.validScene(world.sceneFrame()));
+  world.open.setPowers([]);
+ }
  // Chunks beyond 110 m are hidden.
  world.update(1/60,[{x:0,y:0,z:300}]);
  const plazaChunk=scene.getObjectByName('openworld').children.find(o=>o.name.startsWith('Isolato')&&Math.abs(o.children.length)&&o.visible===false);
@@ -274,6 +296,27 @@ assert.equal(world.room({x:-250,z:0}),'Fortezza');
  assert(scene.getObjectByName('Sangue sulle superfici').count>=1);
  assert(scene.getObjectByName('Insegna Piazza Grande'));
  w.open.setSeal(0,1,.6);w.open.setSeal(0,1,0);
+ // Review 2.0: two buildings shot in turn (30/70) fill the first one's list (720 entries) with
+ // entries the shared ring has reused; its collapse must still take every hole on its walls.
+ {
+  const S=w.open.structures,cands=S.filter(r=>r.floors>=2&&r.block>=0&&r.house<0&&!r.landmark);
+  const A=cands[0],B=cands[1];
+  const hitAt=(rec,u)=>{const lz=rec.sz/2;return {kind:'solid',solid:rec.solid,
+   point:{x:rec.x+u*rec.c+lz*rec.s,y:3.3,z:rec.z-u*rec.s+lz*rec.c},normal:{x:rec.s,y:0,z:rec.c}}};
+  let seed=12345;const R=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+  for(let k=0;k<3000;k++){const rec=R()<.3?A:B;w.shoot(hitAt(rec,(R()-.5)*(rec.sx-1)),'pistol')}
+  assert(!A.collapsed&&!B.collapsed);
+  const marks=scene.getObjectByName('Fori di proiettile'),m=new T.Matrix4(),pos=new T.Vector3(),q=new T.Quaternion(),sc=new T.Vector3();
+  const holes=rec=>{let n=0;for(let i=0;i<marks.count;i++){marks.getMatrixAt(i,m);m.decompose(pos,q,sc);if(sc.x===0)continue;
+   const dx=pos.x-rec.x,dz=pos.z-rec.z,lx=dx*rec.c-dz*rec.s,lz=dx*rec.s+dz*rec.c;if(Math.abs(lx)<=rec.sx/2&&Math.abs(lz-rec.sz/2)<.05)n++}return n};
+  const onA=holes(A),onB=holes(B);
+  assert(onA>50&&onB>50,'fori '+onA+'/'+onB);
+  assert.equal(A.decals.length,A.maxDecals,'lista dei decal non piena: lo scenario non riproduce il caso');
+  assert(w.open.collapseStructure(A.id));
+  assert.equal(holes(A),0,holes(A)+' fori sospesi sopra le macerie');
+  assert.equal(holes(B),onB,'il crollo ha tolto fori dall\'altro edificio');
+  assert.equal(A.decals.length,0);
+ }
  w.dispose();
  delete global.document;
 }

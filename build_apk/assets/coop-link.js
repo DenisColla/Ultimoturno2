@@ -18,13 +18,37 @@
  // keeps a paused seat for PAUSED_MS (server.py PAUSED_REJOIN_SECONDS).
  const PAUSED_MS=600000;
  // Shape at the transport boundary, control ranges in UTCoopGame.input.
- // p[13] parry 0/1, p[14] dash 0/1, p[15] Iaido charge in seconds.
- // LEGACY_INPUT keeps coop-game.js working until it samples the three new
- // controls; drop it once every sender emits 16 numbers.
- const INPUT=16,LEGACY_INPUT=13;
+ // p[13] parry 0/1, p[14] dash 0/1, p[15] Iaido charge in seconds,
+ // p[16] (2.0) press edges: bit0 «Lame» (kunai), bit1 «Furia».
+ // Packets of 13 and 16 numbers (older senders) are completed with zeros.
+ const INPUT=17,SAMURAI_INPUT=16,LEGACY_INPUT=13;
  const bit=n=>n===0||n===1;
- const controls=p=>Array.isArray(p)&&(p.length===INPUT||p.length===LEGACY_INPUT)&&p.every(Number.isFinite)&&
-  (p.length===LEGACY_INPUT||bit(p[13])&&bit(p[14])&&p[15]>=0&&p[15]<=1.5);
+ const controls=p=>Array.isArray(p)&&(p.length===INPUT||p.length===SAMURAI_INPUT||p.length===LEGACY_INPUT)&&p.every(Number.isFinite)&&
+  (p.length===LEGACY_INPUT||bit(p[13])&&bit(p[14])&&p[15]>=0&&p[15]<=1.5)&&
+  (p.length!==INPUT||Number.isInteger(p[16])&&p[16]>=0&&p[16]<=3);
+ // 2.0 hello kit (docs/V2_0.md §5.1): [GAME, tier, dmg, hp, spd, look].
+ // Upgrades and look come from upgrades.js / wardrobe.js; without them (old
+ // test harnesses) the defaults and the same range rules are used.
+ const GAME=2;
+ const knight=id=>id==='skanderbeg';
+ const slotCount=id=>knight(id)?4:5;
+ function localKit(id){
+  const up=host.UTUpgrades,wd=host.UTWardrobe;
+  let k=[0,0,0,0],look=new Array(slotCount(id)).fill(0);
+  try{const v=up?.kit?.(id);if(Array.isArray(v)&&v.length===4)k=v.slice()}catch(_){}
+  try{const v=wd?.look?.(id);if(Array.isArray(v)&&v.length)look=v.slice()}catch(_){}
+  return [GAME,k[0],k[1],k[2],k[3],look];
+ }
+ function kitValid(id,kit){
+  if(!Array.isArray(kit)||kit.length!==6||kit[0]!==GAME)return false;
+  const k=kit.slice(1,5),look=kit[5];
+  if(!k.every(v=>Number.isInteger(v)&&v>=0)||!Array.isArray(look))return false;
+  const up=host.UTUpgrades,wd=host.UTWardrobe;
+  const stats=up?.validKit?up.validKit(id,k):
+   knight(id)?k[0]<=3&&k[1]===0&&k[2]===0&&k[3]===0:k[0]===0&&k[1]<=5&&k[2]<=5&&k[3]<=5;
+  if(!stats)return false;
+  return wd?.valid?wd.valid(id,look):look.length===slotCount(id)&&look.every(v=>Number.isInteger(v)&&v>=0&&v<16);
+ }
  // Controls that must reach the peer. They travel with a reliable number and
  // are kept until a cumulative acknowledgement, then replayed after a resume.
  const IMPORTANT=new Set(['ready','go','askPause','pause','end','next','advance']);
@@ -32,6 +56,7 @@
  const FAILED='Connessione interrotta. Controlla la rete e riprova.';
  const TIMEOUT='Il compagno non risponde. Ricreate la stanza.';
  const LOST='Connessione persa con il compagno. Ricreate la stanza.';
+ const INCOMPATIBLE='Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.';
  const now=()=>host.performance?.now?.()??Date.now();
  const hero=id=>id==='edo'||id==='salo'||id==='aaron'||id==='skanderbeg';
  const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -131,7 +156,8 @@
    if(type==='hello'){
     // Preserve the legacy hello envelope so an old app can explain the
     // version mismatch. The relay also reads it to issue resume tickets.
-    s.hello=[VERSION,s.local,s.host?[s.level,s.seed,s.mode]:null];
+    // 2.0: a fourth element carries the upgrades and the look (≤ 200 chars).
+    s.hello=[VERSION,s.local,s.host?[s.level,s.seed,s.mode]:null,s.kit];
     return transmit(s,['hello',++s.outgoing,s.hello]);
    }
    if(!important){
@@ -244,7 +270,8 @@
     s.phase='loading';s.deadline=now()+90000;
     cb.status?.('connected',{level:s.level,host:s.host,mode:s.mode});
     if(session!==s)return;
-    const ok=await cb.load?.({host:s.host,mateId:s.mateId,seed:s.seed,level:s.level,mode:s.mode,continuing});
+    const ok=await cb.load?.({host:s.host,mateId:s.mateId,seed:s.seed,level:s.level,mode:s.mode,continuing,
+     mateKit:s.mateKit,kit:s.kit});
     if(session!==s||s.round!==round)return; // Never revive a superseded load.
     if(ok===false)throw Error();
     s.localReady=true;
@@ -314,10 +341,16 @@
    if(!Number.isSafeInteger(seq)||seq<1||typeof key!=='string')return stop(s,INVALID);
    if(seq<=s.incoming)return; // late or repeated sample
    if(s.phase==='hello'){
-    if(key!=='hello'||p.length!==3||!Array.isArray(data)||data.length!==3)return stop(s,INVALID);
-    if(data[0]!==VERSION)return stop(s,'Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.');
-    const [,mateId,choice]=data;
+    if(key!=='hello'||p.length!==3||!Array.isArray(data))return stop(s,INVALID);
+    // A 1.9 phone sends three elements with the same transport version.
+    if(data[0]!==VERSION||data.length===3)return stop(s,INCOMPATIBLE);
+    if(data.length!==4)return stop(s,INVALID);
+    const [,mateId,choice,kit]=data;
     if(!hero(mateId))return stop(s,INVALID);
+    if(!Array.isArray(kit)||kit.length!==6)return stop(s,INVALID);
+    if(kit[0]!==GAME)return stop(s,INCOMPATIBLE);
+    // Ranges and rules only: the partner's Lek balance cannot be verified.
+    if(!kitValid(mateId,kit))return stop(s,INVALID);
     if(s.host){
      if(choice!==null)return stop(s,INVALID);
     }else{
@@ -325,11 +358,11 @@
         (choice[2]==='open'?choice[0]!==1:!validLevel(choice[0])))return stop(s,INVALID);
      [s.level,s.seed,s.mode]=choice;
     }
-    s.mateId=mateId;s.incoming=seq;s.lastReceived=now();
+    s.mateId=mateId;s.mateKit=kit;s.incoming=seq;s.lastReceived=now();
     load(s,false);return;
    }
    // A hello replayed after a resume proves nothing new.
-   if(key==='hello'&&p.length===3&&Array.isArray(data)&&data[0]===VERSION&&data[1]===s.mateId){
+   if(key==='hello'&&p.length===3&&Array.isArray(data)&&data.length===4&&data[0]===VERSION&&data[1]===s.mateId){
     s.incoming=seq;s.lastReceived=now();return;
    }
    if(p.length!==4&&p.length!==5||!Number.isSafeInteger(round)||round<1)return stop(s,INVALID);
@@ -448,7 +481,8 @@
     level:leader?level:0,mode:leader?mode:'levels',round:1,phase:'opening',connected:false,localReady:false,
     peerReady:false,paused:false,incoming:0,outgoing:0,lastReceived:0,lastSent:0,lastPing:0,
     deadline:now()+(online?90000:leader?600000:16000),retry:null,blocked:null,
-    outbox:[],outRel:0,inRel:0,acked:0,pauseRel:0,ackDue:false,suspended:false,suspendedAt:0,transportDown:false,heard:false,hello:null,receive,leave};
+    outbox:[],outRel:0,inRel:0,acked:0,pauseRel:0,ackDue:false,suspended:false,suspendedAt:0,transportDown:false,heard:false,hello:null,
+    kit:localKit(hero(id)?id:'edo'),mateKit:null,receive,leave};
    try{
     s.timer=setInterval(()=>heartbeat(s),1000);
     cb.status?.('joining',{hosting:leader,online});
@@ -462,6 +496,7 @@
    join:(ip,code,id,transport)=>open(false,id,ip,code,transport),leave,next,
    get level(){return session?.level||0},
    get mode(){return session?.mode||'levels'},
+   get mateKit(){return session?.mateKit||null},
    get active(){return !!session?.connected},
    get isHost(){return !!session?.host},
    get playing(){return session?.phase==='live'},
@@ -497,5 +532,5 @@
    }
   };
  }
- host.UTCoop={create,receive(kind,text){recipient?.receive(recipient,kind,text)}};
+ host.UTCoop={create,receive(kind,text){recipient?.receive(recipient,kind,text)},GAME,localKit,kitValid};
 })(typeof window==='undefined'?globalThis:window);

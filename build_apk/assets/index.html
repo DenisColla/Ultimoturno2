@@ -21,6 +21,8 @@
 <script defer src="actor-data.js"></script>
 <script defer src="damage-look.js"></script>
 <script defer src="enemy-rigs.js"></script>
+<script defer src="upgrades.js"></script>
+<script defer src="wardrobe.js"></script>
 <script defer src="sword-pose.js"></script>
 <script defer src="sword-moves.js"></script>
 <script defer src="skanderbeg.js"></script>
@@ -38,6 +40,7 @@
 <link rel="stylesheet" href="wave-hud.css">
 <script defer src="wave-hud.js"></script>
 <script defer src="ow-waves.js"></script>
+<script defer src="powerups.js"></script>
 <script defer src="combat.js"></script>
 <link rel="stylesheet" href="campaign.css">
 <script defer src="campaign-stills.js"></script>
@@ -105,6 +108,8 @@
      <button id="homeOpenWorld" class="menuAction" aria-label="Mondo aperto · sei ondate in città"><i data-icon="city"></i><span>Mondo aperto</span><small id="openBadge">6 ondate</small><i data-icon="arrow"></i></button>
      <button id="homeTraining" class="menuAction"><i data-icon="training"></i><span>Training</span><i data-icon="arrow"></i></button>
      <button id="homeHeroes" class="menuAction"><i data-icon="figure"></i><span>Personaggio</span><small id="heroName"></small><i data-icon="arrow"></i></button>
+     <button id="homeUpgrades" class="menuAction" aria-label="Potenziamenti dei personaggi con i Lek"><i data-icon="up"></i><span>Potenziamenti</span><i data-icon="arrow"></i></button>
+     <button id="homeWardrobe" class="menuAction" aria-label="Guardaroba dei personaggi"><i data-icon="shirt"></i><span>Guardaroba</span><i data-icon="arrow"></i></button>
      <button id="homeStore" class="menuAction"><i data-icon="shield"></i><span>Armeria</span><i data-icon="arrow"></i></button>
     </nav>
     <button id="homeSettings" class="iconBtn" aria-label="Impostazioni"><i data-icon="settings"></i></button>
@@ -182,6 +187,7 @@
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
    <div id="twinPower" role="status" hidden><span id="twinText"></span><span class="odRail" aria-hidden="true"><b id="twinBar"></b></span></div>
    <div id="waveBanner" role="status" hidden><strong id="waveTitle"></strong><span id="waveCountdown"></span></div>
+   <div id="powerBanner" role="status" aria-live="polite" hidden><i id="powerBannerIcon" data-icon="pwBoom" aria-hidden="true"></i><span id="powerBannerText"></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>
   </div>
   <div id="reticle" aria-hidden="true"><span></span>
@@ -207,6 +213,8 @@
    <button id="rollBtn" class="hudButton" aria-label="Rotola"><i data-icon="roll"></i>ROTOLA<span class="moveTrack"><b id="rollBar"></b></span></button>
    <button id="parryBtn" class="hudButton" aria-label="Parata" hidden><i data-icon="shield"></i>PARATA</button>
    <button id="dashBtn" class="hudButton" aria-label="Scatto" hidden><i data-icon="trail"></i>SCATTO<span class="moveTrack"><b id="dashBar"></b></span></button>
+   <button id="kunaiBtn" class="hudButton" aria-label="Lame: ventaglio di lame lanciate" hidden><i data-icon="kunai"></i>LAME<span class="moveTrack"><b id="kunaiBar"></b></span></button>
+   <button id="furyBtn" class="hudButton" aria-label="Furia dell'Aquila" hidden><span id="furyRing" aria-hidden="true"></span><i data-icon="fury"></i><span id="furyLabel">FURIA</span></button>
   </div>
   <div id="bossSpeech" role="status" aria-live="polite" hidden>
    <div class="speechBy"><span id="speechDirection" role="img" aria-live="off" hidden></span><strong id="speechName"></strong></div>
@@ -236,6 +244,13 @@
     <span id="swordCharge" hidden><i data-icon="flame"></i><span id="swordTimeLabel"></span> <strong id="swordTimer"></strong></span>
    </span>
    <span class="ptsRead" aria-label="Saldo in Lek"><i data-icon="coin" aria-hidden="true"></i><strong id="pointsValue">0 Lek</strong></span>
+  </div>
+  <div id="powerHUD" aria-label="Potenziamenti attivi" hidden>
+   <span id="powerChip0" class="powerChip" hidden><i data-icon="pwBoom" aria-hidden="true"></i><b></b></span>
+   <span id="powerChip1" class="powerChip" hidden><i data-icon="pwBoom" aria-hidden="true"></i><b></b></span>
+   <span id="powerChip2" class="powerChip" hidden><i data-icon="pwBoom" aria-hidden="true"></i><b></b></span>
+   <span id="powerChip3" class="powerChip" hidden><i data-icon="pwBoom" aria-hidden="true"></i><b></b></span>
+   <span id="powerChip4" class="powerChip" hidden><i data-icon="pwBoom" aria-hidden="true"></i><b></b></span>
   </div>
   <div id="pickupMessage" role="status" aria-live="polite" aria-atomic="true" hidden>
    <i id="pickupHealthIcon" data-icon="food" aria-hidden="true" hidden></i><i id="pickupWeaponIcon" data-icon="loadout" aria-hidden="true" hidden></i><i id="pickupCoinIcon" data-icon="coin" aria-hidden="true" hidden></i><span id="pickupText"></span>

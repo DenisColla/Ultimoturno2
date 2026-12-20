@@ -6,14 +6,19 @@
 (function(host){
   'use strict';
   const T=host.THREE,VERSION=2,MAX_EVENTS=96,STRIDE=32;
-  const LOCAL_PLAYER=-999,TEAMMATE=-998;
+  const LOCAL_PLAYER=-999,TEAMMATE=-998,HP10=1500;
   // STILL: a ragdoll whose joints match the last ones sent; the row omits them
   // and the guest keeps its last pose.
   const PROP=1,PIN=2,EXTRA=4,ELITE=8,RUNNER=16,BOSS=32,FALL=64,RAG=128,BAAL=256,STILL=512;
   const SHOT=1,WOUND=2,SPEECH=3,HURT=4,LENS=5,RELOAD=6,HIT=7,KILL=8,BURST=9,CAST=10,SPLASH=11,PICKUP=12,CRUMBLE=13;
-  const SWING=14,CUT=15,WAVE=16,PARRY=17,IMMUNE=18,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16,SHOCK=32,CHARGED=64;
+  const SWING=14,CUT=15,WAVE=16,PARRY=17,IMMUNE=18,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16,SHOCK=32,CHARGED=64,FURY=128;
+  // 2.0 (docs/V2_0.md §5.4): POWER [0,19,who,kind,deciseconds] at a pickup,
+  // KUNAI [0,20,fromGuest,x,y,z,yaw mrad,count]: visual blades on the guest.
+  const POWER=19,KUNAI=20;
   // CUT ends with the launch impulse (0..100) of charged halves (docs §5).
-  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6];
+  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8];
+  const MOVE_LAST=11,NINJA_FIRST=8,TURBINE=11;
+  const moveAllowed=(i,tier)=>i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3;
   // Open world: one kind field per actor (UTOpenWaves.KINDS index, +8 while
   // the Sentinel's golden shield is up) instead of more flag bits.
   const ROW=18,OPEN_ROW=19,SHIELD=8,BOSS_KIND=7,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
@@ -52,6 +57,13 @@
     let a;
     if(type==='swordSwing'){
       a=[0,SWING,+!!d.partner,d.slash,+!!d.flaming];
+    }else if(type==='power'){
+      // Heal is instant: 0 deciseconds.
+      const k=d.kind|0;
+      if(k<0||k>9)return;
+      a=[0,POWER,+!!d.partner,k,Math.max(0,Math.min(600,Math.round((Number(d.seconds)||0)*10)))];
+    }else if(type==='kunai'&&p){
+      a=[0,KUNAI,+!!d.partner,q(p.x),q(p.y),q(p.z),q(wrapped(d.yaw||0),1000),Math.max(1,Math.min(8,d.count|0))];
     }else if(type==='swordParry'&&p){
       a=[0,PARRY,+!!d.partner,+!!d.perfect,q(p.x),q(p.y),q(p.z)];
     }else if(type==='immune'&&p){
@@ -63,7 +75,7 @@
     }else if(type==='swordHit'&&p&&u&&d.center&&d.planeNormal){
       const o=d.center,b=d.planeNormal;
       const bits=(d.partner?FROM_GUEST:0)|(d.flaming?FIRE:0)|(d.killed?KILLED:0)|(d.split?SPLIT:0)|(d.elite?MUTANT:0)|(d.wave?SHOCK:0)|
-        (d.charged?CHARGED:0);
+        (d.charged?CHARGED:0)|(d.fury?FURY:0);
       // A fatal cut removes the rig before the next snapshot. Retain the
       // appearance, orientation and local cut plane for the receiving phone.
       a=[0,CUT,d.targetId,d.lookIndex,bits,q(o.x),q(o.y),q(o.z),q(p.x),q(p.y),q(p.z),
@@ -184,7 +196,8 @@
     }
     // Broken props: new ones for three snapshots, the whole list every REFRESH.
     // The guest only ever adds breaks, so a partial list is enough.
-    const all=c.frame%REFRESH===1;
+    // The open world sends the complete set as a bitset (world.sceneFrame B).
+    const all=!open&&c.frame%REFRESH===1;
     for(const p of world._props||[])if(p.destroyed){
       let at=c.broken.get(p.id);
       if(at===undefined)c.broken.set(p.id,at=c.frame);
@@ -284,13 +297,15 @@
         const max=a[1]===WOUND&&(i===4||i===5)?100000:a[1]===PICKUP&&i===4?17000:E;
         if(!int(a[i],-E,max))return false;
       }
-      if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,7)||!int(a[4],0,1)))return false;
+      if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,MOVE_LAST)||!int(a[4],0,1)))return false;
+      if(a[1]===POWER&&(!open||!int(a[2],0,1)||!int(a[3],0,9)||!int(a[4],0,600)||a[3]===7&&a[4]!==0))return false;
+      if(a[1]===KUNAI&&(!int(a[2],0,1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-3142,3142)||!int(a[7],1,8)))return false;
       if(a[1]===PARRY&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
       if(a[1]===WAVE&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
       if(a[1]===IMMUNE&&(!open||!int(a[2],0,total+recipes.length-1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)))return false;
       if(a[1]===CUT){
         if(!int(a[2],0,total+recipes.length-1)&&!int(a[2],9000,9003))return false;
-        if(!int(a[3],0,7)||!int(a[4],0,127)||((a[4]&SPLIT)&&!(a[4]&KILLED))||!int(a[17],-3142,3142)||!int(a[18],0,100))return false;
+        if(!int(a[3],0,7)||!int(a[4],0,255)||((a[4]&SPLIT)&&!(a[4]&KILLED))||!int(a[17],-3142,3142)||!int(a[18],0,100))return false;
         for(let i=5;i<=10;i++)if(Math.abs(a[i])>A)return false;
         for(let i=11;i<=14;i+=3)if(Math.abs(Math.hypot(a[i],a[i+1],a[i+2])-1000)>2)return false;
       }
@@ -298,7 +313,8 @@
         if(a[2]!==LOCAL_PLAYER&&a[2]!==TEAMMATE&&!int(a[2],0,total+recipes.length-1)&&!int(a[2],9000,9003))return false;
         for(let i=9;i<=14;i++)if(Math.abs(a[i])>100)return false;
       }
-      if(a[1]===HURT&&(!int(a[2],0,1000)||!int(a[3],0,1000)))return false;
+      // 2.0: upgraded health reaches 150 (UTUpgrades maxHp), so hp and damage in tenths go to 1500.
+      if(a[1]===HURT&&(!int(a[2],0,HP10)||!int(a[3],0,HP10)))return false;
       if(a[1]===SPEECH){
         const recipe=recipes[a[2]];
         if(!recipe||(recipe.worldVoice?a[3]!==0:!int(a[3],1,recipe.catchphrases.length)))return false;
@@ -306,12 +322,14 @@
       if(a[1]===SHOT&&(!int(a[2],0,1)||!int(a[9],0,lastGun)||host.ArcCombat.order[a[9]]==='sword')||
          a[1]===WOUND&&(!int(a[3],0,zones.length-1)||!int(a[15],0,2)||a[4]<0||a[5]<0||!int(a[16],0,lastGun)||!int(a[17],1,3))||
          a[1]===RELOAD&&(!int(a[2],1,500)||!int(a[3],0,lastGun)||host.ArcCombat.order[a[3]]==='sword')||a[1]===LENS&&!int(a[2],0,100)||
-         a[1]===BURST&&!int(a[5],0,recipes.length)||a[1]===PICKUP&&(!int(a[2],0,supplies.length-1)||!int(a[3],0,1000)||a[4]<0))return false;
+         a[1]===BURST&&!int(a[5],0,recipes.length)||a[1]===PICKUP&&(!int(a[2],0,supplies.length-1)||!int(a[3],0,HP10)||a[4]<0))return false;
       prior=a[0];
     }
     return true;
   }
-  function create({scene,world,player,level=1,mode='levels',mateSword=false,effect=()=>{},playZombieVoice,releaseZombieVoice}){
+  // tiers: [host, guest] Skanderbeg tiers from the hello kits (moves 8-11,
+  // the fury bit and thrown blades are refused for a lower tier).
+  function create({scene,world,player,level=1,mode='levels',mateSword=false,tiers=[3,3],effect=()=>{},playZombieVoice,releaseZombieVoice}){
     const open=mode==='open';
     if(open){
       if(!world.open||!host.UTOpenWaves)throw new Error('La replica del mondo aperto richiede openworld.js e ow-waves.js');
@@ -348,6 +366,9 @@
     const bosses=slots.slice(total,total+recipes.length),at=new T.Vector3(),normal=new T.Vector3(),dir=new T.Vector3(),end=new T.Vector3();
     const transient=cuts?{p:new T.Vector3(),pose:{footHeight:ground},vx:0,vz:0,hp:0,scale:1}:null;
     const cutOpts={charged:false,impulse:.6,force:true};
+    // Thrown blades (T1): a visual pool on the guest, fed by KUNAI events.
+    const MOVES=host.UTSwordMoves,kunaiPool=cuts&&MOVES?.createKunai?MOVES.createKunai(16):null;
+    const PW=host.UTPowerUps;
     const seenProps=new Uint8Array((world._props?.length||0)+1);
     const exitMaterial=new T.MeshBasicMaterial({color:0x61eed0,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
     const marker=new T.Group(),ring=new T.Mesh(new T.RingGeometry(.76,.87,32),exitMaterial);
@@ -535,6 +556,22 @@
           effect('swordWave',{partner:!a[2],flaming:!!a[3],at:at.set(a[4]/100,a[5]/100,a[6]/100)});
           break;
         case SWING:effect('swordSwing',{partner:!a[2],slash:a[3],flaming:!!a[4]});break;
+        case POWER:{
+          const c=PW?.catalog?.[a[3]],seconds=a[4]/10;
+          if(!c)break;
+          effect('power',{partner:!a[2],kind:a[3],id:c.id,name:c.name,icon:c.icon,color:c.color,seconds,
+            text:a[3]===7?c.name+'!':c.name+'! '+Math.ceil(seconds)+' s'});
+          break;
+        }
+        case KUNAI:{
+          at.set(a[3]/100,a[4]/100,a[5]/100);
+          if(kunaiPool){
+            const fan=MOVES.KUNAI_FAN?.[a[7]>=8?1:0]||{spread:.87};
+            MOVES.throwKunai(kunaiPool,at.x,at.y,at.z,a[6]/1000,a[7],fan.spread,a[2]);
+          }
+          effect('kunai',{partner:!a[2],at,yaw:a[6]/1000,count:a[7]});
+          break;
+        }
         case PARRY:effect('swordParry',{partner:!a[2],perfect:!!a[3],at:at.set(a[4]/100,a[5]/100,a[6]/100)});break;
         case IMMUNE:{
           const target=slots.find(e=>e.seen===last&&e.id===a[2]);
@@ -546,7 +583,7 @@
         case CUT:{
           if(!(a[4]&SPLIT))cut(a,false);
           effect('swordHit',{partner:!(a[4]&FROM_GUEST),targetId:a[2],wave:!!(a[4]&SHOCK),flaming:!!(a[4]&FIRE),killed:!!(a[4]&KILLED),
-            charged:!!(a[4]&CHARGED)});
+            charged:!!(a[4]&CHARGED),fury:!!(a[4]&FURY)});
           break;
         }
         case SHOT:{
@@ -628,9 +665,11 @@
       }
       // Both players can use Skanderbeg. Only the host can report impacts.
       for(const a of frame.e){
-        if(a[1]!==CUT&&a[1]!==SWING&&a[1]!==WAVE&&a[1]!==PARRY)continue;
-        const guest=a[1]===CUT?a[4]&FROM_GUEST:a[2];
+        if(a[1]!==CUT&&a[1]!==SWING&&a[1]!==WAVE&&a[1]!==PARRY&&a[1]!==KUNAI)continue;
+        const guest=a[1]===CUT?a[4]&FROM_GUEST:a[2],tier=tiers[guest?1:0]|0;
         if(!(guest?player.sword:mateSword))return false;
+        // 2.0 tiers: ninja moves and blades need T1, the Turbine and the fury T3.
+        if(a[1]===SWING&&!moveAllowed(a[3],tier)||a[1]===KUNAI&&tier<1||a[1]===CUT&&(a[4]&FURY)&&tier<3)return false;
       }
       if(!loot.apply(frame.p))return false;
       // Split before recycling a missing rig, once even if the event is
@@ -646,6 +685,12 @@
         seenProps[id]=1;
         const b=world.breakProp(id);
         if(b)fx.propDebris(b.center,b.materialType,b.count,b.origin,b);
+      }
+      // A building the host saw collapse: shake and rumble here too (once).
+      if(open&&Array.isArray(frame.w?.[0]))for(const id of frame.w[0]){
+        const rec=world.open.structures?.[id];
+        if(!rec||rec.collapsed||rec.queued||rec.landmark)continue;
+        effect('collapse',{id,at:at.set(rec.x,0,rec.z),sx:rec.sx,sz:rec.sz,yaw:rec.yaw,h:rec.h,kind:'building',partner:true});
       }
       world.applyScene(frame.w,fx);
       for(const row of frame.a)readActor(row,last);
@@ -714,6 +759,7 @@
       }
       if(marker.visible){marker.rotation.y=clock*.8;arrow.position.y=1.65+.14*Math.sin(clock*3)}
       if(fronts)animateFronts(dt);
+      if(kunaiPool){MOVES.stepKunai(kunaiPool,dt,null);cuts.kunai?.sync?.(kunaiPool,dt)}
       bars.update(live);if(heavyBars)updateHeavyBars();cuts?.update(dt);fx.update(dt);
     }
     function updateHeavyBars(){
@@ -749,7 +795,7 @@
       exitMaterial.dispose();ring.geometry.dispose();arrow.geometry.dispose();
       group.removeFromParent();group.clear();
     }
-    return {prepareStage,apply,update,dispose,aimDistance,actors:()=>positions,
+    return {prepareStage,apply,update,dispose,aimDistance,actors:()=>positions,kunaiPool,
       pickups:loot.list,_ammoDrops:loot.ammo,get exitMarker(){return marker.visible},
       get liveBoss(){return bosses[0].hp>0?bosses[0]:bosses[1]?.hp>0?bosses[1]:null},
       get liveRival(){return bosses[0].hp>0&&bosses[1]?.hp>0?bosses[1]:null}};

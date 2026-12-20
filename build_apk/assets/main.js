@@ -69,6 +69,17 @@
     }
   } catch (_) {}
   const activeHero = () => HEROES.find(h => h.id === selectedHeroId) || HEROES[0];
+  // 2.0 (docs/V2_0.md §2.6, §4): upgrades bought with Lek and the wardrobe.
+  // owner.stats drives damage, health and speed in combat.js; the look dresses the actor.
+  if(window.UTUpgrades)window.UTUpgrades.unlocked=id=>unlockedHeroes.has(id);
+  const heroTier=h=>h?.sword&&window.UTUpgrades?window.UTUpgrades.levels(h.id).tier:0;
+  const heroStats=h=>window.UTUpgrades?window.UTUpgrades.stats(h.id,h.bonus):null;
+  function dressed(h,look,tier=heroTier(h)){
+    const W=window.UTWardrobe,base=tier?{...h,tier}:h;
+    return W?W.compose(base,Array.isArray(look)?look:W.look(h.id)):base;
+  }
+  const lookKey=look=>window.UTWardrobe&&look?.id?window.UTWardrobe.key(look.id,look.wardrobe,look.tier|0):String(look?.id||'');
+  let heroLook='',heroAura=null;
   const heroStates = () => HEROES.map(h => ({
     id: h.id, name: h.name, bonus: h.bonus, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
     sword:!!h.sword,price:h.price||0,
@@ -908,6 +919,32 @@
       if(audio?.state==='running')window.ArcFX.playAudio(audio,'shot',data);
       return;
     }
+    // 2.0 events (docs/V2_0.md §2b, §3, §6).
+    if(type==='power'){
+      if(!data.partner){ui.powerBanner?.(data);type='stage';}
+      else return;
+    }
+    if(type==='powerEnd'||type==='powerSites'||type==='structureHit')return;
+    if(type==='collapse'){
+      const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):30;
+      const power=clamp(1.1-d/40,0,.95);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      if(audio?.state==='running')noiseCue('crumble',{...data,blast:true});
+      return;
+    }
+    if(type==='swordFury'){
+      if(!data.partner)ui.banner?.(data.phase==='start'?"FURIA DELL'AQUILA · "+Math.round(data.seconds||8)+' s':'Furia esaurita');
+      if(data.phase==='start'&&audio?.state==='running')noiseCue('wave',data);
+      return;
+    }
+    if(type==='kunai'||type==='swordLand'){
+      if(audio?.state==='running')noiseCue('sword',data);
+      return;
+    }
+    if(type==='frostNova'){
+      if(!data.partner&&(blastAge>=.9||blastPower<.25)){blastPower=.25;blastAge=0}
+      if(audio?.state==='running')noiseCue('wave',data);
+      return;
+    }
     if(type==='goreSplash'){playSplash(data.at,data.cinematic);return;}
     if(type==='bulletCamStart'){
       startBulletCamera(data);resetInput();ui.setBulletCam(true);return;
@@ -1039,7 +1076,7 @@
     if(world){ world.dispose();world=null; }
     worldKind=kind;
     world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level),
-      onPropBreak:prop=>environmentAudio?.broken(prop)});
+      onPropBreak:prop=>{environmentAudio?.broken(prop);if(prop?.light>=0)atmosphere?.killLight?.(prop.light);}});
     world.setLowQuality(quality.low,quality.profile);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
     // 400 m of streets need a longer far plane than the 150 m interiors.
@@ -1047,10 +1084,11 @@
     if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
     lightWorld(kind);
   }
-  function makeActor(look) {
+  function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
-    player.heroBonus=look.bonus;player.sword=!!look.sword;
-    hero=window.ArcActors.create(look,false);
+    const look=dressed(base);
+    player.heroBonus=base.bonus;player.sword=!!base.sword;player.stats=heroStats(base);
+    hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
   }
@@ -1178,7 +1216,25 @@
     finally{ui.coopStatus('closed',message)}
   }
   function menu(){leaveSession(false)}
+  // D4 (docs/V2_0.md §2.6): co-op Lek, once per match on each phone. The host's
+  // share comes from its simulation, the guest's from its last HUD.
+  function creditCoopLek(won){
+    if(!session||session.mode!=='coop'||session.lekDone||!combat)return 0;
+    session.lekDone=true;
+    let lek=0;
+    try{
+      if(combat.guest){
+        const s=combat.state(),open=!!session.open,w=Math.trunc(Number(s.wave)||1);
+        const cleared=open?(won?(window.UTOpenWaves?.WAVES||6):Math.max(0,w-1)):0;
+        lek=window.ArcCombat?.coopLek?.(s.personalKills,cleared,open)||0;
+        if(lek)economy?.addPoints(lek);
+      }else lek=combat.simulation?.creditCoopLek?.(!!won)||0;
+    }catch(_){lek=0}
+    if(lek)ui.notice?.('+'+economy.format(lek)+' guadagnati in co-op');
+    return lek;
+  }
   function leaveSession(keepResult){
+    if(session?.mode==='coop'&&(section==='playing'||section==='paused'))creditCoopLek(false);
     // Exit locally even on a failed write from inside the simulation tick.
     loadingId++;section='menu';session=null;acc=0;netSuspended=false;
     ui.setOpenWorld?.(null);
@@ -1192,6 +1248,7 @@
     cleanCombat();
     horror=false;atmosphere?.setHorror(false);atmosphere?.setWorld(null);
     world?.dispose();world=null;worldKind=null;preparedHero=null;
+    if(heroAura){heroAura.dispose();heroAura=null;}
     if(hero){scene.remove(hero.root);hero.dispose();hero=null;}
   }
   function sendHUD(){
@@ -1260,8 +1317,8 @@
       makeWorld(kind,level);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;
-    if(preparedHero!==selectedHeroId)makeActor(activeHero());
+    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.stats=heroStats(activeHero());
+    if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
     if(id!==loadingId)return;
@@ -1279,7 +1336,9 @@
       player.speed=player.vx=player.vz=0;Object.assign(prior,player);sendHUD();
     }};
     if(coop){
-      const mateLook=HEROES.find(h=>h.id===request.info.mateId);
+      // 2.0: the partner wears its own wardrobe and Skanderbeg tier from the hello kit.
+      const mateBase=HEROES.find(h=>h.id===request.info.mateId),mateKit=request.info.mateKit;
+      const mateLook=mateBase&&Array.isArray(mateKit)?dressed(mateBase,mateKit[5],mateBase.sword?mateKit[1]:0):mateBase;
       partnerName=mateLook?.name||'Compagno';
       combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
       Object.assign(prior,player);
@@ -1326,6 +1385,7 @@
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
     session.won=won;section='result';resetInput();
+    if(session.mode==='coop')creditCoopLek(won);
     if(session.open){finishOpen(won,stats);return}
     if(won&&(session.mode==='arcade'||session.mode==='coop')) {
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
@@ -1560,9 +1620,10 @@
   function updateAtmosphere(dt){
     if(!horror)return;
     if(world&&world.open){
-      const blend=1-Math.exp(-dt*3.2);
-      scene.fog.density+=(fogDensity('openworld')-scene.fog.density)*blend;
-      hemisphere.intensity+=(1.44-hemisphere.intensity)*blend;
+      // 2.0: inside an enterable house the city blends toward «coperto».
+      const blend=1-Math.exp(-dt*3.2),inside=!!world.open.indoor?.(player);
+      scene.fog.density+=((inside?NIGHT.density.house:fogDensity('openworld'))-scene.fog.density)*blend;
+      hemisphere.intensity+=((inside?NIGHT.hemi:1.44)-hemisphere.intensity)*blend;
     }else if(world&&world.kind!=='empty'){
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?NIGHT.density[world.kind]:world.kind==='ship'?.025:.039;
@@ -1583,7 +1644,11 @@
     const slashProgress=down?-1:combat?.slashProgress??-1;
     const facing=slashProgress>=0?combat.slashYaw:yaw;
     // Samurai moves: Iaido charge (-1 idle) and the Twin Power aura on the blade.
-    hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,
+    // 2.0: Skanderbeg's fury and the power-up aura (shield bubble, ring) in the city.
+    const mask=down?0:combat?.powerMask|0;
+    if(mask&&!heroAura&&session?.open)heroAura=window.UTCoopGame?.createAura?.(scene,'Potenziamenti del giocatore')||null;
+    heroAura?.update(dt,pose.x,pose.y,pose.z,mask);
+    hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,fury:!down&&!!combat?.fury,
       charge:down?-1:combat?.swordCharge??-1,power:down?0:combat?.swordAura||0,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
       reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0?facing:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
@@ -2050,6 +2115,8 @@
   window.addEventListener('focus',foreground);
   ui.setAutoQuality?.(autoQuality);
   ui.init({start,selectHero,buyHero,
+    // 2.0: the wardrobe preview dresses a copy of the hero (start() rebuilds the actor on a new look).
+    lookFor(id,look){const h=HEROES.find(v=>v.id===id);return h?dressed(h,look):null},
     // The open world passes its mode; the campaign keeps the three-argument call.
     coopHost(level,mode){return mode==='open'?coopLink?.host(selectedHeroId,undefined,1,'open'):coopLink?.host(selectedHeroId,undefined,hostedLevel(level))},
     coopHostOnline(level,mode){return mode==='open'?coopLink?.host(selectedHeroId,window.UTRelay,1,'open'):coopLink?.host(selectedHeroId,window.UTRelay,hostedLevel(level))},

@@ -102,8 +102,11 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   const {a,b,connect,flush,queue,advance,shut}=pair(online);
   connect();assert(!a.link.playing&&a.link.isHost&&!b.link.isHost);
   flush();
-  assert.deepEqual(a.entries('load')[0][1],{host:true,mateId:'aaron',seed:2741922,level:1,mode:'levels',continuing:false});
-  assert.deepEqual(b.entries('load')[0][1],{host:false,mateId:'salo',seed:2741922,level:1,mode:'levels',continuing:false});
+  // 2.0: the load payload also carries both kits (docs/V2_0.md §5.1); without
+  // UTUpgrades / UTWardrobe in this context they are the neutral fallback.
+  const zero=[2,0,0,0,0,[0,0,0,0,0]];
+  assert.deepEqual(a.entries('load')[0][1],{host:true,mateId:'aaron',seed:2741922,level:1,mode:'levels',continuing:false,mateKit:zero,kit:zero});
+  assert.deepEqual(b.entries('load')[0][1],{host:false,mateId:'salo',seed:2741922,level:1,mode:'levels',continuing:false,mateKit:zero,kit:zero});
   assert.deepEqual(a.entries('connected')[0][1],{host:true,level:1,mode:'levels'});
   assert.deepEqual(b.entries('connected')[0][1],{host:false,level:1,mode:'levels'});
   const first=online?b:a,second=online?a:b;
@@ -500,7 +503,7 @@ async function campaign(){
   assert.equal(a.entries('finish').length,1);
   const [,won,stats]=a.entries('finish')[0];assert(won&&stats.level===level&&stats.kills===g.total);
   const frames=b.entries('frame').length,controls=a.entries('input');
-  assert(frames>100&&Math.abs(controls.length-frames)<=1&&controls.every(([,p])=>p.length===16));
+  assert(frames>100&&Math.abs(controls.length-frames)<=1&&controls.every(([,p])=>p.length===17));
   if(hostSword||guestSword){
    const launches=new Set();
    for(const [,frame] of b.entries('frame'))for(const event of frame.entities.e){

@@ -36,7 +36,7 @@ function constructed(fn){
 
 // ---- Table and invariants of the existing strokes.
 assert.equal(UTSword.count,4);assert.equal(UTSword.duration,.82);assert.equal(UTSword.waveStart,.50);
-assert.equal(M.moves.length,8);
+assert.equal(M.moves.length,12);assert.equal(M.count,12);assert.equal(M.first,4);
 assert.deepEqual([M.IAIDO,M.DASH,M.PARRY,M.COUNTER],[4,5,6,7]);
 for(const [i,m] of M.moves.entries()){
  assert.ok(m.name&&m.duration>0&&m.active.length===2&&m.active[0]<=m.active[1]&&m.active[1]<=1,'move '+i);

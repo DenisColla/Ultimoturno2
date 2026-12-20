@@ -328,8 +328,10 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
   UTReplica.capture(g,'swordParry',{partner:true,perfect:true,at:{x:mate.x,y:mate.y+1.6,z:mate.z}});
   drive(12);
   assert.equal(parries().length,1);assert.equal(parries()[0].partner,false);
-  assert(UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,-1,1]));
-  assert(!UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,.5,1]),'charge and stroke together');
+  // 2.0: 21 numbers (p[19] aura|fury bits, p[20] power-up mask).
+  assert(UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,-1,1,0]));
+  assert(!UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,.5,1,0]),'charge and stroke together');
+  assert(!UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,-1,1]),'a 1.9 pose of 20 numbers');
   assert(!UTCoopGame.inputValid([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.6]));
   assert(!UTCoopGame.inputValid([0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0]));
   assert(UTCoopGame.inputValid([0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1.5]));

@@ -1,12 +1,15 @@
-/* Samurai moves of Skanderbeg, indices 4..7. Strokes 0-3 stay in
+/* Samurai moves of Skanderbeg, indices 4..11. Strokes 0-3 stay in
  * sword-pose.js; these use the same player-space blade transform (+Z ahead,
  * +X the actor's left, grip centre between the hands). Everything here is
  * pure and allocation-free after load, so the rig, the fixed-step combat
- * and the network replica can sample the same clock. */
+ * and the network replica can sample the same clock.
+ * 2.0: tier 1 adds the ninja moves 8-10 (flying kick, blade fan, flurry),
+ * tier 2 the second blade (offhand pose, faster strokes), tier 3 the
+ * eagle fury (move 11, a looping whirlwind with area ticks). */
 (function(host){
  'use strict';
  const TAU=Math.PI*2;
- const SLASHES=4,IAIDO=4,DASH=5,PARRY=6,COUNTER=7,COUNT=8;
+ const SLASHES=4,IAIDO=4,DASH=5,PARRY=6,COUNTER=7,FLYKICK=8,KUNAI=9,FLURRY=10,TURBINE=11,COUNT=12;
  const clamp01=v=>v<=0?0:v>=1?1:v;
  const smooth=v=>{v=clamp01(v);return v*v*(3-2*v)};
  const smoother=v=>{v=clamp01(v);return v*v*v*(v*(6*v-15)+10)};
@@ -14,6 +17,11 @@
  const CHAIN_OPEN=.72,BUFFER=.25,CHARGE_START=.4,CHARGE_FULL=1.2,DASH_COOLDOWN=1.6;
  const PARRY_PERFECT=.22,PARRY_SIMPLE=.6,PARRY_FACTOR=.25,COUNTER_WINDOW=.8,CHARGE_WALK=.35;
  const HEAVY=122;
+ // Tier moves (seconds, metres). Fury: 8 s of whirlwind, then a 12 s lock.
+ const KUNAI_COOLDOWN=4,KUNAI_SPEED=32,KUNAI_RANGE=16,KUNAI_HEIGHT=1.25,FLYKICK_WINDOW=.25;
+ const FURY_SECONDS=8,FURY_LOCK=12,FURY_TICK=.125,FURY_RADIUS=3.5,FURY_DY=1.6,FURY_SPEED=1.15,FURY_TAKEN=.5,
+  FURY_KILLS=8,FURY_PASSIVE=.01,GAIN_COMMON=.06,GAIN_HEAVY=.20;
+ const KUNAI_FAN=Object.freeze([Object.freeze({count:5,spread:50*Math.PI/180}),Object.freeze({count:8,spread:70*Math.PI/180})]);
  // Guard of UTSword at rest (motion 0): the first and last key of every move.
  const REST=[-.103,1.154,.382,-.77,.62];
  // Scabbard on the left hip, in hips space: mouth and hilt-to-tip axis.
@@ -57,6 +65,30 @@
  const counterKeys=[[0,...REST],[.12,.24,1.20,.26,1.95,.06],[.24,-.20,1.17,.50,-1.0,-.04],
   [.34,-.28,1.16,.44,-1.20,-.05],[.62,-.28,1.16,.44,-1.20,-.05],[.74,-.20,1.12,.44,-.80,-.20],
   [.86,-.34,1.02,.38,-1.15,-.70],[1,...REST]];
+ // Flying kick: chamber the blade overhead on the take-off, hold it at the
+ // apex, then a descending cut that ends low in front on the landing.
+ const flykickKeys=[[0,...REST],[.10,-.06,1.46,.14,-.20,1.22],[.30,-.02,1.62,.18,0,1.48],[.36,0,1.62,.20,0,1.50],
+  [.40,0,1.58,.30,0,1.12],[.52,0,1.30,.52,0,0],[.64,0,.98,.50,0,-.85],[.76,-.02,.97,.46,-.10,-.90],[1,...REST]];
+ // Blade fan: the sword is drawn back low on the right while the torso
+ // turns and the free hand throws at t=.30.
+ const kunaiKeys=[[0,...REST],[.15,-.30,1.05,.10,-2.20,-.35],[.30,-.32,1.04,.08,-2.30,-.38],
+  [.45,-.28,1.06,.12,-2.10,-.30],[1,...REST]];
+ // Flurry: six level thrusts, extended on each centre, retracted between.
+ const STABS=Object.freeze([.12,.24,.36,.48,.60,.72]),STABS_OFF=Object.freeze([.18,.30,.42,.54,.66,.78]);
+ const flurryKeys=(()=>{
+  const k=[[0,...REST],[.06,-.12,1.22,.18,0,.02]];
+  STABS.forEach((c,i)=>{
+   k.push([c,i%2?-.02:-.10,i%2?1.30:1.20,.62,i%2?.10:-.08,0]);
+   k.push([c+.06,-.12,1.22,.18,0,.02]);
+  });
+  k.push([.88,-.12,1.20,.20,-.20,.02],[1,...REST]);
+  return k;
+ })();
+ // Whirlwind loop (one turn per cycle): blade level at arm's length on the
+ // right, rising and dipping twice. Cyclic, so it joins itself every turn;
+ // entering and leaving the loop goes through the rig's carry.
+ const turbineKeys=[[0,-.30,1.16,.40,-1.25,-.04],[.25,-.30,1.22,.40,-1.25,.10],[.50,-.30,1.12,.40,-1.25,-.12],
+  [.75,-.30,1.20,.40,-1.25,.06],[1,-.30,1.16,.40,-1.25,-.04]];
  // Monotone cubic Hermite (Fritsch-Butland): C1, never overshoots a key, so
  // holds stay still and the arms never reach past a planned grip.
  function track(rows){
@@ -71,7 +103,8 @@
   }
   return {n,key,tan};
  }
- const tracks=[null,null,null,null,track(iaidoKeys),track(dashKeys),track(parryKeys),track(counterKeys)];
+ const tracks=[null,null,null,null,track(iaidoKeys),track(dashKeys),track(parryKeys),track(counterKeys),
+  track(flykickKeys),track(kunaiKeys),track(flurryKeys),track(turbineKeys)];
  const frame=new Float64Array(5);
  function sample(tr,t){
   const {n,key,tan}=tr;
@@ -85,6 +118,7 @@
  // Body rotation of the counter: a short wind to the left, then a full turn
  // to the right. It ends at exactly -2π, the same facing as it started.
  function spinYaw(index,t){
+  if(index===TURBINE)return t>0&&t<1?-TAU*t:0;
   if(index!==COUNTER||!(t>0&&t<1))return 0;
   const wind=.38*smooth(t/.12)*(1-smooth((t-.12)/.18));
   return wind-TAU*smoother((t-.16)/.52);
@@ -112,7 +146,7 @@
  function move(name,duration,active,chain,extra){
   return Object.freeze(Object.assign({name,duration,active:Object.freeze(active),chain,reach:1.4,
    dash:null,guard:null,spin:false,charged:false,wave:false,iframes:Object.freeze([0,0]),
-   trail:Object.freeze(active),span:.096,damage:1},extra));
+   trail:Object.freeze(active),span:.096,damage:1,tier:0,lift:0,throwAt:-1,stabs:null,stabHalf:.04,area:0,cone:0},extra));
  }
  const D=host.UTSword?.duration||.82;
  const moves=Object.freeze([
@@ -130,7 +164,22 @@
   move('Parata',.80,[0,0],PARRY_SIMPLE/.80,{trail:Object.freeze([0,0]),
    guard:Object.freeze({perfect:PARRY_PERFECT,simple:PARRY_SIMPLE,factor:PARRY_FACTOR,counter:COUNTER_WINDOW})}),
   // Full turn at arm's length: every direction inside 2.4 m.
-  move('Contrattacco rotante',.80,[.14,.70],.82,{reach:2.4,spin:true,charged:true,damage:2.5,span:.16})
+  move('Contrattacco rotante',.80,[.14,.70],.82,{reach:2.4,spin:true,charged:true,damage:2.5,span:.16}),
+  // T1. Leap 3.2 m with a 1.2 m peak, cut down a 120° cone on the descent;
+  // the landing (t=.62) staggers everything within 2.2 m for 0.6 s.
+  move('Calcio volante',.78,[.40,.64],.85,{tier:1,reach:2.2,cone:Math.PI/3,damage:2,charged:true,span:.12,lift:1.2,
+   iframes:Object.freeze([.10,.45]),dash:Object.freeze({min:3.2,max:3.2,start:.05,end:.50}),
+   land:.62,shock:2.2,stagger:.6}),
+  // T1. Fan of 5 blades over 50° (T2: 8 over 70°), thrown at t=.30.
+  move('Ventaglio di lame',.52,[0,0],.80,{tier:1,reach:KUNAI_RANGE,damage:.6,throwAt:.30,
+   trail:Object.freeze([.25,.40]),cooldown:KUNAI_COOLDOWN}),
+  // T1. Six thrusts (T2: twelve, the second blade in between), each may hit
+  // again; 2.5 m inside ±14°.
+  move('Affondo multiplo',1,[.08,.82],.86,{tier:1,reach:2.5,cone:14*Math.PI/180,damage:.7,span:.05,
+   stabs:STABS,stabsOff:STABS_OFF,dash:Object.freeze({min:1.2,max:1.2,start:.10,end:.80})}),
+  // T3. Whirlwind of the fury, looped while it lasts; area ticks, no arc.
+  move('Turbine',.45,[0,1],1,{tier:3,reach:FURY_RADIUS,area:FURY_RADIUS,spin:true,charged:true,damage:.5,span:.14,
+   trail:Object.freeze([0,1])})
  ]);
  function active(index,t){
   const m=moves[index];
@@ -167,11 +216,63 @@
  function heavyDamage(index,power){
   return HEAVY*(moves[index]?.damage||1)*(power?3:1);
  }
+ // ---- 2.0 tier helpers (pure, allocation-free).
+ // Vertical offset of the body (m): the leap of the flying kick.
+ function lift(index,t){
+  if(index!==FLYKICK||!(t>0&&t<.62))return 0;
+  return 1.2*Math.sin(Math.PI*clamp01((t-.05)/.57));
+ }
+ // Seconds of a move for a tier: twin blades cut strokes 0-3 by 10%.
+ function duration(index,tier){
+  const m=moves[index];
+  return m?m.duration*(tier>=2&&index<SLASHES?.9:1):0;
+ }
+ // Index of the thrust in contact (0-5 sword, 6-11 second blade) or -1.
+ function stabActive(index,t,tier){
+  const m=moves[index];
+  if(!m?.stabs||!(t>=0&&t<1))return -1;
+  for(let k=0;k<m.stabs.length;k++)if(Math.abs(t-m.stabs[k])<=m.stabHalf)return k;
+  if(tier>=2)for(let k=0;k<m.stabsOff.length;k++)if(Math.abs(t-m.stabsOff[k])<=m.stabHalf)return m.stabs.length+k;
+  return -1;
+ }
+ // Second blade (T2) in player space, same format as pose(). Mirror means
+ // x -> -x and heading -> -heading (dx -> -dx).
+ function mirror(out){out.x=-out.x;out.dx=-out.dx;return out}
+ function setHeading(out,delta){
+  const ce=Math.hypot(out.dx,out.dz),az=Math.atan2(out.dx,out.dz)+delta;
+  out.dx=Math.sin(az)*ce;out.dz=Math.cos(az)*ce;
+  return out;
+ }
+ function offhand(index,t,out){
+  index=index|0;
+  const live=t>=0&&t<1;
+  if(!live||index<0||index>=COUNT)return mirror(pose(IAIDO,-1,out));
+  if(index<SLASHES)return mirror(host.UTSword.pose(index,clamp01(t-.12),out));
+  if(index===PARRY)return setHeading(mirror(pose(PARRY,t,out)),-.35*smooth(t/.07)*(1-smooth((t-.74)/.26)));
+  if(index===COUNTER||index===TURBINE){
+   pose(index,t,out);
+   // Opposite side of the turn; the counter blends in and out of the guard.
+   const w=index===COUNTER?smooth(t/.14)*(1-smooth((t-.70)/.28)):1;
+   const rx=-out.x,rz=-out.z,rdx=-out.dx,rdz=-out.dz;
+   if(w>=1){out.x=rx;out.z=rz;out.dx=rdx;out.dz=rdz;return out}
+   const mx=-REST[0],my=REST[1],mz=REST[2],ce=Math.cos(REST[4]),mdx=-Math.sin(REST[3])*ce,mdy=Math.sin(REST[4]),mdz=Math.cos(REST[3])*ce;
+   out.x=mx+(rx-mx)*w;out.y=my+(out.y-my)*w;out.z=mz+(rz-mz)*w;
+   const dx=mdx+(rdx-mdx)*w,dy=mdy+(out.dy-mdy)*w,dz=mdz+(rdz-mdz)*w,n=Math.hypot(dx,dy,dz)||1;
+   out.dx=dx/n;out.dy=dy/n;out.dz=dz/n;
+   return out;
+  }
+  if(index===FLURRY)return mirror(pose(FLURRY,t+.06,out));
+  return mirror(pose(index,t,out));
+ }
+ function kunaiFan(tier){return KUNAI_FAN[tier>=2?1:0]}
  // ---- Input state machine. One state per swordsman, owned by combat.
- const ACT=Object.freeze({NONE:0,SLASH:1,IAIDO:2,DASH:3,PARRY:4,COUNTER:5,CHARGE:6,END:7,CANCEL:8});
+ const ACT=Object.freeze({NONE:0,SLASH:1,IAIDO:2,DASH:3,PARRY:4,COUNTER:5,CHARGE:6,END:7,CANCEL:8,
+  FLYKICK:9,KUNAI:10,FLURRY:11,FURY:12,FURY_END:13,FURY_TICK:14});
+ // tier (0..3) is set by combat from the owner's upgrades.
  function createState(){
   return {move:-1,t:-1,elapsed:0,combo:0,charge:-1,used:0,held:false,hold:0,
-   pending:false,swallow:false,buffer:0,cooldown:0,counter:0};
+   pending:false,swallow:false,buffer:0,cooldown:0,counter:0,
+   tier:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
  }
  function start(s,index){
   s.move=index;s.t=0;s.elapsed=0;s.buffer=0;s.pending=false;
@@ -186,7 +287,7 @@
  // Moves can be cancelled defensively outside their contact window.
  function guardable(s){
   if(s.move<0)return true;
-  if(s.move===DASH||s.move===COUNTER)return false;
+  if(s.move===DASH||s.move===COUNTER||s.move===FLYKICK||s.move===TURBINE)return false;
   if(s.move===PARRY)return s.t>=moves[PARRY].chain;
   return !active(s.move,s.t);
  }
@@ -201,21 +302,65 @@
   * fall, no sword: cancels and ignores). From idle a held press waits:
   * release before 0.4 s slashes, longer holds charge (s.charge 0..1) and
   * the release unleashes the iaido with s.used. During a move a press is
-  * buffered for 0.25 s and fires once the chain window opens (t>=chain). */
+  * buffered for 0.25 s and fires once the chain window opens (t>=chain).
+  * Tiers (s.tier): kunai and fury are press edges. T1 adds the flying
+  * kick (attack during a dash, t<.9, or within 0.25 s of its end), the
+  * blade fan (kunai, 4 s cooldown) and the flurry (attack during a parry
+  * after its perfect window, with no counter ready). T3: a full gauge and
+  * the fury press start 8 s of whirlwind (only dash allowed, FURY_TICK
+  * every 0.125 s), then the gauge empties and stays locked for 12 s. */
  function chain(s,dt,input){
   dt=dt>0&&dt<1?dt:0;
   const held=!!input?.held,tap=!!input?.tap&&!held;
   const pressed=(held&&!s.held)||tap,released=!held&&s.held;
+  const tier=s.tier|0;
   s.held=held;
   s.cooldown=Math.max(0,s.cooldown-dt);s.counter=Math.max(0,s.counter-dt);s.buffer=Math.max(0,s.buffer-dt);
+  s.kunaiCooldown=Math.max(0,s.kunaiCooldown-dt);s.furyLock=Math.max(0,s.furyLock-dt);
+  s.dashEnded=Math.min(9,s.dashEnded+dt);
+  if(tier>=3&&s.fury<=0&&s.furyLock<=0)s.furyGauge=Math.min(1,s.furyGauge+FURY_PASSIVE*dt);
+  // The fury clock runs even while locked (roll, fall); ticks pause.
+  let ended=false;
+  if(s.fury>0){
+   s.fury-=dt;
+   if(s.fury<=0){s.fury=0;s.furyGauge=0;s.furyLock=FURY_LOCK;s.tick=0;ended=true}
+  }
   if(input?.locked){
    const busy=cancel(s);s.counter=0;s.swallow=held;
-   return busy?ACT.CANCEL:ACT.NONE;
+   return ended?ACT.FURY_END:busy?ACT.CANCEL:ACT.NONE;
   }
   let act=ACT.NONE;
   if(s.move>=0){
-   s.elapsed+=dt;s.t=s.elapsed/moves[s.move].duration;
-   if(s.t>=1){s.move=-1;s.t=-1;s.elapsed=0;s.used=0;act=ACT.END}
+   const d=duration(s.move,tier);
+   s.elapsed+=dt;s.t=s.elapsed/d;
+   if(s.t>=1){
+    if(s.move===TURBINE&&s.fury>0){s.elapsed%=d;s.t=s.elapsed/d}
+    else{
+     if(s.move===DASH)s.dashEnded=0;
+     s.move=-1;s.t=-1;s.elapsed=0;s.used=0;act=ACT.END;
+    }
+   }
+  }
+  if(ended){
+   if(s.move===TURBINE){s.move=-1;s.t=-1;s.elapsed=0}
+   s.charge=-1;s.pending=false;s.buffer=0;s.swallow=held;
+   return ACT.FURY_END;
+  }
+  if(s.fury>0){
+   // Only the dash breaks the whirlwind, which resumes afterwards.
+   if(input?.dash&&s.cooldown<=0&&s.move!==DASH){
+    start(s,DASH);s.cooldown=DASH_COOLDOWN;s.swallow=held;
+    return ACT.DASH;
+   }
+   if(s.move!==DASH&&s.move!==TURBINE)start(s,TURBINE);
+   s.tick=Math.min(2*FURY_TICK,s.tick+dt);
+   if(s.tick>=FURY_TICK){s.tick-=FURY_TICK;return ACT.FURY_TICK}
+   return act;
+  }
+  if(input?.fury&&tier>=3&&s.furyGauge>=1&&s.furyLock<=0){
+   s.charge=-1;s.pending=false;s.buffer=0;s.counter=0;s.hold=0;s.used=0;
+   s.fury=FURY_SECONDS;s.tick=0;start(s,TURBINE);s.swallow=held;
+   return ACT.FURY;
   }
   if(input?.dash&&s.cooldown<=0&&s.move!==DASH){
    s.charge=-1;start(s,DASH);s.cooldown=DASH_COOLDOWN;s.swallow=held;
@@ -225,10 +370,24 @@
    s.charge=-1;start(s,PARRY);s.swallow=held;
    return ACT.PARRY;
   }
+  if(input?.kunai&&tier>=1&&s.kunaiCooldown<=0&&guardable(s)){
+   s.charge=-1;s.pending=false;start(s,KUNAI);s.kunaiCooldown=KUNAI_COOLDOWN;s.swallow=held;
+   return ACT.KUNAI;
+  }
   if(pressed){
    if(s.counter>0&&(s.move<0||s.move===PARRY||chainOpen(s))){
     s.counter=0;s.charge=-1;start(s,COUNTER);s.swallow=held;
     return ACT.COUNTER;
+   }
+   if(tier>=1){
+    if((s.move===DASH&&s.t<.9)||(s.move<0&&s.dashEnded<FLYKICK_WINDOW)){
+     s.charge=-1;s.pending=false;s.dashEnded=9;start(s,FLYKICK);s.swallow=held;
+     return ACT.FLYKICK;
+    }
+    if(s.move===PARRY&&s.t>=PARRY_PERFECT/moves[PARRY].duration&&s.counter<=0){
+     s.charge=-1;s.pending=false;start(s,FLURRY);s.swallow=held;
+     return ACT.FLURRY;
+    }
    }
    if(s.move<0&&s.charge<0){
     if(tap){startSlash(s);return ACT.SLASH}
@@ -265,9 +424,64 @@
   if(r==='perfect')s.counter=COUNTER_WINDOW;
   return r;
  }
+ // Fury gauge from kills (T3 only, never during the fury or its lock).
+ function gain(s,heavy){
+  if((s.tier|0)<3||s.fury>0||s.furyLock>0)return s.furyGauge;
+  s.furyGauge=Math.min(1,s.furyGauge+(heavy?GAIN_HEAVY:GAIN_COMMON));
+  return s.furyGauge;
+ }
+ // ---- Thrown blades: a pure pool, rendered by sword-fx (kunai.sync).
+ function createKunai(capacity=16){
+  const n=Math.max(1,capacity|0);
+  return {n,x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),vx:new Float32Array(n),vz:new Float32Array(n),
+   life:new Float32Array(n),owner:new Uint8Array(n),alive:new Uint8Array(n)};
+ }
+ // Fan of `count` blades over `spread` radians centred on yaw (+Z at yaw 0,
+ // forward = (sin yaw, cos yaw)). y is the thrower's feet: the blades leave
+ // at y+1.25 m. A full pool recycles the blades closest to expiry.
+ function throwKunai(pool,x,y,z,yaw,count,spread,owner){
+  if(!pool||!Number.isFinite(x+y+z+yaw))return 0;
+  const n=Math.max(0,Math.min(pool.n,count|0)),life=KUNAI_RANGE/KUNAI_SPEED;
+  for(let i=0;i<n;i++){
+   let slot=-1,least=Infinity;
+   for(let k=0;k<pool.n;k++){
+    if(!pool.alive[k]){slot=k;break}
+    if(pool.life[k]<least){least=pool.life[k];slot=k}
+   }
+   const a=yaw+(n>1?spread*(i/(n-1)-.5):0);
+   pool.x[slot]=x;pool.y[slot]=y+KUNAI_HEIGHT;pool.z[slot]=z;
+   pool.vx[slot]=Math.sin(a)*KUNAI_SPEED;pool.vz[slot]=Math.cos(a)*KUNAI_SPEED;
+   pool.life[slot]=life;pool.owner[slot]=owner|0;pool.alive[slot]=1;
+  }
+  return n;
+ }
+ // Advance every live blade; hit(i,x0,y0,z0,x1,y1,z1) -> true stops it
+ // (enemy or wall). Returns the blades still flying.
+ function stepKunai(pool,dt,hit){
+  if(!pool||!(dt>0))return 0;
+  let live=0;
+  for(let i=0;i<pool.n;i++){
+   if(!pool.alive[i])continue;
+   const step=Math.min(dt,pool.life[i]);
+   const x0=pool.x[i],y0=pool.y[i],z0=pool.z[i],x1=x0+pool.vx[i]*step,z1=z0+pool.vz[i]*step;
+   pool.life[i]-=dt;
+   if(hit&&hit(i,x0,y0,z0,x1,y0,z1)){pool.alive[i]=0;continue}
+   pool.x[i]=x1;pool.z[i]=z1;
+   if(pool.life[i]<=0){pool.alive[i]=0;continue}
+   live++;
+  }
+  return live;
+ }
  host.UTSwordMoves={moves,pose,active,invulnerable,spinYaw,dashDistance,dashOffset,dashStep,
   chargeFraction,parryResult,heavyDamage,createState,chain,block,cancel,ACT,
-  IAIDO,DASH,PARRY,COUNTER,first:SLASHES,count:COUNT,sheath,stance,rest:Object.freeze(REST.slice()),
+  lift,duration,offhand,stabActive,gain,kunaiFan,createKunai,throwKunai,stepKunai,
+  SLASHES,IAIDO,DASH,PARRY,COUNTER,FLYKICK,KUNAI,FLURRY,TURBINE,COUNT,first:SLASHES,count:COUNT,
+  kunaiCooldown:KUNAI_COOLDOWN,kunaiSpeed:KUNAI_SPEED,kunaiRange:KUNAI_RANGE,kunaiHeight:KUNAI_HEIGHT,
+  flykickWindow:FLYKICK_WINDOW,furySeconds:FURY_SECONDS,furyLock:FURY_LOCK,furyTick:FURY_TICK,furyRadius:FURY_RADIUS,
+  furyDy:FURY_DY,furySpeed:FURY_SPEED,furyTaken:FURY_TAKEN,furyKills:FURY_KILLS,furyPassive:FURY_PASSIVE,
+  gainCommon:GAIN_COMMON,gainHeavy:GAIN_HEAVY,
+  KUNAI_COOLDOWN,KUNAI_SPEED,KUNAI_RANGE,KUNAI_HEIGHT,FLYKICK_WINDOW,FURY_SECONDS,FURY_LOCK,FURY_TICK,FURY_RADIUS,
+  FURY_DY,FURY_SPEED,FURY_TAKEN,FURY_KILLS,FURY_PASSIVE,GAIN_COMMON,GAIN_HEAVY,KUNAI_FAN,sheath,stance,rest:Object.freeze(REST.slice()),
   chainOpen:CHAIN_OPEN,buffer:BUFFER,chargeStart:CHARGE_START,chargeFull:CHARGE_FULL,
   dashCooldown:DASH_COOLDOWN,parryPerfect:PARRY_PERFECT,parrySimple:PARRY_SIMPLE,
   parryFactor:PARRY_FACTOR,counterWindow:COUNTER_WINDOW,chargeWalk:CHARGE_WALK,heavy:HEAVY};

@@ -1,6 +1,6 @@
 /* node tests/coop_resume.cjs (Node 22+). Resume v2 and protocol UT/2.0/5.
  * Part 1: two coop-link instances on a deterministic FIFO (LAN-like) bridge:
- *   hello with mode, 16-number inputs, open world result, local suspension.
+ *   hello with mode and kit, 16/17-number inputs, open world result, local suspension.
  * Part 2: the real Python relay on loopback behind two TCP proxies that can
  *   cut or freeze one phone's connection mid-game. The phones share a virtual
  *   clock, so minutes of play take seconds while sockets stay real. */
@@ -14,6 +14,14 @@ const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const {setTimeout:sleep}=require('node:timers/promises');
 const root=path.resolve(__dirname,'..');
+// RELAY_CMD="node relay-cf/test/dev.cjs" runs this test against the Cloudflare
+// relay instead of Python (docs/V2_0.md §1.4). PORT=0 and HOST are always set.
+function relayCommand(){
+ const parts=(process.env.RELAY_CMD||'').trim().split(/\s+/).filter(Boolean);
+ if(!parts.length)return [process.platform==='win32'?'python':'python3',['-u','relay/server.py']];
+ if(parts.some(p=>p.includes('relay-cf'))&&!fs.existsSync(path.join(root,'relay-cf','node_modules')))throw Error('Esegui npm ci in relay-cf');
+ return [parts[0]==='node'?process.execPath:parts[0],parts.slice(1)];
+}
 const read=name=>fs.readFileSync(path.join(root,'build_apk/assets',name),'utf8');
 const LINK=read('coop-link.js'),RELAY=read('coop-relay.js');
 const endpoint='wss://relay.example/room';
@@ -100,9 +108,11 @@ async function deterministic(){
    assert.deepEqual(p.entries('connected')[0][1],{level:1,host:p===a,mode:'open'});
   }
   const hello=JSON.parse(a.sent[0]);
-  assert.deepEqual(hello[2],['UT/2.0/5','salo',[1,hello[2][2][1],'open']]);
-  // Inputs: 16 numbers with parry / dash bits and the Iaido charge.
-  for(const bad of [input(0,2),input(0,0,-1),input(0,0,0,1.6),input().slice(0,15),[...input(),0]])
+  // 2.0 hello: a fourth element, the kit [GAME, tier, dmg, hp, spd, look] (neutral without UTUpgrades).
+  assert.deepEqual(hello[2],['UT/2.0/5','salo',[1,hello[2][2][1],'open'],[2,0,0,0,0,[0,0,0,0,0]]]);
+  // Inputs: 16 numbers with parry / dash bits and the Iaido charge; 2.0 adds an
+  // optional 17th (bit0 Lame, bit1 Furia), so only 0..3 is accepted there.
+  for(const bad of [input(0,2),input(0,0,-1),input(0,0,0,1.6),input().slice(0,15),[...input(),4],[...input(),.5],[...input(),0,0]])
    assert(!b.link.sendInput(bad));
   assert(b.link.sendInput(input(.5,1,0,1.5)));flush();
   assert.deepEqual(a.inputs,[input(.5,1,0,1.5)]);
@@ -248,10 +258,10 @@ async function paired(){
  const ws=p.sockets[0];ws.open();
  assert.deepEqual(JSON.parse(ws.sent[0]),{action:'join',version:1,code});
  ws.message({event:'connected',role:'guest'});
- assert.deepEqual(JSON.parse(ws.sent[1]),['hello',1,['UT/2.0/5','edo',null]]);
+ assert.deepEqual(JSON.parse(ws.sent[1]),['hello',1,['UT/2.0/5','edo',null,[2,0,0,0,0,[0,0,0,0,0]]]]);
  assert(!p.relay.resumable);
  ws.message({event:'ticket',ticket});assert(p.relay.resumable);
- ws.message('["hello",1,["UT/2.0/5","salo",[4,77,"levels"]]]');
+ ws.message('["hello",1,["UT/2.0/5","salo",[4,77,"levels"],[2,0,0,0,0,[0,0,0,0,0]]]]');
  await turn();
  assert.equal(p.setup.level,4);assert.equal(p.setup.mode,'levels');
  assert.equal(JSON.parse(ws.sent.at(-1))[0],'ready');
@@ -344,7 +354,7 @@ async function scriptedRelay(){
 let server,port,stderr='';
 const sockets=new Set(),proxies=[];
 async function boot(){
- server=spawn(process.platform==='win32'?'python':'python3',['-u','relay/server.py'],
+ server=spawn(...relayCommand(),
   {cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},stdio:['ignore','pipe','pipe']});
  let startup='';
  server.stderr.on('data',d=>{stderr=(stderr+d).slice(-600)});
