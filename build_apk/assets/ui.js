@@ -32,15 +32,37 @@
   food:'<path d="M2 17h20M4 15a8 8 0 0 1 16 0M12 7V4m-2 0h4M5 20h14"/>',
   cart:'<path d="M3 4h3l2.5 11h10L21 8H7.2"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   coin:'<circle cx="12" cy="12" r="8"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.6-1.2-1.6 0-2.6.8-2.6 2s1 1.6 2.6 2c1.7.4 2.7.9 2.7 2.1s-1.1 2-2.7 2c-1.2 0-2.2-.5-2.8-1.3M12 6.5v11"/>',
-  shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/>',flag:'<path d="M5 21V4m1 1c6-4 7 4 14 0v9c-7 4-8-4-14 0"/>'
+  shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/>',
+  city:'<path d="M2 21h20M4 21V9l5-3v15m0-9h6V3l5 3v15M12 8h1m-1 4h1m-1 4h1M6 12h1m-1 4h1m10-6h1m-1 4h1m-1 4h1"/>',flag:'<path d="M5 21V4m1 1c6-4 7 4 14 0v9c-7 4-8-4-14 0"/>'
  };
+ Object.assign(icons,{
+  up:'<path d="M12 20V6m-6 6 6-6 6 6M5 3h14"/>',
+  shirt:'<path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3c-.6 1.8-2.1 3-4 3S8.6 4.8 8 3Z"/>',
+  kunai:'<path d="M20 4 9 11l4 4 7-11ZM11 13l-7 7M3 17l4 4"/>',
+  fury:'<path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12h9M17 3l4 4-4 4"/>',
+  pwBoom:'<circle cx="11" cy="14" r="6"/><path d="m15.5 9.5 3-3M18.5 6.5l2 .5m-2-.5-.5-2"/>',
+  pwSpeed:'<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
+  pwDouble:'<path d="m4 8 6 8m0-8-6 8M14 9.5a2.5 2.5 0 1 1 4.6 1.4L14 16h6"/>',
+  pwShield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/>',
+  pwAmmo:'<path d="M6 18V8l2-4 2 4v10Zm8 0V8l2-4 2 4v10ZM5 20h14"/>',
+  pwFrost:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/>',
+  pwMagnet:'<path d="M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3ZM6 7h4m4 0h4"/>',
+  pwHeal:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/>',
+  pwStar:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>',
+  pwBlade:'<path d="M12 22c-4 0-7.5-2.9-7.5-7.3 0-3.1 1.8-6.1 3.7-7.8-.2 2.2.6 3.2 1.8 3.7 2.5-2.2 3.1-5.9 1.1-9.1C17 4.3 20 9.6 19.5 15c-.4 3.8-3.4 7-7.5 7Z"/><path d="m9 18 6-8"/>'
+ });
  const datasets = {
   house:['Casa','Dalle stanze della villa al giardino recintato.','house'],
   ship:['Nave','Dalla stiva al ponte scoperto, fino a prua.','ship'],
   office:['Compagnia','Sala macchine, server farm e laboratorio attico.','office'],
   parliament:['Parlamento','Dall’aula ai corridoi, fino alla strada e agli accessi esterni.','parliament'],
-  empty:['Spazio vuoto','Piano libero con passaggio alla seconda zona.','empty']
+  empty:['Spazio vuoto','Piano libero con passaggio alla seconda zona.','empty'],
+  openworld:['Città','Otto quartieri su un disco di 400 m: sei ondate, i Sigilli gemelli e due boss finali.','city']
  };
+ // Mondo aperto (1.9.0): rules module, wave count and the Twin Power length.
+ const OW=window.UTOpenWaves,OPEN_WAVES=OW?.WAVES||6,POWER=OW?.SEAL?.power||40;
+ const openTotal=coop=>OW?.total?.(coop)??0;
+ const clockText=sec=>{const n=Math.max(0,Math.round(Number(sec)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
  const maps=['house','ship','office','parliament'],firstLevel=[1,4,7,10];
  const totals=window.ArcCombat?.levels||[10,20,30,35,40,45,50,55,60,65,70,75,80];
  const chambers=['Aula e tribuna','Aule interne e corridoi','Strada e ingressi esterni','La seduta finale'];
@@ -75,11 +97,22 @@
  const strikeCount=window.UTSword?.count??4,waveRange=(window.UTSword?.waveRange??15)+' m';
  const waveTip='Al quarto colpo, un fendente diagonale lancia un’onda d’urto fino a '+waveRange+'.';
  let buyFrom='heroes';
- const input={x:0,y:0,lookX:0,lookY:0,fire:false,swordTap:false,sprint:false,joystickEdge:false,roll:false}, keys=new Set();
+ // parry/dash: Skanderbeg's press edges, consumed by the simulation. Holding
+ // fire (button or Space) charges the Iaido; swordTap keeps sub-tick taps.
+ const input={x:0,y:0,lookX:0,lookY:0,fire:false,swordTap:false,sprint:false,joystickEdge:false,roll:false,parry:false,dash:false,kunai:false,fury:false}, keys=new Set();
  const rollTouch={id:null};
  const joyState={id:null,x:0,y:0}, drag={id:null,x:0,y:0}, fireTouch={id:null,x:0,y:0};
  let fireKey=false,armed=false,persistControls=false,bulletCam=false;
  let storeFrom='pause',storeTab='ARMI',bannerTimer=0;const bannerQueue=[];
+ // coopKind: what the host offers in the co-op panel ('levels' or 'open').
+ let coopKind='levels';
+ const parryTouch={id:null},dashTouch={id:null},kunaiTouch={id:null},furyTouch={id:null};
+ // 2.0 screens: hero chosen in Potenziamenti / Guardaroba and where they were opened from.
+ let upgradeHero='',upgradeFrom='home',wardrobeHero='',wardrobeFrom='home',wardrobeSlot=0,wardrobeTry=null,wardrobePick=-1;
+ let powerAt=0,powerBannerTimer=0;
+ // Minimap: the city (world.open) and a live source from main.js
+ // {player, yaw(), partner(), actors()}; redrawn at about 6 Hz.
+ const mapView={open:null,source:null,ctx:null,at:0,scale:80/60};
  function icon(name){
   const i=document.createElement('i');i.dataset.icon=name;i.setAttribute('aria-hidden','true');
   makeIcon(i);return i
@@ -122,7 +155,7 @@
   $('fire').classList.toggle('held',input.fire)
  }
  function clearInput(){
-  rollTouch.id=null;input.roll=input.swordTap=false;
+  rollTouch.id=null;input.roll=input.swordTap=input.parry=input.dash=input.kunai=input.fury=false;
   keys.clear();joyState.id=drag.id=fireTouch.id=null;joyState.x=joyState.y=input.lookX=input.lookY=0;fireKey=false;
   $('knob').style.transform='';movement()
  }
@@ -134,7 +167,7 @@
   $('hud').classList.toggle('bulletCam',active);
  }
  function setScreen(s){
-  if(s!=='heroes'&&!(s==='heroOffer'&&buyFrom==='heroes'))window.UTHeroPreview?.hide();
+  if(s!=='heroes'&&s!=='wardrobe'&&s!=='upgrades'&&!(s==='heroOffer'&&buyFrom==='heroes'))window.UTHeroPreview?.hide();
   if(screen==='setup'&&s!=='setup')window.UTCampaign?.close();
   if(screen==='settings'&&s!=='settings')window.UTAccess?.stopPreview();
   if(screen!==s)clearInput();
@@ -145,16 +178,19 @@
    game.revive=game.mateRevive=0;game.down=game.mateDown=false;
    game.bossHp=game.rivalHp=0;$('bossMeter').hidden=$('rivalMeter').hidden=true;
    $('duelGold').hidden=$('duelSilver').hidden=true;
-   Object.assign(game,{hp:100,maxHp:100,stamina:6,sprinting:false,rollCooldown:0,kills:0,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,akUnlocked:false,akKills:0,
+   // A finished open match must not leave its block on the next session.
+   Object.assign(game,{open:null,hp:100,maxHp:100,stamina:6,sprinting:false,rollCooldown:0,kills:0,overdrive:0,lastPickup:null,pickupFood:null,pickupSerial:0,specialAmmo:0,akUnlocked:false,akKills:0,
     weapons:[swordSelected()?'sword':'pistol'],weapon:swordSelected()?'sword':'pistol',flaming:false,overdriveIn:60,slash:strikeCount-1,slashProgress:-1});
    const meter=$('healthMeter');meter.removeAttribute('data-condition');meter.setAttribute('aria-valuenow','100');
    $('hpBar').style.transform='scaleX(1)';$('hpTrail').style.transform='scaleX(1)';
   }
   if(s!=='play'){
    showRevive(0);
+   clearTimeout(powerBannerTimer);powerBannerTimer=0;$('powerBanner').hidden=true;
    clearTimeout(pickupTimer);$('pickupMessage').hidden=true
   }
   if(s!=='play'&&s!=='pause'&&s!=='store'){clearTimeout(bannerTimer);bannerTimer=0;bannerQueue.length=0;$('banner').hidden=true}
+  if(s!=='play'&&s!=='pause'&&s!=='loading')$('netOverlay').hidden=true;
   screen=s;document.body.dataset.screen=s;
   const hideMenu=s==='play'||s==='loading'||s==='interlude'||s==='boot';
   $('homeView').hidden=s!=='home';$('menuRoot').hidden=hideMenu;$('panelView').hidden=s==='home'||hideMenu;$('hud').hidden=s!=='play';
@@ -234,7 +270,15 @@
   onlineRoom=canUseInternet&&(online||!canUseLAN);
   if(!['coop','coopSetup','coopJoin'].includes(screen))coopLevel=coopUnlocked;
   game.mode='coop';
-  panel('coop','Campagna co-op');
+  panel('coop',coopKind==='open'?'Mondo aperto co-op':'Campagna co-op');
+  // Campagna or Mondo aperto: the host decides, the guest loads the same world.
+  const kinds=el('div','tabs coopKinds');
+  kinds.setAttribute('role','group');kinds.setAttribute('aria-label','Modalità');
+  for(const [id,title,kind] of [['coopCampaign','Campagna','levels'],['coopOpenWorld','Mondo aperto','open']]){
+   const b=button(title,'tabBtn',()=>{if(coopKind!==kind&&(kind!=='open'||OW)){coopKind=kind;openCoop(onlineRoom)}},id);
+   b.disabled=kind==='open'&&!OW;selected(b,coopKind===kind);kinds.append(b)
+  }
+  body().append(kinds);
   const tabs=el('div','tabs coopModes');
   tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Connessione');
   for(const [id,title,enabled] of [['coopInternet','Internet',canUseInternet],['coopLocal','Wi-Fi locale',canUseLAN]]){
@@ -242,11 +286,19 @@
    const b=button(title,'tabBtn',()=>{if(enabled&&internet!==onlineRoom)openCoop(internet)},id);
    b.disabled=!enabled;selected(b,internet===onlineRoom);tabs.append(b)
   }
-  const stage=button('','coopBrief',()=>coopSetup(),'coopStage');
-  stage.append(icon(maps[worldIndex(coopLevel)]),el('strong','',coopTitle(coopLevel)),el('span','','Cambia'),icon('arrow'));
   const detail=onlineRoom?'Anche da reti diverse. Condividi il codice di 8 cifre.':
    'Sullo stesso Wi-Fi, condividi indirizzo IP e codice.';
-  body().append(tabs,stage,coopRules(coopLevel),el('p','sceneNote',detail+' Chi crea la stanza sceglie il livello.'));
+  if(coopKind==='open'){
+   const card=el('div','stageCard sceneNote');card.id='coopOpenBrief';
+   card.append(el('strong','','Città · '+OPEN_WAVES+' ondate'),el('p','sceneNote',datasets.openworld[1]));
+   const rules=el('div','coopRules');rules.id='coopRules';
+   rules.append(el('strong','',openTotal(true)+' zombie in squadra'),el('span','','Un sigillo a testa'),el('b','','Potere Gemello'));
+   body().append(tabs,card,rules,el('p','sceneNote',detail+' Chi crea la stanza sceglie la modalità.'))
+  }else{
+   const stage=button('','coopBrief',()=>coopSetup(),'coopStage');
+   stage.append(icon(maps[worldIndex(coopLevel)]),el('strong','',coopTitle(coopLevel)),el('span','','Cambia'),icon('arrow'));
+   body().append(tabs,stage,coopRules(coopLevel),el('p','sceneNote',detail+' Chi crea la stanza sceglie il livello.'))
+  }
   if(!canUseInternet){
    const note=el('p','sceneNote','Stanze Internet non configurate per questa versione.');
    note.id='coopNoInternet';body().append(note)
@@ -256,7 +308,9 @@
   footer('Crea stanza',()=>{
    if(screen!=='coop')return;
    coopStatus('joining',{hosting:true});
-   if(onlineRoom)cb.coopHostOnline?.(coopLevel);else cb.coopHost?.(coopLevel)
+   // The campaign keeps the one-argument call; the open world adds its mode.
+   if(coopKind==='open'){if(onlineRoom)cb.coopHostOnline?.(1,'open');else cb.coopHost?.(1,'open')}
+   else if(onlineRoom)cb.coopHostOnline?.(coopLevel);else cb.coopHost?.(coopLevel)
   },'coopHost');
   foot().prepend(button('Entra con codice','soft',coopForm,'coopJoin'))
  }
@@ -372,6 +426,17 @@
     data.peer?'Il compagno è pronto':'Confermate entrambi per giocare.');
    return
   }
+  // Resume window (coop-link): both phones are paused while the overlay shows.
+  if(kind==='reconnecting'){
+   const n=Math.max(0,Math.round(Number(data?.seconds)||0));
+   if(screen==='play'||screen==='pause'||screen==='loading'){$('netOverlay').hidden=false;textIf('netSeconds',n+' s')}
+   return
+  }
+  if(kind==='resumed'){
+   if(!$('netOverlay').hidden){$('netOverlay').hidden=true;notice('Connessione ripristinata')}
+   return
+  }
+  if(kind==='closed')$('netOverlay').hidden=true;
   if(kind==='closed'&&screen==='coopResult'){
    // An end packet followed by a socket close must not erase the outcome.
    const note=$('coopReadyNote');
@@ -395,7 +460,10 @@
   game.mode='coop';
   panel('coopLink',waiting?'Stanza creata':ready?'Connessione stabilita':data?.hosting?'Creo la stanza':'Collegamento');
   const stage=Number.isInteger(data?.level)?limit(data.level,1,totals.length):coopLevel;
-  const status=el('p','coopSignal',waiting?'In attesa del compagno':ready?coopTitle(stage):'Connessione in corso…');
+  // The guest learns the mode from the host's hello; the host from its own choice.
+  const open=ready?data?.mode==='open':coopKind==='open'&&!!data?.hosting||waiting&&coopKind==='open';
+  const where=open?'Mondo aperto · Città':coopTitle(stage);
+  const status=el('p','coopSignal',waiting?'In attesa del compagno':ready?where:'Connessione in corso…');
   status.setAttribute('role','status');
   if(waiting){
    const card=el('div','coopTicket');
@@ -407,17 +475,19 @@
     const addr=el('b','',data.ip);addr.id='coopRoomIP';
     card.append(el('small','','Indirizzo IP'),addr)
    }
-   body().append(card,el('strong','',coopTitle(stage)));
+   body().append(card,el('strong','',where));
    invitationActions(card,code,online?'':data.ip);
   }else if(ready){
    localMapReady=peerMapReady=false;
-   const map=maps[worldIndex(stage)];
-   game={mode:'coop',world:map,level:stage,room:datasets[map][0],score:0,points:0,kills:0,remaining:coopQuota(stage),armor:0,
+   const map=open?'openworld':maps[worldIndex(stage)];
+   game={mode:'coop',coopMode:open?'open':'levels',world:map,level:open?1:stage,room:datasets[map][0],score:0,points:0,kills:0,
+    remaining:open?openTotal(true):coopQuota(stage),armor:0,open:null,
     mateHp:100,down:false,mateDown:false,revive:0,mateRevive:0,mateName:'Compagno',bulletTime:0,
     hp:100,weapon:'pistol',weapons:['pistol'],ammo:12,reserve:Infinity,capacity:12};
   }
   const hint=waiting?'Condividi questi dati solo con chi gioca con te.':
-   kind==='joining'&&data?.online?'Il primo collegamento può richiedere circa un minuto. Il gioco riprova automaticamente.':
+   kind==='joining'&&data?.online?(window.UTRelay?.coldStart?.()===false?'Collegamento al server in corso. Il gioco riprova automaticamente.':
+    'Il primo collegamento può richiedere circa un minuto. Il gioco riprova automaticamente.'):
    'Per rianimare il compagno, rimani entro due metri per due secondi.';
   body().append(status,el('p','sceneNote',hint));
   footer('Annulla',()=>leaveCoop(),'coopCancel')
@@ -513,6 +583,35 @@
   setupMode=mode;level=mode==='arcade'?maxLevel:1;
   world=mode==='arcade'?campaignWorld(level):'house';
   setupPanel()
+ }
+ // Mondo aperto: record, hero and graphics preset before entering the city.
+ function openWorldSetup(){
+  panel('openSetup','Mondo aperto');
+  const card=el('div','stageCard sceneNote');card.id='openBrief';
+  card.append(el('strong','','Città · '+OPEN_WAVES+' ondate'),el('p','sceneNote',datasets.openworld[1]+
+   ' Attiva i Sigilli A e B per il Potere Gemello: per 40 s ogni colpo spezza gli scudi.'));
+  body().append(card);
+  const rec=cb.openRecord?.(),best=rec?.best,box=section('Record');
+  const line=el('p','sceneNote',best?'Ondata '+best.wave+'/'+OPEN_WAVES+' · '+best.kills+' zombie · '+clockText(best.seconds):'Nessuna partita ancora.');
+  line.id='openRecord';box.append(line);
+  if(rec?.clears)box.append(el('p','sceneNote','Città liberata '+rec.clears+(rec.clears===1?' volta':' volte')));
+  const heroes=section('Personaggio'),grid=el('div');grid.id='openHeroes';heroes.append(grid);renderHeroGrid(grid);
+  const quality=section('Qualità per la città'),choices=el('div','choiceGrid qualityChoices');
+  choices.setAttribute('role','group');choices.setAttribute('aria-label','Qualità grafica');quality.append(choices);
+  for(const [key,title] of [['auto','Automatica'],['low',labels.low],['medium',labels.medium],['high',labels.high]]){
+   const b=button('','choice',()=>{
+    if(config.quality===key)return;
+    config.quality=key;for(const option of choices.children)selected(option,option===b);
+    saveSettings();syncSettings()
+   },'openQuality'+key[0].toUpperCase()+key.slice(1));
+   b.dataset.quality=key;b.append(el('strong','',title),icon('check'));selected(b,config.quality===key);choices.append(b)
+  }
+  quality.append(el('p','hint','La città è grande: con «Bassa» gli zombie in scena sono meno e il visore resta fluido.'));
+  if(window.TurnoLAN||internetAvailable())body().append(optsRow('Gioca in co-op','figures',()=>{coopKind='open';openCoop()},'openCoop'));
+  footer('Entra in città',()=>{
+   if(screen!=='openSetup')return;
+   startSession({mode:'open',world:'openworld',level:1})
+  },'openStart').append(icon('arrow'))
  }
  function startSession(p){
   game={...game,...p,weapon:swordSelected()?'sword':'pistol',remaining:0,room:datasets[p.world][0],hp:100};
@@ -656,8 +755,9 @@
   $('levelLoading').classList.toggle('inTeam',coop);
   $('coopLoading').hidden=!coop;
   if(coop)showCoopLoading();
-  $('loadingLevel').textContent=(game.mode==='coop'?'Co-op':'Arcade')+'  /  Livello '+String(number).padStart(2,'0');
-  $('loadingWorld').textContent=datasets[kind][0];
+  $('loadingLevel').textContent=kind==='openworld'?(coop?'Co-op  /  Mondo aperto':'Mondo aperto  /  '+OPEN_WAVES+' ondate'):
+   (coop?'Co-op':'Arcade')+'  /  Livello '+String(number).padStart(2,'0');
+  $('loadingWorld').textContent=(datasets[kind]||datasets.empty)[0];
   $('loadBar').style.animationDuration=duration+'ms';
   setScreen('loading')
  }
@@ -730,7 +830,136 @@
   const roster=el('div');roster.id='heroChoices';body().append(roster);
   renderHeroGrid(roster);
   window.UTHeroPreview?.show(selectedHero());
+  const links=el('div','heroLinks');
+  if(window.UTUpgrades)links.append(optsRow('Potenziamenti','up',()=>upgradesPanel(selectedHero()?.id,'heroes'),'heroUpgrades'));
+  if(window.UTWardrobe)links.append(optsRow('Guardaroba','shirt',()=>wardrobePanel(selectedHero()?.id,'heroes'),'heroWardrobe'));
+  body().append(links);
   footer('Indietro',back,'heroesDone').prepend(icon('back'))
+ }
+ // ---- 2.0: Potenziamenti (docs/V2_0.md §6). Lek earned in play only; menu only.
+ const TIER_TEXT=[
+  'Calcio volante: Scatto + Attacca. Affondo multiplo: Parata + Attacca. Ventaglio di lame: pulsante LAME o E (5 lame, ricarica 4 s). Danno ×1,2, vita 115.',
+  'Seconda spada nella mano sinistra: ogni colpo e ogni combo con due lame, mosse più rapide del 10%, Ventaglio a 8 lame. Danno ×1,5, vita 130.',
+  'Pulsante FURIA o G a indicatore pieno: 8 s di fendenti continui che devastano gli zombie entro 3,5 m, poi 12 s di recupero. Danno ×1,8, vita 150.'];
+ const lekMissing=price=>Math.max(0,price-(Number(window.ArcEconomy?.points)||0));
+ function walletCard(id){
+  const wallet=el('div','stageCard walletCard');wallet.id=id;
+  wallet.append(icon('coin'),el('strong','',fmt(window.ArcEconomy?.points)));
+  return wallet
+ }
+ function heroTabs(current,pick){
+  const tabs=el('div','tabs heroTabs');
+  for(const h of heroRoster){
+   const b=button('','tabBtn',()=>pick(h.id));b.dataset.hero=h.id;
+   if(!h.unlocked)b.append(icon('lock'));
+   b.append(el('span','',h.name.split(' ')[0]));
+   b.setAttribute('aria-label',h.name+(h.unlocked?'':' · '+h.lockText));
+   selected(b,h.id===current);tabs.append(b)
+  }
+  return tabs
+ }
+ function upgradeRow(id,stat,lv,locked){
+  const U=window.UTUpgrades,l=lv[stat],r=el('div','shopRow upgradeRow');r.dataset.stat=stat;
+  const info=el('div','shopInfo'),notches=el('span','notches');
+  for(let i=0;i<U.MAX;i++)notches.append(el('b',i<l?'notch on':'notch'));
+  const value=v=>stat==='hp'?String(Math.round(100*(1+U.STEP.hp*v))):'+'+Math.round(100*U.STEP[stat]*v)+'%';
+  info.append(el('strong','',U.STAT_NAMES[stat]),notches,el('small','',l>=U.MAX?value(l):value(l)+' → '+value(l+1)));
+  const price=U.cost(id,stat);let b;
+  if(price===null){b=button('Massimo','shopBuy owned',()=>{});b.disabled=true}
+  else{
+   const miss=lekMissing(price);
+   b=button(miss>0?'Ti mancano '+fmt(miss):'Potenzia · '+fmt(price),'shopBuy',()=>{
+    const res=U.buy(id,stat);
+    if(res.ok)banner(U.STAT_NAMES[stat]+' livello '+res.level);else notice(res.reason);
+    upgradesPanel(id)
+   });
+   b.disabled=locked||miss>0
+  }
+  b.dataset.upgrade=stat;r.append(info,b);return r
+ }
+ function tierCard(i,tier,owned){
+  const U=window.UTUpgrades,card=el('div','stageCard tierCard');card.dataset.tier=String(i+1);
+  const state=i<tier?'Acquistato':i===tier?'Disponibile':'Richiede il potenziamento precedente';
+  card.classList.toggle('done',i<tier);card.classList.toggle('next',i===tier);
+  card.append(el('strong','',(i+1)+' · '+U.TIER_NAMES[i]),el('small','tierState',state),el('p','sceneNote',TIER_TEXT[i]));
+  if(i===tier){
+   const price=U.TIER_PRICES[i]*U.LEK,miss=lekMissing(price);
+   const b=button(!owned?'Acquista prima Skanderbeg':miss>0?'Ti mancano '+fmt(miss):'Sblocca · '+fmt(price),'primary tierBuy',()=>{
+    const res=U.buyTier();
+    if(res.ok)banner(U.TIER_NAMES[res.tier-1]+' sbloccato');else notice(res.reason);
+    upgradesPanel(upgradeHero)
+   });
+   b.dataset.tierBuy=String(i+1);b.disabled=!owned||miss>0;card.append(b)
+  }
+  return card
+ }
+ function upgradesPanel(id,from){
+  const U=window.UTUpgrades;if(!U)return;
+  if(from)upgradeFrom=from;
+  const hero=heroRoster.find(h=>h.id===(id||upgradeHero))||selectedHero()||heroRoster[0];
+  upgradeHero=hero.id;
+  panel('upgrades','Potenziamenti',true);
+  body().append(heroTabs(hero.id,next=>upgradesPanel(next)),walletCard('upgradeWallet'));
+  window.UTHeroPreview?.show(hero);
+  const lv=U.levels(hero.id),locked=!hero.unlocked;
+  if(locked)body().append(el('p','coopSignal',hero.sword?'Acquista Skanderbeg in Personaggio · '+hero.lockText:hero.lockText));
+  if(hero.id===U.KNIGHT){
+   const list=el('div','tierList');list.id='tierList';
+   for(let i=0;i<U.TIER_MAX;i++)list.append(tierCard(i,lv.tier,!locked));
+   body().append(list)
+  }else{
+   const list=el('div','shopList upgradeList');list.id='upgradeList';
+   for(const stat of U.STATS)list.append(upgradeRow(hero.id,stat,lv,locked));
+   body().append(list)
+  }
+  body().append(el('p','hint','In co-op i potenziamenti valgono dalla partita successiva.'));
+  footer('Indietro',back,'upgradesDone').prepend(icon('back'))
+ }
+ // ---- 2.0: Guardaroba. The preview shows the chip being tried; only owned items are worn.
+ function wardrobeShow(hero){
+  const look=cb.lookFor?.(hero.id,wardrobeTry);
+  window.UTHeroPreview?.show(look?{...hero,look}:hero,{live:true})
+ }
+ function wardrobePanel(id,from){
+  const W=window.UTWardrobe;if(!W)return;
+  if(from)wardrobeFrom=from;
+  const hero=heroRoster.find(h=>h.id===(id||wardrobeHero))||selectedHero()||heroRoster[0];
+  if(hero.id!==wardrobeHero||from){wardrobeHero=hero.id;wardrobeSlot=0;wardrobeTry=W.look(hero.id);wardrobePick=-1}
+  const slots=W.slots(hero.id),k=limit(wardrobeSlot,0,slots.length-1),slot=slots[k],worn=W.look(hero.id);
+  if(!Array.isArray(wardrobeTry)||wardrobeTry.length!==slots.length)wardrobeTry=worn.slice();
+  const pick=wardrobePick>=0&&wardrobePick<slot.items.length?wardrobePick:worn[k];
+  panel('wardrobe','Guardaroba',true);
+  body().append(heroTabs(hero.id,next=>wardrobePanel(next)),walletCard('wardrobeWallet'));
+  wardrobeShow(hero);
+  const tabs=el('div','tabs slotTabs');
+  slots.forEach((s,i)=>{const b=button(s.name,'tabBtn',()=>{wardrobeSlot=i;wardrobePick=-1;wardrobeTry=worn.slice();wardrobePanel(hero.id)});b.dataset.slot=s.id;selected(b,i===k);tabs.append(b)});
+  const chips=el('div','wardrobeChips');chips.id='wardrobeChips';
+  slot.items.forEach((it,i)=>{
+   const owned=W.owns(hero.id,k,i),b=button('','wardrobeChip',()=>{wardrobePick=i;wardrobeTry[k]=i;wardrobePanel(hero.id)});
+   b.dataset.item=it.id;
+   const sw=el('span','swatch');if(it.color)sw.style.background=it.color;else sw.classList.add('plain');
+   b.append(sw,el('span','',it.name));
+   if(!owned){b.classList.add('locked');b.append(icon('lock'),el('small','',fmt(it.price)))}
+   if(worn[k]===i)b.classList.add('worn');
+   selected(b,i===pick);
+   b.setAttribute('aria-label',it.name+(worn[k]===i?' · indossato':owned?'':' · '+fmt(it.price)));
+   chips.append(b)
+  });
+  body().append(tabs,chips);
+  if(!hero.unlocked)body().append(el('p','coopSignal',hero.lockText));
+  body().append(el('p','hint','In co-op il compagno vede il tuo aspetto dalla partita successiva.'));
+  const it=slot.items[pick],owned=W.owns(hero.id,k,pick),miss=lekMissing(it.price);
+  const label=worn[k]===pick?'Indossato':owned?'Indossa':miss>0?'Ti mancano '+fmt(miss):'Compra · '+fmt(it.price);
+  const act=footer(label,()=>{
+   if(worn[k]===pick)return;
+   if(!W.owns(hero.id,k,pick)){const res=W.buy(hero.id,k,pick);if(!res.ok){notice(res.reason);wardrobePanel(hero.id);return}}
+   const res=W.set(hero.id,k,pick);
+   if(res.ok){cb.wardrobeChanged?.(hero.id);wardrobePick=-1;wardrobeTry=W.look(hero.id)}else notice(res.reason);
+   wardrobePanel(hero.id)
+  },'wardrobeAction');
+  act.disabled=worn[k]===pick||!hero.unlocked||!owned&&miss>0;
+  act.prepend(icon(worn[k]===pick?'check':owned?'shirt':'coin'));
+  foot().append(button('Indietro','secondary',back,'wardrobeDone'))
  }
  function renderHeroes(){
   $('heroName').textContent=selectedHero()?.name||'';
@@ -738,7 +967,8 @@
   if($('pauseStore'))$('pauseStore').hidden=swordSelected();
   if($('pauseHeroName'))textIf('pauseHeroName',selectedHero()?.name||'');
   renderHeroGrid($('heroChoices'));
-  renderHeroGrid($('pauseHeroes'))
+  renderHeroGrid($('pauseHeroes'));
+  renderHeroGrid($('openHeroes'))
  }
  function setHeroes(list){
   if(!Array.isArray(list)||!list.length)return;
@@ -754,9 +984,11 @@
  function pauseFooter(coop,pending){
   const leave=button(coop?'Lascia la stanza':'Menu principale','soft',()=>{
    if(coop){leaveCoop();return}
-   if(game.mode!=='arcade'||!(game.kills>0)){exitToMenu();return}
-   panel('confirmExit','Lasciare il livello?');
-   body().append(el('p','stageCard sceneNote','Perderai i progressi di questa partita. Potrai ricominciare il livello '+game.level+' dall’inizio.'));
+   const open=game.mode==='open';
+   if(game.mode!=='arcade'&&!open||!(game.kills>0)){exitToMenu();return}
+   panel('confirmExit',open?'Lasciare la città?':'Lasciare il livello?');
+   body().append(el('p','stageCard sceneNote',open?'La partita termina qui: il record conta solo le partite concluse.':
+    'Perderai i progressi di questa partita. Potrai ricominciare il livello '+game.level+' dall’inizio.'));
    foot().append(button('Annulla','soft',()=>openPause(),'keepPlaying'));
    footer('Esci',exitToMenu,'confirmLeave')
   },'leaveBtn');
@@ -767,7 +999,8 @@
   if(game.mode==='coop'){
    panel('pause',pending?'Pausa richiesta':'Pausa condivisa');
    const team=el('div','stageCard sceneNote');
-   team.append(el('strong','',coopTitle(game.level)),el('p','sceneNote',game.mateName+(gunNames[game.mateWeapon]?' · '+gunNames[game.mateWeapon]:'')));
+   const where=game.open?'Mondo aperto · Ondata '+(game.open.wave||1)+'/'+OPEN_WAVES:coopTitle(game.level);
+   team.append(el('strong','',where),el('p','sceneNote',game.mateName+(gunNames[game.mateWeapon]?' · '+gunNames[game.mateWeapon]:'')));
    const note=el('p','sceneNote','In attesa di conferma dall’altro telefono. Puoi già lasciare la stanza.');
    note.id='pauseInfo';note.setAttribute('role','status');
    body().append(team,note);
@@ -776,6 +1009,7 @@
    return
   }
   panel('pause','In pausa');
+  if(game.mode==='open'&&game.open)body().append(el('p','stageCard sceneNote','Città · Ondata '+(game.open.wave||1)+'/'+OPEN_WAVES+' · '+(game.kills||0)+' zombie eliminati'));
   const wallet=el('div','stageCard walletCard');
   wallet.append(icon('coin'),el('strong','',fmt(window.ArcEconomy?.points??game.points)));
   const shop=optsRow('Armeria','cart',()=>storePanel('pause'),'pauseStore');
@@ -849,7 +1083,43 @@
   list.scrollTop=priorScroll
  }
  function resume(){if(game.mode!=='coop')showGame();cb.resume?.()}
+ // Open world result: wave reached, kills, time and the saved record (docs §6).
+ function openResult(won,data){
+  const coop=!!data.coop,rec=data.record,best=rec?.best;
+  const wave=limit(Math.floor(Number(data.wave)||1),1,OPEN_WAVES),kills=Number(data.kills)||0;
+  panel(coop?'coopResult':'result',won?'Città liberata':coop?'Squadra sconfitta':'Partita terminata');
+  const result=el('div','stageCard sceneNote');result.id='openSummary';
+  result.append(el('strong','',won?'Tutte le '+OPEN_WAVES+' ondate superate':'Ondata '+wave+'/'+OPEN_WAVES),
+   el('p','sceneNote',kills+(kills===1?' zombie eliminato':' zombie eliminati')+(coop?' in squadra':'')+' · '+clockText(data.seconds)));
+  body().append(result);
+  if(best){
+   const fresh=best.wave===wave&&best.kills===kills&&best.seconds===Math.round(Number(data.seconds)||0);
+   const line=el('p','sceneNote',(fresh?'Nuovo record · ':'Record · ')+'Ondata '+best.wave+'/'+OPEN_WAVES+' · '+best.kills+' zombie · '+clockText(best.seconds));
+   line.id='openRecordLine';body().append(line)
+  }
+  if(coop){
+   if(won){
+    body().append(el('p','coopSignal','Il Potere Gemello ha salvato la città.'));
+    footer('Torna alla co-op',()=>leaveCoop(),'coopRetry').prepend(icon('retry'))
+   }else{
+    const note=el('p','coopSignal','Confermate entrambi per giocare.');
+    note.id='coopReadyNote';note.setAttribute('role','status');
+    const prompt=el('strong','','Riprova in questa stanza');prompt.id='coopNextPrompt';body().append(prompt,note);
+    const next=footer('Riprova · Mondo aperto',()=>{
+     if(screen!=='coopResult'||next.disabled)return;
+     next.disabled=true;note.textContent='In attesa del compagno';
+     if(cb.coopNext?.()===false&&screen==='coopResult'){next.disabled=false;note.textContent='Conferma non inviata. Riprova.'}
+    },'coopNext');
+    next.append(icon('retry'))
+   }
+   body().append(optsRow('Menu principale','exit',()=>leaveCoop(true),'coopHome'));
+   return
+  }
+  footer('Riprova',()=>cb.retry?.(),'retryBtn').append(icon('retry'));
+  body().append(optsRow('Menu principale','exit',exitToMenu))
+ }
  function finish(won,data={}){
+  if((data.mode||game.mode)==='open'){openResult(won,data);return}
   if((data.mode||game.mode)==='coop'){
    const completed=data.level??game.level,finale=won&&completed===totals.length;
    panel('coopResult',finale?'Campagna completata':won?'Livello superato':'Squadra sconfitta');
@@ -907,7 +1177,8 @@
   if(screen==='privacy'||screen==='touchLayout'){settingsPanel(settingsFrom);return true}
   if(screen==='settings'){if(settingsFrom==='pause')openPause();else openMenu();return true}
   if(screen==='result'){exitToMenu();return true}
-  if(screen==='setup'||screen==='heroes'){openMenu();return true}
+  if(screen==='upgrades'||screen==='wardrobe'){if((screen==='upgrades'?upgradeFrom:wardrobeFrom)==='heroes')heroPanel();else openMenu();return true}
+  if(screen==='setup'||screen==='heroes'||screen==='openSetup'){openMenu();return true}
   return false
  }
  function textIf(id,value){const n=$(id),s=String(value);if(n.textContent!==s)n.textContent=s}
@@ -980,10 +1251,176 @@
   textIf('swordTimeLabel',flaming?'Fuoco per':'Fuoco fra');
   textIf('swordTimer',Math.ceil(Math.max(0,countdown))+' s')
  }
+ // Samurai buttons (Parata, Scatto): only with the sword and sword-moves.js.
+ // The dash track refills over the 1.6 s cooldown; #fire shows the Iaido charge.
+ const KUNAI_COOL=window.UTSwordMoves?.KUNAI_COOLDOWN||4,FURY_TIME=window.UTSwordMoves?.FURY_SECONDS||8;
+ function setVar(node,name,v){if(node?.style?.setProperty&&node.style.getPropertyValue?.(name)!==v)node.style.setProperty(name,v)}
+ function samuraiHUD(sword){
+  const show=sword&&!!window.UTSwordMoves;
+  if($('parryBtn').hidden===show){$('parryBtn').hidden=$('dashBtn').hidden=!show}
+  const action=$('fire'),charge=show&&game.swordCharge>=0?limit(game.swordCharge,0,1):-1;
+  action.classList.toggle('charging',charge>=0);
+  if(charge>=0){const v=charge.toFixed(2);if(action.style.getPropertyValue?.('--charge')!==v)action.style.setProperty?.('--charge',v)}
+  action.classList.toggle('chargeFull',charge>=1);
+  action.classList.toggle('counterReady',show&&!!game.counterReady);
+  const tier=show?limit(Math.trunc(Number(game.swordTier)||0),0,3):0,kunai=$('kunaiBtn'),fury=$('furyBtn');
+  if(kunai.hidden!==(tier<1))kunai.hidden=tier<1;
+  if(fury.hidden!==(tier<3))fury.hidden=tier<3;
+  if(!show)return;
+  if(tier>=1){
+   const kc=Math.max(0,Number(game.kunaiCooldown)||0),ks='scaleX('+limit(1-kc/KUNAI_COOL,0,1).toFixed(3)+')',kb=$('kunaiBar');
+   if(kb.style.transform!==ks)kb.style.transform=ks;
+   kunai.classList.toggle('cooling',kc>0);kunai.setAttribute('aria-disabled',String(kc>0))
+  }
+  if(tier>=3){
+   const left=Math.max(0,Number(game.furyLeft)||0),lock=Math.max(0,Number(game.furyLock)||0),gauge=limit(Number(game.furyGauge)||0,0,1);
+   const active=left>0||game.fury===true,ready=!active&&lock<=0&&gauge>=1;
+   setVar($('furyRing'),'--fill',(active?limit(left/FURY_TIME,0,1):lock>0?0:gauge).toFixed(3));
+   fury.classList.toggle('ready',ready);fury.classList.toggle('active',active);fury.classList.toggle('locked',!active&&lock>0);
+   textIf('furyLabel',active?Math.ceil(left)+' s':lock>0?Math.ceil(lock)+' s':'FURIA');
+   fury.setAttribute('aria-disabled',String(!ready))
+  }
+  const cool=Math.max(0,Number(game.dashCooldown)||0),dash=$('dashBtn');
+  const s='scaleX('+limit(1-cool/1.6,0,1).toFixed(3)+')',bar=$('dashBar');
+  if(bar.style.transform!==s)bar.style.transform=s;
+  dash.classList.toggle('cooling',cool>0);dash.setAttribute('aria-disabled',String(cool>0))
+ }
+ // Power-up chips under the health bar (≤ 10 Hz, nodes reused): icon, time ring --t, seconds.
+ function powerHUD(now){
+  const list=Array.isArray(game.powers)?game.powers:[],hud=$('powerHUD'),on=list.length>0;
+  if(hud.hidden===on)hud.hidden=!on;
+  if(!on||now-powerAt<100)return;
+  powerAt=now;
+  for(let i=0;i<5;i++){
+   const chip=$('powerChip'+i),p=list[i];
+   if(!p){if(!chip.hidden)chip.hidden=true;continue}
+   if(chip.hidden)chip.hidden=false;
+   const ic=chip.firstElementChild,kind=String(p.kind);
+   if(ic&&ic.dataset.icon!==p.icon){ic.dataset.icon=p.icon;makeIcon(ic)}
+   if(chip.dataset.kind!==kind){chip.dataset.kind=kind;setVar(chip,'--c',p.color||'#ffd36a');chip.setAttribute('aria-label',p.name||'')}
+   const sec=Math.max(0,Number(p.seconds)||0),base=Number(p.base)||sec||1;
+   setVar(chip,'--t',limit(sec/base,0,1).toFixed(2));
+   const txt=chip.lastElementChild,s=String(Math.ceil(sec));if(txt&&txt.textContent!==s)txt.textContent=s
+  }
+ }
+ // «Super velocità! 12 s» on pickup (main.js cue 'power').
+ function powerBanner(p){
+  if(!p||screen!=='play')return;
+  const n=$('powerBanner'),ic=$('powerBannerIcon');
+  if(p.icon&&ic.dataset.icon!==p.icon){ic.dataset.icon=p.icon;makeIcon(ic)}
+  setVar(n,'--c',p.color||'#ffd36a');
+  textIf('powerBannerText',p.text||((p.name||'Power-up')+'!'+(p.seconds>0?' '+Math.round(p.seconds)+' s':'')));
+  n.hidden=false;pulse(n,[{transform:'scale(1.18)',opacity:.3},{transform:'scale(1)',opacity:1}],240);
+  clearTimeout(powerBannerTimer);powerBannerTimer=setTimeout(()=>{powerBannerTimer=0;n.hidden=true},1900)
+ }
+ // Link quality from main.js: 'ok', 'slow' (late packets) or 'lost' (resume window).
+ function netHUD(){
+  const state=game.mode==='coop'?game.netState||'ok':'ok',pill=$('netStatus');
+  if(pill.hidden!==(state==='ok'))pill.hidden=state==='ok';
+  if(state!=='ok'){pill.dataset.state=state;textIf('netText',state==='lost'?'Connessione persa':'Rete lenta')}
+ }
+ function setOpenWorld(open,source){
+  mapView.open=open||null;mapView.source=open?source||null:null;mapView.at=0;
+  if(!open){$('openMap').hidden=true;$('openMission').hidden=$('twinPower').hidden=$('waveBanner').hidden=$('nearestCue').hidden=true}
+  $('hud').classList.toggle('openWorld',!!open)
+ }
+ // Circular minimap, forward always up: the pre-rendered city is rotated
+ // about the centre by yaw+π (map x = world x, map y = world z).
+ // A seal off the map edge sticks to the rim, smaller, as a direction hint.
+ function drawSeal(g,seal,p,c,k,R){
+  const dx=seal.x-p.x,dz=seal.z-p.z,far=dx*dx+dz*dz>R*R*.81,f=far?R*.9/Math.hypot(dx,dz):1;
+  g.fillStyle=seal.on?'#ffd36a':'#d9a640';g.strokeStyle='#2b1d05';g.lineWidth=1.5;
+  g.beginPath();g.arc(c+dx*f*k,c+dz*f*k,far?3.5:5,0,Math.PI*2);g.fill();g.stroke()
+ }
+ // 2.0: house doors as short dashes along the wall, active power-ups as coloured dots (≤ 80 m).
+ function drawHouses(g,open,p,c,k,R){
+  const houses=open.houses,R2=R*R;
+  if(Array.isArray(houses)&&houses.length){
+   g.strokeStyle='#f2d9a0';g.lineWidth=2;g.beginPath();
+   for(let i=0;i<houses.length;i++){
+    const d=houses[i].door;if(!d)continue;
+    const dx=d.x-p.x,dz=d.z-p.z;if(dx*dx+dz*dz>R2)continue;
+    const hx=-d.nz*1.3,hz=d.nx*1.3;
+    g.moveTo(c+(dx-hx)*k,c+(dz-hz)*k);g.lineTo(c+(dx+hx)*k,c+(dz+hz)*k)
+   }
+   g.stroke()
+  }
+  const flat=open.powerList?.(),sites=open.powerSites,cat=window.UTPowerUps?.catalog;
+  if(!flat||!sites||!cat)return;
+  for(let i=0;i+1<flat.length;i+=2){
+   const s=sites[flat[i]],c2=cat[flat[i+1]];if(!s||!c2)continue;
+   const dx=s.x-p.x,dz=s.z-p.z;if(dx*dx+dz*dz>R2)continue;
+   g.fillStyle=c2.color;g.beginPath();g.arc(c+dx*k,c+dz*k,3,0,Math.PI*2);g.fill()
+  }
+ }
+ function drawMinimap(){
+  const view=mapView,src=view.source,canvas=$('minimap');
+  if(!view.open?.minimap||!src||!canvas.getContext)return;
+  if(!view.ctx)view.ctx=canvas.getContext('2d');
+  const g=view.ctx;if(!g)return;
+  const w=canvas.width,c=w/2,k=view.scale,p=src.player,R=c/k;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,w);
+  g.save();g.beginPath();g.arc(c,c,c-1,0,Math.PI*2);g.clip();
+  g.fillStyle='#1b1d21';g.fillRect(0,0,w,w);
+  g.translate(c,c);g.rotate(src.yaw()+Math.PI);g.translate(-c,-c);
+  view.open.minimap.draw(g,p.x,p.z,k);
+  const m=game.open?.mission;
+  if(m&&m.phase!=='done'){drawSeal(g,m.a,p,c,k,R);drawSeal(g,m.b,p,c,k,R)}
+  drawHouses(g,view.open,p,c,k,Math.min(R,80));
+  g.fillStyle='#e0473c';
+  const list=src.actors();
+  for(let i=0;i<list.length;i++){
+   const e=list[i],dx=e.x-p.x,dz=e.z-p.z;
+   if(dx*dx+dz*dz<R*R)g.fillRect(c+dx*k-1.5,c+dz*k-1.5,3,3)
+  }
+  const mate=src.partner();
+  if(mate){
+   let dx=mate.x-p.x,dz=mate.z-p.z;const d=Math.hypot(dx,dz);
+   if(d>R*.9){dx*=R*.9/d;dz*=R*.9/d}
+   g.fillStyle='#57b8ff';g.beginPath();g.arc(c+dx*k,c+dz*k,4,0,Math.PI*2);g.fill()
+  }
+  g.restore();
+  g.fillStyle='#fff3dc';g.strokeStyle='#0b0c0e';g.lineWidth=1.5;
+  g.beginPath();g.moveTo(c,c-7);g.lineTo(c+5,c+5);g.lineTo(c,c+2.5);g.lineTo(c-5,c+5);g.closePath();g.fill();g.stroke();
+  g.strokeStyle='#ffffff55';g.lineWidth=2;g.beginPath();g.arc(c,c,c-1,0,Math.PI*2);g.stroke()
+ }
+ // HUD of the open world (docs §7): wave clock, mission, Twin Power,
+ // nearest zombie and the minimap. Every node already exists in index.html.
+ function openHUD(now){
+  const o=game.open,on=!!o&&!!mapView.open;
+  if($('openMap').hidden===on)$('openMap').hidden=!on;
+  if(!on){$('openMission').hidden=$('twinPower').hidden=$('waveBanner').hidden=$('nearestCue').hidden=true;return}
+  textIf('mapZone',game.zoneName||'');
+  if(now-mapView.at>=160){mapView.at=now;drawMinimap()}
+  // During the Twin Power the timer replaces the seal route.
+  const m=o.mission,seek=!!m&&m.phase!=='done'&&!!game.destination&&!(o.power>0);
+  $('openMission').hidden=!seek;
+  if(seek){
+   textIf('missionLabel',game.objective||'Sigilli gemelli');
+   const d=Number.isFinite(game.sealDistance)?Math.round(game.sealDistance)+' m':'';
+   const mate=m.solo?(m.timer>0?'Entro '+Math.ceil(m.timer)+' s':''):(game.guest?m.a.on:m.b.on)?'Compagno sul sigillo':'Compagno in arrivo';
+   textIf('missionInfo',[d,mate].filter(Boolean).join(' · '));
+   const bar=$('sealBar'),sc='scaleX('+limit(m.hold,0,1).toFixed(3)+')';if(bar.style.transform!==sc)bar.style.transform=sc;
+   const arrow=$('missionArrow'),r=Number.isFinite(game.exitBearing)?'rotate('+Math.round(game.exitBearing*180/Math.PI)+'deg)':'';
+   if(arrow.style.transform!==r)arrow.style.transform=r
+  }
+  const power=Number(o.power)||0;
+  $('twinPower').hidden=!(power>0);
+  if(power>0){textIf('twinText','POTERE GEMELLO · '+Math.ceil(power)+' s');const b=$('twinBar'),sc='scaleX('+limit(power/POWER,0,1).toFixed(3)+')';if(b.style.transform!==sc)b.style.transform=sc}
+  const pause=Number(o.intermission)||0;
+  $('waveBanner').hidden=!(pause>0);
+  if(pause>0){textIf('waveTitle','Ondata '+o.wave+' superata');textIf('waveCountdown','Prossima tra '+Math.ceil(pause)+' s')}
+  const near=o.nearest,cue=$('nearestCue'),show=!!near&&pause<=0&&Number.isFinite(game.nearestBearing);
+  if(cue.hidden===show)cue.hidden=!show;
+  if(show){
+   textIf('nearestText',near.distance+' m');
+   const r='rotate('+Math.round(game.nearestBearing*180/Math.PI)+'deg)',a=$('nearestArrow');if(a.style.transform!==r)a.style.transform=r
+  }
+ }
  function updateHUD(state){
   game=Object.assign(game,state);
   if(screen!=='play')return;
-  coopHUD();
+  coopHUD();netHUD();
   const bossMeter=$('bossMeter'),bossActive=game.bossHp>0&&game.bossMaxHp>0;
   if(bossActive&&bossMeter.hidden){
    // Do not carry a previous objective over the arrival animation.
@@ -1054,7 +1491,7 @@
   if(shots>0)textIf('adrenalineText','Adrenalina ('+shots+')');
   const od=Number(game.overdrive)||0,odNode=$('overdrive'),sword=swordReady();
   const flaming=sword&&(game.flaming===true||od>0);
-  swordHUD(sword,flaming,od);
+  swordHUD(sword,flaming,od);samuraiHUD(sword);powerHUD(Date.now());
   odNode.hidden=!(od>0||flaming);
   if(!odNode.hidden){
    textIf('overdriveText',flaming?'SPADA INFUOCATA · '+od.toFixed(1).replace('.',',')+' s':'LANCIAGRANATE  '+od.toFixed(1)+' / 15.0 s');
@@ -1070,18 +1507,22 @@
   if(armed)renderWeaponOptions();
   textIf('roomText',game.room||datasets[game.world]?.[0]||'Training');
   const zone=game.zoneName||game.room||'';
-  textIf('levelTag',game.mode==='training'?(game.targetsOn?'Training  /  Bersagli colpiti '+(game.targetHits||0):'Training'):'Liv. '+(game.level||1)+'  /  '+zone+(game.wave?'  /  Ondata '+game.wave:''));
+  const open=game.open;
+  if(open)openHUD(Date.now());else if(!$('openMap').hidden)openHUD(0);
+  textIf('levelTag',open?'Mondo aperto  /  Ondata '+(open.wave||1)+'/'+OPEN_WAVES:game.mode==='training'?(game.targetsOn?'Training  /  Bersagli colpiti '+(game.targetHits||0):'Training'):'Liv. '+(game.level||1)+'  /  '+zone+(game.wave?'  /  Ondata '+game.wave:''));
   const score=$('hudScore');score.hidden=game.mode!=='arcade';if(!score.hidden)textIf('hudScore',(game.score||0)+' pt');
   // The elevator signal applies to both clients. Keep the route visible
   // for the player who still has to enter the cabin.
   const waiting=game.mode==='coop'&&game.waitingMate&&!game.crossing;
   const guiding=game.exitRequired||game.crossing||bossActive||waiting;
   const locked=game.mode!=='training'&&game.sectorHalf&&game.kills<game.sectorHalf;
-  textIf('countLabel',waiting?'Attendi il compagno':game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':duel?'Sconfiggi entrambi':bossActive?'Sconfiggi il boss':locked?'Quota da raggiungere':game.mode==='training'?'In scena':'Rimasti');
-  textIf('countValue',waiting?'':game.exitRequired?(Number.isFinite(game.exitDistance)?Math.ceil(game.exitDistance)+' m':''):bossActive?'':game.remaining??0);
+  const pausing=open&&open.intermission>0;
+  textIf('countLabel',pausing?'Prossima ondata':open&&!bossActive?'Rimasti nell’ondata':waiting?'Attendi il compagno':game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':duel?'Sconfiggi entrambi':bossActive?'Sconfiggi il boss':locked?'Quota da raggiungere':game.mode==='training'?'In scena':'Rimasti');
+  textIf('countValue',pausing?Math.ceil(open.intermission)+' s':open&&!bossActive?(open.waveLeft??0):waiting?'':game.exitRequired?(Number.isFinite(game.exitDistance)?Math.ceil(game.exitDistance)+' m':''):bossActive?'':game.remaining??0);
   const arrow=$('exitArrow'),floor=$('exitFloor');
   $('countIcon').hidden=!!guiding;
-  arrow.hidden=!guiding||!!waiting||!Number.isFinite(game.exitBearing)||(game.crossing&&game.destination===null);
+  // In the city the seal route has its own indicator (#openMission).
+  arrow.hidden=!guiding||!!open&&!bossActive||!!waiting||!Number.isFinite(game.exitBearing)||(game.crossing&&game.destination===null);
   if(!arrow.hidden){
    const rotation='rotate('+Math.round(game.exitBearing*180/Math.PI)+'deg)';
    if(arrow.style.transform!==rotation)arrow.style.transform=rotation
@@ -1129,6 +1570,16 @@
   if(armed){closeArms();return}
   clearInput();armed=true;$('armsBtn').setAttribute('aria-expanded','true');$('weaponPanel').hidden=false;renderWeaponOptions()
  }
+ // Parata / Scatto (touch buttons and V/Q): same guards as the roll.
+ function swordAction(kind){
+  if(screen!=='play'||bulletCam||!swordReady()||game.mode==='coop'&&game.down)return false;
+  const tier=Math.trunc(Number(game.swordTier)||0);
+  if(kind==='parry')input.parry=true;else if(kind==='dash')input.dash=true;
+  else if(kind==='kunai'){if(tier<1)return false;input.kunai=true}
+  else if(kind==='fury'){if(tier<3)return false;input.fury=true}
+  else return false;
+  return true
+ }
  function bindControls(){
   function dragControl(node,state,start,move,stop){
    node.addEventListener('pointerdown',e=>{
@@ -1167,6 +1618,11 @@
   const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed&&!(game.mode==='coop'&&game.down))input.roll=true};
   dragControl($('rollBtn'),rollTouch,startRoll,()=>{},null);
   $('rollBtn').addEventListener('click',e=>{if(e.detail===0)startRoll()});
+  // Parata / Scatto: press edges like ROTOLA; a keyboard click (detail 0) also works.
+  for(const [id,state,kind] of [['parryBtn',parryTouch,'parry'],['dashBtn',dashTouch,'dash'],['kunaiBtn',kunaiTouch,'kunai'],['furyBtn',furyTouch,'fury']]){
+   dragControl($(id),state,()=>{if(!armed)swordAction(kind)},()=>{},null);
+   $(id).addEventListener('click',e=>{if(e.detail===0)swordAction(kind)})
+  }
   const moveCodes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
   window.addEventListener('keydown',e=>{
    if(e.key==='Escape'){if(!e.repeat&&back())e.preventDefault();return}
@@ -1179,7 +1635,12 @@
    else if(e.code==='KeyR'&&!e.repeat&&!swordReady()){cb.reload?.();e.preventDefault()}
    else if(e.code==='KeyB'&&!e.repeat){openStore();e.preventDefault()}
    else if(e.code==='KeyF'&&game.mode!=='coop'&&!e.repeat){cb.adrenaline?.();e.preventDefault()}
-   else if(e.code==='KeyQ'&&!e.repeat){openArms();e.preventDefault()}
+   // With the sword: V parries, Q dashes (Q opens the arms panel otherwise).
+   else if(e.code==='KeyV'&&!e.repeat){swordAction('parry');e.preventDefault()}
+   else if(e.code==='KeyQ'&&!e.repeat){if(swordReady())swordAction('dash');else openArms();e.preventDefault()}
+   // 2.0: E throws the blade fan (tier ≥ 1), G starts the fury (tier 3).
+   else if(e.code==='KeyE'&&!e.repeat){swordAction('kunai');e.preventDefault()}
+   else if(e.code==='KeyG'&&!e.repeat){swordAction('fury');e.preventDefault()}
   });
   window.addEventListener('keyup',e=>{
    if(moveCodes.includes(e.code)){keys.delete(e.code);movement()}
@@ -1191,13 +1652,18 @@
   $('backBtn').onclick=back;$('pauseBtn').onclick=pause;$('armsBtn').onclick=openArms;$('closeArms').onclick=closeArms;
   $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{if(swordReady()||game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
   $('adrenalineBtn').onclick=()=>{if(game.mode==='coop')return;closeArms();cb.adrenaline?.()};
-  $('homeCoop').onclick=()=>openCoop();
+  // The home entry is the campaign; only the open-world menu opens on its tab.
+  $('homeCoop').onclick=()=>{coopKind='levels';openCoop()};
   $('cancelCoopLoad').onclick=$('cancelCoopInterlude').onclick=()=>{
    if(game.mode==='coop'&&(screen==='loading'||screen==='interlude'))leaveCoop();
   };
   $('homeContinue').onclick=continueCampaign;
+  $('homeOpenWorld').onclick=()=>{if(screen==='home')openWorldSetup()};
   $('homeTraining').onclick=()=>enterSetup('training');$('homeArcade').onclick=()=>enterSetup('arcade');
   $('homeHeroes').onclick=heroPanel;$('homeStore').onclick=()=>storePanel('home');
+  $('homeUpgrades').onclick=()=>{if(screen==='home')upgradesPanel(selectedHero()?.id,'home')};
+  $('homeWardrobe').onclick=()=>{if(screen==='home')wardrobePanel(selectedHero()?.id,'home')};
+  $('homeUpgrades').hidden=!window.UTUpgrades;$('homeWardrobe').hidden=!window.UTWardrobe;
   $('homeSettings').onclick=()=>settingsPanel('home')
  }
  function init(callbacks){cb=callbacks||{};if(!persistControls){bindControls();persistControls=true}renderHeroes();syncSettings();setScreen('boot')}
@@ -1206,6 +1672,6 @@
   maxLevel=limit(Math.floor(n),1,totals.length);campaignLabel();
   if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

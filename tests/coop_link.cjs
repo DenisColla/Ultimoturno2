@@ -63,6 +63,7 @@ function pair(online=false,leader='salo',partner='aaron'){
    frame(data){log.push(['frame',copy(data)]);return endpoint.game?.frame(data)??!endpoint.reject},
    input(data){log.push(['input',copy(data)]);return endpoint.game?.input(data)??!endpoint.reject},
    pause(on){log.push(['pause',on]);endpoint.game?.reset()},
+   suspend(on){log.push(['suspend',on])},
    finish(won,stats){log.push(['finish',won,copy(stats)])},
    closed(msg){log.push(['closed',msg])}
   });
@@ -101,10 +102,13 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   const {a,b,connect,flush,queue,advance,shut}=pair(online);
   connect();assert(!a.link.playing&&a.link.isHost&&!b.link.isHost);
   flush();
-  assert.deepEqual(a.entries('load')[0][1],{host:true,mateId:'aaron',seed:2741922,level:1,continuing:false});
-  assert.deepEqual(b.entries('load')[0][1],{host:false,mateId:'salo',seed:2741922,level:1,continuing:false});
-  assert.deepEqual(a.entries('connected')[0][1],{host:true,level:1});
-  assert.deepEqual(b.entries('connected')[0][1],{host:false,level:1});
+  // 2.0: the load payload also carries both kits (docs/V2_0.md §5.1); without
+  // UTUpgrades / UTWardrobe in this context they are the neutral fallback.
+  const zero=[2,0,0,0,0,[0,0,0,0,0]];
+  assert.deepEqual(a.entries('load')[0][1],{host:true,mateId:'aaron',seed:2741922,level:1,mode:'levels',continuing:false,mateKit:zero,kit:zero});
+  assert.deepEqual(b.entries('load')[0][1],{host:false,mateId:'salo',seed:2741922,level:1,mode:'levels',continuing:false,mateKit:zero,kit:zero});
+  assert.deepEqual(a.entries('connected')[0][1],{host:true,level:1,mode:'levels'});
+  assert.deepEqual(b.entries('connected')[0][1],{host:false,level:1,mode:'levels'});
   const first=online?b:a,second=online?a:b;
   first.loaded.resolve();await turn();flush();
   assert.deepEqual(first.entries('loading').at(-1)[1],{local:true,peer:false});
@@ -166,7 +170,7 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   const {a,b,connect,queue,flush,shut}=pair();
   connect();
   const p=JSON.parse(queue[0][1]);
-  assert.equal(p[2][0],'UT/1.6.1/4');
+  assert.equal(p[2][0],'UT/2.0/5');
   p[2]=['UT/1.6.0/3','salo',2741922];queue[0][1]=JSON.stringify(p);
   flush();assert(!b.link.active&&!b.entries('load').length);
   assert.match(b.entries('closed')[0][1],/incompatibili/);
@@ -174,9 +178,16 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
  }
  {
   const {a,b,live,advance,shut}=pair();
+  // UT/2.0/5: silence suspends both phones; only the resume window closes.
   await live();advance(22000);
+  for(const p of [a,b]){
+   assert(p.link.active&&p.link.suspended&&!p.entries('closed').length);
+   assert.deepEqual(p.entries('suspend'),[['suspend',true]]);
+   assert(p.entries('reconnecting').length>=10);
+  }
+  advance(81000);
   assert(!a.link.active&&!b.link.active);
-  assert.equal(a.entries('closed').length,1);shut();
+  assert.equal(a.entries('closed').length,1);assert.match(a.entries('closed')[0][1],/persa/);shut();
  }
  for(const action of ['cancel','reject','expire','block']){
   const {a,b,connect,flush,advance,shut}=pair();
@@ -186,7 +197,9 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
   if(action==='expire')advance(92000);
   if(action==='block')a.blocked=500;
   a.loaded.resolve();b.loaded.resolve();await turn();
-  if(action==='block')advance(2600);
+  // A refused control is retried, never a failure in itself: the loading
+  // deadline (or, live, the resume window) bounds it.
+  if(action==='block'){advance(2600);assert(a.link.active);advance(90000)}
   assert(!a.link.active&&!a.link.playing&&!a.entries('begin').length);
   assert.equal(a.entries('closed').length,action==='cancel'?0:1);shut();
  }
@@ -279,7 +292,8 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
  {
   const {a,b,live,flush,shut,advance}=pair();
   await live(13);a.link.end(false,outcome(13,false));flush();b.link.next();flush();
-  advance(22000);
+  advance(22000);assert(a.link.suspended&&b.link.suspended&&a.link.active);
+  advance(81000);
   assert(!a.link.active&&!b.link.active);assert(a.entries('closed').length&&b.entries('closed').length);shut();
  }
  for(const change of [null,[13,1],[11,0],[11,2741922]]){
@@ -489,7 +503,7 @@ async function campaign(){
   assert.equal(a.entries('finish').length,1);
   const [,won,stats]=a.entries('finish')[0];assert(won&&stats.level===level&&stats.kills===g.total);
   const frames=b.entries('frame').length,controls=a.entries('input');
-  assert(frames>100&&Math.abs(controls.length-frames)<=1&&controls.every(([,p])=>p.length===13));
+  assert(frames>100&&Math.abs(controls.length-frames)<=1&&controls.every(([,p])=>p.length===17));
   if(hostSword||guestSword){
    const launches=new Set();
    for(const [,frame] of b.entries('frame'))for(const event of frame.entities.e){

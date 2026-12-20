@@ -1,7 +1,7 @@
 /* Bind-pose accessories. Geometry and PBR materials are shared by all copies of a look. */
 (function(host){
  'use strict';
- function create({T,geo,mat,plain,bones,boss,mouth}){
+ function create({T,geo,mat,plain,bones,boss,mouth,kinds}){
   const level=boss?.levelGlobalIndex||0;
   const skin=(key,color,roughness,metalness=0,light=0)=>mat('enemy/'+key,()=>
    new T.MeshStandardMaterial({color,roughness,metalness,emissive:light,emissiveIntensity:light?1.45:0}));
@@ -285,7 +285,114 @@
     g.add(new T.Mesh(stripes,trim));
    }
   }
+  // Open-world kinds (docs/OPEN_WORLD.md §3). Built once per pooled body and
+  // kept out of `parts`, so the elite mutation never toggles them.
+  const gear=[];
+  let kind='normal',shield=false,flashPending=false,flashStart=-1,aura=null;
+  function gearGroup(parent,name,owner){
+   const g=new T.Group();g.name=name;g.visible=false;bones[parent].add(g);
+   gear.push({g,parent,kind:owner});return g;
+  }
+  if(kinds&&!level){
+   const iron=skin('plate',0x5b636c,.36,.8),rust=skin('rust',0x6b3a22,.72,.28),
+    hide=skin('mutation',0x76343d,.37,.06),gold=skin('gold',0xffc54a,.24,.92,0x5a3300),
+    halo=skin('halo',0xffe08a,.3,.4,0xffb42a);
+   // Corazzato: chest and back plates, pauldrons, brow plate, thigh and shin guards.
+   const cuirass=gearGroup('spine','armored-cuirass','armored');
+   put(cuirass,slab,iron,0,.25,.115,.33,.29,.045,-.1);
+   put(cuirass,slab,iron,0,.27,-.155,.34,.31,.045,.08);
+   put(cuirass,slab,rust,0,.1,.12,.3,.06,.04,-.05);
+   for(const x of [-.12,.12])put(cuirass,ball,steel,x,.36,.14,.016,.016,.012);
+   const brow=gearGroup('head','armored-brow','armored');
+   put(brow,slab,iron,0,.115,.06,.2,.045,.15,-.18);
+   for(const side of ['L','R']){
+    const sign=side==='L'?1:-1;
+    const pauldron=gearGroup('arm'+side,'armored-pauldron-'+side,'armored');
+    put(pauldron,plate,iron,sign*.02,.01,0,.105,.075,.115,0,0,sign*.3);
+    put(pauldron,plate,rust,sign*.035,-.06,0,.085,.04,.1,0,0,sign*.45);
+    const thigh=gearGroup('thigh'+side,'armored-tasset-'+side,'armored');
+    put(thigh,slab,iron,0,-.17,.075,.12,.2,.035,.06);
+    const shin=gearGroup('shin'+side,'armored-greave-'+side,'armored');
+    put(shin,slab,iron,0,-.2,.06,.085,.26,.035,-.05);
+   }
+   // Bruto: hump, swollen shoulders and forearms (the 1.5 scale does the rest).
+   const hump=gearGroup('spine','brute-hump','brute');
+   put(hump,ball,hide,0,.4,-.075,.2,.1,.13);
+   put(hump,ball,hide,0,.24,-.12,.17,.13,.09);
+   for(const side of ['L','R']){
+    const sign=side==='L'?1:-1;
+    put(gearGroup('arm'+side,'brute-shoulder-'+side,'brute'),ball,hide,sign*.02,-.04,0,.12,.15,.115);
+    put(gearGroup('fore'+side,'brute-forearm-'+side,'brute'),ball,hide,0,-.12,.005,.08,.13,.075);
+   }
+   // Segugio: a ridge of short spines and hooked talons on both hands.
+   const hook=geo('rig/hound-hook',()=>{
+    const g=new T.ConeGeometry(1,1,7,4),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){const v=p.getY(i)+.5;p.setZ(i,p.getZ(i)+1.4*v*v)}
+    g.computeVertexNormals();return g;
+   });
+   const ridge=gearGroup('spine','hound-ridge','hound');
+   for(let i=0;i<6;i++)put(ridge,hook,bone,0,.06+i*.075,-.145,.03,.12+.01*i,.03,-1.3);
+   for(const side of ['L','R']){
+    const talons=gearGroup('hand'+side,'hound-talons-'+side,'hound');
+    for(let i=-1;i<=1;i++)put(talons,hook,bone,(side==='L'?-1:1)*-.02,-.17,.035*i,.016,.14-.015*Math.abs(i),.018,2.95+i*.2,.52,.24);
+   }
+   // Sentinella: golden round shield, crown and the aura of the immune shield.
+   const guard=gearGroup('foreL','sentinel-shield','sentinel');
+   put(guard,pipe,gold,.075,-.15,.02,.2,.022,.2,0,0,Math.PI/2);
+   put(guard,loop,halo,.09,-.15,.02,.2,.2,.2,0,Math.PI/2,0);
+   put(guard,ball,halo,.095,-.15,.02,.05,.05,.025,0,Math.PI/2,0);
+   const crown=gearGroup('head','sentinel-crown','sentinel');
+   put(crown,loop,gold,0,.15,.01,.11,.11,.11,Math.PI/2);
+   for(let i=0;i<5;i++){const a=i/5*Math.PI*2;put(crown,cone,halo,Math.sin(a)*.1,.2,.01+Math.cos(a)*.1,.014,.08,.014)}
+   const shell=gearGroup('spine','sentinel-aura','sentinel');
+   aura=put(shell,ball,mat('enemy/aura',()=>new T.MeshBasicMaterial({color:0xffc54a,transparent:true,opacity:.17,
+    blending:T.AdditiveBlending,depthWrite:false})),0,-.08,0,.46,.98,.4);
+   aura.renderOrder=6;
+  }
+  // Gear pieces with plain PBR materials (iron, rust, steel) share one draw per
+  // group: vertex colours carry the tint and the leading piece sets roughness
+  // and metalness. Glowing or transparent pieces keep their own material.
+  const flat=m=>m?.isMeshStandardMaterial&&!m.transparent&&!m.emissiveIntensity&&!m.map;
+  function batchGear(g){
+   const list=g.children.filter(a=>a.isMesh&&flat(a.material));
+   if(list.length>1&&list.some(a=>a.material!==list[0].material)){
+    const lead=list[0].material,key='gear/'+lead.roughness+'/'+lead.metalness;
+    const merged=geo('gear-bundle/'+g.name,()=>{
+     const pos=[],normal=[],color=[],idx=[],v=new T.Vector3(),nm=new T.Matrix3();
+     for(const a of list){
+      a.updateMatrix();nm.getNormalMatrix(a.matrix);
+      const {position:p,normal:q}=a.geometry.attributes,base=pos.length/3,ix=a.geometry.index,c=a.material.color;
+      for(let j=0;j<p.count;j++){
+       v.fromBufferAttribute(p,j).applyMatrix4(a.matrix);pos.push(v.x,v.y,v.z);
+       v.fromBufferAttribute(q,j).applyNormalMatrix(nm);normal.push(v.x,v.y,v.z);
+       color.push(c.r,c.g,c.b);
+      }
+      for(let j=0;j<(ix?ix.count:p.count);j++)idx.push(base+(ix?ix.getX(j):j));
+     }
+     const out=new T.BufferGeometry();
+     out.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+     out.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+     out.setAttribute('color',new T.Float32BufferAttribute(color,3));out.setIndex(idx);return out;
+    });
+    const tint=mat('enemy/'+key,()=>new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,
+     roughness:lead.roughness,metalness:lead.metalness}));
+    g.remove(...list);g.add(new T.Mesh(merged,tint));
+   }
+   batch(g);
+  }
   for(const entry of parts)batch(entry.g);
+  for(const entry of gear)batchGear(entry.g);
+  function showGear(damage){
+   for(const entry of gear){
+    let on=entry.kind===kind&&!damage?.missing(entry.parent);
+    if(entry.g.name==='sentinel-aura')on=on&&shield;
+    if(entry.g.visible!==on)entry.g.visible=on;
+   }
+  }
+  function setKind(next){kind=next||'normal';shield=kind==='sentinel';flashStart=-1;flashPending=false;showGear(null)}
+  function setShield(on){shield=!!on;showGear(null)}
+  // Immune hit: the aura swells and brightens for a moment (scale only, the material is shared).
+  function flashShield(){if(shield&&aura)flashPending=true}
   // The head's local lip surface reaches z=.11744. Match the portrait mouth
   // at v=.30, leaving the top edge fixed while the jaw opens below it.
   if(mouth){mouth.position.z=.119;mouth.position.y=-.029;mouth.scale.x=1.22}
@@ -318,6 +425,15 @@
    for(const p of parts)p.g.visible=p.phase===2;
   }
   function update(t,damage){
+   if(gear.length&&kind!=='normal'){
+    if(damage?.cutCount)showGear(damage);
+    if(aura&&shield){
+     if(flashPending){flashPending=false;flashStart=t}
+     const f=flashStart<0?0:Math.max(0,1-(t-flashStart)/.35),pulse=1+.035*Math.sin(t*5.3)+.22*f;
+     aura.scale.set(.46*pulse,.98*pulse,.4*pulse);
+     if(!f)flashStart=-1;
+    }
+   }
    if(!level&&!elite&&!voice)return;
    if((level||elite)&&damage?.cutCount)for(const p of parts)if(damage.missing(p.parent))p.g.visible=false;
    if(elite){
@@ -331,7 +447,7 @@
    mouth.visible=value>.065;
    mouth.scale.y=.12+1.53*value;
   }
-  return {setEliteProgress,update,transform,speak,stopSpeaking};
+  return {setEliteProgress,update,transform,speak,stopSpeaking,setKind,setShield,flashShield};
  }
  host.UTEnemyRigs={create};
 })(window);

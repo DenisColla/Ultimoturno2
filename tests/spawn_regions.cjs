@@ -3,6 +3,8 @@
 const assert=require('node:assert/strict');
 global.window=globalThis;
 global.THREE=require('../build_apk/assets/three.js');
+// combat.js legge roster, dati degli attori e incontri boss al caricamento.
+for(const name of ['roster','actor-data','boss-encounters'])require('../build_apk/assets/'+name+'.js');
 require('../build_apk/assets/worlds.js');
 require('../build_apk/assets/combat.js');
 global.ArcActors={create(){
@@ -23,6 +25,12 @@ try {
       const scene=new THREE.Scene(),world=ArcWorld.create(kind,scene);
       const player={...world.spawn,yaw:(i%4)*Math.PI/2};
       const started=[],arrived=new Set();
+      // Più ingressi condividono l'etichetta della stanza: l'ingresso è il sito
+      // di world.spawnSites a cui appartiene il pad usato.
+      const siteOf=p=>{
+        const s=world.spawnSites(world.spawns).find(s=>s.pads.some(q=>Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<.01));
+        return s?s.anchor.x.toFixed(2)+','+s.anchor.y.toFixed(2)+','+s.anchor.z.toFixed(2):null;
+      };
       const mode=i%2?'training':'arcade',level=i%2?1:9;
       const fight=ArcCombat.create({scene,world,player,mode,level,getPlayerBody:()=>[],effect(type,data){
         if(type!=='spawn')return;
@@ -35,7 +43,7 @@ try {
         const route=world.route(p,player);
         assert.ok(route.length,kind+' unreachable origin '+data.room);
         assert.ok(new THREE.Vector3(route.at(-1).x,route.at(-1).y,route.at(-1).z).distanceTo(point(player,0))<.01);
-        checks++;offscreen+=Number(!visible);started.push(data);origins.add(data.room);
+        checks++;offscreen+=Number(!visible);started.push({...data,site:siteOf(p)});origins.add(siteOf(p));
       }});
       if(mode==='training'){fight.addEnemies();fight.addEnemies()}
       try{
@@ -51,21 +59,25 @@ try {
         }
         assert.ok(started.length>=6);
         const first=started.slice(0,3);
-        assert.equal(new Set(first.map(s=>s.room)).size,3);
-        openingRooms.add(first[0].room);firstThree.add(first.map(s=>s.room).join('/'));
+        assert.ok(first.every(s=>s.site),kind+' spawn outside the spawn sites');
+        assert.equal(new Set(first.map(s=>s.site)).size,3);
+        openingRooms.add(first[0].site);firstThree.add(first.map(s=>s.site).join('/'));
         if(kind!=='empty'){
-          assert.ok(first.some(s=>s.floor>0),kind+' missing a group upstairs');
-          elevated++;stairStarts+=Number(first.some(s=>s.landing));
+          // Le mappe a settori attivano solo gli ingressi del settore corrente
+          // (piano terra all'avvio): il gruppo «al piano di sopra» non esiste più.
+          elevated+=Number(first.some(s=>s.floor>0));stairStarts+=Number(first.some(s=>s.landing));
           const sizes=new Map();
-          for(const s of started.slice(0,6))sizes.set(s.room,(sizes.get(s.room)||0)+1);
+          for(const s of started.slice(0,6))sizes.set(s.site,(sizes.get(s.site)||0)+1);
           assert.ok([...sizes.values()].some(n=>n>=2),kind+' missing grouped entrances');
         }
         assert.ok(arrived.size>=2,kind+' arrivals '+arrived.size);
       }finally{fight.dispose();world.dispose()}
     }
-    assert.ok(openingRooms.size>=3&&firstThree.size>=6,kind+' repeats same opening');
+    // entryDraw è seminato dal livello (stesso calendario per host e ospite):
+    // Math.random non cambia più l'apertura, solo modalità, livello e sguardo.
+    assert.ok(firstThree.size>=2,kind+' repeats same opening');
     assert.ok(approaches.size>=2,kind+' arrived from one bearing');
-    if(kind!=='empty')assert.ok(stairStarts>0&&offscreen>0);
+    if(kind!=='empty')assert.ok(offscreen>0);
     console.log(JSON.stringify({kind,seeds:12,origins:origins.size,openingRooms:openingRooms.size,openings:firstThree.size,
       arrivalSectors:approaches.size,elevated,stairOpenings:stairStarts,routeAndSafetyChecks:checks}));
   }

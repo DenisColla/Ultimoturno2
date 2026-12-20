@@ -5,7 +5,7 @@
  'use strict';
  const T=host.THREE,clamp=T.MathUtils.clamp;
  const vec=()=>new T.Vector3();
- const capacity=12288,indexLimit=46080,sections=1000;
+ const capacity=12288,indexLimit=46080,sections=1000,budget=3;
  const surface=0,portrait=1,hair=2,solid=3,cut=4;
  const limbs=['armL','armR','thighL','thighR','head','handL','handR'];
  function upload(a,n){
@@ -65,7 +65,9 @@
   mesh.name=side===1?'Sezione superiore':'Sezione inferiore';
   mesh.visible=false;mesh.receiveShadow=true;group.add(mesh);
   return {mesh,side,p,n,uv,layer,ix,count:0,indices:0,rest:false,spin:vec(),v:vec(),
-   source:new Int16Array(4096),bounds:new T.Box3(),floor:0,age:0,pooled:false,scale:1};
+   source:new Int16Array(4096),bounds:new T.Box3(),floor:0,age:0,pooled:false,scale:1,
+   // Charged flight: free tumble about flyAxis, section centroid and normal.
+   charged:false,fly:0,flyRate:0,goal:0,settle:false,landed:false,drip:0,flyAxis:vec(),cut:vec(),cutN:vec()};
  }
  function capture(){
   // Scratch shared by every impact. Each submesh is transformed once.
@@ -332,16 +334,21 @@
  function create(scene,world,fx){
   const group=new T.Group();
   group.name='Tagli · spada';scene.add(group);
-  const slots=host.UTQuality?.low?5:host.UTQuality?.medium?6:7;
+  // 2.0: 10/8/6 pairs so the eagle fury (3 new cuts per frame at most)
+  // does not recycle halves still in flight.
+  const slots=host.UTQuality?.low?6:host.UTQuality?.medium?8:10;
   const flames=fireBatch(group,slots),slice=capture();
   const pool=Array.from({length:slots},(_,i)=>{
    const {m,u}=skin();
-   return {id:i,top:half(group,m,1),bottom:half(group,m,-1),m,u,time:0,burn:0};
+   return {id:i,top:half(group,m,1),bottom:half(group,m,-1),m,u,time:0,burn:0,charged:false};
   });
   const targets=Array.from({length:4},()=>({e:null,id:-1,rig:null,age:0}));
   const face=vec(),swing=vec(),center=vec(),span=vec(),old=vec(),anchor=vec(),probe=vec();
-  const axis=vec(),spin=new T.Quaternion(),down=vec().set(0,-1,0);
+  const axis=vec(),spin=new T.Quaternion(),down=vec().set(0,-1,0),roll=new T.Quaternion(),flow=vec(),up=vec().set(0,1,0);
   let cursor=0,disposed=false,revision=world.floorRevision;
+  // New cuts per frame. Capturing a cut skins every vertex on the CPU, so a
+  // crowd killed together falls back to ragdolls (see capacity()).
+  let frameCuts=0;
   // The cut freezes a particular gait. A fixed quarter-turn can balance a
   // torso on one fingertip. Find the low-energy resting face of this pose
   // instead, favouring a low mass centre and a broad, shallow profile.
@@ -380,7 +387,7 @@
    h.spin.set(-Math.cos(az),0,Math.sin(az));
    h.target=Math.acos(t);
   }
-  function launch(h,e,at){
+  function launch(h,e,at,charged,impulse){
    const {mesh,p,n,layer,uv,ix,count}=h;
    const box=h.bounds.makeEmpty();
    for(let i=0;i<count;i++)box.expandByPoint(probe.fromBufferAttribute(p,i));
@@ -399,6 +406,31 @@
    landing(h,yaw);
    h.turn=clamp(swing.x*Math.cos(yaw)-swing.z*Math.sin(yaw),-1,1);
    h.tilt=0;h.speed=(h.side>0?3.2:3.85)/Math.sqrt(scale);
+   h.charged=!!charged;h.fly=h.flyRate=h.goal=h.drip=0;h.settle=h.landed=false;
+   if(h.charged)fling(h,yaw,impulse);
+  }
+  // Charged stroke: the halves part along the cut plane in opposite
+  // directions, 7-13 m/s horizontally and 3-6 m/s up, tumbling hard, and
+  // bleed from the section while airborne.
+  function fling(h,yaw,impulse){
+   axis.copy(swing).addScaledVector(face,-swing.dot(face));axis.y=0;
+   if(axis.lengthSq()<1e-4)axis.set(face.z,0,-face.x);
+   if(axis.lengthSq()<1e-4)axis.set(Math.cos(yaw),0,-Math.sin(yaw));
+   axis.normalize();
+   const speed=clamp((7+6*impulse)*(h.side>0?1:.9+.1*impulse),7,13);
+   h.v.set(axis.x*h.side*speed+face.x*h.side*1.2,0,axis.z*h.side*speed+face.z*h.side*1.2);
+   const flat=Math.hypot(h.v.x,h.v.z)||1;
+   h.v.x*=speed/flat;h.v.z*=speed/flat;
+   h.v.y=h.side>0?3.2+2.8*impulse:3+2.2*impulse;
+   h.flyAxis.set(h.v.z,0,-h.v.x).normalize();
+   h.flyRate=(9+6*impulse)*(h.side>0?1:.8)/Math.sqrt(h.scale);
+   h.speed*=2.2;h.turn*=2;
+   // Centroid of the cap in the recentred half; the cap faces -side*plane.
+   const l=h.layer.array,p=h.p.array;
+   let n=0;h.cut.set(0,0,0);
+   for(let i=0;i<h.count;i++)if(l[i*4+3]===cut){h.cut.x+=p[i*3];h.cut.y+=p[i*3+1];h.cut.z+=p[i*3+2];n++}
+   if(n)h.cut.multiplyScalar(1/n);
+   h.cutN.copy(face).multiplyScalar(-h.side);
   }
   function ignite(e){
    let target=null;
@@ -408,16 +440,23 @@
    }
    target.e=e;target.id=e.id;target.rig=e.model;target.age=0;
   }
-  function hit(e,at,normal,direction,flaming,killed){
+  /* opts (optional): charged (halves fly apart), impulse 0..1 (strength of
+   * the charged launch, default .6), force (skip the per-frame budget, for
+   * cuts already authorised by the host). Calls that pass opts are refused
+   * once capacity() is 0 so combat can ragdoll the body instead; calls
+   * without opts keep the old unbudgeted behaviour but still count. */
+  function hit(e,at,normal,direction,flaming,killed,opts){
    if(disposed||!e?.model?.root||!e.p||!at||!normal||!direction)return false;
    if(!Number.isFinite(at.x+at.y+at.z+normal.x+normal.y+normal.z+direction.x+direction.y+direction.z))return false;
    if(flaming)fx?.light?.(at,2.4,0xff6826,2.5,9);
    if(!killed){if(flaming)ignite(e);return false}
+   if(opts&&!opts.force&&frameCuts>=budget){if(flaming)ignite(e);return false}
    face.copy(normal).normalize();swing.copy(direction).normalize();
    if(!face.lengthSq())return false;
    const pair=pool[cursor];
    pair.top.mesh.visible=pair.bottom.mesh.visible=false;
    pair.u.faceMap.value=pair.u.hairMap.value=pair.u.outfit.value=null;
+   frameCuts++;
    if(!slice(pair,e.model,at,face)){
     if(flaming)ignite(e);
     return false;
@@ -429,8 +468,16 @@
     f.e=f.rig=null;
    }
    pair.u.heat.value=Math.min(1,pair.burn);pair.u.scorch.value=0;
-   launch(pair.top,e,at);launch(pair.bottom,e,at);
+   // impulse 0..1; values above 1 are percentages (the network CUT uses 0..100).
+   const raw=Number.isFinite(opts?.impulse)?opts.impulse:.6;
+   const charged=!!opts?.charged,impulse=clamp(raw>1?raw/100:raw,0,1);
+   pair.charged=charged;
+   launch(pair.top,e,at,charged,impulse);launch(pair.bottom,e,at,charged,impulse);
    return true;
+  }
+  // New cuts still allowed this frame (0..3).
+  function room(){
+   return disposed?0:Math.max(0,budget-frameCuts);
   }
   // Support function of the frozen geometry in the world-down direction.
   // Use a sparse hull while moving; settle against all vertices at rest.
@@ -450,6 +497,7 @@
     if(!lost&&(!changed||!world.bloodFloor||world.bloodFloor(pos.x,pos.z,h.floor)>=h.floor-.025))return;
     h.rest=false;h.age=0;v.set(0,0,0);
    }
+   if(h.charged){flight(h,dt);return}
    old.copy(pos);
    const bottom=old.y+lowest(h,false);
    h.age+=dt;
@@ -489,6 +537,84 @@
    }
    if(pos.y< -6||h.age>6)mesh.visible=false;
   }
+  // Floor under a moving half; shelves count only when facing up.
+  function ground(h,pos,bottom,low){
+   let floor=world.bloodFloor?world.bloodFloor(pos.x,pos.z,bottom):
+    world.footHeight?.(pos.x,pos.z,h.floor)??world.support?.(pos.x,pos.z,h.floor)??h.floor;
+   h.shelf=null;
+   if(world.bloodProbe&&h.v.y<=0){
+    probe.set(pos.x,bottom+.04,pos.z);
+    const reach=probe.y-pos.y-low+.008;
+    if(reach>0){
+     const support=world.bloodProbe(probe,down,reach);
+     if(support?.normal.y>.7&&support.point.y>floor){floor=support.point.y;h.shelf=support.solid}
+    }
+   }
+   return floor;
+  }
+  // Ballistic flight of a charged half. The free tumble finishes on a whole
+  // turn after touchdown, so the half still rests on the face landing()
+  // chose; contact costs speed, then it slides to a stop.
+  function flight(h,dt){
+   const {mesh,v}=h,pos=mesh.position;
+   old.copy(pos);
+   const bottom=old.y+lowest(h,false);
+   h.age+=dt;
+   v.y-=9.81*dt;pos.addScaledVector(v,dt);
+   h.tilt+=Math.min(h.target-h.tilt,h.speed*dt);
+   if(h.settle){
+    h.fly+=Math.min(h.goal-h.fly,Math.max(3.5,h.flyRate)*dt);
+    h.flyRate*=Math.exp(-2.5*dt);
+   }else h.fly+=h.flyRate*dt;
+   spin.setFromAxisAngle(h.spin,h.tilt);
+   mesh.quaternion.setFromAxisAngle(axis.set(0,1,0),h.turn*Math.min(.55,h.age)).multiply(spin)
+    .premultiply(roll.setFromAxisAngle(h.flyAxis,h.fly));
+   flow.copy(pos);
+   if(world.pushOut?.(pos,old,.14*h.scale,h.floor)){
+    // Reflect off the wall normal implied by the push, losing most energy.
+    axis.set(pos.x-flow.x,0,pos.z-flow.z);
+    const fast=Math.hypot(v.x,v.z)>3;
+    if(axis.lengthSq()>1e-10){
+     axis.normalize();
+     const into=v.x*axis.x+v.z*axis.z;
+     if(into<0){v.x-=1.35*into*axis.x;v.z-=1.35*into*axis.z}
+     v.x*=.7;v.z*=.7;
+     if(fast)fx?.spray?.(pos,axis,10,2.4,.5,h.floor);
+    }else{v.x*=-.3;v.z*=-.3}
+    h.flyRate*=.6;
+   }
+   const low=lowest(h,false),floor=ground(h,pos,bottom,low);
+   if(Number.isFinite(floor))h.floor=floor;
+   if(pos.y+low<=floor+.004){
+    pos.y=floor-low+.004;
+    if(v.y<0){
+     const impact=-v.y;
+     if(!h.landed){
+      h.landed=h.settle=true;h.goal=Math.ceil(h.fly/(2*Math.PI)-1e-9)*2*Math.PI;
+      flow.copy(h.cut).applyQuaternion(mesh.quaternion).add(pos);
+      fx?.gore?.(flow,up,.7,floor);
+     }
+     v.y=impact>1.2?impact*.22:0;
+     if(impact>1.2){v.x*=.62;v.z*=.62}
+    }
+    // Sliding friction, about 0.75 g.
+    const speed=Math.hypot(v.x,v.z);
+    if(speed>0){const k=Math.min(speed,7.5*dt)/speed;v.x-=v.x*k;v.z-=v.z*k}
+    if(h.tilt>=h.target&&h.fly>=h.goal&&h.age>.55&&v.y<.16&&Math.hypot(v.x,v.z)<.25){
+     h.rest=true;v.set(0,0,0);pos.y=floor-lowest(h,true)+.004;
+     if(!h.pooled&&h.count>560){fx?.pool?.(pos.x,floor,pos.z,.39*h.scale,5);h.pooled=true}
+    }
+   }
+   // A trail of drops from the open section while it is still flying.
+   h.drip-=dt;
+   if(!h.landed&&h.drip<=0&&h.age<1.8){
+    h.drip=.045;
+    flow.copy(h.cut).applyQuaternion(mesh.quaternion).add(pos);
+    axis.copy(h.cutN).applyQuaternion(mesh.quaternion);
+    fx?.spray?.(flow,axis,3,1.8,.35,h.floor);
+   }
+   if(pos.y< -6||h.age>9)mesh.visible=false;
+  }
   function plume(h,amount,seed){
    const {mesh,bounds,scale}=h;
    const n=host.UTQuality?.low?3:host.UTQuality?.medium?4:6;
@@ -502,13 +628,17 @@
    }
   }
   function update(dt){
+   frameCuts=0;
    if(disposed||!(dt>0)||!Number.isFinite(dt))return;
    const changed=revision!==world.floorRevision;revision=world.floorRevision;
    for(const pair of pool){
     const {top,bottom}=pair;
     if(!(top.mesh.visible||bottom.mesh.visible))continue;
     pair.time+=dt;
-    const steps=Math.min(8,Math.ceil(dt*60)),step=Math.min(.025,dt/steps);
+    // Fast charged halves take finer steps so walls are not tunnelled.
+    const fine=pair.charged&&!(top.rest&&bottom.rest);
+    const steps=fine?Math.min(16,Math.ceil(dt*120)):Math.min(8,Math.ceil(dt*60));
+    const step=fine?Math.min(1/90,dt/steps):Math.min(.025,dt/steps);
     for(let i=0;i<steps;i++){
      if(top.mesh.visible)tumble(top,step,changed);
      if(bottom.mesh.visible)tumble(bottom,step,changed);
@@ -537,8 +667,38 @@
    }
    flames.finish(dt);
   }
+  // Thrown blades of the ninja fan: one InstancedMesh of 16 built here, fed
+  // from the pure pool of UTSwordMoves (sync once per frame, no allocation).
+  const kunaiMesh=(()=>{
+   const g=new T.BufferGeometry(),L=.28,W=.026,H=.006;
+   // Diamond blade with a short wrapped grip and ring, tip along +Z.
+   const p=[0,0,L*.62, W,0,0, 0,H,0, -W,0,0, 0,-H,0, 0,0,-L*.18, .008,0,-L*.38, -.008,0,-L*.38];
+   const idx=[0,1,2, 0,2,3, 0,3,4, 0,4,1, 5,2,1, 5,3,2, 5,4,3, 5,1,4, 5,6,7, 5,7,6];
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
+   const m=new T.MeshStandardMaterial({color:0xb9c4cc,metalness:.8,roughness:.3,emissive:0x1b2026,side:T.DoubleSide});
+   const mesh=new T.InstancedMesh(g,m,16);
+   mesh.name='Lame lanciate';mesh.count=0;mesh.frustumCulled=false;mesh.visible=false;group.add(mesh);
+   return mesh;
+  })();
+  const kM=new T.Matrix4(),kQ=new T.Quaternion(),kP=vec(),kS=vec().set(1,1,1),kE=new T.Euler();
+  const kunaiSpin=new Float64Array(1); // typed slot: no boxed double per frame
+  const kunai={mesh:kunaiMesh,capacity:16,sync(pool,dt=1/60){
+   if(disposed||!pool)return 0;
+   let n=0;
+   kunaiSpin[0]=(kunaiSpin[0]+(dt>0&&dt<1?dt:0)*28)%(Math.PI*2);
+   for(let i=0;i<pool.n&&n<16;i++){
+    if(!pool.alive[i])continue;
+    kP.set(pool.x[i],pool.y[i],pool.z[i]);
+    kE.set(0,Math.atan2(pool.vx[i],pool.vz[i]),kunaiSpin[0]+i,'YXZ');kQ.setFromEuler(kE);
+    kunaiMesh.setMatrixAt(n++,kM.compose(kP,kQ,kS));
+   }
+   kunaiMesh.count=n;kunaiMesh.visible=n>0;
+   if(n)kunaiMesh.instanceMatrix.needsUpdate=true;
+   return n;
+  }};
   function dispose(){
    if(disposed)return;disposed=true;
+   kunaiMesh.geometry.dispose();kunaiMesh.material.dispose();kunaiMesh.dispose?.();
    for(const pair of pool){
     pair.top.mesh.geometry.dispose();pair.bottom.mesh.geometry.dispose();pair.m.dispose();
     pair.u.faceMap.value=pair.u.hairMap.value=pair.u.outfit.value=null;
@@ -546,7 +706,7 @@
    for(const f of targets)f.e=f.rig=null;
    flames.dispose();group.removeFromParent();group.clear();
   }
-  return {hit,update,dispose};
+  return {hit,update,dispose,capacity:room,budget,kunai,slots};
  }
- host.UTSwordFX={create};
+ host.UTSwordFX={create,budget};
 })(typeof window==='undefined'?globalThis:window);

@@ -9,6 +9,14 @@ const {once}=require('node:events');
 const {setTimeout:sleep}=require('node:timers/promises');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
+// RELAY_CMD="node relay-cf/test/dev.cjs" runs this test against the Cloudflare
+// relay instead of Python (docs/V2_0.md §1.4). PORT=0 and HOST are always set.
+function relayCommand(){
+ const parts=(process.env.RELAY_CMD||'').trim().split(/\s+/).filter(Boolean);
+ if(!parts.length)return [process.platform==='win32'?'python':'python3',['-u','relay/server.py']];
+ if(parts.some(p=>p.includes('relay-cf'))&&!fs.existsSync(path.join(root,'relay-cf','node_modules')))throw Error('Esegui npm ci in relay-cf');
+ return [parts[0]==='node'?process.execPath:parts[0],parts.slice(1)];
+}
 const endpoint='wss://relay.example/room';
 const WebSocketClient=globalThis.WebSocket;
 const clean=v=>JSON.parse(JSON.stringify(v));
@@ -28,7 +36,7 @@ async function boot(){
   port=Number(process.env.UT_TEST_RELAY_PORT);
   assert(Number.isInteger(port)&&port>0&&port<65536);
  }else{
-  server=spawn(process.platform==='win32'?'python':'python3',['-u','relay/server.py'],{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
+  server=spawn(...relayCommand(),{cwd:root,env:{...process.env,PORT:'0',HOST:'127.0.0.1'},
    stdio:['ignore','pipe','pipe']});
   server.on('error',e=>{startupError=e});
   server.stderr.on('data',data=>{stderr=(stderr+data).slice(-600)});

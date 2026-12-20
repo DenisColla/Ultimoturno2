@@ -23,7 +23,7 @@ VARIANTS = {
     'online': (BASE_PACKAGE + '.online', 'Ultimo Turno Online'),
 }
 NETWORK_VARIANTS = ('coop', 'online')
-ONLINE_RELAY = 'wss://ultimo-turno-coop.onrender.com/room'
+ONLINE_RELAY = 'wss://ultimo-turno-relay.whatsapp-bridge.workers.dev/room'
 
 
 def relay_endpoint(value):
@@ -31,14 +31,17 @@ def relay_endpoint(value):
     if value == '':
         return value
     label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-    # Accept a copied Render service address as a convenience. The APK
-    # itself always uses the same fixed WSS path, never an arbitrary URL.
-    rendered = re.fullmatch(rf'https://({label}\.onrender\.com)/?', value)
-    if rendered:
-        value = f'wss://{rendered[1]}/room'
+    # Accept a copied Cloudflare Worker (relay-cf, name.subdomain.workers.dev)
+    # or Render service address as a convenience. The APK itself always uses
+    # the same fixed WSS path, never an arbitrary URL.
+    copied = (re.fullmatch(rf'https://({label}\.{label}\.workers\.dev)/?', value)
+              or re.fullmatch(rf'https://({label}\.onrender\.com)/?', value))
+    if copied:
+        value = f'wss://{copied[1]}/room'
     match = re.fullmatch(rf'wss://((?:{label}\.)+[a-z]{{2,63}})(?::([1-9][0-9]{{0,4}}))?/room', value)
     if not match or len(match[1]) > 253 or int(match[2] or 443) > 65535:
-        raise argparse.ArgumentTypeError('Usa wss://nome.dominio/room senza credenziali, query o frammenti')
+        raise argparse.ArgumentTypeError('Usa https://….workers.dev, https://….onrender.com oppure wss://nome.dominio/room '
+                                         'senza credenziali, query o frammenti')
     return value
 
 
@@ -131,7 +134,7 @@ def main():
     parser.add_argument('--keystore', type=require_file, required=True)
     parser.add_argument('--password-file', type=require_file, required=True)
     parser.add_argument('--variant', default='standard', choices=VARIANTS)
-    parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Per coop e online. URL fisso wss://nome.dominio/room')
+    parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Per coop e online. https://….workers.dev, https://….onrender.com oppure wss://nome.dominio/room')
     parser.add_argument('--assets', type=Path, default=ROOT / 'build_apk' / 'assets')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()

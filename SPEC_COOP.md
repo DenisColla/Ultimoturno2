@@ -1,6 +1,6 @@
 # Ultimo Turno 1.6.2 · Campagna a due
 
-I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Il protocollo di gioco `UT/1.6.1/4` resta invariato. Usare la 1.6.2 su entrambi i telefoni per vedere la stessa traiettoria della spada. Gli effetti di rottura e di combustione sono calcolati sui due telefoni a partire dallo stato condiviso e dalla posizione di ciascun ascoltatore. Il relay esistente continua a inoltrare i messaggi senza modifiche.
+I due giocatori possono completare tutti i mondi in una stanza Internet oppure sulla stessa rete Wi-Fi. Ogni telefono conserva personaggio, preferenze grafiche e avanzamento. Installare la stessa versione su entrambi. Dalla 1.9.0 il protocollo di gioco è `UT/2.0/5` (vedi «Rete e rientro»): le due app devono avere la stessa versione. Usare la stessa build su entrambi i telefoni per vedere la stessa traiettoria della spada. Gli effetti di rottura e di combustione sono calcolati sui due telefoni a partire dallo stato condiviso e dalla posizione di ciascun ascoltatore. Il relay esistente continua a inoltrare i messaggi senza modifiche.
 
 ## Entrare e proseguire
 
@@ -45,11 +45,21 @@ Il telefono che crea la stanza esegue la simulazione. L’altro invia comandi nu
 
 La pausa è condivisa. Sul telefono del partecipante **Pausa** apre subito il pannello con **Lascia la stanza**. Il comando **Riprendi** si attiva alla conferma dell’host. Se arriva una sconfitta mentre si attende la conferma, il risultato ha la precedenza. Se la stanza si chiude subito dopo, il risultato resta visibile e **Torna alla co-op** sostituisce la conferma di squadra.
 
-In partita attiva, dopo 20 secondi senza dati di gioco o senza risposta a una richiesta di pausa o ripresa, la stanza si chiude al controllo successivo. I soli messaggi di presenza non dimostrano che la simulazione stia avanzando. Durante la pausa condivisa, il caricamento e l’attesa del compagno dopo il risultato si applicano i controlli di connessione previsti per quella fase.
+In partita attiva, dopo 20 secondi senza dati di gioco o senza risposta a una richiesta di pausa o ripresa, la stanza si chiude al controllo successivo. I soli messaggi di presenza non dimostrano che la simulazione stia avanzando. Durante la pausa condivisa, il caricamento e l’attesa del compagno dopo il risultato si applicano i controlli di connessione previsti per quella fase. Il silenzio totale del compagno, invece, non chiude la stanza: avvia il rientro descritto sotto.
 
 Quando il partecipante rimuove un nemico, annulla anche la relativa voce attiva o in coda prima di riutilizzare il modello. La fine ritardata di una battuta non deve modificare un altro personaggio né interrompere la gestione della partita.
 
-Se cade la connessione, occorre creare una nuova stanza. Le stanze sono temporanee. Il server inoltra i messaggi e può leggerli. Suoni, modelli e texture rimangono sui telefoni.
+## Rete e rientro
+
+Le stanze sono temporanee. Il server inoltra i messaggi e può leggerli. Suoni, modelli e texture rimangono sui telefoni.
+
+- **Messaggi**: `[tipo, seq, valore, round]` per i campioni (`input`, `frame`, `ping`) e `[tipo, seq, valore, round, rel]` per i comandi importanti (`ready`, `go`, `askPause`, `pause`, `end`, `next`, `advance`). `seq` cresce a ogni trasmissione; `rel` numera solo i comandi importanti. `hello` è `["hello", seq, ["UT/2.0/5", eroe, host ? [livello, seme, modalità] : null, kit]]` con modalità `levels` o `open` (nel mondo aperto il livello vale 1). Dalla 2.0.0 il quarto elemento `kit = [2, tier, danno, vita, velocità, aspetto]` (≤ 200 caratteri) porta i potenziamenti e il Guardaroba: un kit fuori dalle regole chiude la stanza, un hello a 3 elementi (1.9) mostra «Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.». Gli input hanno un 17° numero facoltativo (bit0 Lame, bit1 Furia), la posa 21 numeri (vita in percentuale, bit della Furia, maschera dei power-up 0-1023).
+- **Comandi garantiti**: ogni telefono conserva i comandi importanti finché il compagno non li conferma. `ping` porta come valore l’ultimo `rel` ricevuto in ordine (conferma cumulativa) e parte ogni 2 secondi e subito dopo ogni comando ricevuto. Dopo un rientro i comandi non confermati vengono ritrasmessi; i duplicati vengono riconosciuti da `rel` e ignorati.
+- **Campioni**: `input` (16 numeri: i 13 storici, poi parata 0/1, scatto 0/1, carica dell’Iaido 0–1,5 s) e `frame` non attendono mai: se il canale è pieno o sospeso vengono scartati e il successivo li sostituisce. Non chiudono mai la stanza.
+- **Sospensione**: dopo 6 secondi senza alcun messaggio, o con un comando bloccato per 6 secondi, il telefono entra in stato sospeso. Il gioco riceve `suspend(true)` (l’host mette in pausa la simulazione, entrambi mostrano «Riconnessione… N s» tramite `status('reconnecting', {seconds})`), i controlli di avanzamento si fermano e ricevere di nuovo dati o l’evento `resumed` del relay fa ripartire tutto con `status('resumed')` e `suspend(false)`. Lo snapshot successivo risincronizza lo stato.
+- **Internet**: il client usa il rientro v2 del [relay](relay/README.md#rientro-resume-v2). Conserva codice, ruolo e biglietto; se il socket cade, o se tace per 6 secondi, apre un nuovo socket e chiede il rientro con attese da 0,5 a 4 secondi, fino a 90 secondi. Uscire con **Lascia la stanza** avvisa il relay, che chiude subito la stanza per il compagno.
+- **Wi-Fi locale**: non c’è rientro automatico. Il telefono resta sospeso finché arrivano di nuovo dati o finché il trasporto non segnala la chiusura; dopo 95 secondi di sospensione la stanza si chiude e occorre crearne una nuova.
+- Se il rientro non riesce entro 90 secondi, occorre creare una nuova stanza.
 
 ## Prove
 
@@ -71,6 +81,7 @@ node tests/coop_link.cjs --game --lan
 python3 tests/java/check_coop.py
 python3 -B relay/test_relay.py -v
 node tests/coop_online.cjs
+node tests/coop_resume.cjs
 ```
 
 Per collaudare un rilascio, usare lo stesso APK su due telefoni. Provare prima sulla stessa rete e poi con un telefono su rete mobile e l’altro in Wi-Fi. Invertire i ruoli, controllare la rianimazione, distruggere un tavolo, superare il passaggio, vincere la sfida e verificare i salvataggi. Ripetere con una chiamata, una perdita di rete e un terzo tentativo di ingresso. Misurare il tempo dei fotogrammi, il traffico e la memoria per dieci minuti anche su un modello di fascia media.

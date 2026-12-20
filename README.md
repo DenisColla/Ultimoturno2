@@ -1,6 +1,6 @@
 # Ultimo Turno
 
-Gioco Android in WebView con Three.js. La base di lavoro è **1.8.0** (codice 17). Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori. La [mappa delle risorse](ARCHITECTURE_MAP.md) elenca moduli e contenuti locali.
+Gioco Android in WebView con Three.js. La base di lavoro è **2.0.0** (codice 19). Le varianti standard, Test e Cloud restano offline. Le [varianti Online e Co-op](build/COOP.md) includono la campagna per due giocatori. La [mappa delle risorse](ARCHITECTURE_MAP.md) elenca moduli e contenuti locali.
 
 ## Prologhi di campagna
 
@@ -35,6 +35,21 @@ Tocca **Attacca** per un fendente o tieni premuto per ripetere il ciclo. Il prim
 L’onda attraversa più avversari e rompe vetri e arredi distruttibili. Le pareti e le porte chiuse la fermano. Zombie comuni ed Élite cadono con un solo colpo. I primi tre fendenti infliggono ai boss 122 danni ciascuno, il quarto 366 in totale anche se colpiscono sia la lama sia l’onda. Baal mantiene la transizione a metà vita.
 
 Ogni 60 secondi la spada si infiamma per 15 secondi al posto del lanciagranate. Anche l’onda lanciata durante il bonus incendia i nemici. Gli altri personaggi conservano la propria dotazione.
+
+## Mondo aperto
+
+Dalla home **Mondo aperto** apre una città di 400 m di diametro divisa in otto quartieri. Si sopravvive a sei ondate di zombie sempre più numerose e varie, con una breve pausa tra un’ondata e l’altra. La minimappa ruota con lo sguardo e mostra compagno, nemici e obiettivi. In basso compare la direzione dello zombie più vicino quando ne restano pochi.
+
+La missione **Sigilli gemelli** chiede di attivare due sigilli distanti. In co-op ciascuno tiene il proprio, in singolo vanno attivati in sequenza. Completata la missione parte il **Potere Gemello** per 40 secondi. Il record personale (ondata, eliminazioni e tempo) resta sul dispositivo.
+
+In **Co-op** la scheda **Mondo aperto** affianca **Campagna**. Se la rete cade, una schermata sospende la partita per entrambi e mostra i secondi di attesa. Al ritorno del compagno la partita riprende. Con Skanderbeg compaiono anche **Parata** e **Scatto**, e tenendo premuto **Attacca** si carica lo Iaido.
+
+## Novità 2.0
+
+- **Potenziamenti** (home o Personaggio): con i Lek guadagnati in partita Edo, Salo e Aaron alzano **Danno**, **Vita** e **Velocità** su 5 livelli ciascuno. Skanderbeg ha tre potenziamenti in sequenza: **Arte ninja** (Calcio volante con Scatto + Attacca, Affondo multiplo con Parata + Attacca, Ventaglio di lame con **LAME** o E), **Doppia lama** (seconda spada, combo più rapide) e **Furia dell'Aquila** (pulsante **FURIA** o G a indicatore pieno: 8 s di fendenti continui entro 3,5 m, poi 12 s di recupero). Disponibili solo dal menu; in co-op valgono dalla partita successiva.
+- **Guardaroba** (home o Personaggio): maglia, pantaloni, copricapo, accessorio e stampa per gli umani; armatura, mantello, elmo e tunica per Skanderbeg. L'anteprima 3D mostra il capo provato, **Compra · N Lek** e **Indossa** lo applicano. Il compagno vede il tuo aspetto.
+- **Mondo aperto distruttibile**: arredo, alberi, lampioni ed edifici si rompono e crollano; metà delle case ha la porta aperta e un power-up sul piedistallo (proiettili esplosivi, super velocità, danno doppio, scudo, munizioni infinite, colpi congelanti, calamita Lek, cura, invincibilità, lama ardente). I chip sotto la barra della vita mostrano icona e secondi; la minimappa segna porte e power-up entro 80 m.
+- **Co-op**: l'hello porta potenziamenti e aspetto (validati), la doppia lama, la Furia, il Ventaglio, i crolli e i power-up sono replicati sui due telefoni; ogni telefono accredita i propri Lek a fine partita («+N Lek guadagnati in co-op»). Una 1.9 riceve «Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.».
 
 ## Riprendere il lavoro da telefono
 
@@ -101,6 +116,10 @@ node tests/coop_levels.cjs --solo
 node tests/coop_replica.cjs
 node tests/coop_link.cjs --game
 node tests/coop_link.cjs --game --lan
+node tests/openworld.cjs
+node tests/open_waves.cjs
+node tests/sword_moves.cjs
+node tests/coop_open.cjs
 python3 tests/java/check_coop.py
 ```
 

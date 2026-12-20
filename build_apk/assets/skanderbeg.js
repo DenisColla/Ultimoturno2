@@ -92,6 +92,16 @@
   bead(gold,0,.082,.137,.018,.024,.006);
   bead(0x95182a,0,.083,.144,.01,.014,.005);
  }
+ // Red horsehair plume for the parade helm (wardrobe helm 2): strands arc
+ // up from the crown and fall back over the neck.
+ function plumage({wire,bead}){
+  const red=0xb3121f,dark=0x6e0a14;
+  for(const [x,k] of [[0,1],[-.018,.9],[.018,.9],[-.034,.75],[.034,.75]]){
+   wire(red,[[x*.4,.262,.03,.014*k],[x*.7,.33,0,.03*k],[x,.372,-.06,.04*k],[x*1.1,.36,-.14,.038*k,red],
+    [x*1.2,.31,-.22,.028*k,dark],[x*1.2,.24,-.27,.016*k,dark],[x*1.2,.17,-.29,.004,dark]],9);
+  }
+  bead(0xb4823d,0,.262,.03,.024,.012,.024,10);
+ }
  function beard({plate,wire}){
   const shades=[0x393330,0x786a5d,0x584d43,0x695a51,0x473e38];
   plate(0x403839,[[-.16,.009,.01,.093],[-.133,.044,.036,.087],[-.088,.072,.054,.072],[-.064,.071,.047,.067]],16);
@@ -239,9 +249,20 @@
    add(s*widths[k]*w,y,Math.sign(Math.cos(a))*depth[k]*Math.min(1,w/.022),shades[k]);
   });
  }
+ // Lacquered scabbard on the left hip for the iaido. Local Y runs from the
+ // open mouth to the chape and fits the blade above the cross guard.
+ function scabbard({plate}){
+  plate(brass,[[0,.052,.031,0,0,gold],[.014,.055,.033],[.044,.054,.032],[.05,.05,.029,0,0,shadow]],14);
+  plate(leather,[[.05,.05,.029,0,0,shadow],[.30,.048,.027],[.62,.045,.025,0,0,oxblood],
+   [.95,.040,.022],[1.10,.036,.02,0,0,shadow]],14);
+  for(const [y,w] of [[.33,.049],[.70,.044]]){
+   plate(brass,[[y-.012,w,.027],[y-.004,w+.004,.031,0,0,gold],[y+.004,w+.004,.031],[y+.012,w,.027]],14);
+  }
+  plate(brass,[[1.10,.036,.02],[1.12,.039,.022,0,0,gold],[1.165,.032,.019],[1.18,.012,.01,0,0,gold],[1.186,.001,.001]],14);
+ }
  // Each cape is independent. A spring carries the lag of running and turning
  // down successive rows; normals and the embroidered borders follow its folds.
- function cloak(T,spine,mat){
+ function cloak(T,spine,mat,colour=null){
   const nx=25,ny=19,n=nx*ny,idx=[],g=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(3*n),3),cs=new T.BufferAttribute(new Float32Array(3*n),3);
   const ts=new T.BufferAttribute(new Float32Array(2*n),2),tint=new T.Color();
@@ -249,7 +270,9 @@
    const k=i+j*nx,x=i/(nx-1),y=j/(ny-1),edge=Math.min(i,nx-1-i);
    if(i&&j)idx.push(k-nx-1,k-nx,k-1,k-1,k-nx,k);
    const band=edge===0||j===ny-1,trim=edge===1||j===ny-2;
-   tint.setHex(band?0xb17232:trim?0x74131d:0xb31627);
+   if(colour===null)tint.setHex(band?0xb17232:trim?0x74131d:0xb31627);
+   else if(band)tint.setHex(0xb17232);
+   else{tint.set(colour);if(trim)tint.multiplyScalar(.55)}
    tint.multiplyScalar(.77+.115*Math.sin(9*Math.PI*x)+.07*Math.sin(13*Math.PI*x+.3)-.22*y);
    cs.setXYZ(k,tint.r,tint.g,tint.b);
    ts.setXY(k,x,1-y);
@@ -343,15 +366,23 @@
    blending:T.AdditiveBlending,vertexColors:true,forceSinglePass:true,toneMapped:false});
   const ribbon=new T.Mesh(g,material);
   ribbon.name='Scia della lama';ribbon.frustumCulled=false;ribbon.renderOrder=4;ribbon.visible=false;model.add(ribbon);
-  function update(index,proc,facing,burning){
-   ribbon.visible=proc>.30&&proc<.72;
+  // tone: 0 plain steel, 1 charged stroke, 2 Twin Power, 3 eagle fury.
+  // sampler: pose function (the second blade passes UTSwordMoves.offhand);
+  // shift delays the window (alternate strokes); always: fury, any phase.
+  function update(index,proc,facing,burning,tone=0,sampler=host.UTSword.pose,shift=0,always=false,rise=0){
+   const move=index>=4?host.UTSwordMoves?.moves[index]:null;
+   let a=(move?move.trail[0]:.30)+shift,b=Math.min(1,(move?move.trail[1]:.72)+shift);
+   if(always&&proc>=0&&proc<1){a=Math.min(a,-1e-6);b=Math.max(b,1)}
+   ribbon.visible=proc>a&&proc<b;
    if(!ribbon.visible)return;
-   ribbon.rotation.y=facing;
-   material.color.setHex(burning?0xff932d:0xc6e8ff);
-   material.opacity=T.MathUtils.smoothstep(proc,.30,.445)*(1-T.MathUtils.smoothstep(proc,.56,.72));
-   const span=Math.min(proc-.30,index===3?.083:.096);
+   ribbon.rotation.y=facing;ribbon.position.set(0,rise,0);
+   material.color.setHex(burning?0xff932d:tone===3?0xff5a1e:tone===2?0xffb347:tone===1?0xfff1cf:0xc6e8ff);
+   const smooth=T.MathUtils.smoothstep,w=b-a;
+   material.opacity=always?.85:move?smooth(proc,a,a+.3*w)*(1-smooth(proc,a+.62*w,b)):
+    smooth(proc,.30+shift,.445+shift)*(1-smooth(proc,.56+shift,.72+shift));
+   const span=Math.min(Math.max(0,proc-a),move?move.span:index===3?.083:.096);
    for(let i=0;i<=slices;i++){
-    host.UTSword.pose(index,proc-span*i/slices,q);
+    sampler(index,proc-span*i/slices,q);
     for(let j=0;j<rows;j++){
      const r=radii[j];
      pos.setXYZ(i*rows+j,q.x+q.dx*r,q.y+q.dy*r,q.z+q.dz*r);
@@ -359,17 +390,32 @@
    }
    pos.needsUpdate=true;
   }
-  return {update,dispose(){g.dispose();material.dispose()}};
+  return {update,ribbon,dispose(){g.dispose();material.dispose()}};
  }
- function create({T,model,bones,geo,mat,arms,solve}){
+ // Armour finishes (wardrobe): multiplicative tint over the baked palette.
+ const FINISHES=[null,{color:[.42,.47,.6],metalness:.86,roughness:.27},{color:[2.9,3,3.1],metalness:.62,roughness:.2},
+  {color:[3.2,2.15,.55],metalness:.72,roughness:.24}];
+ // Fallbacks match UTSwordMoves.sheath/stance when sword-moves.js is absent.
+ const SHEATH={x:.21,y:.02,z:.17,dx:.299,dy:-.3986,dz:-.867,mouth:.24,length:1.18};
+ const STANCE={drop:.075,deep:.05,back:.05,yaw:.18,step:-.19};
+ /* create(options): tier (0..3, the second blade from 2) and look
+  * {armorFinish 0..3, cloakColor '#rrggbb'|null, helm 0..2} from the
+  * wardrobe. Defaults reproduce the 1.9 rig exactly. */
+ function create({T,model,bones,geo,mat,arms,solve,tier=0,look=null}){
   const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),Y=V().set(0,1,0);
-  const metal=mat('skanderbeg-metal',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.63,roughness:.39,side:T.DoubleSide}));
+  const finish=Math.max(0,Math.min(3,Math.round(Number(look?.armorFinish)||0))),helmStyle=Math.max(0,Math.min(2,Math.round(Number(look?.helm)||0)));
+  const dual=(Number(tier)|0)>=2;
+  const metal=finish?mat('skanderbeg-metal:'+finish,()=>{
+   const f=FINISHES[finish];
+   return new T.MeshStandardMaterial({vertexColors:true,color:new T.Color().setRGB(...f.color),metalness:f.metalness,roughness:f.roughness,side:T.DoubleSide});
+  }):mat('skanderbeg-metal',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.63,roughness:.39,side:T.DoubleSide}));
   const hair=mat('skanderbeg-hair',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
   function mount(parent,key,draw,material=metal){
    const m=new T.Mesh(geo('skanderbeg-'+key,()=>forge(T,draw)),material);
    m.name=key;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
   }
-  mount(bones.head,'Elmo di Skanderbeg',helmet);
+  if(helmStyle!==1)mount(bones.head,'Elmo di Skanderbeg',helmet);
+  if(helmStyle===2)mount(bones.head,'Pennacchio',plumage,hair);
   mount(bones.head,'Barba',beard,hair);
   mount(bones.spine,'Corazza',cuirass);
   mount(bones.hips,'Cinturone',belt);
@@ -381,27 +427,59 @@
    mount(bones['foot'+side],'Sabatone',sabaton);
    mount(bones['shin'+side],'Schiniere '+side,b=>greave(b,s));
   }
-  const cloakMesh=cloak(T,bones.spine,mat),trail=bladeTrail(T,model);
+  const moves=host.UTSwordMoves,sheathed=moves?.sheath||SHEATH,stance=moves?.stance||STANCE;
+  // The scabbard rides on the pelvis; a sheathed blade copies its frame.
+  const saya=mount(bones.hips,'Fodero',scabbard,hair),sayaAxis=V().set(sheathed.dx,sheathed.dy,sheathed.dz).normalize();
+  saya.position.set(sheathed.x,sheathed.y,sheathed.z);saya.quaternion.setFromUnitVectors(Y,sayaAxis);
+  const cloakMesh=cloak(T,bones.spine,mat,typeof look?.cloakColor==='string'?look.cloakColor:null),trail=bladeTrail(T,model);
   const sword=new T.Group();sword.name='Spada';sword.userData.weapon='sword';model.add(sword);
   const bright=mat('skanderbeg-burning',()=>new T.MeshStandardMaterial({color:0xffe9aa,emissive:0xff6717,
    emissiveIntensity:2,roughness:.2,metalness:.26,side:T.DoubleSide}));
   const sharp=mat('skanderbeg-blade',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.56,roughness:.25,emissive:0x384356,side:T.DoubleSide}));
   mount(sword,'Elsa',falchion);
   const point=mount(sword,'Lama',blade,sharp),f=fire(T,sword,geo);
+  // Per-rig: the charge glow and the Twin Power aura must not light the
+  // partner's blade, which shares the cached materials.
+  const glowing=sharp.clone(),steelGlow=sharp.emissive.clone(),goldGlow=new T.Color(0xffc56b);
+  const auraMat=new T.MeshBasicMaterial({color:0xff5a2a,transparent:true,opacity:0,depthWrite:false,
+   blending:T.AdditiveBlending,side:T.DoubleSide,toneMapped:false});
+  const aura=new T.Mesh(point.geometry,auraMat);
+  aura.name='Aura gemella';aura.visible=false;aura.renderOrder=4;aura.frustumCulled=false;sword.add(aura);
+  // T2: the second blade in the left hand, from a scabbard on the right hip
+  // (mirror of the left one). Same cached geometry and materials.
+  let sword2=null,point2=null,aura2=null,f2=null,saya2=null,trail2=null;
+  if(dual){
+   saya2=mount(bones.hips,'Fodero destro',scabbard,hair);
+   saya2.position.set(-sheathed.x,sheathed.y,sheathed.z);
+   saya2.quaternion.setFromUnitVectors(Y,V().set(-sheathed.dx,sheathed.dy,sheathed.dz).normalize());
+   sword2=new T.Group();sword2.name='Spada sinistra';sword2.userData.weapon='sword';model.add(sword2);
+   mount(sword2,'Elsa',falchion);point2=mount(sword2,'Lama',blade,sharp);f2=fire(T,sword2,geo);
+   aura2=new T.Mesh(point.geometry,auraMat);
+   aura2.name='Aura gemella sinistra';aura2.visible=false;aura2.renderOrder=4;aura2.frustumCulled=false;sword2.add(aura2);
+   trail2=bladeTrail(T,model);trail2.ribbon.name='Scia della seconda lama';
+  }
+  const offhand=(i,t,out)=>host.UTSwordMoves?host.UTSwordMoves.offhand(i,t,out):host.UTSword.pose(i,t,out);
+  const bladePose2={},local2=V(),swordQ2=Q(),lastPos2=V(),lastQ2=Q(),carryPos2=V(),carryQ2=Q(),throwBack=V(),throwOut=V(),reachShift=V();
+  let carry2=false;
   const local=V(),target=V(),offset=V(),direction=V(),pole=V(),wrist=Q(),forward=V(),turn=Q(),inv=Q(),swordQ=Q();
+  const hold=V(),holdQ=Q(),sayaQ=Q(),hand=V(),handQ=Q(),chestInv=Q(),lastPos=V(),lastQ=Q(),carryPos=V(),carryQ=Q(),still=Q();
   const wristQ=Q().setFromAxisAngle(V().set(1,0,0),-Math.PI/2);
   const bladePose={},chest=bones.spine,hips=bones.hips,gripRadius=Math.hypot(.034,.105);
   const smooth=T.MathUtils.smoothstep;
   let index=0,proc=-1,aim=0,load=0,strike=0,twist=0,hipTurn=0,bank=0,time=0;
-  const rig={stepSize:0,lift:0,toeOff:0,step,pose,getBladeWorld,getTorchWorld,dispose};
-  function step(dt,state,elapsed,drive,fall,tuck){
-   index=state.slash|0;
-   proc=Number.isFinite(state.slashProgress)&&!fall&&!tuck?state.slashProgress:-1;
-   time=elapsed;
+  // Iaido stance, sheath/left-hand weights, blade glow and Twin Power aura.
+  let bend=0,spin=0,spinRate=0,frameDt=0,stanceW=0,level=0,lastCharge=0,sheathW=0,leftW=0,glow=0,auraW=0,tone=0;
+  // 2.0: leap of the flying kick (m), fury state and the kunai throw.
+  let jumpY=0,furyOn=false,throwW=0,throwU=0;
+  // Continuity: a stroke chained or cancelled mid-flight starts from where
+  // the body was, then the offset decays (body terms and sword separately).
+  const body=new Float64Array(12),carry=new Float64Array(12),last=new Float64Array(12);
+  let lastIndex=0,lastProc=-1,jump=false,carrySword=false;
+  const rig={stepSize:0,lift:0,toeOff:0,jump:0,dual,tier:Number(tier)|0,step,pose,getBladeWorld,getBladeWorld2,getTorchWorld,dispose};
+  const ease=(value,goal,rate)=>value+(goal-value)*(1-Math.exp(-frameDt*rate));
+  function slashBody(plant){
    const enter=smooth(proc,.052,.427),exit=smooth(proc,.724,.99),p=enter-exit;
    const wave=index===3,side=index===0||wave?1:-1;
-   aim=Number.isFinite(state.aimYaw)?state.aimYaw-state.yaw:0;
-   if(!Number.isFinite(aim))aim=0;
    // Load over the rear leg, plant, then uncoil from pelvis to shoulders.
    // The torso keeps rotating past contact. All phases track the synced
    // stroke clock so a late co-op snapshot can enter at any point.
@@ -412,24 +490,186 @@
    hipTurn=coil*.38*(2*smooth(proc,.231,.562)-smooth(proc,0,.231)-smooth(proc,.654,.951));
    twist=coil*.62*(2*smooth(proc,.32,.671)-wind-returning);
    bank=side*(cross?.051:.105)*(load-strike);
+   bend=(wave?.237:cross?.115:.178)*strike-.121*load;
+   body[6]=p*(wave?.463:cross?.357:.38)*plant;
+   body[7]=(wave?.105:.084)*plant*4*p*(1-p);
+   body[8]=(wave?.34:cross?.27:.235)*plant*(smooth(proc,.27,.54)-smooth(proc,.646,.912));
+   body[9]=plant*((wave?.066:.047)*strike-.042*load);
+   body[10]=-((wave?.151:cross?.093:.111)*strike+.033*load);
+   body[11]=(wave?.17:cross?.102:.123)*strike-.023*load;
+   return (smooth(proc,.302,.52)-smooth(proc,.526,.71))*(wave?1:.72);
+  }
+  // Samurai moves 4-7. Terms are differences of smoothsteps on the stroke
+  // clock, so every move starts and ends at the neutral guard.
+  const s=(a,b)=>smooth(proc,a,b);
+  function moveBody(plant){
+   load=0;spin=0;
+   let step=0,lift=0,toe=0,x=0,y=0,z=0,cape=0;
+   if(index===4){
+    // Lunge out of the stance, sweep the hips right with the cut, recover.
+    strike=s(0,.14)-s(.62,.98);
+    hipTurn=-.30*(s(.06,.40)-s(.66,.98));
+    twist=.40*(s(0,.07)-s(.07,.24))-.55*(s(.12,.44)-s(.70,.98));
+    bank=-.06*(s(.10,.40)-s(.66,.98));
+    bend=.20*strike;
+    const p=s(0,.18)-s(.66,1);
+    step=.56*p*plant;lift=.13*plant*4*p*(1-p);toe=.34*plant*(s(.02,.2)-s(.62,.95));
+    x=.05*plant*strike;y=-.17*strike;z=.16*strike;cape=1.2*(s(0,.12)-s(.40,.70));
+   }else if(index===5){
+    // Run bent forward with the blade trailing, then rise into the cut.
+    strike=s(0,.08)-s(.70,1);
+    const run=s(0,.09)-s(.42,.55),rise=s(.46,.64)-s(.74,1);
+    twist=-.22*run+.42*rise;hipTurn=-.12*run+.22*rise;bank=.05*rise;
+    bend=.34*(s(0,.08)-s(.44,.60))+.12*(s(.44,.60)-s(.74,1));
+    step=.42*plant*strike;lift=.10*plant*4*strike*(1-strike);toe=.30*plant*strike;
+    y=-.15*strike;z=.12*strike;cape=1.3*(s(0,.08)-s(.40,.66));
+   }else if(index===6){
+    // Braced and upright under the raised blade, rear foot back.
+    strike=s(0,.07)-s(.74,1);
+    twist=.10*strike;hipTurn=.06*strike;bank=0;bend=-.06*strike;
+    step=-.12*plant*strike;lift=.05*plant*4*strike*(1-strike);toe=.12*plant*strike;
+    y=-.06*strike;z=-.03*strike;cape=.4*(s(0,.07)-s(.07,.3));
+   }else if(index===8){
+    // Crouch, leap with the blade overhead, chop down, absorb the landing.
+    strike=s(0,.10)-s(.72,1);
+    const air=s(.06,.16)-s(.56,.62);
+    twist=-.10*(s(0,.12)-s(.30,.40))+.08*(s(.40,.56)-s(.70,1));hipTurn=0;bank=0;
+    bend=-.10*air+.30*(s(.40,.62)-s(.74,1))+.10*(s(0,.06)-s(.06,.14));
+    step=.20*plant*(s(.50,.64)-s(.74,1));lift=0;toe=.25*plant*(s(0,.08)-s(.08,.2));
+    y=-.16*(s(0,.06)-s(.06,.14))-.24*(s(.58,.64)-s(.68,.96));z=.06*strike;cape=1.4*(s(0,.12)-s(.62,.9));
+   }else if(index===9){
+    // Coil the torso to the right, then whip it left with the throw.
+    strike=s(0,.10)-s(.60,1);
+    twist=-.35*(s(0,.18)-s(.18,.32))+.45*(s(.22,.34)-s(.50,.92));hipTurn=-.12*(s(0,.18)-s(.18,.32))+.16*(s(.22,.34)-s(.50,.92));
+    bank=.04*(s(.22,.34)-s(.5,.9));bend=.06*strike;
+    step=-.08*plant*strike;lift=.04*plant*4*strike*(1-strike);toe=.10*plant*strike;
+    y=-.06*strike;z=0;cape=.6*(s(.2,.34)-s(.5,.8));
+   }else if(index===10){
+    // Forward stance; the shoulders alternate with every thrust.
+    strike=s(0,.08)-s(.82,1);
+    twist=.13*strike*Math.cos(Math.PI*(proc-.12)/.12);hipTurn=.05*strike*Math.cos(Math.PI*(proc-.12)/.12);
+    bank=0;bend=.15*strike;
+    step=.34*plant*strike;lift=.08*plant*4*strike*(1-strike);toe=.22*plant*strike;
+    y=-.13*strike;z=.10*strike;cape=.8*(s(0,.1)-s(.6,.9));
+   }else if(index===11){
+    // Whirlwind: low, leaning in, the body turns once per cycle.
+    strike=.85;spin=host.UTSwordMoves?.spinYaw(index,proc)||0;
+    const move=host.UTSwordMoves?.moves[index];spinRate=move?-TAU/move.duration:0;
+    twist=-.18;hipTurn=0;bank=-.07;bend=.14;
+    step=0;lift=.06*plant;toe=.12*plant;
+    y=-.12;z=.03;cape=1;
+   }else{
+    // Pivot on the right foot through a full turn, left foot tucked.
+    strike=s(.08,.22)-s(.70,.98);
+    spin=host.UTSwordMoves?.spinYaw(index,proc)||0;
+    const d=.012,move=host.UTSwordMoves?.moves[index];
+    spinRate=move&&proc>=0?(host.UTSwordMoves.spinYaw(index,proc+d)-host.UTSwordMoves.spinYaw(index,Math.max(0,proc-d)))/(2*d*move.duration):0;
+    twist=.45*(s(0,.12)-s(.12,.26))-.28*(s(.14,.28)-s(.70,.95));
+    hipTurn=0;bank=-.08*(s(.16,.30)-s(.60,.72));bend=.12*strike;
+    const pivot=s(.14,.24)-s(.62,.74);
+    step=-.06*pivot*plant;lift=.15*pivot*plant;toe=.18*pivot*plant;
+    y=-.12*strike;z=.04*strike;cape=s(.12,.3)-s(.6,.85);
+   }
+   if(index!==7&&index!==11)spinRate=0;
+   body[6]=step;body[7]=lift;body[8]=toe;body[9]=x;body[10]=y;body[11]=z;
+   return cape;
+  }
+  function step(dt,state,elapsed,drive,fall,tuck){
+   index=state.slash|0;
+   proc=Number.isFinite(state.slashProgress)&&!fall&&!tuck?state.slashProgress:-1;
+   time=elapsed;frameDt=dt>0&&dt<1?dt:0;
+   aim=Number.isFinite(state.aimYaw)?state.aimYaw-state.yaw:0;
+   if(!Number.isFinite(aim))aim=0;
    const plant=1-smooth(drive,.04,.99);
-   rig.stepSize=p*(wave?.463:cross?.357:.38)*plant;
-   rig.lift=(wave?.105:.084)*plant*4*p*(1-p);
-   rig.toeOff=(wave?.34:cross?.27:.235)*plant*(smooth(proc,.27,.54)-smooth(proc,.646,.912));
-   hips.position.x+=plant*((wave?.066:.047)*strike-.042*load);
-   hips.position.z+=(wave?.17:cross?.102:.123)*strike-.023*load;
-   hips.position.y-=(wave?.151:cross?.093:.111)*strike+.033*load;
-   hips.rotation.y+=hipTurn;
+   const special=index>=4&&index<(host.UTSwordMoves?.count||8)&&!!host.UTSwordMoves;
+   let impulse=special?moveBody(plant):slashBody(plant);
+   if(!special){spin=0;spinRate=0}
+   // Iaido charge (state.charge 0..1, negative when idle): low stance, weight
+   // on the rear leg, blade sheathed with the left hand on the scabbard.
+   const charging=Number.isFinite(state.charge)&&state.charge>=0&&!fall&&!tuck;
+   if(charging)level=lastCharge=Math.min(1,state.charge);
+   stanceW=ease(stanceW,charging?1:0,charging?12:9);
+   if(stanceW<1e-4)stanceW=0;
+   if(stanceW){
+    const deep=stanceW*(stance.drop+stance.deep*level);
+    body[10]-=deep;body[11]-=stance.back*stanceW;
+    hipTurn+=stance.yaw*stanceW;twist-=.12*stanceW;bend+=.10*stanceW+.04*level*stanceW;
+    body[6]+=stance.step*stanceW*plant;body[8]+=.10*stanceW*plant;
+    impulse+=.25*stanceW*level;
+   }
+   body[0]=load;body[1]=strike;body[2]=hipTurn;body[3]=twist;body[4]=bank;body[5]=bend;
+   // A new stroke or a cancel before the end: carry the old pose, ease out.
+   if(lastProc>=0&&(index!==lastIndex||proc<lastProc)){
+    for(let k=0;k<12;k++)carry[k]=last[k]-body[k];
+    jump=true;
+   }
+   const decay=Math.exp(-frameDt*18);
+   for(let k=0;k<12;k++){
+    carry[k]*=decay;if(Math.abs(carry[k])<1e-5)carry[k]=0;
+    last[k]=body[k]+=carry[k];
+   }
+   lastIndex=index;lastProc=proc;
+   load=body[0];strike=body[1];hipTurn=body[2];twist=body[3];bank=body[4];bend=body[5];
+   rig.stepSize=body[6];rig.lift=body[7];rig.toeOff=body[8];
+   hips.position.x+=body[9];hips.position.y+=body[10];hips.position.z+=body[11];
+   hips.rotation.y+=hipTurn+spin;
    hips.rotation.z+=.33*bank;
+   // Flying kick: the whole body leaves the ground (actors.js lifts the feet).
+   jumpY=special&&proc>=0?host.UTSwordMoves.lift?.(index,proc)||0:0;
+   rig.jump=jumpY;hips.position.y+=jumpY;
+   // Kunai throw with the free left hand (single blade only).
+   throwW=!dual&&special&&index===9&&proc>=0?s(.05,.18)-s(.50,.80):0;throwU=s(.18,.32);
+   // Blade drawn from the scabbard during the first eighth of the iaido.
+   // Idle: follow the stance. In a move only the draw clock sheathes the
+   // blade; a charge cancelled into another move hands over through the
+   // carry, and the left hand leaves the scabbard quickly but not at once.
+   const drawing=index===4&&special&&proc>=0,was=sheathW;
+   sheathW=proc<0?stanceW:drawing?1-smooth(proc,0,.12):0;
+   if(!drawing&&was-sheathW>.05)jump=true;
+   const hand=proc<0?stanceW:drawing?1-smooth(proc,.60,.80):0;
+   leftW=proc<0||drawing?hand:Math.max(hand,leftW*Math.exp(-frameDt*20));
+   if(leftW<1e-3)leftW=0;
+   const move=special?host.UTSwordMoves.moves[index]:null;
+   const charged=!!move?.charged&&proc>=0&&proc<1;
+   const goal=charging?(.25+.75*level)*stanceW:drawing?Math.max(.35,lastCharge)*(1-smooth(proc,.40,.80)):
+    charged?.6*(smooth(proc,.08,.2)-smooth(proc,.62,.82)):0;
+   glow=ease(glow,goal,goal>glow?14:5);if(glow<.004)glow=0;
+   const power=Number(state.power)>0;
+   furyOn=Number(state.fury)>0;
+   auraW=ease(auraW,power||furyOn?1:0,power||furyOn?7:3);if(auraW<.004)auraW=0;
+   tone=furyOn?3:power?2:charged||glow>.15?1:0;
    sword.visible=fall<.35&&tuck<.21;
    f.plume.visible=!!state.flaming;
    f.plume.material.uniforms.clock.value=time;
-   point.material=state.flaming?bright:sharp;
-   const impulse=smooth(proc,.302,.52)-smooth(proc,.526,.71);
-   cloakMesh.update(dt,time,drive,hipTurn+twist,Math.max(fall,tuck),impulse*(wave?1:.72));
+   point.material=state.flaming?bright:glow?glowing:sharp;
+   if(dual){
+    sword2.visible=sword.visible;f2.plume.visible=f.plume.visible;
+    f2.plume.material.uniforms.clock.value=time;point2.material=point.material;
+   }
+   if(glow){
+    glowing.emissive.copy(steelGlow).lerp(goldGlow,glow);
+    glowing.emissiveIntensity=1+2.4*glow*(.9+.1*Math.sin(time*17));
+   }
+   // The spin itself would wrap the cape; only its rate flares the hem.
+   const flare=Math.max(-1.2,Math.min(1.2,-.05*spinRate));
+   cloakMesh.update(dt,time,drive,hipTurn+twist+flare,Math.max(fall,tuck),impulse);
+  }
+  // Scabbard frame in model space; the blade is drawn out by `out` metres.
+  function sheathFrame(out){
+   sayaQ.copy(hips.quaternion).multiply(saya.quaternion);
+   hold.set(0,-sheathed.mouth-out,0).applyQuaternion(saya.quaternion).add(saya.position)
+    .applyQuaternion(hips.quaternion).add(hips.position);
+   holdQ.copy(sayaQ);
+  }
+  // Right scabbard (T2), same convention as sheathFrame.
+  function sheathFrame2(out){
+   sayaQ.copy(hips.quaternion).multiply(saya2.quaternion);
+   hold.set(0,-sheathed.mouth-out,0).applyQuaternion(saya2.quaternion).add(saya2.position)
+    .applyQuaternion(hips.quaternion).add(hips.position);
+   holdQ.copy(sayaQ);
   }
   function pose(upper,applyHeadTaunt){
-   const lean=.055+.044*upper.drive+(index===3?.237:index===2?.115:.178)*strike-.121*load;
+   const lean=.055+.044*upper.drive+bend;
    const turnHead=Math.atan2(Math.sin(aim),Math.cos(aim));
    const facing=T.MathUtils.clamp(turnHead,-.92,.92);
    chest.rotation.set(lean+.04*upper.hurtFront,facing+twist,bank-.044*upper.hurtSide,'YXZ');
@@ -438,26 +678,114 @@
    bones.head.rotation.set(-lean*.39+.01*upper.idle,-counter*.45,.023*upper.hurtSide-bank*.5);
    if(proc<0||proc>.9)applyHeadTaunt();
    const q=host.UTSword.pose(index,proc,bladePose);
-   trail.update(index,proc,facing,f.plume.visible);
+   trail.update(index,proc,facing,f.plume.visible,tone,host.UTSword.pose,0,furyOn,jumpY);
    turn.setFromAxisAngle(Y,facing);
-   sword.position.set(q.x,q.y,q.z).applyQuaternion(turn);
+   sword.position.set(q.x,q.y,q.z).applyQuaternion(turn);sword.position.y+=jumpY;
    forward.set(q.dx,q.dy,q.dz);
    sword.quaternion.setFromUnitVectors(Y,forward).premultiply(turn);
+   if(sheathW>1e-4){
+    // Koiguchi: the charge eases a hand's width of glowing steel out.
+    sheathFrame(.08*level*stanceW);
+    sword.position.lerp(hold,sheathW);sword.quaternion.slerp(holdQ,sheathW);
+   }
+   const jumped=jump;
+   if(jump){
+    jump=false;
+    carryPos.copy(lastPos).sub(sword.position);
+    carryQ.copy(sword.quaternion).invert().premultiply(lastQ);
+    carrySword=carryPos.lengthSq()>1e-12||1-Math.abs(carryQ.w)>1e-9;
+   }else if(carrySword){
+    const decay=Math.exp(-frameDt*18);
+    carryPos.multiplyScalar(decay);carryQ.slerp(still,1-decay);
+    carrySword=carryPos.lengthSq()>1e-10||1-Math.abs(carryQ.w)>1e-8;
+   }
+   if(carrySword){sword.position.add(carryPos);sword.quaternion.premultiply(carryQ)}
+   lastPos.copy(sword.position);lastQ.copy(sword.quaternion);
+   aura.visible=auraW>0;
+   if(auraW){
+    const beat=Math.sin(time*11);
+    auraMat.opacity=auraW*(.34+.12*beat);
+    // Fury: red-gold (tone 3); Twin Power: orange.
+    if(furyOn)auraMat.color.setRGB(1,.22+.42*Math.abs(Math.sin(time*6)),.04);
+    else auraMat.color.setRGB(1,.34+.16*Math.sin(time*5),.10);
+    aura.scale.set(2.3+.35*beat,1.015,5);
+   }
+   if(dual){
+    const o=offhand(index,proc,bladePose2);
+    trail2.update(index,proc,facing,f2.plume.visible,tone,offhand,index<4?.12:0,furyOn,jumpY);
+    sword2.position.set(o.x,o.y,o.z).applyQuaternion(turn);sword2.position.y+=jumpY;
+    forward.set(o.dx,o.dy,o.dz);
+    sword2.quaternion.setFromUnitVectors(Y,forward).premultiply(turn);
+    if(sheathW>1e-4){
+     sheathFrame2(.08*level*stanceW);
+     sword2.position.lerp(hold,sheathW);sword2.quaternion.slerp(holdQ,sheathW);
+    }
+    if(jumped){
+     carryPos2.copy(lastPos2).sub(sword2.position);
+     carryQ2.copy(sword2.quaternion).invert().premultiply(lastQ2);
+     carry2=carryPos2.lengthSq()>1e-12||1-Math.abs(carryQ2.w)>1e-9;
+    }else if(carry2){
+     const decay=Math.exp(-frameDt*18);
+     carryPos2.multiplyScalar(decay);carryQ2.slerp(still,1-decay);
+     carry2=carryPos2.lengthSq()>1e-10||1-Math.abs(carryQ2.w)>1e-8;
+    }
+    if(carry2){sword2.position.add(carryPos2);sword2.quaternion.premultiply(carryQ2)}
+    lastPos2.copy(sword2.position);lastQ2.copy(sword2.quaternion);
+    aura2.visible=aura.visible;aura2.scale.copy(aura.scale);
+   }
    // Express the sword in the chest's moving coordinate frame. Wrist and
    // elbow targets move with the hilt; no independent hand interpolation.
    inv.copy(hips.quaternion).invert();
    local.copy(sword.position).sub(hips.position).applyQuaternion(inv).sub(chest.position);
-   inv.premultiply(turn.copy(chest.quaternion).invert());
-   local.applyQuaternion(turn);swordQ.copy(inv).multiply(sword.quaternion);
+   chestInv.copy(chest.quaternion).invert();
+   inv.premultiply(chestInv);
+   local.applyQuaternion(chestInv);swordQ.copy(inv).multiply(sword.quaternion);
+   if(dual){
+    // Second blade in the same chest frame (inv already holds chest^-1 * hips^-1).
+    local2.copy(sword2.position).sub(hips.position).applyQuaternion(chestInv.copy(hips.quaternion).invert()).sub(chest.position);
+    chestInv.copy(chest.quaternion).invert();
+    local2.applyQuaternion(chestInv);swordQ2.copy(inv).multiply(sword2.quaternion);
+   }
    for(const side of ['L','R']){
     const s=side==='L'?1:-1;
-    target.set(0,-.072*s,0).applyQuaternion(swordQ).add(local);
+    // One hand per blade with twin blades: each palm at its grip's centre.
+    const lefty=dual&&s===1,hilt=lefty?swordQ2:swordQ;
+    target.set(0,dual?0:-.072*s,0).applyQuaternion(hilt).add(lefty?local2:local);
     // Let each wrist roll towards its own shoulder while both palms remain on the grip.
-    offset.set(.034*s,0,-.105).applyQuaternion(swordQ).normalize();
+    offset.set(.034*s,0,-.105).applyQuaternion(hilt).normalize();
     pole.copy(arms[side].first.position).sub(target).normalize();
     direction.copy(offset).lerp(pole,.82).normalize();
-    wrist.setFromUnitVectors(offset,direction).multiply(swordQ).multiply(wristQ);
+    wrist.setFromUnitVectors(offset,direction).multiply(hilt).multiply(wristQ);
     target.addScaledVector(direction,gripRadius);
+    if(s===1&&throwW>1e-4){
+     // Kunai: the free hand winds back by the shoulder and flings forward.
+     throwBack.set(.20,.30,-.06);throwOut.set(.10,.36,.56);
+     throwBack.lerp(throwOut,throwU);
+     target.lerp(throwBack,throwW);
+    }
+    if(s===1&&leftW>1e-4&&!dual){
+     // Left hand on the scabbard just behind the mouth (saya-biki).
+     handQ.copy(chestInv).multiply(saya.quaternion);
+     hand.set(0,.07,0).applyQuaternion(saya.quaternion).add(saya.position).sub(chest.position).applyQuaternion(chestInv);
+     offset.set(.034,0,-.105).applyQuaternion(handQ).normalize();
+     pole.copy(arms.L.first.position).sub(hand).normalize();
+     direction.copy(offset).lerp(pole,.82).normalize();
+     hand.addScaledVector(direction,gripRadius);
+     target.lerp(hand,leftW);
+     wrist.slerp(holdQ.setFromUnitVectors(offset,direction).multiply(handQ).multiply(wristQ),leftW);
+    }
+    if(lefty){
+     // The mirrored blade can leave the left arm's reach while the torso
+     // coils for the main stroke: pull blade and trail back into the palm.
+     reachShift.copy(target).sub(arms.L.first.position);
+     const span=reachShift.length(),reach=arms.L.a+arms.L.b-.002;
+     if(span>reach){
+      reachShift.multiplyScalar(reach/span-1);target.add(reachShift);
+      reachShift.applyQuaternion(chest.quaternion).applyQuaternion(hips.quaternion);
+      sword2.position.add(reachShift);
+      trail2.ribbon.position.add(reachShift);
+     }
+    }
     pole.set(s*.8,-.81,-.44);
     solve(arms[side],target,pole,wrist);
    }
@@ -468,12 +796,22 @@
    base.set(0,.19,0).applyMatrix4(sword.matrixWorld);
    tip.set(0,1.4,0).applyMatrix4(sword.matrixWorld);return true;
   }
+  // Second blade (T2); false without it.
+  function getBladeWorld2(base,tip){
+   if(!sword2||!sword2.visible)return false;
+   sword2.updateWorldMatrix(true,false);
+   base.set(0,.19,0).applyMatrix4(sword2.matrixWorld);
+   tip.set(0,1.4,0).applyMatrix4(sword2.matrixWorld);return true;
+  }
   function getTorchWorld(origin,dir){
    chest.updateWorldMatrix(true,false);origin.set(.08,.27,.25).applyMatrix4(chest.matrixWorld);
    dir.set(0,0,1).transformDirection(chest.matrixWorld);
    return true;
   }
-  function dispose(){cloakMesh.dispose();trail.dispose();f.dispose()}
+  function dispose(){
+   cloakMesh.dispose();trail.dispose();f.dispose();glowing.dispose();auraMat.dispose();
+   if(dual){trail2.dispose();f2.dispose()}
+  }
   return rig;
  }
  host.UTSkanderbeg={create};

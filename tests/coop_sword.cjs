@@ -8,7 +8,7 @@ global.window=globalThis;
 const T=global.THREE=require(path.join(root,'three.js'));
 T.TextureLoader.prototype.load=()=>new T.Texture();
 for(const name of ['roster','reload-rig','actor-data','worlds','arcade-fx','damage-look','enemy-rigs',
- 'sword-pose','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','sword-wave','combat','coop-replica','coop-game'])
+ 'sword-pose','sword-moves','skanderbeg','actors','loose-hand','ragdoll','boss-encounters','sword-fx','sword-wave','combat','coop-replica','coop-game'])
  require(path.join(root,name+'.js'));
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const heroes=vm.runInNewContext(source.slice(source.indexOf('const HEROES = ['),source.indexOf('const clamp = (v,lo,hi)'))+';HEROES;');
@@ -27,11 +27,11 @@ const forward=new T.Vector3(0,0,1),point=new T.Vector3(0,1,6),base=new T.Vector3
 const seen=[],makeCuts=UTSwordFX.create;
 UTSwordFX.create=(scene,...args)=>{
  const cuts=makeCuts(scene,...args),hit=cuts.hit;
- cuts.hit=(e,at,n,d,fire,lethal)=>{
+ cuts.hit=(e,at,n,d,fire,lethal,opts)=>{
   assert(e.model);near(n.length(),1);near(d.length(),1);
   const local=[at.x-e.p.x,at.y-e.p.y,at.z-e.p.z];
-  const split=hit(e,at,n,d,fire,lethal);
-  seen.push({scene,id:e.id,local,fire,lethal,split});return split;
+  const split=hit(e,at,n,d,fire,lethal,opts);
+  seen.push({scene,id:e.id,local,fire,lethal,split,charged:!!opts?.charged,impulse:opts?.impulse});return split;
  };
  return cuts;
 };
@@ -48,7 +48,7 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
    sendFrame(frame){
     const packet=copy(frame);
     if(!frames){
-     for(const change of [f=>f.a[15]=4,f=>f.b[16]=1.01,f=>f.a[17]=2,
+     for(const change of [f=>f.a[15]=8,f=>f.b[16]=1.01,f=>f.a[17]=2,f=>f.a[18]=1.2,f=>f.b[19]=2,f=>f.a.pop(),
        f=>f.s.w[1]=a.sword?'pistol':'sword',f=>f.s.m.push([b.sword?'pistol':'sword',1,1])]){
       const bad=copy(packet);change(bad);assert(!guest.game.frame(bad));
      }
@@ -56,7 +56,7 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
     const cut=packet.entities.e.find(k=>k[1]===15);
     if(cut&&!corrupt){
      corrupt=true;
-     for(const [key,val] of [[2,-1],[3,9],[4,64],[5,7777],[11,2001],[17,-4000]]){
+     for(const [key,val] of [[2,-1],[3,9],[4,128],[5,7777],[11,2001],[17,-4000],[18,101]]){
       const bad=copy(packet);bad.entities.e.find(k=>k[1]===15)[key]=val;
       assert(!guest.game.frame(bad));
      }
@@ -260,6 +260,83 @@ for(const [a,b] of [[heroes[0],knight],[knight,heroes[1]],[knight,knight]]){
    console.log('OK · guest boss strikes',strikes,'host and replica');
   }
   console.log('OK · paired swords',a.id,b.id,frames,'frames, 4+1 swings, dropped cut, dropped wave, loadouts and fire');
+  if(a.sword&&b.sword)samurai();
+ function samurai(){
+  // Samurai moves over the network (docs §5-§6): the guest's hold, parry and
+  // dash reach the host's state machine through the 16-number input; poses
+  // carry moves 4-7 and the charge; charged cuts fly apart on both phones.
+  dt=1/60;
+  const mate=leader.game.partner,M=UTSwordMoves;
+  function drive(n,controls={},yaw=0){
+   for(let i=0;i<n;i++){
+    const c={x:0,y:0,fire:false,swordTap:false,parry:false,dash:false,...(i===0?controls:{fire:!!controls.fire,x:controls.x||0,y:controls.y||0})};
+    guest.game.guestStep(dt,c,yaw,0,point);
+    assert(!c.parry&&!c.dash,'the guest consumes its edges');
+    leader.world.update(dt,[leader.p,mate,...leader.game.actors()]);
+    leader.game.hostStep(dt,yaw,0);leader.game.update(dt);
+   }
+  }
+  drive(70);
+  let victim=null;
+  for(let i=0;i<600&&!victim;i++){drive(1);victim=g._npcs.find(o=>o.hp>0&&!o.isExtra&&!o.isBoss)}
+  assert(victim,'an enemy for the Iaido');
+  const park=(e,z)=>{Object.assign(e.p,{x:mate.x+.2,y:mate.y,z:mate.z+z});e.path=[];e.yaw=Math.PI;e.speedFactor=0;e.navTimer=5;e.attackTimer=50};
+  park(victim,30);
+  const seenBefore=seen.length,startZ=mate.z;
+  // Hold attack 1.3 s on the guest: charge on the host, mirrored back.
+  drive(78,{fire:true});
+  assert.equal(leader.game.mateSlashProgress,-1,'no stroke while held');
+  assert.equal(leader.game.mateSwordCharge,1);near(guest.game.swordCharge,1);
+  assert.equal(guest.game.slashProgress,-1);
+  park(victim,3);
+  drive(1);drive(4);
+  assert.equal(leader.game.mateSlash,M.IAIDO);assert.equal(guest.game.slash,M.IAIDO);
+  assert.equal(guest.game.swordCharge,-1);
+  drive(50);
+  assert(mate.z-startZ>5.5,'partner ran the Iaido '+(mate.z-startZ));
+  assert.equal(victim.hp,0);
+  const cut=seen.slice(seenBefore).filter(h=>h.id===victim.id);
+  assert.equal(cut.length,2,'cut on host and replayed on the guest');
+  assert(cut.every(h=>h.charged&&h.lethal&&h.split&&Math.abs(h.impulse-1)<.011),'charged halves on both phones');
+  assert.equal(cut[0].scene,leader.scene);assert.equal(cut[1].scene,guest.scene);
+  for(const [phone,partner] of [[leader,true],[guest,false]]){
+   const swing=phone.events.filter(e=>e.type==='swordSwing'&&!!e.partner===partner).at(-1);
+   assert.equal(swing.slash,M.IAIDO);
+  }
+  // Parry and dash are edges in p[13]/p[14]; the moves come back in p[15].
+  drive(40);
+  drive(1,{parry:true});drive(5);
+  assert.equal(leader.game.mateSlash,M.PARRY);assert.equal(guest.game.slash,M.PARRY);
+  assert(guest.game.slashProgress>0);
+  drive(60);
+  // The stick steers the dash (yaw 0: stick x is world -X, stick y is +Z).
+  // Pick a side of the Villa with 6 m of free floor.
+  const sticks=[[1,0],[-1,0],[0,1],[0,-1]],free=([sx,sy])=>{
+   const q=leader.world.move(mate,-sx*6,sy*6,.28,true);return Math.hypot(q.x-mate.x,q.z-mate.z)>5.95};
+  let stick=sticks.find(free);
+  if(!stick){Object.assign(mate,leader.world.spawn);drive(10);stick=sticks.find(free)}
+  assert(stick,'room for a dash');
+  const x0=mate.x,z0=mate.z,[sx,sy]=stick;
+  drive(1,{dash:true,x:sx,y:sy});drive(4,{x:sx,y:sy});drive(6);
+  assert.equal(leader.game.mateSlash,M.DASH);assert.equal(guest.game.slash,M.DASH);
+  drive(30);
+  assert(Math.hypot(mate.x-x0+6*sx,mate.z-z0-6*sy)<.25,'partner dash '+[mate.x-x0,mate.z-z0]);
+  drive(40);
+  // A parry by the partner is replayed once on the guest as its own.
+  const parries=()=>guest.events.filter(e=>e.type==='swordParry');
+  assert.equal(parries().length,0);
+  UTReplica.capture(g,'swordParry',{partner:true,perfect:true,at:{x:mate.x,y:mate.y+1.6,z:mate.z}});
+  drive(12);
+  assert.equal(parries().length,1);assert.equal(parries()[0].partner,false);
+  // 2.0: 21 numbers (p[19] aura|fury bits, p[20] power-up mask).
+  assert(UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,-1,1,0]));
+  assert(!UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,.5,1,0]),'charge and stroke together');
+  assert(!UTCoopGame.poseValid([0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,7,.5,0,-1,1]),'a 1.9 pose of 20 numbers');
+  assert(!UTCoopGame.inputValid([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.6]));
+  assert(!UTCoopGame.inputValid([0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0]));
+  assert(UTCoopGame.inputValid([0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1.5]));
+  console.log('OK · samurai co-op: guest Iaido charge/release with charged halves on both phones, parry and dash edges');
+ }
  }finally{
   for(const x of [leader,guest])if(x){x.game.dispose();x.world.dispose()}
  }

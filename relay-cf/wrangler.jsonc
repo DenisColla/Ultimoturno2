@@ -1,0 +1,17 @@
+{
+  // Relay co-op di Ultimo Turno (UT/2.0/5). Piano gratuito di Cloudflare:
+  // Durable Object con backend SQLite (obbligatorio sul piano Free).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ultimo-turno-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
+  "observability": { "enabled": false }
+  // Nessuna "vars" in produzione: TIME_SCALE, SOFT_DAILY_LIMIT, TEST_FORCE_QUOTA
+  // e TEST_HOOKS si passano solo a wrangler dev con --var (test/dev.cjs).
+}

@@ -63,7 +63,9 @@ function getModel(id){
 }
 function create(kind,scene,options={}){
  const T=host.THREE;
- if(!['house','ship','office','empty','parliament'].includes(kind))kind='empty';
+ // The open world lives in openworld.js (same contract, plus world.open).
+ if(kind==='openworld'){if(host.UTOpenWorld)return host.UTOpenWorld.create(scene,options);kind='empty'}
+ if(!['house','ship','office','empty','parliament','openworld'].includes(kind))kind='empty';
  const parliament=kind==='parliament';
  const parliamentStage=parliament?Math.max(1,Math.min(4,Math.trunc(options.stage)||4)):0;
  let chamber=null,coopPartner=null,replicating=false;

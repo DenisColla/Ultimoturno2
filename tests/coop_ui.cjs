@@ -6,6 +6,14 @@ const html=load('index.html');
 assert(html.includes('id="reviveLabel">offrendo RAKI</strong>'));
 const order=['coop-link','coop-replica','coop-game','main'].map(n=>html.indexOf('src="'+n+'.js"'));
 assert(order.every((x,i)=>x>=0&&(!i||x>order[i-1])));
+// 1.9.0: the city before worlds.js, the samurai moves after the sword pose,
+// the wave rules before combat.js (docs/OPEN_WORLD.md §1).
+// 2.0.0: upgrades and wardrobe after the enemy rigs, the power-ups after the wave rules (docs/V2_0.md §7).
+for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','worlds'],['ow-waves','combat','coop-replica'],
+ ['enemy-rigs','upgrades','wardrobe','sword-pose'],['ow-waves','powerups','combat']]){
+ const at=chain.map(n=>html.indexOf('src="'+n+'.js"'));
+ assert(at.every((x,i)=>x>=0&&(!i||x>at[i-1])),'ordine degli script: '+chain.join(' < '));
+}
 class Element extends EventTarget{
  constructor(id){
   super();this.id=id;this.children=[];this.attrs={};this.dataset={};this.style={};
@@ -26,13 +34,13 @@ class Element extends EventTarget{
  }
  click(){this.onclick?.();this.dispatchEvent(new Event('click'))}
 }
-function start(lan,online=false,heroes={}){
+function start(lan,online=false,heroes={},globals={}){
  const document=new EventTarget(),body=document.body=new Element('body');
  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))body.append(new Element(id));
  const $=document.getElementById=id=>body.find(id);
  document.createElement=()=>new Element();
  document.querySelectorAll=()=>[];
- const window=Object.assign(new EventTarget(),{ArcEconomy:{format:String},matchMedia:()=>({matches:false})});
+ const window=Object.assign(new EventTarget(),{ArcEconomy:{format:String},matchMedia:()=>({matches:false})},globals);
  if(lan)window.TurnoLAN={};
  window.UTRelay={available:()=>online};
  const events=[];
@@ -44,7 +52,7 @@ function start(lan,online=false,heroes={}){
   equip:id=>events.push(['equip',id]),adrenaline:()=>events.push('adrenaline'),reload:()=>events.push('reload'),...heroes});
  ui.openMenu();
  const key=(code,type='keydown')=>window.dispatchEvent(Object.assign(new Event(type),{code}));
- return {$,ui,events,key,eco:window.ArcEconomy,bridge:window.TurnoLAN}
+ return {$,ui,events,key,eco:window.ArcEconomy,bridge:window.TurnoLAN,win:window}
 }
 for(const online of [true,false]){
  const {$,ui,events}=start(true,online);
@@ -78,11 +86,18 @@ solo.ui.openCoop();assert.equal(solo.ui.screen,'home');
 solo.ui.showGame();assert(!solo.$('storeBtn').hidden&&!solo.$('armsBtn').hidden&&solo.$('mateMeter').hidden);
 solo.$('pauseBtn').click();assert.equal(solo.ui.screen,'pause');assert(solo.$('pauseHeroes'));
 for(const lan of [false,true]){
- const {$,ui,events}=start(lan,true);
+ const {$,ui,events,win}=start(lan,true);
  assert(!$('homeCoop').hidden);assert.equal($('coopBadge').textContent,'Online');
  $('homeCoop').click();assert.equal($('coopInternet').attrs['aria-pressed'],'true');
  assert.equal($('coopLocal').disabled,!lan);assert(!$('coopNoInternet'));
  $('coopHost').click();assert.deepEqual(events,[['host-online',1]]);
+ // The joining hint: Render's cold start, none on Cloudflare (review 2.0).
+ const note=()=>$('panelBody').children.find(c=>c.className==='sceneNote')?.textContent;
+ ui.coopStatus('joining',{hosting:true,online:true});assert.match(note(),/circa un minuto/);
+ win.UTRelay.coldStart=()=>false;
+ ui.coopStatus('joining',{hosting:true,online:true});
+ assert.equal(note(),'Collegamento al server in corso. Il gioco riprova automaticamente.');
+ delete win.UTRelay.coldStart;
  ui.coopStatus('waiting',{ip:'',online:true,code:'00000012'});
  assert.equal($('coopRoomCode').textContent,'0000 0012');assert(!$('coopRoomIP'));
  ui.back();$('coopJoin').click();assert(!$('coopIP'));
@@ -391,5 +406,160 @@ for(const inPause of [false,true]){
   assert.equal($('storeBtn').hidden,mode==='coop')
  }
 }
+// Mondo aperto 1.9.0: home button, setup, HUD, Parata/Scatto, co-op selector,
+// reconnection overlay and both result screens (docs §6-§7).
+{
+ const rules={WAVES:6,SEAL:{power:40},total:coop=>coop?325:269};
+ const {$,ui,events}=start(true,true,{
+  openRecord:()=>({best:{wave:3,kills:40,seconds:125},clears:1}),
+  start:p=>events.push(['start',p.mode,p.world,p.level]),
+  coopHostOnline:(level,mode)=>events.push(['host-online',level,mode]),
+  coopHost:(level,mode)=>events.push(['host',level,mode])
+ },{UTOpenWaves:rules,UTSwordMoves:{}});
+ assert(!$('homeOpenWorld').hidden);
+ $('homeOpenWorld').click();assert.equal(ui.screen,'openSetup');
+ assert.equal($('openRecord').textContent,'Ondata 3/6 · 40 zombie · 2:05');
+ assert($('openHeroes').children.length&&$('openQualityLow'));
+ $('openQualityLow').click();assert.equal($('openQualityLow').attrs['aria-pressed'],'true');
+ $('openStart').click();assert.deepEqual(events.pop(),['start','open','openworld',1]);
+ ui.showLoading('openworld',1,3000);
+ assert.match($('loadingLevel').textContent,/Mondo aperto/);assert.equal($('loadingWorld').textContent,'Città');
+ const drawn=[];
+ ui.setOpenWorld({minimap:{draw:(...args)=>drawn.push(args)}},{player:{x:0,z:0},yaw:()=>0,partner:()=>null,actors:()=>[]});
+ ui.showGame();
+ const open={wave:2,waves:6,waveLeft:7,waveTotal:30,intermission:0,power:0,kinds:{},mission:null,nearest:{bearing:0,distance:12},supplyCrates:0};
+ ui.updateHUD({mode:'open',zoneName:'Bazar',open,nearestBearing:Math.PI/2,remaining:7});
+ assert(!$('openMap').hidden);assert.equal($('mapZone').textContent,'Bazar');
+ assert.equal($('levelTag').textContent,'Mondo aperto  /  Ondata 2/6');assert.equal($('countValue').textContent,'7');
+ assert(!$('nearestCue').hidden&&$('twinPower').hidden&&$('waveBanner').hidden&&$('openMission').hidden);
+ assert.equal($('nearestText').textContent,'12 m');assert.equal($('nearestArrow').style.transform,'rotate(90deg)');
+ ui.updateHUD({open:{...open,power:30,nearest:null}});
+ assert(!$('twinPower').hidden&&$('nearestCue').hidden);
+ assert.equal($('twinText').textContent,'POTERE GEMELLO · 30 s');assert.equal($('twinBar').style.transform,'scaleX(0.750)');
+ ui.updateHUD({open:{...open,intermission:8.2,nearest:null}});
+ assert(!$('waveBanner').hidden);assert.equal($('waveTitle').textContent,'Ondata 2 superata');
+ assert.match($('countLabel').textContent,/Prossima ondata/);assert.equal($('countValue').textContent,'9 s');
+ const mission={id:1,phase:'seek',a:{x:0,z:0,on:false},b:{x:5,z:5,on:true},hold:.5,solo:false,timer:0};
+ ui.updateHUD({open:{...open,mission},destination:{x:0,y:0,z:20},objective:'Raggiungi il Sigillo A',sealDistance:23.4,exitBearing:Math.PI});
+ assert(!$('openMission').hidden);assert.equal($('missionLabel').textContent,'Raggiungi il Sigillo A');
+ assert.equal($('missionInfo').textContent,'23 m · Compagno sul sigillo');
+ assert.equal($('sealBar').style.transform,'scaleX(0.500)');assert.equal($('missionArrow').style.transform,'rotate(180deg)');
+ assert($('exitArrow').hidden,'la rotta del sigillo usa il suo indicatore');
+ // Samurai buttons only with the sword; the dash track follows the 1.6 s cooldown.
+ assert($('parryBtn').hidden&&$('dashBtn').hidden);
+ ui.updateHUD({weapon:'sword',weapons:['sword'],dashCooldown:.8,swordCharge:.5,counterReady:true});
+ assert(!$('parryBtn').hidden&&!$('dashBtn').hidden);
+ assert.equal($('dashBar').style.transform,'scaleX(0.500)');
+ assert($('fire').classList.has('charging')&&$('fire').classList.has('counterReady'));
+ $('parryBtn').dispatchEvent(Object.assign(new Event('click'),{detail:0}));assert.equal(ui.input.parry,true);
+ $('dashBtn').dispatchEvent(Object.assign(new Event('click'),{detail:0}));assert.equal(ui.input.dash,true);
+ ui.finish(false,{mode:'open',wave:3,kills:41,seconds:130,record:{best:{wave:3,kills:41,seconds:130},clears:1}});
+ assert.equal(ui.screen,'result');assert.match($('openRecordLine').textContent,/^Nuovo record · Ondata 3\/6/);
+ assert.match(text($('openSummary')),/41 zombie eliminati · 2:10/);assert($('retryBtn'));
+ // The next session without an open block hides the city HUD.
+ ui.setOpenWorld(null);ui.showGame();ui.updateHUD({mode:'arcade',level:2,weapon:'pistol',weapons:['pistol']});
+ assert($('openMap').hidden&&$('openMission').hidden);assert.match($('levelTag').textContent,/^Liv\. 2/);
+ // Co-op: Campagna / Mondo aperto. The host passes the mode, the guest reads it from the hello.
+ ui.openMenu();ui.openCoop(true);
+ assert.equal($('coopCampaign').attrs['aria-pressed'],'true');
+ $('coopOpenWorld').click();assert.equal($('coopOpenWorld').attrs['aria-pressed'],'true');
+ assert(text($('coopRules')).includes('325 zombie in squadra')&&!$('coopStage'));
+ $('coopHost').click();assert.deepEqual(events.pop(),['host-online',1,'open']);
+ ui.coopStatus('waiting',{ip:'',online:true,code:'00000012'});assert.match(text($('panelBody')),/Mondo aperto/);
+ ui.back();$('coopCampaign').click();$('coopHost').click();assert.deepEqual(events.pop(),['host-online',1,undefined]);
+ ui.back();
+ ui.coopStatus('connected',{level:1,host:false,mode:'open'});
+ assert.match(text($('panelBody')),/Mondo aperto · Città/);
+ ui.showLoading('openworld',1,3000);assert.match($('loadingLevel').textContent,/Co-op  \/  Mondo aperto/);
+ ui.showGame();
+ ui.updateHUD({mode:'coop',open:{...open},netState:'slow'});
+ assert(!$('netStatus').hidden);assert.equal($('netText').textContent,'Rete lenta');
+ ui.coopStatus('reconnecting',{seconds:27});
+ assert(!$('netOverlay').hidden);assert.equal($('netSeconds').textContent,'27 s');
+ ui.coopStatus('reconnecting',{seconds:26});assert.equal($('netSeconds').textContent,'26 s');
+ ui.coopStatus('resumed',{seconds:4});assert($('netOverlay').hidden);assert.equal($('notice').textContent,'Connessione ripristinata');
+ ui.updateHUD({netState:'ok'});assert($('netStatus').hidden);
+ ui.openPause();assert.match(text($('panelBody')),/Mondo aperto · Ondata 2\/6/);ui.showGame();
+ ui.finish(false,{mode:'open',coop:true,wave:4,kills:60,seconds:300,record:null});
+ assert.equal(ui.screen,'coopResult');assert.match($('coopNext').textContent,/Riprova · Mondo aperto/);
+ $('coopNext').click();assert.equal(events.pop(),'next');assert($('coopNext').disabled);
+ ui.coopStatus('connected',{level:1,host:true,mode:'open'});ui.showGame();
+ ui.finish(true,{mode:'open',coop:true,wave:6,kills:325,seconds:900,record:null});
+ assert.equal($('pageTitle').textContent,'Città liberata');assert(!$('coopNext')&&$('coopRetry'));
+ // The open-world menu opens co-op on its tab; the home button always means the campaign.
+ ui.openMenu();$('homeOpenWorld').click();$('openCoop').click();
+ assert.equal($('coopOpenWorld').attrs['aria-pressed'],'true');
+ ui.openMenu();$('homeCoop').click();
+ assert.equal($('coopCampaign').attrs['aria-pressed'],'true');
+ $('coopHost').click();assert.deepEqual(events.pop(),['host-online',1,undefined]);
+}
+// 2.0: Potenziamenti, Guardaroba, LAME / FURIA and the power-up HUD (docs/V2_0.md §6).
+{
+ const fresh=['homeUpgrades','homeWardrobe','powerBanner','powerBannerIcon','powerBannerText','kunaiBtn','kunaiBar','furyBtn','furyRing','furyLabel','powerHUD',
+  'powerChip0','powerChip1','powerChip2','powerChip3','powerChip4'];
+ const uiSource=load('ui.js');
+ for(const id of fresh){
+  assert(html.includes('id="'+id+'"'),'id mancante in index.html: '+id);
+  assert(uiSource.includes("'"+id+"'")||/powerChip\d/.test(id),'id non usato da ui.js: '+id);
+ }
+ const saved=new Map(),store={getItem:k=>saved.get(k)??null,setItem(k,v){saved.set(k,String(v))},removeItem(k){saved.delete(k)}};
+ const eco={points:20000000,format:n=>Math.round(n)+' Lek',spend(n){if(!(n<=this.points))return false;this.points-=n;return true},addPoints(n){this.points+=n},ownsHero:id=>id==='skanderbeg'};
+ const host={localStorage:store,ArcEconomy:eco};
+ vm.runInNewContext(load('upgrades.js'),{window:host});vm.runInNewContext(load('wardrobe.js'),{window:host});
+ const U=host.UTUpgrades,W=host.UTWardrobe,looks=[];
+ const {$,ui,key}=start(false,false,{lookFor(id,look){looks.push([id,look.slice()]);return {id,wardrobe:look}}},{UTUpgrades:U,UTWardrobe:W,ArcEconomy:eco,UTSwordMoves:{KUNAI_COOLDOWN:4,FURY_SECONDS:8}});
+ const all=(n,out=[])=>{out.push(n);for(const c of n.children||[])all(c,out);return out};
+ const pick=(root,test)=>all(root).find(test);
+ ui.setHeroes([{id:'edo',name:'Edo Ramo',unlocked:true,active:true,lockText:'Sbloccato'},{id:'salo',name:'Salo Beriso',unlocked:false,lockText:'Sblocca al Mondo 2'},
+  {id:'aaron',name:'Aaron Velai',unlocked:false,lockText:'Sblocca al Mondo 3'},{id:'skanderbeg',name:'Skanderbeg',unlocked:true,sword:true,lockText:'7000000 Lek'}]);
+ assert(!$('homeUpgrades').hidden&&!$('homeWardrobe').hidden);
+ $('homeUpgrades').click();assert.equal(ui.screen,'upgrades');assert.equal($('pageTitle').textContent,'Potenziamenti');
+ let buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');
+ assert.equal(buy.textContent,'Potenzia · 1000000 Lek');assert(!buy.disabled);
+ buy.click();assert.equal(U.levels('edo').dmg,1);assert.equal(eco.points,19000000);
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');assert.equal(buy.textContent,'Potenzia · 2000000 Lek');
+ eco.points=500;ui.upgradesPanel('edo');
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='hp');assert.equal(buy.textContent,'Ti mancano 999500 Lek');assert(buy.disabled);
+ eco.points=40000000;ui.upgradesPanel('skanderbeg');
+ assert.equal($('tierList').children.length,3);
+ const tier=pick($('tierList'),n=>n.dataset?.tierBuy==='1');assert.equal(tier.textContent,'Sblocca · 8000000 Lek');
+ tier.click();assert.equal(U.levels('skanderbeg').tier,1);assert.equal(eco.points,32000000);
+ assert.match(all($('tierList').children[0]).map(n=>n.textContent).join(' '),/Acquistato/);
+ assert.match(all($('tierList').children[1]).map(n=>n.textContent).join(' '),/Disponibile/);
+ assert.match(all($('tierList').children[2]).map(n=>n.textContent).join(' '),/Richiede il potenziamento precedente/);
+ ui.back();assert.equal(ui.screen,'home');
+ $('homeWardrobe').click();assert.equal(ui.screen,'wardrobe');assert.equal(looks.at(-1)[0],'edo');
+ const chips=$('wardrobeChips');assert.equal(chips.children.length,W.slots('edo')[0].items.length);
+ chips.children[6].click();
+ assert.equal(JSON.stringify(looks.at(-1)),'["edo",[6,0,0,0,0]]','anteprima del capo provato');
+ assert.equal($('wardrobeAction').textContent,'Compra · 1000000 Lek');
+ $('wardrobeAction').click();assert.equal(W.look('edo')[0],6);assert.equal(eco.points,31000000);
+ assert.equal($('wardrobeAction').textContent,'Indossato');assert($('wardrobeAction').disabled);
+ ui.back();assert.equal(ui.screen,'home');
+ // LAME with tier ≥ 1, FURIA with tier 3; E and G as on the touch buttons.
+ ui.showGame();
+ ui.updateHUD({mode:'training',weapon:'sword',weapons:['sword'],swordTier:1,kunaiCooldown:2});
+ assert(!$('kunaiBtn').hidden&&$('furyBtn').hidden);assert.equal($('kunaiBar').style.transform,'scaleX(0.500)');
+ key('KeyG');assert.equal(ui.input.fury,false,'Furia senza il terzo potenziamento');
+ key('KeyE');assert.equal(ui.input.kunai,true);
+ ui.updateHUD({swordTier:3,kunaiCooldown:0,furyGauge:1,furyLeft:0,furyLock:0,fury:false});
+ assert(!$('furyBtn').hidden&&$('furyBtn').classList.has('ready'));assert.equal($('furyLabel').textContent,'FURIA');
+ key('KeyG');assert.equal(ui.input.fury,true);
+ ui.updateHUD({furyGauge:0,furyLeft:5.2,fury:true});
+ assert($('furyBtn').classList.has('active')&&!$('furyBtn').classList.has('ready'));assert.equal($('furyLabel').textContent,'6 s');
+ ui.updateHUD({furyLeft:0,fury:false,furyLock:11.5});
+ assert($('furyBtn').classList.has('locked'));assert.equal($('furyLabel').textContent,'12 s');
+ $('kunaiBtn').dispatchEvent(Object.assign(new Event('click'),{detail:0}));assert.equal(ui.input.kunai,true);
+ // Power-up chips (≤ 5) and the pickup banner.
+ ui.updateHUD({powers:[{kind:1,id:'speed',name:'Super velocità',icon:'pwSpeed',color:'#3ad1ff',seconds:6,base:12}]});
+ assert(!$('powerHUD').hidden&&!$('powerChip0').hidden&&$('powerChip1').hidden);assert.equal($('powerChip0').dataset.kind,'1');
+ ui.powerBanner({name:'Super velocità',seconds:12,icon:'pwSpeed',color:'#3ad1ff'});
+ assert(!$('powerBanner').hidden);assert.equal($('powerBannerText').textContent,'Super velocità! 12 s');
+ ui.updateHUD({powers:[]});assert($('powerHUD').hidden);
+ ui.updateHUD({weapon:'pistol',weapons:['pistol'],swordTier:0});assert($('kunaiBtn').hidden&&$('furyBtn').hidden);
+ ui.openMenu();assert($('powerBanner').hidden);
+}
+console.log('OK · 2.0: Potenziamenti, Guardaroba, LAME/FURIA, chip dei power-up e banner');
+console.log('OK · Mondo aperto: home, setup, HUD, Parata/Scatto, selettore co-op, riconnessione, risultati');
 console.log('OK · Skanderbeg offer, wallet, sword-only HUD, four swings, shockwave and bonus in all modes');
 console.log('OK · Both transports, 13 levels, independent co-op progress, guest, ready, exit, revive, arms, duo and finale');

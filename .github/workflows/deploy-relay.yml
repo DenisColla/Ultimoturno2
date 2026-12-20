@@ -1,0 +1,103 @@
+name: Relay Cloudflare (gratuito)
+
+# Pubblica relay-cf/ (server co-op UT/2.0/5) su Cloudflare Workers + Durable
+# Objects, piano gratuito. Guida passo passo: relay-cf/README.md.
+"on":
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-relay
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Controllo dei segreti
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Mancano i segreti CLOUDFLARE_API_TOKEN e/o CLOUDFLARE_ACCOUNT_ID (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Installa wrangler (versioni fissate)
+        working-directory: relay-cf
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npm ci --no-audit --no-fund
+
+      - name: Prove locali del relay (workerd, nessun accesso a Cloudflare)
+        working-directory: relay-cf
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npm test
+
+      - name: Pubblica su Cloudflare
+        working-directory: relay-cf
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -o pipefail
+          if ! npx wrangler deploy 2>&1 | tee deploy.log; then
+            if grep -qi "workers.dev subdomain\|register a workers.dev\|onboarding" deploy.log; then
+              echo "::error::Registra il sottodominio workers.dev aprendo una volta Workers e Pages nel pannello Cloudflare."
+            else
+              echo "::error::Pubblicazione non riuscita. Controlla che il token abbia il permesso Workers Scripts: Edit e che l'Account ID sia giusto."
+            fi
+            exit 1
+          fi
+
+      - name: URL del relay
+        working-directory: relay-cf
+        run: |
+          base=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          if [ -z "$base" ]; then
+            echo "::error::Registra il sottodominio workers.dev aprendo una volta Workers e Pages nel pannello Cloudflare."
+            exit 1
+          fi
+          wss="wss://${base#https://}/room"
+          echo "::notice title=URL relay::$wss"
+          ok=0
+          for i in $(seq 1 20); do
+            if [ "$(curl -fsS --max-time 10 "$base/healthz" 2>/dev/null)" = "ok" ]; then ok=1; break; fi
+            sleep 6
+          done
+          {
+            echo "## Relay co-op pubblicato"
+            echo
+            echo "Indirizzo da usare nell'APK Online:"
+            echo
+            echo '```'
+            echo "$wss"
+            echo '```'
+            echo
+            echo "Controllo: apri $base/healthz nel browser, deve mostrare \`ok\`."
+            echo
+            echo "Poi incolla l'indirizzo nel campo **relay_url** del workflow «APK Android Cloud» (variante online)"
+            echo "oppure salvalo una volta per tutte nella variabile di repository **COOP_RELAY_URL**"
+            echo "(Settings → Secrets and variables → Actions → Variables)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ok" = 1 ]; then
+            echo "Verifica di $base/healthz: ok"
+          else
+            # A brand-new workers.dev subdomain can take a few minutes to resolve.
+            echo "::warning::$base/healthz non risponde ancora: un sottodominio workers.dev appena creato può richiedere qualche minuto. Riprova ad aprirlo più tardi."
+            echo "Attenzione: $base/healthz non ha ancora risposto ok (riprova tra qualche minuto)." >> "$GITHUB_STEP_SUMMARY"
+          fi
