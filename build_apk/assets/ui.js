@@ -160,6 +160,12 @@
   $('knob').style.transform='';movement()
  }
  function closeArms(){armed=false;$('weaponPanel').hidden=true;$('armsBtn').setAttribute('aria-expanded','false')}
+ // Slow motion: the picture narrows, the controls step back but keep working.
+ let film=false;
+ function setFilm(active){
+  if(film===active)return;
+  film=active;$('hud').classList.toggle('film',active);
+ }
  function setBulletCam(active){
   if(bulletCam===active)return;
   bulletCam=active;
@@ -771,7 +777,9 @@
   const balance=Number(window.ArcEconomy?.points)||0,can=balance>=h.price;
   const intro=el('div','swordOffer');
   intro.append(icon('helm'),el('strong','','Solo spada'),el('span','','Sblocco permanente in questo salvataggio'));
-  const detail=el('p','sceneNote','Un colpo elimina zombie comuni ed Élite. '+waveTip+' Contro i boss infligge 366 danni. La lama si infiamma per 15 s ogni minuto.');
+  const detail=el('p','sceneNote',h.id==='samurai'?
+   'Un colpo elimina zombie comuni ed Élite. Premi Attacca a raffica: due fendenti, affondo che trapassa e fendente dal cielo. Al terzo colpo la levetta cambia mossa: indietro ti ritiri tagliando, a sinistra infilzi, a destra tagli ruotando. Tieni premuto Attacca per l’estrazione fulminea. La lama si infiamma per 15 s ogni minuto.':
+   'Un colpo elimina zombie comuni ed Élite. '+waveTip+' Contro i boss infligge 366 danni. La lama si infiamma per 15 s ogni minuto.');
   const bill=el('div','heroBill');
   for(const [label,value] of [['Saldo',balance],['Costo',h.price],[can?'Saldo residuo':'Ti mancano',Math.abs(balance-h.price)]]){
    bill.append(el('span','',label),el('strong','',fmt(value)));
@@ -841,6 +849,11 @@
   'Calcio volante: Scatto + Attacca. Affondo multiplo: Parata + Attacca. Ventaglio di lame: pulsante LAME o E (5 lame, ricarica 4 s). Danno ×1,2, vita 115.',
   'Seconda spada nella mano sinistra: ogni colpo e ogni combo con due lame, mosse più rapide del 10%, Ventaglio a 8 lame. Danno ×1,5, vita 130.',
   'Pulsante FURIA o G a indicatore pieno: 8 s di fendenti continui che devastano gli zombie entro 3,5 m, poi 12 s di recupero. Danno ×1,8, vita 150.'];
+ const SAMURAI_TEXT=[
+  'Seconda katana: ogni colpo diventa doppio. Levetta a sinistra al terzo colpo: le due lame trapassano fino a 3 zombie, li sollevano e li squarciano (ricarica 4 s). Danno ×1,2, vita 115.',
+  'Tutti gli attacchi sono più rapidi del 22%. Levetta a destra al terzo colpo: sedici tagli alternati. Levetta avanti al quarto colpo: salto e picchiata con le due lame. Danno ×1,5, vita 130.',
+  'Pulsante TEMPESTA o G a indicatore pieno: 8 s di vortice con le due katane che falcia gli zombie entro 3,7 m, poi 12 s di recupero. Danno ×1,8, vita 150.'];
+ const swordName=id=>id==='samurai'?'il Samurai':'Skanderbeg';
  const lekMissing=price=>Math.max(0,price-(Number(window.ArcEconomy?.points)||0));
  function walletCard(id){
   const wallet=el('div','stageCard walletCard');wallet.id=id;
@@ -877,16 +890,16 @@
   }
   b.dataset.upgrade=stat;r.append(info,b);return r
  }
- function tierCard(i,tier,owned){
-  const U=window.UTUpgrades,card=el('div','stageCard tierCard');card.dataset.tier=String(i+1);
+ function tierCard(i,tier,owned,id){
+  const U=window.UTUpgrades,names=U.tierNames?.(id)||U.TIER_NAMES,card=el('div','stageCard tierCard');card.dataset.tier=String(i+1);
   const state=i<tier?'Acquistato':i===tier?'Disponibile':'Richiede il potenziamento precedente';
   card.classList.toggle('done',i<tier);card.classList.toggle('next',i===tier);
-  card.append(el('strong','',(i+1)+' · '+U.TIER_NAMES[i]),el('small','tierState',state),el('p','sceneNote',TIER_TEXT[i]));
+  card.append(el('strong','',(i+1)+' · '+names[i]),el('small','tierState',state),el('p','sceneNote',(id==='samurai'?SAMURAI_TEXT:TIER_TEXT)[i]));
   if(i===tier){
    const price=U.TIER_PRICES[i]*U.LEK,miss=lekMissing(price);
-   const b=button(!owned?'Acquista prima Skanderbeg':miss>0?'Ti mancano '+fmt(miss):'Sblocca · '+fmt(price),'primary tierBuy',()=>{
-    const res=U.buyTier();
-    if(res.ok)banner(U.TIER_NAMES[res.tier-1]+' sbloccato');else notice(res.reason);
+   const b=button(!owned?'Acquista prima '+swordName(id):miss>0?'Ti mancano '+fmt(miss):'Sblocca · '+fmt(price),'primary tierBuy',()=>{
+    const res=U.buyTier(id);
+    if(res.ok)banner(names[res.tier-1]+' sbloccato');else notice(res.reason);
     upgradesPanel(upgradeHero)
    });
    b.dataset.tierBuy=String(i+1);b.disabled=!owned||miss>0;card.append(b)
@@ -902,10 +915,10 @@
   body().append(heroTabs(hero.id,next=>upgradesPanel(next)),walletCard('upgradeWallet'));
   window.UTHeroPreview?.show(hero);
   const lv=U.levels(hero.id),locked=!hero.unlocked;
-  if(locked)body().append(el('p','coopSignal',hero.sword?'Acquista Skanderbeg in Personaggio · '+hero.lockText:hero.lockText));
-  if(hero.id===U.KNIGHT){
+  if(locked)body().append(el('p','coopSignal',hero.sword?'Acquista '+swordName(hero.id)+' in Personaggio · '+hero.lockText:hero.lockText));
+  if(hero.sword){
    const list=el('div','tierList');list.id='tierList';
-   for(let i=0;i<U.TIER_MAX;i++)list.append(tierCard(i,lv.tier,!locked));
+   for(let i=0;i<U.TIER_MAX;i++)list.append(tierCard(i,lv.tier,!locked,hero.id));
    body().append(list)
   }else{
    const list=el('div','shopList upgradeList');list.id='upgradeList';
@@ -1235,13 +1248,15 @@
   if(hud.dataset.flame!==(flaming?'1':'0'))hud.dataset.flame=flaming?'1':'0';
   // Preview the next strike as soon as recovery begins. Holding Attacca
   // can skip every idle frame between two consecutive HUD updates.
-  const strike=Number.isInteger(game.slash)?game.slash:strikeCount-1;
+  // The Samurai's combo is moves 12-15 and has no shock wave.
+  const samurai=sword&&game.swordStyle===1,raw=Number.isInteger(game.slash)?game.slash:strikeCount-1;
+  const strike=samurai?raw>=12&&raw<12+strikeCount?raw-12:strikeCount-1:raw;
   const swinging=game.slashProgress>=0&&game.slashProgress<.72;
   const index=sword?String(swinging?strike:(strike+1)%strikeCount):'';
-  window.UTWaveHUD?.update(index,!game.down&&game.hp>0);
+  window.UTWaveHUD?.update(samurai?'':index,!game.down&&game.hp>0);
   if(action.dataset.strike!==index){
    action.dataset.strike=index;
-   const wave=index===String(strikeCount-1),name=wave?'wave':sword?'sword':'aim',symbol=$('attackIcon');
+   const wave=!samurai&&index===String(strikeCount-1),name=wave?'wave':sword?'sword':'aim',symbol=$('attackIcon');
    if(symbol.dataset.icon!==name){symbol.dataset.icon=name;makeIcon(symbol)}
    $('waveTag').hidden=!wave;
    action.setAttribute('aria-label',wave?'Attacca con onda d’urto fino a '+waveRange:sword?'Attacca con la spada':'Fuoco e mira')
@@ -1257,17 +1272,22 @@
  function setVar(node,name,v){if(node?.style?.setProperty&&node.style.getPropertyValue?.(name)!==v)node.style.setProperty(name,v)}
  function samuraiHUD(sword){
   const show=sword&&!!window.UTSwordMoves;
-  if($('parryBtn').hidden===show){$('parryBtn').hidden=$('dashBtn').hidden=!show}
+  // The Samurai dashes and runs through with the stick and the attack button
+  // (third stroke of the combo): no SCATTO and INFILZA on the screen.
+  const samurai=game.swordStyle===1,step=show&&!samurai;
+  if($('parryBtn').hidden===show)$('parryBtn').hidden=!show;
+  if($('dashBtn').hidden===step)$('dashBtn').hidden=!step;
   const action=$('fire'),charge=show&&game.swordCharge>=0?limit(game.swordCharge,0,1):-1;
   action.classList.toggle('charging',charge>=0);
   if(charge>=0){const v=charge.toFixed(2);if(action.style.getPropertyValue?.('--charge')!==v)action.style.setProperty?.('--charge',v)}
   action.classList.toggle('chargeFull',charge>=1);
   action.classList.toggle('counterReady',show&&!!game.counterReady);
-  const tier=show?limit(Math.trunc(Number(game.swordTier)||0),0,3):0,kunai=$('kunaiBtn'),fury=$('furyBtn');
-  if(kunai.hidden!==(tier<1))kunai.hidden=tier<1;
+  const tier=show?limit(Math.trunc(Number(game.swordTier)||0),0,3):0,kunai=$('kunaiBtn'),fury=$('furyBtn'),throws=tier>=1&&!samurai;
+  if(kunai.hidden===throws)kunai.hidden=!throws;
   if(fury.hidden!==(tier<3))fury.hidden=tier<3;
   if(!show)return;
   if(tier>=1){
+   textIf('kunaiLabel','LAME');
    const kc=Math.max(0,Number(game.kunaiCooldown)||0),ks='scaleX('+limit(1-kc/KUNAI_COOL,0,1).toFixed(3)+')',kb=$('kunaiBar');
    if(kb.style.transform!==ks)kb.style.transform=ks;
    kunai.classList.toggle('cooling',kc>0);kunai.setAttribute('aria-disabled',String(kc>0))
@@ -1277,7 +1297,7 @@
    const active=left>0||game.fury===true,ready=!active&&lock<=0&&gauge>=1;
    setVar($('furyRing'),'--fill',(active?limit(left/FURY_TIME,0,1):lock>0?0:gauge).toFixed(3));
    fury.classList.toggle('ready',ready);fury.classList.toggle('active',active);fury.classList.toggle('locked',!active&&lock>0);
-   textIf('furyLabel',active?Math.ceil(left)+' s':lock>0?Math.ceil(lock)+' s':'FURIA');
+   textIf('furyLabel',active?Math.ceil(left)+' s':lock>0?Math.ceil(lock)+' s':samurai?'TEMPESTA':'FURIA');
    fury.setAttribute('aria-disabled',String(!ready))
   }
   const cool=Math.max(0,Number(game.dashCooldown)||0),dash=$('dashBtn');
@@ -1672,6 +1692,6 @@
   maxLevel=limit(Math.floor(n),1,totals.length);campaignLabel();
   if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

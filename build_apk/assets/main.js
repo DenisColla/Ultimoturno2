@@ -19,7 +19,8 @@
    {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
    {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
    {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'}
+   {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'},
+   {id:'samurai',name:'Samurai',price:7000000,sword:true,style:1,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.02,widthScale:1.07,hair:0,hairColor:3,skin:1,shirt:0,face:2,shirtColor:'#2a1c1a',gait:'incerto'}
   ];
   const clamp = (v,lo,hi) => Math.min(hi, Math.max(lo,v));
   const shortest = a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -82,7 +83,7 @@
   let heroLook='',heroAura=null;
   const heroStates = () => HEROES.map(h => ({
     id: h.id, name: h.name, bonus: h.bonus, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
-    sword:!!h.sword,price:h.price||0,
+    sword:!!h.sword,style:h.style|0,price:h.price||0,
     lockText: h.price ? window.ArcEconomy?.format(h.price)||'7.000.000 Lek' : h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
   }));
 
@@ -932,8 +933,20 @@
       return;
     }
     if(type==='swordFury'){
-      if(!data.partner)ui.banner?.(data.phase==='start'?"FURIA DELL'AQUILA · "+Math.round(data.seconds||8)+' s':'Furia esaurita');
+      if(!data.partner)ui.banner?.(data.phase==='start'?(player.swordStyle===1?'TEMPESTA DI LAME · ':"FURIA DELL'AQUILA · ")+Math.round(data.seconds||8)+' s':player.swordStyle===1?'Tempesta esaurita':'Furia esaurita');
       if(data.phase==='start'&&audio?.state==='running')noiseCue('wave',data);
+      return;
+    }
+    // The thrust itself sounds as a hit; the blade torn out is a swing.
+    if(type==='swordImpale'){
+      if(data.phase==='out'){
+        if(!data.partner&&(blastAge>=.9||blastPower<.32)){blastPower=.32;blastAge=0}
+        if(audio?.state==='running')noiseCue('sword',data);
+      }
+      return;
+    }
+    if(type==='slowMotion'){
+      if(audio?.state==='running')noiseCue('wave',data);
       return;
     }
     if(type==='kunai'||type==='swordLand'){
@@ -1087,7 +1100,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.heroBonus=base.bonus;player.sword=!!base.sword;player.stats=heroStats(base);
+    player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1126,14 +1139,15 @@
       if(!receipt.ok)return receipt;
       syncHeroUnlocks();
     }
-    return selectHero(id)?{ok:true,message:'Skanderbeg selezionato.'}:{ok:false,message:'Riapri Personaggi.'};
+    return selectHero(id)?{ok:true,message:hero.name+' selezionato.'}:{ok:false,message:'Riapri Personaggi.'};
   }
   function selectHero(id) {
     if(session?.mode==='coop'&&section!=='menu')return false;
     if (!unlockedHeroes.has(id)) return false;
     if (selectedHeroId === id) return true;
     const inPlay=(section==='paused'||section==='playing')&&combat;
-    if(inPlay&&combat.setSword?.(!!HEROES.find(h=>h.id===id).sword)===false)return false;
+    const next=HEROES.find(h=>h.id===id);
+    if(inPlay&&combat.setSword?.(!!next.sword,next.style|0)===false)return false;
     selectedHeroId = id;
     try { localStorage.setItem(HERO_SAVE, id); } catch (_) {}
     ui.setHeroes?.(heroStates());
@@ -1317,7 +1331,7 @@
       makeWorld(kind,level);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.stats=heroStats(activeHero());
+    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
@@ -1375,7 +1389,7 @@
     beginPlay();
   }
   function beginPlay(){
-    resetInput();section='playing';acc=0;clock=0;hudClock=1;
+    resetInput();section='playing';acc=0;clock=0;hudClock=1;filmWeight=filmHold=0;
     // Change the mix on actual start, including the co-op readiness barrier.
     menuAudio?.menu(false,.76);menuAudio?.reset();
     ui.showGame();startAmbience();
@@ -1673,7 +1687,8 @@
       const reach=aspect<1?3.1:2.78;
       const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360);
       const radius=Math.max(.105,Math.hypot(camera.near,halfHeight,aspect*halfHeight)+.017);
-      const side=riding?.36:falling?0:1.16*clamp(aspect/1.5,.65,1);
+      // The Samurai stands further aside: his cuts happen right in front of him.
+      const side=riding?.36:falling?0:(player.swordStyle===1&&player.sword?1.42:1.16)*clamp(aspect/1.5,.65,1);
       shoulderOffset=snap||riding||falling?side:shoulderOffset+(side-shoulderOffset)*(1-Math.exp(-seconds*11));
       arm.copy(forward).multiplyScalar(-reach);
       arm.x-=cs*shoulderOffset;arm.y+=.095;arm.z+=sn*shoulderOffset;
@@ -1755,6 +1770,27 @@
   function restoreShoulder(){
     camera.position.copy(shoulderPos);camera.quaternion.copy(shoulderRot);
     camera.updateMatrixWorld();hero.root.visible=true;
+  }
+  // Slow motion of a delayed cut: ease round to the flank, where the blade,
+  // the body and the gap between them can be seen, then back to the shoulder.
+  let filmWeight=0,filmSide=1,filmHold=0,filmTop=1;
+  function filmGoal(at,sign){
+    cineGoal.set(at.x-player.x,0,at.z-player.z);
+    if(cineGoal.lengthSq()<.04)cineGoal.set(Math.sin(yaw),0,Math.cos(yaw));
+    cineGoal.normalize();cineSide.set(-cineGoal.z*sign,0,cineGoal.x*sign);
+    cineAnchor.set((at.x+player.x)*.5,(at.y+player.y)*.5+1.12,(at.z+player.z)*.5);
+    cineGoal.multiplyScalar(-1.15).addScaledVector(cineSide,2.55).add(cineAnchor);cineGoal.y+=.18;
+    return world.cameraCast(cineAnchor,cineGoal,.12);
+  }
+  function followFilm(on,dt){
+    if(on&&!filmWeight)filmSide=filmGoal(combat.slow.at,1)>=.7||filmGoal(combat.slow.at,-1)<.7?1:-1;
+    filmWeight=on?Math.min(filmWeight+dt/.38,Math.max(filmTop,filmWeight-dt/.45)):Math.max(0,filmWeight-dt/.45);
+    if(!filmWeight)return;
+    shoulderPos.copy(camera.position);shoulderRot.copy(camera.quaternion);
+    const clear=filmGoal(combat.slow.at,filmSide),w=filmWeight*filmWeight*(3-2*filmWeight);
+    if(clear<.4)return;
+    camera.position.lerpVectors(cineAnchor,cineGoal,clear<1?clear-.02:1);cineAnchor.y-=.10;camera.lookAt(cineAnchor);
+    camera.position.lerp(shoulderPos,1-w);camera.quaternion.slerp(shoulderRot,1-w);camera.updateMatrixWorld();
   }
   function followBullet(c){
     shoulderPos.copy(camera.position);shoulderRot.copy(camera.quaternion);
@@ -2052,7 +2088,11 @@
     if(section!=='playing')return;
     const realDelta=clock?Math.max(0,(t-clock)/1000):STEP;clock=t;resize();
     const cine=combat.bulletCam;
+    // Slow motion of the delayed cuts: ticks stay at 60 a second, each one
+    // advances less, so blades and bodies move smoothly.
+    const pace=cine.active?1:combat.stepSlow?.(realDelta)??1;
     let dt=Math.min(realDelta,.4);
+    if(filmWeight&&!cine.active)restoreShoulder();
     adaptive(dt);
     if(cine.active){
       dt=combat.advanceBulletCam(realDelta,tick);
@@ -2061,7 +2101,7 @@
       if(!defeat)processLook(dt);acc=Math.min(.14,acc+dt);
       if(netSuspended&&session?.mode==='coop')acc=0;
       while(acc>=STEP&&section==='playing'){
-        tick(STEP);acc-=STEP;
+        tick(STEP*pace);acc-=STEP;
         if(cine.active){acc=0;break}
       }
     }
@@ -2071,7 +2111,10 @@
       environmentAudio?.update(player,yaw,world.presidencyFlag);
       menuAudio?.motion(combat.motion.rolling);
     }
-    wetTime+=dt;
+    ui.setFilm(pace<1);
+    const lens=1+.09*(filmTop<1?0:filmWeight);
+    if(Math.abs(camera.zoom-lens)>1e-4){camera.zoom=lens;camera.updateProjectionMatrix()}
+    const flow=dt*pace;wetTime+=flow;
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;
       smooth.x=prior.x+(player.x-prior.x)*blend;
@@ -2081,8 +2124,15 @@
       if(cine.active)restoreShoulder();
       updateCamera(dt,false,smooth);
       if(!cine.active)resolveAim();
-      updateActor(Math.min(dt,.14),smooth);updateLaser();updateAtmosphere(dt);
+      updateActor(Math.min(flow,.14),smooth);updateLaser();updateAtmosphere(flow);
       if(cine.active)followBullet(cine);
+      else{
+        // The flank view outlasts the slow motion, so the fall is seen; the stick takes the camera back.
+        filmHold=pace<1?1.1:Math.hypot(ui.input.x,ui.input.y)>.2?0:Math.max(0,filmHold-dt);
+        if(pace<1){filmTop=1;combat.slow.glance=0}
+        else if(combat.slow.glance>0&&filmHold<=0){filmHold=combat.slow.glance;filmTop=.6;combat.slow.glance=0}
+        followFilm(filmHold>0,dt);
+      }
     }else updateLaser();
     drawScene();frames++;
   }

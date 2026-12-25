@@ -8,11 +8,15 @@
  const packet=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6);
  const scale=n=>Math.round(n*1000)/1000;
  const arms=host.ArcCombat.order;
- const bit=n=>n===0||n===1,MOVE_LAST=11,HOLD=1.5;
+ const bit=n=>n===0||n===1,MOVE_LAST=23,HOLD=1.5;
  // 2.0 tiers (docs/V2_0.md §2bis): moves 8-10 need «Arte ninja» (T1), the
  // Turbine (11) and the fury bit need «Furia dell'Aquila» (T3).
  const NINJA_FIRST=8,TURBINE=11;
- const moveAllowed=(i,tier)=>i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3;
+ // Samurai (style 1): moves 12-23 with the tier that unlocks each, plus the
+ // shared dash (5) and parry (6). An unknown style accepts either set.
+ const SAMURAI_FIRST=12,SAMURAI_TIER=[0,0,0,0,0,0,1,2,2,3,0,0];
+ const moveAllowed=(i,tier,style)=>i>=SAMURAI_FIRST?style!==0&&tier>=SAMURAI_TIER[i-SAMURAI_FIRST]:
+  (style!==1||i<4||i===5||i===6)&&(i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3);
  // Controls (UT/2.0/5): p[13] parry and p[14] dash are press edges, p[15]
  // is how long attack has been held (s, 0 when up) for the Iaido charge,
  // p[16] (2.0) edges: bit0 «Lame» (kunai), bit1 «Furia». 16 numbers = no edge.
@@ -27,11 +31,11 @@
  // Only the simulation can set them. reach: 45 m for the campaign maps,
  // OPEN_REACH on the 400 m city. tier: the owner's Skanderbeg tier (kit).
  const OPEN_REACH=450,POSE=21;
- const poseValid=(p,reach=45,tier=3)=>packet(p,POSE)&&p.slice(0,3).every(n=>Math.abs(n)<reach)&&p[6]>=0&&p[6]<=100&&
+ const poseValid=(p,reach=45,tier=3,style)=>packet(p,POSE)&&p.slice(0,3).every(n=>Math.abs(n)<reach)&&p[6]>=0&&p[6]<=100&&
   Math.abs(p[3])<3.15&&Math.abs(p[4])<=12&&Math.abs(p[5])<=12&&p[7]>=-1&&p[7]<=1&&
   p[8]>=0&&p[8]<=1&&p[9]>=0&&p[9]<=6&&p[10]>=0&&p[10]<=1.16&&
   bit(p[11])&&Math.abs(p[12])<3.15&&Math.abs(p[13])<=.8&&Math.abs(p[14])<=32&&
-  Number.isInteger(p[15])&&p[15]>=0&&p[15]<=MOVE_LAST&&moveAllowed(p[15],tier)&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&bit(p[17])&&
+  Number.isInteger(p[15])&&p[15]>=0&&p[15]<=MOVE_LAST&&moveAllowed(p[15],tier,style)&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&bit(p[17])&&
   (p[18]===-1||p[18]>=0&&p[18]<=1)&&Number.isInteger(p[19])&&p[19]>=0&&p[19]<=3&&(!(p[19]&2)||tier>=3)&&
   (p[16]===-1||p[18]===-1)&&Number.isInteger(p[20])&&p[20]>=0&&p[20]<=1023;
  const percent=a=>a.hp>0?Math.max(1,Math.min(100,Math.round(100*a.hp/(a.maxHp>0?a.maxHp:100)))):0;
@@ -230,7 +234,8 @@
   const mateStats=kitStats&&UP?.validKit?.(mateId,kitStats)?UP.stats(mateId,mateLook.bonus||0,UP.fromKit(mateId,kitStats)):null;
   const mateTier=mateLook.sword&&mateStats?mateStats.tier:0;
   const localTier=player.sword&&Number.isInteger(player.stats?.tier)?player.stats.tier:0;
-  const partner={...origin,sword:!!mateLook.sword,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
+  const styleOf=look=>look?.sword&&look.style===1?1:0,mateStyle=styleOf(mateLook),localStyle=player.sword&&player.swordStyle===1?1:0;
+  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
    stats:mateStats||undefined};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);
@@ -258,7 +263,7 @@
   Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:3,slashProgress:-1,slashYaw:0,flaming:false,
    mateSlash:3,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false,
    swordCharge:-1,swordAura:0,mateSwordCharge:-1,mateSwordAura:0,
-   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,powerMask:0,matePowerMask:0});
+   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,swordStyle:localStyle,powerMask:0,matePowerMask:0});
   if(player.sword)Object.assign(view,{weapon:'sword',weapons:['sword'],ammoTable:{},capacity:0,ammo:0,reserve:0});
   // Until the host's first status block the guest still shows the city HUD
   // (wave 1 of 6), not the campaign fallback "Liv. 1 · Rimasti 325".
@@ -294,7 +299,7 @@
     // damage they cause are seen and heard on the host as well.
     if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing'&&type!=='swordWave'&&
      type!=='swordParry'&&type!=='swordCharge'&&type!=='collapse'&&type!=='structureHit'&&type!=='kunai'&&
-     type!=='swordLand'&&type!=='frostNova')return;
+     type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova')return;
    }
    effect(type,data);
   }
@@ -308,7 +313,7 @@
     if(open){const r=s.result;onFinish(won,{won:!!won,kills:r.kills,wave:r.wave,seconds:r.seconds,mode:'open'})}
     else onFinish(won,{kills:s.kills,score:s.score,level,mode:'coop'});
    }});
-  else replica=host.UTReplica.create({scene,world,player,level,mode:statusMode,mateSword:partner.sword,tiers:[mateTier,localTier],
+  else replica=host.UTReplica.create({scene,world,player,level,mode:statusMode,mateSword:partner.sword,tiers:[mateTier,localTier],styles:[mateStyle,localStyle],
    effect:actorEffect,playZombieVoice,releaseZombieVoice});
   // Guest side of the open world: the host's banners never cross the link, so
   // the guest derives them from the replicated wave/mission/power block.
@@ -437,7 +442,7 @@
    a.currentFloorIndex=world.floorIndexAt(a.y);
   }
   function frame(packet){
-   if(authority||!active||!packet||!poseValid(packet.a,reach,mateTier)||!poseValid(packet.b,reach,localTier)||
+   if(authority||!active||!packet||!poseValid(packet.a,reach,mateTier,mateStyle)||!poseValid(packet.b,reach,localTier,localStyle)||
       !validStatus(packet.s,level,statusMode))return false;
    const {a,b,s}=packet;
    if(!matches(a,s.w[1],partner.sword)||!matches(b,s.w[0],player.sword)||
@@ -570,6 +575,7 @@
    get mateSlashProgress(){return game?game.mateSlashProgress:interpolated(view.mateSlashProgress,view.mateSlash,mateTier)},
    // 2.0: fury bits, tiers and power-up masks of both players (docs/V2_0.md §5.3).
    get fury(){return game?game.fury:+view.fury},get mateFury(){return game?game.mateFury:+view.mateFury},
+   get swordStyle(){return localStyle},get mateSwordStyle(){return mateStyle},
    get swordTier(){return game?game.swordTier:localTier},get mateSwordTier(){return game?game.mateSwordTier:mateTier},
    get powerMask(){return game?game.powerMask:view.powerMask},get matePowerMask(){return game?game.matePowerMask:view.matePowerMask},
    get mateStats(){return mateStats},

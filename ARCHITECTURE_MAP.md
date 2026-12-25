@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 377 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 387 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 58 file
+## JavaScript · 61 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -35,18 +35,21 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 16.0 | Roster usato dal gioco | Dati o proprietà |
+| `samurai-data.js` | 490.8 | Mesh, pesi e UV del Samurai (non leggere per intero) | Solo metadati |
+| `samurai-moves.js` | 19.2 | Mosse 12-23 del Samurai: tracce, corpo, passi, tempi, infilzate (vedi [docs/SAMURAI.md](docs/SAMURAI.md)) | `pose`, `spin`, `stance`, `lift`, `duration`, `specs` |
+| `samurai.js` | 8.4 | Armatura, katana e fodero del Samurai sullo scheletro del gioco | `dress`, `katana`, `hilt`, `saya`, `body` |
 | `skanderbeg.js` | 24.1 | Armatura, mantello, spada e presa a due mani | 29 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
 | `story-actors.js` | 13.8 | Pose, gesti e labiale dei protagonisti e di Idramo | 13 · `v`, `unit`, `wardrobe`, `finish`, `mesh` |
 | `story-chapters.js` | 25.9 | Stiva, ascensore della Compagnia ed emiciclo | 35 · `unit`, `smooth`, `linear`, `kit`, `rand` |
 | `story-foley.js` | 7.4 | Rumori di scena sincronizzati | 10 · `coefficient`, `make`, `noise`, `clip`, `layer` |
 | `story-house.js` | 12.7 | Casa, televisione in diretta e regia | 19 · `sat`, `sm`, `create`, `texture`, `paint` |
 | `story.js` | 10.7 | Capitoli, tempi delle battute, parlato e transizioni | 19 · `eligible`, `clip`, `envelope`, `timeline`, `schedule` |
-| `sword-fx.js` | 23.1 | Taglio della mesh animata, caduta e fiamme | 30 · `capture`, `freeze`, `polygon`, `seal`, `fireBatch`, `hit`, `landing`, `launch`, `tumble`, `plume`, `update`, `dispose` |
-| `sword-moves.js` | 12.7 | Mosse samurai di Skanderbeg: Iaido caricato, Scatto, Parata e contrattacco | `moves`, `pose`, `createState`, `chain`, `block`, `parryResult`, `heavyDamage`, `dashStep` |
+| `sword-fx.js` | 34.0 | Taglio della mesh animata, tagli ritardati, caduta e fiamme | 30 · `capture`, `freeze`, `polygon`, `seal`, `fireBatch`, `hit`, `landing`, `launch`, `tumble`, `plume`, `update`, `dispose` |
+| `sword-moves.js` | 27.3 | Mosse samurai di Skanderbeg: Iaido caricato, Scatto, Parata e contrattacco | `moves`, `pose`, `createState`, `chain`, `block`, `parryResult`, `heavyDamage`, `dashStep` |
 | `sword-pose.js` | 2.5 | Traiettoria condivisa fra posa e simulazione | 2 · `pose` |
 | `sword-wave.js` | 5.2 | Onda d’urto, scia e particelle | 6 · `profile`, `strip`, `create`, `show`, `hide`, `dispose` |
 | `three.js` | 654.2 | Libreria | Solo metadati |
-| `touch-layout.js` | 5.7 | Dimensioni e posizione dei comandi touch | 8 · `$`, `clamp`, `px`, `position`, `arrange` |
+| `touch-layout.js` | 6.6 | Dimensioni e posizione dei comandi touch | 8 · `$`, `clamp`, `px`, `position`, `arrange` |
 | `ui.js` | 85.9 | Menu e HUD; Mondo aperto (scheda, minimappa, sigilli, Potere Gemello, risultati), Parata/Scatto, stato della rete; 2.0: Potenziamenti, Guardaroba, chip dei power-up, LAME/FURIA, porte e power-up in minimappa | 118 · `campaignLabel`, `continueCampaign`, `openWorldSetup`, `startSession`, `pauseFooter`, `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `openHUD`, `drawMinimap`, `samuraiHUD`, `netHUD`, `openResult`, `confirmPause`, `showRevive`, `settingsPanel`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `upgrades.js` | 6.2 | Potenziamenti con i Lek (2.0): Danno/Vita/Velocità degli umani, tier di Skanderbeg, kit co-op (`turno.heroUpgrades`) | `levels`, `cost`, `tierCost`, `buy`, `buyTier`, `stats`, `kit`, `validKit`, `fromKit`, `describe` |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |

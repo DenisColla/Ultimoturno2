@@ -535,7 +535,7 @@
   }
   const framing={
    // Extra headroom and an offset side angle for the knight's raised crest.
-   crown:/^skanderbeg$/i.test(hero.root.name)?.123:0,
+   crown:/^(skanderbeg|samurai)$/i.test(hero.root.name)?.123:0,
    a:lines[0],b:lines[1],duration,he:hero.eyeHeight||1.72,ve:villain.eyeHeight||1.76,vm:0,
    hero:(x,y,z,heading,walk,yaw,pitch,gesture)=>actor(hero,hp,x,y,z,heading,walk,yaw,pitch,gesture),
    bad:(x,y,z,heading,walk,yaw,pitch,gesture)=>actor(villain,vp,x,y,z,heading,walk,yaw,pitch,gesture),

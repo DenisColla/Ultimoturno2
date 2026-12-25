@@ -67,7 +67,9 @@
   return {mesh,side,p,n,uv,layer,ix,count:0,indices:0,rest:false,spin:vec(),v:vec(),
    source:new Int16Array(4096),bounds:new T.Box3(),floor:0,age:0,pooled:false,scale:1,
    // Charged flight: free tumble about flyAxis, section centroid and normal.
-   charged:false,fly:0,flyRate:0,goal:0,settle:false,landed:false,drip:0,flyAxis:vec(),cut:vec(),cutN:vec()};
+   charged:false,fly:0,flyRate:0,goal:0,settle:false,landed:false,drip:0,flyAxis:vec(),cut:vec(),cutN:vec(),
+   // Delayed cut: turning speed the fall works up to, wait before it starts.
+   ramp:0,wait:0};
  }
  function capture(){
   // Scratch shared by every impact. Each submesh is transformed once.
@@ -340,7 +342,7 @@
   const flames=fireBatch(group,slots),slice=capture();
   const pool=Array.from({length:slots},(_,i)=>{
    const {m,u}=skin();
-   return {id:i,top:half(group,m,1),bottom:half(group,m,-1),m,u,time:0,burn:0,charged:false};
+   return {id:i,top:half(group,m,1),bottom:half(group,m,-1),m,u,time:0,burn:0,charged:false,still:0,phase:0,slip:0,rate:0,pull:0,gush:0,beat:0,slide:vec()};
   });
   const targets=Array.from({length:4},()=>({e:null,id:-1,rig:null,age:0}));
   const face=vec(),swing=vec(),center=vec(),span=vec(),old=vec(),anchor=vec(),probe=vec();
@@ -387,7 +389,7 @@
    h.spin.set(-Math.cos(az),0,Math.sin(az));
    h.target=Math.acos(t);
   }
-  function launch(h,e,at,charged,impulse){
+  function launch(h,e,at,charged,impulse,tear){
    const {mesh,p,n,layer,uv,ix,count}=h;
    const box=h.bounds.makeEmpty();
    for(let i=0;i<count;i++)box.expandByPoint(probe.fromBufferAttribute(p,i));
@@ -402,12 +404,67 @@
    h.floor=e.p.y;h.age=0;h.rest=h.pooled=false;h.scale=scale;h.shelf=null;
    h.v.copy(swing).multiplyScalar(.68).addScaledVector(face,h.side*.85);
    h.v.y=clamp(.65+h.v.y*.64,.22,1.35);
+   // Torn open on two blades: the halves part to the sides of the section.
+   if(tear)h.v.copy(face).multiplyScalar(h.side*(1.9+1.3*impulse)).setY(1.25+.5*h.side*face.y);
+   h.ramp=h.wait=0;
    const yaw=e.yaw||0;
    landing(h,yaw);
    h.turn=clamp(swing.x*Math.cos(yaw)-swing.z*Math.sin(yaw),-1,1);
    h.tilt=0;h.speed=(h.side>0?3.2:3.85)/Math.sqrt(scale);
    h.charged=!!charged;h.fly=h.flyRate=h.goal=h.drip=0;h.settle=h.landed=false;
+   section(h);
    if(h.charged)fling(h,yaw,impulse);
+  }
+  // Centroid of the cap in the recentred half; the cap faces -side*plane.
+  function section(h){
+   const l=h.layer.array,p=h.p.array;
+   let n=0;h.cut.set(0,0,0);
+   for(let i=0;i<h.count;i++)if(l[i*4+3]===cut){h.cut.x+=p[i*3];h.cut.y+=p[i*3+1];h.cut.z+=p[i*3+2];n++}
+   if(n)h.cut.multiplyScalar(1/n);
+   h.cutN.copy(face).multiplyScalar(-h.side);
+  }
+  // The delayed cut. The blade has passed and nothing moves: the body stands
+  // for `still` seconds with a thread of blood along the seam, then the upper
+  // part slides down the section, tips over the edge and falls; the legs
+  // stay up a moment longer. A vertical section opens to the sides instead.
+  function arm(pair,still){
+   pair.still=still;pair.phase=still>0?1:0;
+   if(!pair.phase)return;
+   const s=pair.slide.copy(face).multiplyScalar(face.y).sub(up),slope=s.length();
+   if(slope<.45){flow.copy(swing).addScaledVector(face,-swing.dot(face));flow.y=0;if(flow.lengthSq()>1e-6)s.addScaledVector(flow.normalize(),.45-slope)}
+   s.addScaledVector(face,-s.dot(face)).normalize();
+   pair.pull=clamp(9.81*(slope-.22),.85,5.5);pair.slip=pair.rate=0;pair.gush=.9;pair.beat=.12;
+   pair.open=Math.abs(face.y)<.4;
+   for(const h of [pair.top,pair.bottom]){h.v.set(0,0,0);h.ramp=h.side>0?3.4:3;h.speed=.25;h.turn*=.35}
+  }
+  function jet(h,count,speed,spread){
+   flow.copy(h.cut).applyQuaternion(h.mesh.quaternion).add(h.mesh.position);
+   axis.copy(h.cutN).applyQuaternion(h.mesh.quaternion);
+   fx?.spray?.(flow,axis,count,speed,spread,h.floor);
+  }
+  function standing(pair,dt){
+   const {top,bottom}=pair;
+   pair.beat-=dt;
+   if(pair.phase===1){
+    if(pair.beat<=0){pair.beat=.16;flow.copy(top.cut).add(top.mesh.position);fx?.spray?.(flow,pair.slide,2,.7,.5,top.floor)}
+    if(pair.time>=pair.still)pair.phase=2;
+    return;
+   }
+   pair.rate+=pair.pull*dt;
+   const step=pair.open?0:pair.rate*dt;
+   pair.slip+=pair.open?.5*pair.rate*dt:step;
+   top.mesh.position.addScaledVector(pair.slide,step);
+   if(pair.open){
+    axis.copy(top.cutN).setY(0).normalize();
+    top.mesh.position.addScaledVector(axis,-.35*pair.rate*dt);bottom.mesh.position.addScaledVector(axis,.35*pair.rate*dt);
+   }
+   if(pair.beat<=0){pair.beat=.05;jet(top,3,1.1,.5);jet(bottom,4,1.5,.5)}
+   if(pair.slip<(pair.open?.05:.17)*top.scale)return;
+   pair.phase=3;bottom.wait=pair.open?.05:.34;
+   if(pair.open)for(const h of [top,bottom])h.v.copy(h.cutN).setY(0).normalize().multiplyScalar(-.75);
+   else top.v.copy(pair.slide).multiplyScalar(pair.rate);
+   jet(bottom,20,3.2,.34);jet(top,8,1.8,.5);
+   fx?.pool?.(bottom.mesh.position.x,bottom.floor,bottom.mesh.position.z,.86*bottom.scale,5);bottom.pooled=true;
   }
   // Charged stroke: the halves part along the cut plane in opposite
   // directions, 7-13 m/s horizontally and 3-6 m/s up, tumbling hard, and
@@ -425,12 +482,6 @@
    h.flyAxis.set(h.v.z,0,-h.v.x).normalize();
    h.flyRate=(9+6*impulse)*(h.side>0?1:.8)/Math.sqrt(h.scale);
    h.speed*=2.2;h.turn*=2;
-   // Centroid of the cap in the recentred half; the cap faces -side*plane.
-   const l=h.layer.array,p=h.p.array;
-   let n=0;h.cut.set(0,0,0);
-   for(let i=0;i<h.count;i++)if(l[i*4+3]===cut){h.cut.x+=p[i*3];h.cut.y+=p[i*3+1];h.cut.z+=p[i*3+2];n++}
-   if(n)h.cut.multiplyScalar(1/n);
-   h.cutN.copy(face).multiplyScalar(-h.side);
   }
   function ignite(e){
    let target=null;
@@ -441,7 +492,8 @@
    target.e=e;target.id=e.id;target.rig=e.model;target.age=0;
   }
   /* opts (optional): charged (halves fly apart), impulse 0..1 (strength of
-   * the charged launch, default .6), force (skip the per-frame budget, for
+   * the charged launch, default .6), still (seconds the cut body stays up,
+   * see arm()), tear (the halves part to the sides), force (skip the per-frame budget, for
    * cuts already authorised by the host). Calls that pass opts are refused
    * once capacity() is 0 so combat can ragdoll the body instead; calls
    * without opts keep the old unbudgeted behaviour but still count. */
@@ -470,9 +522,11 @@
    pair.u.heat.value=Math.min(1,pair.burn);pair.u.scorch.value=0;
    // impulse 0..1; values above 1 are percentages (the network CUT uses 0..100).
    const raw=Number.isFinite(opts?.impulse)?opts.impulse:.6;
-   const charged=!!opts?.charged,impulse=clamp(raw>1?raw/100:raw,0,1);
+   const still=opts?.still>0&&!flaming?opts.still:0;
+   const charged=!!opts?.charged&&!still&&!opts.tear,impulse=clamp(raw>1?raw/100:raw,0,1);
    pair.charged=charged;
-   launch(pair.top,e,at,charged,impulse);launch(pair.bottom,e,at,charged,impulse);
+   launch(pair.top,e,at,charged,impulse,!!opts?.tear);launch(pair.bottom,e,at,charged,impulse,!!opts?.tear);
+   arm(pair,still);
    return true;
   }
   // New cuts still allowed this frame (0..3).
@@ -498,6 +552,8 @@
     h.rest=false;h.age=0;v.set(0,0,0);
    }
    if(h.charged){flight(h,dt);return}
+   if(h.wait>0){h.wait-=dt;return}
+   if(h.ramp)h.speed=Math.min(h.ramp,h.speed+(h.side>0?7:4.2)*dt);
    old.copy(pos);
    const bottom=old.y+lowest(h,false);
    h.age+=dt;
@@ -639,7 +695,10 @@
     const fine=pair.charged&&!(top.rest&&bottom.rest);
     const steps=fine?Math.min(16,Math.ceil(dt*120)):Math.min(8,Math.ceil(dt*60));
     const step=fine?Math.min(1/90,dt/steps):Math.min(.025,dt/steps);
+    // The open section keeps pumping while the legs are still up.
+    if(pair.phase===3&&pair.gush>0&&(pair.gush-=dt,pair.beat-=dt)<=0){pair.beat=.055;jet(bottom,1+Math.round(7*pair.gush),1.2+2.6*pair.gush,.2)}
     for(let i=0;i<steps;i++){
+     if(pair.phase===1||pair.phase===2){standing(pair,step);continue}
      if(top.mesh.visible)tumble(top,step,changed);
      if(bottom.mesh.visible)tumble(bottom,step,changed);
     }

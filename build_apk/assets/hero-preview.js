@@ -16,7 +16,7 @@
   light(0xa6cfff,1.07,3,.6,3);
   light(0xffbf84,4.35,2.5,2,-3);
   const pose={slash:3,slashProgress:-1,flaming:false};
-  let actor=null,id='',baseHeight=2,knight=false;
+  let actor=null,id='',baseHeight=2,knight=false,style=0,tier=0;
   function release(){
    actor?.dispose();actor=null;id='';
    pose.slashProgress=-1;
@@ -26,7 +26,7 @@
    const key=lookKey(look);
    if(id===key)return;
    release();
-   knight=!!look.sword;
+   knight=!!look.sword;style=look.style|0;tier=look.tier|0;
    actor=host.ArcActors.create(look,false);
    id=key;
    pivot.add(actor.root);
@@ -34,11 +34,27 @@
    pivot.rotation.y=knight?-.19:-.37;
    actor.update(0,pose);
   }
-  function frame(dt,aspect,progress,flame=false){
-   pose.slashProgress=progress;
+  // Demo: Skanderbeg's fourth stroke; for the Samurai the whole combo, then
+  // the moves of the tiers already bought. Cue {slash,t,all}, null at the end.
+  const cue={slash:3,t:0,all:0};
+  function demo(elapsed){
+   const M=host.UTSwordMoves,list=style===1&&M?.samurai?[12,13,14,22,23,15,...(tier>0?[18]:[]),...(tier>1?[19,20]:[])]:null;
+   if(!list){cue.slash=3;cue.t=cue.all=elapsed/host.UTSword.duration;return cue.t<1?cue:null}
+   let total=0,at=elapsed;
+   for(const i of list)total+=M.duration(i,tier);
+   cue.all=elapsed/total;
+   for(const i of list){
+    const d=M.duration(i,tier);
+    if(at<d){cue.slash=i;cue.t=at/d;return cue}
+    at-=d;
+   }
+   return null;
+  }
+  function frame(dt,aspect,progress,flame=false,slash=3,all=progress){
+   pose.slashProgress=progress;pose.slash=slash;
    pose.flaming=flame;
    actor.update(dt,pose);
-   const p=progress<0?0:Math.min(1,progress/.26,(1-progress)/.23);
+   const edge=style===1?.08:.26,p=progress<0?0:Math.min(1,all/edge,(1-all)/(style===1?.08:.23));
    const zoom=p*p*(3-2*p);
    const span=Math.max(baseHeight*1.07,(knight?(aspect===1?2.16:2.78):1.04)/aspect);
    const full=Math.max(span,3.55,3.8/aspect);
@@ -51,7 +67,7 @@
    }
    camera.position.set(0,centre+.65,7);camera.lookAt(0,centre,0);
   }
-  return {scene,camera,pivot,select,release,frame};
+  return {scene,camera,pivot,select,release,frame,demo,get flames(){return style!==1}};
  }
  // A fresh source checkout can run without baked portraits. In Low, render
  // the selected hero once to a small texture, then draw only one quad.
@@ -75,7 +91,7 @@
   const w=host.UTWardrobe;
   return w&&look?.id?w.key(look.id,look.wardrobe,look.tier|0):String(look?.id||'');
  }
- // The hero as currently dressed: saved wardrobe and Skanderbeg's tier.
+ // The hero as currently dressed: saved wardrobe and the sword hero's tier.
  function dressed(base){
   const w=host.UTWardrobe,u=host.UTUpgrades;
   if(!w||!base)return base;
@@ -83,7 +99,7 @@
   return w.compose(tier?Object.assign({},base,{tier}):base,w.look(base.id));
  }
  // Default outfit and a single blade: the pre-rendered still still matches.
- const plain=look=>!(look?.tier>=2)&&!(Array.isArray(look?.wardrobe)&&look.wardrobe.some(v=>v));
+ const plain=look=>!(look?.tier>=(look?.style===1?1:2))&&!(Array.isArray(look?.wardrobe)&&look.wardrobe.some(v=>v));
  function create(looks,quality){
   const $=id=>document.getElementById(id);
   const box=$('heroPreview'),turn=$('heroTurn'),photo=$('heroStill'),demo=$('heroDemo');
@@ -185,12 +201,14 @@
     return;
    }
    const dt=previous?Math.min(.06,(time-previous)/1000):0;previous=time;
-   const duration=host.UTSword.duration;
+   let step=null;
    if(elapsed>=0){
     elapsed+=dt;
-    if(elapsed>=duration)finishDemo();
+    step=live.demo(elapsed);
+    if(!step)finishDemo();
    }
-   live.frame(dt,r.w/r.h,elapsed<0?-1:elapsed/duration,elapsed>=0);
+   if(step)live.frame(dt,r.w/r.h,step.t,live.flames,step.slash,step.all);
+   else live.frame(dt,r.w/r.h,-1);
    const clear=renderer.autoClear,exposure=renderer.toneMappingExposure;
    renderer.getViewport(viewport);
    try{

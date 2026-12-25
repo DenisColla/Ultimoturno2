@@ -3,3 +3,5 @@ The anatomical mesh, UVs, skin photographs, brows and hair geometry originate fr
 Original contributors include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier.
 https://github.com/makehumancommunity/makehuman
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Samurai armour (samurai-data.js, samurai-*.webp): original design made for this project from generated concept views, reconstructed with TripoSG (MIT licence), then retopologised and rigged for the game skeleton.

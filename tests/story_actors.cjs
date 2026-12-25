@@ -11,7 +11,7 @@ for(const name of ['actor-data','roster','arcade-fx','reload-rig','damage-look',
 }
 const main=fs.readFileSync(path.join(src,'main.js'),'utf8');
 const heroes=vm.runInNewContext(main.match(/const HEROES = (\[[\s\S]*?\]);/)[1]);
-assert.equal(heroes.length,4);
+assert.equal(heroes.length,5);
 const scene=new T.Scene(),point=node=>new T.Vector3().setFromMatrixPosition(node.matrixWorld);
 const direction=node=>new T.Vector3(0,0,1).transformDirection(node.matrixWorld);
 function pose(a,state){

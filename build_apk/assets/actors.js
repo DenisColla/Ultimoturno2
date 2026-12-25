@@ -925,7 +925,7 @@
  }
  function create(settings={},zombie=false,actorScale=1,options={}){
   const pick=(key,lo,hi,def)=>clamp(Math.round(Number.isFinite(+settings[key])?+settings[key]:def),lo,hi);
-  const knight=!zombie&&(settings.sword===true||settings.id==='skanderbeg');
+  const knight=!zombie&&(settings.sword===true||settings.id==='skanderbeg'||settings.id==='samurai'),samurai=knight&&(settings.style===1||settings.id==='samurai');
   const female=!zombie&&!knight&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:knight?0:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
@@ -933,7 +933,7 @@
    pantsColor:hexColour(settings.pantsColor)||'#334554',hat:knight||zombie?0:pick('hat',0,5,0),accessory:knight||zombie?0:pick('accessory',0,4,0),
    armorFinish:knight?pick('armorFinish',0,3,0):0,cloakColor:knight?hexColour(settings.cloakColor):null,helm:knight?pick('helm',0,2,0):0,
    tunicColors:knight&&Array.isArray(settings.tunicColors)&&settings.tunicColors.length===4&&settings.tunicColors.every(hexColour)?settings.tunicColors.slice():null,
-   tier:knight?pick('tier',0,3,0):0,
+   tier:knight?pick('tier',0,3,0):0,bladeColor:samurai?pick('bladeColor',0,3,0):0,
    hero:!zombie&&!female&&['edo','salo','aaron'].includes(settings.id)?settings.id:null};
   const scaleY=zombie?1:clamp(Number(settings.scaleY)||1,.78,1.25);
   const widthScale=zombie?1:clamp(Number(settings.widthScale)||1,.75,1.25);
@@ -1121,8 +1121,8 @@
    shapeHand('R',id?gripHand:restHand);shapeHand('L',id?gripHand:restHand);
    contactsFresh=false;
   }
-  const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,
-   look:{armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm}}):null;
+  const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,style:samurai?1:0,
+   look:{armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor}}):null;
   const feet={};
   for(const side of ['L','R'])feet[side]={position:v(),start:v(),goal:v(),pitch:0,wing:0,swinging:false,fromPitch:0,heading:0,fromHeading:0};
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
@@ -1130,7 +1130,7 @@
   let lastX=NaN,lastZ=NaN,lastYaw=0,elapsed=0,walkPhase=0,effort=0,deviceKick=0;
   // Open-world kinds (Segugio, Bruto): 0 = upright, 1 = low hunting crouch.
   let posture=0;
-  let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0;
+  let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0,danceMove=-1,danceAt=0;
   let pelvisDrop=0,lastHeadingX=0,lastHeadingZ=1;
   let gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
   const swingHome=v();
@@ -1487,11 +1487,46 @@
     restingLeg=side;restProgress=0;const f=feet[side];f.start.copy(f.position);f.fromPitch=f.pitch;f.fromHeading=f.heading;
     nominal(side,f.goal);
    }
+   // Samurai strokes: each foot follows its own steps and is locked to the
+   // ground between them, whatever the body above it does.
+   const dance=reset?null:regalia?.steps?.(state)||null;
+   function danceSteps(move){
+    const p=state.slashProgress;
+    if(danceMove!==state.slash||p<danceAt-.25){danceMove=state.slash;feet.L.row=feet.R.row=-1}
+    danceAt=p;travelling=false;restingLeg=null;
+    for(const side of ['L','R']){
+     const f=feet[side],rows=move[side];
+     let k=rows.length-1;while(k>=0&&p<rows[k][0])k--;
+     if(k>=0&&f.row!==k){
+      f.row=k;f.landed=false;f.start.copy(f.position);f.fromPitch=f.pitch;f.fromHeading=f.heading;
+     }
+     if(k<0||f.landed){
+      f.swinging=false;f.wing=0;f.position.y=mix(f.position.y,tread(f.position.x,f.position.z,f.heading),response);
+     }else{
+      const r=rows[k],u=clamp((p-r[0])/(r[1]-r[0]),0,1),v=smooth(u);
+      if(r[2]===null)f.goal.copy(f.start);
+      else{const a=r[2]*anatomyScale,b=r[3]*anatomyScale;f.goal.set(x+c*a+s*b,f.start.y,z-s*a+c*b)}
+      f.position.lerpVectors(f.start,f.goal,v);
+      let swing=shortest(yaw+r[4]-f.fromHeading);
+      // Stepping round to the right: never unwind the other way.
+      if(r[4]<-1.3&&swing>.9)swing-=2*Math.PI;
+      f.heading=f.fromHeading+swing*v;f.pitch=mix(f.fromPitch,r[6],v);
+      f.wing=r[5]?Math.sin(Math.PI*u):0;f.swinging=f.wing>0;
+      f.position.y=Math.max(mix(f.start.y,tread(f.position.x,f.position.z,f.heading),v),tread(f.position.x,f.position.z,f.heading))+r[5]*anatomyScale*f.wing;
+      if(u>=1){f.landed=true;f.swinging=false;f.wing=0;if(r[5]>=.05)state.onFootfall?.(side)}
+     }
+     // A long lunge drags the rear toes once the leg is at full stretch.
+     const dx=f.position.x-x,dz=f.position.z-z,far=Math.hypot(dx,dz),limit=.60*anatomyScale;
+     if(far>limit){f.position.x=x+dx*limit/far;f.position.z=z+dz*limit/far}
+    }
+   }
    if(reset){
     for(const side of ['L','R']){
      const f=feet[side];nominal(side,f.position);f.pitch=0;f.swinging=false;f.wing=0;f.heading=yaw;
     }
     travelling=false;restingLeg=null;pelvisDrop=0;gaitPhase=0
+   }else if(dance){
+    danceSteps(dance);
    }else if(moving){
     if(!travelling){
      // Release one foot from the current stance. Keep the opposite foot fixed at startup.
@@ -1639,7 +1674,7 @@
    // Lower immediately for support, but release the compression smoothly after the load shifts.
    const difference=Math.max(Math.abs(feet.L.position.y-y),Math.abs(feet.R.position.y-y));
    const stairAllowance=Math.max(0,y-Math.min(feet.L.position.y,feet.R.position.y));
-   const lower=clamp(drop,0,zombie?.155:.040+Math.min(.11,stairAllowance));
+   const lower=clamp(drop,0,zombie?.155:dance?.20:.040+Math.min(.11,stairAllowance));
    if(zombie||difference>.04&&stairAllowance>.035)pelvisDrop=Math.max(lower,mix(pelvisDrop,lower,1-Math.exp(-dt*22)));
    else pelvisDrop=mix(pelvisDrop,lower,1-Math.exp(-dt*18));
    bones.hips.position.y-=pelvisDrop;
@@ -1662,7 +1697,10 @@
     const heading=f.heading-yaw,advance=ankleTravel(pitch);
     target.set(localX+Math.sin(heading)*advance,floor-y+ankleLift(pitch)+(fall?.045*fall:0),localZ+Math.cos(heading)*advance);
     target.sub(bones.hips.position).applyQuaternion(hipQInv);
-    normalPole.set(side==='L'?.08:-.08,0,1).applyQuaternion(hipQInv);
+    normalPole.set(side==='L'?.08:-.08,0,1);
+    // Through a turn the knees follow the toes.
+    if(dance)normalPole.applyAxisAngle(up,heading);
+    normalPole.applyQuaternion(hipQInv);
     soleQ.setFromAxisAngle(up,heading).multiply(endQ.setFromAxisAngle(right,pitch));
     endQ.copy(hipQInv).multiply(soleQ);
     solve(legs[side],target,normalPole,endQ)

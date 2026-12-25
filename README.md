@@ -36,6 +36,10 @@ L’onda attraversa più avversari e rompe vetri e arredi distruttibili. Le pare
 
 Ogni 60 secondi la spada si infiamma per 15 secondi al posto del lanciagranate. Anche l’onda lanciata durante il bonus incendia i nemici. Gli altri personaggi conservano la propria dotazione.
 
+## Samurai
+
+Secondo eroe di sola spada, **7.000.000 Lek** in **Personaggio → Samurai**. Attacca quattro volte per fendente, taglio in giravolta, affondo che trapassa e salto con fendente dal cielo. Tieni premuto **Attacca** per l’estrazione fulminea. I tre potenziamenti aggiungono la seconda katana con **INFILZA**, attacchi più rapidi del 26% con salto mortale e sedici tagli, e la **TEMPESTA** di 8 secondi. Mosse, tempi e fonti in [docs/SAMURAI.md](docs/SAMURAI.md).
+
 ## Mondo aperto
 
 Dalla home **Mondo aperto** apre una città di 400 m di diametro divisa in otto quartieri. Si sopravvive a sei ondate di zombie sempre più numerose e varie, con una breve pausa tra un’ondata e l’altra. La minimappa ruota con lo sguardo e mostra compagno, nemici e obiettivi. In basso compare la direzione dello zombie più vicino quando ne restano pochi.
@@ -97,6 +101,7 @@ node tests/parliament_street.cjs
 node tests/hero_bonuses.cjs
 node tests/hero_detail.cjs
 node tests/skanderbeg_actor.cjs
+node tests/samurai.cjs
 node tests/sword_combat.cjs --baal
 node tests/sword_fx.cjs
 node tests/sword_gravity.cjs

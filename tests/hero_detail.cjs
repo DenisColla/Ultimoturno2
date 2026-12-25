@@ -11,7 +11,7 @@ T.TextureLoader.prototype.load=()=>new T.Texture();
 for(const name of ['actor-data','roster','arcade-fx','reload-rig','damage-look','actors'])require(path.join(src,name+'.js'));
 const main=fs.readFileSync(path.join(src,'main.js'),'utf8');
 const roster=vm.runInNewContext(main.match(/const HEROES = (\[[\s\S]*?\]);/)[1]);
-assert.equal(roster.length,4);assert(roster[3].sword);
+assert.equal(roster.length,5);assert(roster[3].sword&&roster[4].sword);
 const heroes=roster.filter(h=>!h.sword);
 assert.equal(heroes.length,3);
 function wav(i){

@@ -30,8 +30,8 @@
  // Upgrades and look come from upgrades.js / wardrobe.js; without them (old
  // test harnesses) the defaults and the same range rules are used.
  const GAME=2;
- const knight=id=>id==='skanderbeg';
- const slotCount=id=>knight(id)?4:5;
+ const knight=id=>id==='skanderbeg'||id==='samurai';
+ const slotCount=id=>id==='samurai'?2:knight(id)?4:5;
  function localKit(id){
   const up=host.UTUpgrades,wd=host.UTWardrobe;
   let k=[0,0,0,0],look=new Array(slotCount(id)).fill(0);
@@ -58,7 +58,7 @@
  const LOST='Connessione persa con il compagno. Ricreate la stanza.';
  const INCOMPATIBLE='Versioni incompatibili. Aggiornate il gioco su entrambi i telefoni.';
  const now=()=>host.performance?.now?.()??Date.now();
- const hero=id=>id==='edo'||id==='salo'||id==='aaron'||id==='skanderbeg';
+ const hero=id=>id==='edo'||id==='salo'||id==='aaron'||knight(id);
  const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  const codeOK=v=>typeof v==='string'&&/^\d{8}$/.test(v);
  function privateIP(ip){

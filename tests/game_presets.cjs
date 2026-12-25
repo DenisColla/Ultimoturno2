@@ -58,7 +58,7 @@ for(const [unlocked,completed,expected] of [[1,false,1],[9,false,9],[9,true,10],
   assert.equal(testLoop.progress.completed,completed&&expected===13);
   assert.equal(testLoop.progress.best[9],11111);
 }
-assert.deepEqual(testLoop.heroStates().map(h=>[h.id,h.bonus]),[['edo',0],['salo',.03],['aaron',.06],['skanderbeg',0]]);
+assert.deepEqual(testLoop.heroStates().map(h=>[h.id,h.bonus]),[['edo',0],['salo',.03],['aaron',.06],['skanderbeg',0],['samurai',0]]);
 assert.deepEqual(testLoop.LEVELS.slice(9),Array(4).fill('parliament'));
 assert.deepEqual([10,11,12,13,1].map(testLoop.parliamentStage),[1,2,3,4,4]);
 const {renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
@@ -189,7 +189,7 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   for(let n=1;n<=13;n++){
     end(n,true);
     assert.equal(unlocks.at(-1),Math.min(13,n+1));
-    assert.deepEqual(testLoop.heroStates().map(h=>h.unlocked),[true,n>=3,n>=6,false]);
+    assert.deepEqual(testLoop.heroStates().map(h=>h.unlocked),[true,n>=3,n>=6,false,false]);
     assert.equal(testLoop.coopProgress.completed,n===13);
     if(n===13)break;
     started=null;
@@ -243,7 +243,7 @@ game.liveBoss=null;placeBossTag();assert.equal(tag.style.transform,'');
   global.ARCADE_BODIES={zombies:[]};
   const reboot=()=>{
     delete require.cache[require.resolve(combatModule)];require(combatModule);
-    init(noop);testLoop.phase('menu');return testLoop.heroStates().at(-1);
+    init(noop);testLoop.phase('menu');return testLoop.heroStates().find(h=>h.id==='skanderbeg');
   };
   store.set('turno.heroes',JSON.stringify(['edo','aaron','skanderbeg']));
   store.set('turno.hero','skanderbeg');
