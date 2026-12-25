@@ -67,3 +67,11 @@ body.lefty .touchPreview i{transform:scaleX(-1)}
 #hud.touchLarge :is(#kunaiBtn,#furyBtn){min-width:67px;min-height:56px}
 #hud.touchCompact :is(#kunaiBtn,#furyBtn){min-width:50px}
 #hud.touchCompact #powerHUD .powerChip{width:30px;height:30px}
+/* Landscape: ROTOLA, PARATA and the special moves sit on the rim of the
+   joystick (touch-layout.js places them). */
+#hud.touchArc #moveActions{display:block;pointer-events:none}
+#hud.touchArc #moveActions button{position:absolute;box-sizing:border-box;min-width:0;min-height:0;padding:3px 0 5px;border-radius:50%;font-size:9.5px;letter-spacing:0;pointer-events:auto}
+#hud.touchArc #moveActions button[hidden]{display:none}
+#hud.touchArc #moveActions i{font-size:16px}
+#hud.touchArc #moveActions .moveTrack{left:24%;right:24%;bottom:5px}
+#hud.touchArc #furyBtn #furyLabel{font-size:8.5px}

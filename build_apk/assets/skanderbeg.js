@@ -488,9 +488,10 @@
   let jumpY=0,furyOn=false,throwW=0,throwU=0;
   // Continuity: a stroke chained or cancelled mid-flight starts from where
   // the body was, then the offset decays (body terms and sword separately).
-  const body=new Float64Array(13),carry=new Float64Array(12),last=new Float64Array(12);
-  let lastIndex=0,lastProc=-1,jump=false,carrySword=false;
-  const rig={stepSize:0,lift:0,liftR:0,toeOff:0,jump:0,feetYaw:0,flip:0,dual,tier:Number(tier)|0,step,pose,getBladeWorld,getBladeWorld2,getTorchWorld,dispose};
+  const body=new Float64Array(12),carry=new Float64Array(12),last=new Float64Array(12);
+  let lastIndex=0,lastProc=-1,jump=false,carrySword=false,carryAge=9,carrySpan=.2,fade=0,gaze=0;
+  const fadeQ=Q();
+  const rig={steps,stepSize:0,lift:0,toeOff:0,jump:0,dual,tier:Number(tier)|0,step,pose,getBladeWorld,getBladeWorld2,getTorchWorld,dispose};
   const ease=(value,goal,rate)=>value+(goal-value)*(1-Math.exp(-frameDt*rate));
   function slashBody(plant){
    const enter=smooth(proc,.052,.427),exit=smooth(proc,.724,.99),p=enter-exit;
@@ -598,14 +599,13 @@
    const plant=1-smooth(drive,.04,.99);
    const special=index>=4&&index<(sam?host.UTSwordMoves?.total:host.UTSwordMoves?.count||8)&&!!host.UTSwordMoves;
    const own=!!sam&&index>=12&&special;
-   body[12]=0;
    let impulse=0;
    if(own){
-    sam.body(index,proc,plant,body);
+    gaze=sam.body(index,proc,body);
     load=body[0];strike=body[1];hipTurn=body[2];twist=body[3];bank=body[4];bend=body[5];spinRate=0;
     spin=proc>=0?host.UTSwordMoves.spinYaw(index,proc):0;
    }else impulse=special?moveBody(plant):slashBody(plant);
-   rig.feetYaw=own?spin:0;rig.flip=own&&proc>=0?host.UTSwordMoves.flip(index,proc):0;rig.liftR=body[12];
+   if(!own)gaze=0;
    if(!special){spin=0;spinRate=0}
    // Iaido charge (state.charge 0..1, negative when idle): low stance, weight
    // on the rear leg, blade sheathed with the left hand on the scabbard.
@@ -624,12 +624,19 @@
    // A new stroke or a cancel before the end: carry the old pose, ease out.
    if(lastProc>=0&&(index!==lastIndex||proc<lastProc)){
     for(let k=0;k<12;k++)carry[k]=last[k]-body[k];
-    jump=true;
+    jump=true;carryAge=0;carrySpan=proc<0?.36:.20;
    }
-   const decay=Math.exp(-frameDt*18);
-   for(let k=0;k<12;k++){
-    carry[k]*=decay;if(Math.abs(carry[k])<1e-5)carry[k]=0;
-    last[k]=body[k]+=carry[k];
+   if(sam){
+    // Leaves the old pose slowly and settles into the new one: no snap.
+    carryAge+=frameDt;
+    const u=Math.min(1,carryAge/carrySpan);fade=1-u*u*u*(u*(6*u-15)+10);
+    for(let k=0;k<12;k++)last[k]=body[k]+=carry[k]*fade;
+   }else{
+    const decay=Math.exp(-frameDt*18);
+    for(let k=0;k<12;k++){
+     carry[k]*=decay;if(Math.abs(carry[k])<1e-5)carry[k]=0;
+     last[k]=body[k]+=carry[k];
+    }
    }
    lastIndex=index;lastProc=proc;
    load=body[0];strike=body[1];hipTurn=body[2];twist=body[3];bank=body[4];bend=body[5];
@@ -710,14 +717,20 @@
    const gap=Math.atan2(Math.sin(goal-now),Math.cos(goal-now));
    return now+gap*(frameDt?1-Math.exp(-frameDt*(9+34*wide)):1);
   }
+  // Authored foot steps of the Samurai's moves, or null (read by actors.js
+  // before the legs are placed).
+  function steps(state){
+   const t=state.slashProgress;
+   return sam&&t>=0&&t<1&&state.slash>=12?host.UTSwordMoves?.steps(state.slash|0)||null:null;
+  }
   function pose(upper,applyHeadTaunt){
    const lean=.055+.044*upper.drive+bend;
    const turnHead=Math.atan2(Math.sin(aim),Math.cos(aim));
    const facing=T.MathUtils.clamp(turnHead,-.92,.92);
    chest.rotation.set(lean+.04*upper.hurtFront,facing+twist,bank-.044*upper.hurtSide,'YXZ');
    const counter=hipTurn+twist;
-   bones.neck.rotation.set(-lean*.4,-counter*.45,-bank*.48);
-   bones.head.rotation.set(-lean*.39+.01*upper.idle,-counter*.45,.023*upper.hurtSide-bank*.5);
+   bones.neck.rotation.set(-lean*.4,-counter*.45+gaze*.42,-bank*.48);
+   bones.head.rotation.set(-lean*.39+.01*upper.idle,-counter*.45+gaze*.58,.023*upper.hurtSide-bank*.5);
    if(proc<0||proc>.9)applyHeadTaunt();
    const q=host.UTSword.pose(index,proc,bladePose);
    trail.update(index,proc,facing,f.plume.visible,tone,host.UTSword.pose,0,furyOn,jumpY);
@@ -736,12 +749,14 @@
     carryPos.copy(lastPos).sub(sword.position);
     carryQ.copy(sword.quaternion).invert().premultiply(lastQ);
     carrySword=carryPos.lengthSq()>1e-12||1-Math.abs(carryQ.w)>1e-9;
-   }else if(carrySword){
+   }else if(carrySword&&sam)carrySword=fade>0;
+   else if(carrySword){
     const decay=Math.exp(-frameDt*18);
     carryPos.multiplyScalar(decay);carryQ.slerp(still,1-decay);
     carrySword=carryPos.lengthSq()>1e-10||1-Math.abs(carryQ.w)>1e-8;
    }
-   if(carrySword){sword.position.add(carryPos);sword.quaternion.premultiply(carryQ)}
+   if(carrySword&&sam){sword.position.addScaledVector(carryPos,fade);sword.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ,fade))}
+   else if(carrySword){sword.position.add(carryPos);sword.quaternion.premultiply(carryQ)}
    lastPos.copy(sword.position);lastQ.copy(sword.quaternion);
    if(sam)grip.rotation.y=point.rotation.y=aura.rotation.y=roll1=edgeRoll(sword,host.UTSword.pose,roll1);
    aura.visible=auraW>0;
@@ -767,12 +782,14 @@
      carryPos2.copy(lastPos2).sub(sword2.position);
      carryQ2.copy(sword2.quaternion).invert().premultiply(lastQ2);
      carry2=carryPos2.lengthSq()>1e-12||1-Math.abs(carryQ2.w)>1e-9;
-    }else if(carry2){
+    }else if(carry2&&sam)carry2=fade>0;
+    else if(carry2){
      const decay=Math.exp(-frameDt*18);
      carryPos2.multiplyScalar(decay);carryQ2.slerp(still,1-decay);
      carry2=carryPos2.lengthSq()>1e-10||1-Math.abs(carryQ2.w)>1e-8;
     }
-    if(carry2){sword2.position.add(carryPos2);sword2.quaternion.premultiply(carryQ2)}
+    if(carry2&&sam){sword2.position.addScaledVector(carryPos2,fade);sword2.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ2,fade))}
+    else if(carry2){sword2.position.add(carryPos2);sword2.quaternion.premultiply(carryQ2)}
     lastPos2.copy(sword2.position);lastQ2.copy(sword2.quaternion);
     if(sam)grip2.rotation.y=point2.rotation.y=aura2.rotation.y=roll2=edgeRoll(sword2,offhand,roll2);
     aura2.visible=aura.visible;aura2.scale.copy(aura.scale);

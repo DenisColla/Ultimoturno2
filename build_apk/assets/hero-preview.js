@@ -38,7 +38,7 @@
   // the moves of the tiers already bought. Cue {slash,t,all}, null at the end.
   const cue={slash:3,t:0,all:0};
   function demo(elapsed){
-   const M=host.UTSwordMoves,list=style===1&&M?.samurai?[12,13,14,15,...(tier>0?[18]:[]),...(tier>1?[19,20]:[])]:null;
+   const M=host.UTSwordMoves,list=style===1&&M?.samurai?[12,13,14,22,23,15,...(tier>0?[18]:[]),...(tier>1?[19,20]:[])]:null;
    if(!list){cue.slash=3;cue.t=cue.all=elapsed/host.UTSword.duration;return cue.t<1?cue:null}
    let total=0,at=elapsed;
    for(const i of list)total+=M.duration(i,tier);

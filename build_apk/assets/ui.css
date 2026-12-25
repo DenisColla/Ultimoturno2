@@ -115,6 +115,11 @@ h2{font-size:24px}
 #hud::before{top:0;transform-origin:top}
 #hud::after{bottom:0;transform-origin:bottom}
 #hud.bulletCam::before,#hud.bulletCam::after{transform:scaleY(1)}
+/* Slow motion of the Samurai: film bars, controls faded but alive. */
+#hud.film::before,#hud.film::after{transform:scaleY(1)}
+#hud>:is(.gunControls,#moveActions,#joy,#reticle,#hudTop,#vitals){transition:opacity .16s}
+#hud.film>:is(.gunControls,#moveActions,#joy){opacity:.22}
+#hud.film>:is(#reticle,#hudTop,#vitals){opacity:0}
 #hud.bulletCam>:not(#hudTop),#hud.bulletCam #objective,#hud.bulletCam .hudStart>:not(#pauseBtn){visibility:hidden;pointer-events:none}
 #hud.bulletCam #hudTop{z-index:2}
 #hud.bulletCam #pauseBtn:not(:focus-visible){opacity:.62}

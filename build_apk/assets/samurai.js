@@ -122,75 +122,20 @@
  }
  // Edge on the drawn arc: warm white by default, tinted by the blade slot.
  const edgeTint=look=>BLADES[Math.max(0,Math.min(3,Math.round(Number(look?.bladeColor)||0)))]?.glow??0xdff0ff;
- /* Body terms of a move: out[] as in skanderbeg.js (1 strike, 2 hip turn,
-  * 3 twist, 4 bank, 5 bend, 6 step, 7 left foot lift, 8 rear toe, 9-11 pelvis)
-  * plus 12 right foot lift. The feet turn with the spin, so a pirouette is
-  * stepped on the balls of the feet instead of wringing the knees. */
+ /* Body terms of a move: out[] as in skanderbeg.js (2 hip turn, 3 twist,
+  * 4 bank, 5 bend, 9-11 pelvis); the feet follow UTSwordMoves.steps().
+  * Returns the yaw of the head from the chest during a turn. */
+ const NECK=1.05;
  const step01=(v,a,b)=>{v=(v-a)/(b-a);v=v<=0?0:v>=1?1:v;return v*v*(3-2*v)};
- function body(index,p,plant,out){
-  const M=host.UTSamuraiMoves,s=(a,b)=>step01(p,a,b),bump=(a,b)=>p>a&&p<b?Math.sin(Math.PI*(p-a)/(b-a)):0;
-  let strike=0,hip=0,twist=0,bank=0,bend=0,step=0,liftL=0,liftR=0,toe=0,x=0,y=0,z=0;
-  if(p>=0&&p<1)switch(index){
-   case M.KESA:{
-    // Coil on the back leg, stand tall for a beat, drop through the cut.
-    const wind=s(0,.20)-s(.34,.44),cut=s(.36,.56)-s(.78,1);
-    strike=cut;hip=-.20*wind+.26*cut;twist=-.42*wind+.46*cut;bank=-.10*wind+.12*cut;bend=-.10*wind+.24*cut;
-    step=plant*(.50*(s(.26,.42)-s(.80,1)));liftL=.10*plant*bump(.24,.44);toe=.38*plant*cut;
-    x=.04*cut;y=.025*wind-.17*cut;z=-.06*wind+.13*cut;break;}
-   case M.GYAKU:{
-    const wind=s(0,.12)-s(.12,.28),cut=s(.30,.52)-s(.76,1),whirl=s(.10,.20)-s(.54,.66);
-    strike=cut;hip=.24*wind-.10*cut;twist=.42*wind+.18*whirl-.40*cut;bank=.08*wind-.12*cut;bend=.16*wind+.10*whirl-.02*cut;
-    step=plant*(.16*whirl+.26*(s(.52,.66)-s(.80,1)));liftL=.17*plant*bump(.12,.44);liftR=.10*plant*bump(.36,.60);toe=.30*plant*cut;
-    y=-.17*(s(0,.14)-s(.36,.60))-.05*cut;z=.05*whirl;break;}
-   case M.TSUKI:{
-    // Chambered at the hip, everything behind the point; tear out leaning back.
-    const wind=s(0,.18)-s(.24,.31),lunge=s(.24,.32)-s(.60,.74),tear=s(.57,.67)-s(.84,1);
-    strike=lunge;hip=-.22*wind+.20*lunge-.12*tear;twist=-.46*wind+.36*lunge-.34*tear;bank=.05*lunge-.05*tear;
-    bend=.10*wind+.34*lunge-.12*tear;
-    step=plant*(.66*(s(.22,.31)-s(.74,.98)));liftL=.09*plant*bump(.20,.32);toe=.58*plant*lunge;
-    y=-.10*wind-.23*lunge-.09*tear;z=-.10*wind+.24*lunge-.02*tear;break;}
-   case M.OTOSHI:{
-    const crouch=s(0,.08)-s(.10,.18),air=s(.12,.22)-s(.50,.57),land=s(.52,.60)-s(.76,.98);
-    strike=land;hip=.12*crouch;twist=.26*crouch-.16*(s(.16,.30)-s(.36,.46));bank=-.05*air;
-    bend=.24*crouch-.20*(s(.34,.46)-s(.48,.56))+.42*land;
-    step=plant*.42*land;liftL=.20*(s(.14,.26)-s(.46,.57));liftR=.10*(s(.14,.26)-s(.46,.57));toe=.45*plant*land;
-    y=-.20*crouch-.33*land;z=.10*land;break;}
-   case M.IAI:{
-    // The head stays level while the hips slide under it; then the turn.
-    const run=s(0,.10)-s(.36,.48),turn=s(.40,.50)-s(.66,.76),rest=s(.70,.82)-s(.90,1);
-    strike=run;hip=-.26*(s(.08,.24)-s(.36,.46));twist=.34*(s(0,.08)-s(.08,.20))-.46*(s(.14,.32)-s(.40,.52))+.22*turn-.30*rest;
-    bank=-.07*run-.05*turn;bend=.36*run+.08*turn-.04*rest;
-    step=plant*(.62*run+.14*turn+.22*rest);liftL=plant*(.12*bump(0,.16)+.16*bump(.40,.58));liftR=.12*plant*bump(.54,.74);toe=.52*plant*run;
-    x=.04*run;y=-.24*run-.07*turn-.10*rest;z=.20*run;break;}
-   case M.HIKINUKI:{
-    const lunge=s(.05,.14)-s(.36,.48),turn=s(.38,.48)-s(.68,.80),rest=s(.72,.84)-s(.90,1);
-    strike=lunge;hip=.18*lunge;twist=.32*lunge-.30*turn-.20*rest;bank=.05*lunge-.08*turn;bend=.30*lunge+.10*turn;
-    step=plant*(.58*lunge+.12*turn+.20*rest);liftL=plant*(.08*bump(.03,.14)+.17*bump(.40,.60));liftR=.11*plant*bump(.56,.78);toe=.50*plant*lunge;
-    y=-.21*lunge-.10*turn-.10*rest;z=.20*lunge;break;}
-   case M.FUTATSU:{
-    // Both points drive in, the legs lift the body on the steel, then the
-    // arms are thrown open and the whirl shakes the blades clean.
-    const wind=s(0,.13)-s(.17,.25),lunge=s(.17,.25)-s(.54,.64),raise=s(.36,.48)-s(.55,.62),open=s(.56,.65)-s(.84,1),turn=s(.58,.66)-s(.76,.86);
-    strike=lunge;twist=0;bend=.18*wind+.30*lunge-.34*raise-.20*open;
-    step=plant*(.60*(s(.15,.24)-s(.56,.70))+.10*turn);liftL=plant*(.08*bump(.13,.25)+.13*bump(.60,.72));liftR=.10*plant*bump(.68,.82);toe=.50*plant*lunge;
-    y=-.12*wind-.24*lunge+.17*raise-.10*open;z=-.09*wind+.22*lunge-.05*raise;break;}
-   case M.HAYABUSA:{
-    const crouch=s(0,.03)-s(.04,.10),air=s(.06,.14)-s(.40,.46),land=s(.42,.48)-s(.66,.82),rest=s(.74,.84)-s(.90,1);
-    strike=land;bend=.20*crouch+.30*(s(.08,.18)-s(.34,.42))+.50*land;twist=-.24*rest;
-    step=plant*(.44*land+.20*rest);liftL=.34*(s(.07,.16)-s(.32,.44));liftR=.30*(s(.07,.16)-s(.32,.44));toe=.60*plant*land;
-    y=-.18*crouch+.02*air-.42*land-.09*rest;z=.12*land;break;}
-   case M.RENGEKI:{
-    strike=s(0,.08)-s(.90,1);
-    const sway=Math.cos(Math.PI*(p-.12)/.10)*(s(.04,.12)-s(.86,.95));
-    twist=.24*sway;hip=.11*sway;bank=.05*sway;bend=.17*strike;
-    step=.30*plant*strike;liftL=.10*plant*strike*(1-strike)*4+.14*plant*bump(.36,.50);liftR=.10*plant*bump(.50,.64);toe=.26*plant*strike;
-    y=-.15*strike;z=.10*strike;break;}
-   default:// Arashi: low and wide, up on the toes, arms flung out by the turn.
-    strike=.85;twist=-.10;bank=-.08;bend=.12;liftL=.07;liftR=.05;toe=.10*plant;y=-.13;z=.02;
-  }
-  out[0]=0;out[1]=strike;out[2]=hip;out[3]=twist;out[4]=bank;out[5]=bend;out[6]=step;out[7]=liftL;out[8]=toe;
-  out[9]=x;out[10]=y;out[11]=z;out[12]=liftR;
-  return out;
+ const clip=new Float64Array(7);
+ function body(index,p,out){
+  host.UTSwordMoves.body(index,p,clip);
+  // Facing the enemy through a turn: the head stays, whips round, waits.
+  const turned=p>=0&&p<1&&index!==host.UTSamuraiMoves.ARASHI?Math.abs(host.UTSwordMoves.spinYaw(index,p)):0;
+  const gaze=turned<=NECK?turned:turned>=TAU-NECK?turned-TAU:NECK*(1-2*step01((turned-NECK)/(TAU-2*NECK),.2,.62));
+  out.fill(0);
+  out[2]=clip[0];out[3]=clip[4];out[4]=clip[5];out[5]=clip[6];out[9]=clip[1];out[10]=clip[2];out[11]=clip[3];
+  return gaze;
  }
  host.UTSamurai={dress,steel,edgeTint,body,hilt,katana,saya,tip:BLADE_TIP,start:BLADE_START,FINISHES,BLADES};
 })(typeof window==='undefined'?globalThis:window);

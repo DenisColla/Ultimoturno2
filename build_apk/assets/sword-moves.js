@@ -6,7 +6,7 @@
  * 2.0: tier 1 adds the ninja moves 8-10 (flying kick, blade fan, flurry),
  * tier 2 the second blade (offhand pose, faster strokes), tier 3 the
  * eagle fury (move 11, a looping whirlwind with area ticks).
- * Moves 12-21 belong to the Samurai (samurai-moves.js, optional). */
+ * Moves 12-23 belong to the Samurai (samurai-moves.js, optional). */
 (function(host){
  'use strict';
  const TAU=Math.PI*2;
@@ -110,6 +110,17 @@
  const tracks=[null,null,null,null,track(iaidoKeys),track(dashKeys),track(parryKeys),track(counterKeys),
   track(flykickKeys),track(kunaiKeys),track(flurryKeys),track(turbineKeys)];
  if(SAM)for(const keys of samKeys.right)tracks.push(track(keys));
+ // Body of the Samurai under the blade: pelvis, chest and foot steps.
+ const samBody=SAM?SAM.stance().map(m=>({pelvis:track(m.pelvis),chest:track(m.chest.map(k=>[...k,0])),
+  L:Object.freeze(m.L),R:Object.freeze(m.R)})):null;
+ // out: 0-3 pelvis yaw, x, y, z; 4-6 chest twist, bank, bend.
+ function body(index,t,out){
+  const m=samBody?.[index-COUNT];
+  if(!m||!(t>=0&&t<1))return out.fill(0,0,7);
+  let f=sample(m.pelvis,t);for(let k=0;k<4;k++)out[k]=f[k];
+  f=sample(m.chest,t);for(let k=0;k<3;k++)out[4+k]=f[k];
+  return out;
+ }
  const frame=new Float64Array(5);
  function sample(tr,t){
   const {n,key,tan}=tr;
@@ -305,14 +316,28 @@
  function createState(){
   return {move:-1,t:-1,elapsed:0,combo:0,charge:-1,used:0,held:false,hold:0,
    pending:false,swallow:false,buffer:0,cooldown:0,counter:0,
-   tier:0,style:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
+   tier:0,style:0,idle:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
  }
  function start(s,index){
   s.move=index;s.t=0;s.elapsed=0;s.buffer=0;s.pending=false;
   if(index!==kitOf(s).IAIDO)s.used=0;
  }
- function startSlash(s){
-  start(s,kitOf(s).SLASH+s.combo);s.combo=(s.combo+1)%SLASHES;
+ // Where the stick points when a stroke starts. The Samurai's third stroke
+ // of a combo follows it: back retreats with a cut, left runs through, right
+ // turns (T2: sixteen cuts); forward or idle keeps the classic combo, which
+ // T2 closes with the falcon dive when the stick is pushed ahead.
+ const DIR=Object.freeze({NONE:0,AHEAD:1,LEFT:2,RIGHT:3,BACK:4}),COMBO_IDLE=.9;
+ function startSlash(s,dir){
+  const k=kitOf(s);
+  let index=k.SLASH+s.combo,last=s.combo===SLASHES-1;
+  if(k.SLASH&&s.combo===2&&dir>DIR.AHEAD){
+   last=true;
+   if(dir===DIR.BACK)index=SAM.HIKIGIRI;
+   else if(dir===DIR.RIGHT)index=s.tier>=2?k.FLURRY:SAM.KAITEN;
+   else if(s.tier>=1&&s.kunaiCooldown<=0){index=k.KUNAI;s.kunaiCooldown=KUNAI_COOLDOWN}
+   else index=k.COUNTER;
+  }else if(k.SLASH&&last&&dir===DIR.AHEAD&&s.tier>=k.leapTier)index=k.FLYKICK;
+  start(s,index);s.combo=last?0:s.combo+1;s.idle=0;
  }
  function chainOpen(s){
   return s.move<0||s.t>=moves[s.move].chain;
@@ -334,7 +359,7 @@
  }
  /* chain(s, dt, input) -> ACT code; s.move/s.t give the stroke to play.
   * input: held (attack down now), tap (instant press+release, e.g. keys
-  * without a hold signal), dash and parry (press edges), locked (roll,
+  * without a hold signal), dash and parry (press edges), dir (stick, see DIR), locked (roll,
   * fall, no sword: cancels and ignores). From idle a held press waits:
   * release before 0.4 s slashes, longer holds charge (s.charge 0..1) and
   * the release unleashes the iaido with s.used. During a move a press is
@@ -354,6 +379,8 @@
   s.cooldown=Math.max(0,s.cooldown-dt);s.counter=Math.max(0,s.counter-dt);s.buffer=Math.max(0,s.buffer-dt);
   s.kunaiCooldown=Math.max(0,s.kunaiCooldown-dt);s.furyLock=Math.max(0,s.furyLock-dt);
   s.dashEnded=Math.min(9,s.dashEnded+dt);
+  // A pause starts the Samurai's combo again from the first cut.
+  if(K.SLASH&&s.combo&&s.move<0&&s.charge<0&&!s.pending&&(s.idle+=dt)>COMBO_IDLE){s.combo=0;s.idle=0}
   if(tier>=3&&s.fury<=0&&s.furyLock<=0)s.furyGauge=Math.min(1,s.furyGauge+FURY_PASSIVE*dt);
   // The fury clock runs even while locked (roll, fall); ticks pause.
   let ended=false;
@@ -426,7 +453,7 @@
     }
    }
    if(s.move<0&&s.charge<0){
-    if(tap){startSlash(s);return ACT.SLASH}
+    if(tap){startSlash(s,input?.dir|0);return ACT.SLASH}
     s.pending=true;s.hold=0;s.swallow=false;
    }else if(s.move>=0)s.buffer=BUFFER;
   }
@@ -436,14 +463,14 @@
    return ACT.IAIDO;
   }
   if(s.pending){
-   if(released){startSlash(s);return ACT.SLASH}
+   if(released){startSlash(s,input?.dir|0);return ACT.SLASH}
    if(held){
     s.hold+=dt;
     if(s.hold>=CHARGE_START){s.pending=false;s.charge=chargeFraction(s.hold);return ACT.CHARGE}
    }
   }
   if(s.buffer>0&&chainOpen(s)){
-   startSlash(s);s.swallow=held;
+   startSlash(s,input?.dir|0);s.swallow=held;
    return ACT.SLASH;
   }
   // A press that came too early for the buffer still counts as a hold
@@ -511,7 +538,7 @@
  host.UTSwordMoves={moves,pose,active,invulnerable,spinYaw,dashDistance,dashOffset,dashStep,
   chargeFraction,parryResult,heavyDamage,createState,chain,block,cancel,ACT,
   lift,duration,offhand,stabActive,gain,kunaiFan,createKunai,throwKunai,stepKunai,
-  twin,kit:style=>KIT[style===1?1:0],total:TOTAL,samurai:SAM,flip:(i,t)=>SAM?SAM.flip(i,t):0,
+  twin,kit:style=>KIT[style===1?1:0],total:TOTAL,samurai:SAM,body,steps:i=>samBody?.[i-COUNT]||null,DIR,
   SLASHES,IAIDO,DASH,PARRY,COUNTER,FLYKICK,KUNAI,FLURRY,TURBINE,COUNT,first:SLASHES,count:COUNT,
   kunaiCooldown:KUNAI_COOLDOWN,kunaiSpeed:KUNAI_SPEED,kunaiRange:KUNAI_RANGE,kunaiHeight:KUNAI_HEIGHT,
   flykickWindow:FLYKICK_WINDOW,furySeconds:FURY_SECONDS,furyLock:FURY_LOCK,furyTick:FURY_TICK,furyRadius:FURY_RADIUS,

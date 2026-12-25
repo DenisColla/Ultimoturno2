@@ -705,7 +705,7 @@
         // Samurai moves (docs §5): input state machine, Iaido charge, dash path.
         moves:MOVES?.createState()||null,charge:-1,chargeFull:false,used:0,sweepX:0,sweepZ:0,
         // 2.0: flurry thrust in contact, timed power-ups, explosive-round cooldown.
-        stab:-1,pins:[null,null,null],pinCount:0,pinMove:-1,power:PW?PW.createState():null,boomAt:0,
+        stab:-1,pins:[null,null,null],pinCount:0,pinMove:-1,tearing:false,power:PW?PW.createState():null,boomAt:0,
         lastFinite:available.find(finiteGun)||null,odPrev:'pistol',specialAmmo:0,shotWait:0,
         pickupSerial:0,lastPickup:null,pickupFood:null,pickupGain:0,personalKills:0,tauntKills:0};
     }
@@ -714,7 +714,7 @@
     // Skanderbeg's tier (0..3, docs/V2_0.md §2.3): owner.stats.tier from the
     // local upgrades or, for the partner, from the co-op kit.
     function tierOf(owner){const t=owner?.stats?.tier;return Number.isInteger(t)?clamp(t,0,3):0}
-    // Which sword hero: owner.swordStyle 0 Skanderbeg, 1 Samurai (moves 12-21).
+    // Which sword hero: owner.swordStyle 0 Skanderbeg, 1 Samurai (moves 12-23).
     const styleOf=owner=>owner?.swordStyle===1?1:0,kitOf=gear=>MOVES.kit?MOVES.kit(gear.moves.style):MOVES;
     for(const gear of inventories)if(gear.moves){gear.moves.tier=gear.sword?tierOf(gear.owner):0;gear.moves.style=styleOf(gear.owner)}
     // Store effects. Armour and hollow points last for this game/level only.
@@ -824,6 +824,42 @@
     // sole collision resolver for walking, sprinting and the rolling arc.
     const STAMINA_MAX=6,SPRINT_FACTOR=1.42,ROLL_DURATION=.42,ROLL_DISTANCE=3.3,
       ROLL_GUARD=.34,ROLL_COOLDOWN=1.15;
+    /* The Samurai's film moments (docs/SAMURAI.md). About one lethal cut in
+     * four leaves the body standing before it slides apart; one kill in ten
+     * and one impalement in five also slow the world down for a moment. Only
+     * for bodies the camera is looking at, and never slowed in co-op. */
+    const slow={active:false,time:0,span:0,scale:1,targetId:null,at:new THREE.Vector3(),glance:0};
+    let stillness=.6,killsToSlow=5,pinsToSlow=2;
+    function beginSlow(span,scale,e){
+      if(coop||bulletCam.active||window.UTAccess?.bulletCam===false)return false;
+      slow.active=true;slow.time=0;slow.span=span;slow.scale=scale;slow.targetId=e.id;slow.at.set(e.p.x,e.p.y,e.p.z);
+      emit('slowMotion',slow);return true;
+    }
+    // Real seconds in, speed of the simulation out (1 = normal).
+    function stepSlow(real){
+      if(!slow.active)return 1;
+      if(finished||player.hp<=0||bulletCam.active||(slow.time+=real)>=slow.span){slow.active=false;return 1}
+      const u=Math.min(clamp(slow.time/.09,0,1),clamp((slow.span-slow.time)/.55,0,1));
+      return 1-(1-slow.scale)*u*u*(3-2*u);
+    }
+    function onStage(gear,e){
+      const dx=e.p.x-gear.owner.x,dz=e.p.z-gear.owner.z,d=Math.hypot(dx,dz);
+      return d<6&&(d<.6||(dx*Math.sin(gear.slashYaw)+dz*Math.cos(gear.slashYaw))>.3*d);
+    }
+    // Seconds this body stays on its feet after a lethal cut (0: falls now).
+    function standAfterCut(gear,e,weight){
+      stillness+=.27*weight;killsToSlow--;
+      if(!onStage(gear,e))return 0;
+      if(killsToSlow<=0&&!gear.guest&&beginSlow(2.9,.28,e)){
+        killsToSlow=8+Math.floor(cosmetic()*5);stillness=0;return .17;
+      }
+      if(stillness<1)return 0;
+      stillness=.3*cosmetic();
+      const wait=.7+.4*cosmetic();
+      // At full speed the camera only leans out to see past the hero's back.
+      if(!gear.guest&&!slow.active){slow.at.set(e.p.x,e.p.y,e.p.z);slow.glance=wait+1}
+      return wait;
+    }
     const newMotion=()=>({vx:0,vz:0,stamina:STAMINA_MAX,sprinting:false,exhausted:false,
       rolling:false,rollProgress:0,rollYaw:0,rollCooldown:0,iframe:false,
       rollTime:0,rollX:0,rollZ:0,regenDelay:0});
@@ -879,6 +915,9 @@
       const whirl=samurai&&gear.slash===kitOf(gear).TURBINE&&gear.slashProgress>=0;
       const attacking=gear.slashProgress>=0&&!whirl||gear.charge>=0;
       const sprint=canMove&&!attacking&&wantsRun,freeRun=!!gear.power&&PW.speed(gear.power)>1;
+      // The Samurai's slow return to the guard gives way to the stick.
+      if(samurai&&gear.slash>=MOVES.count&&!whirl&&gear.slashProgress>=MOVES.moves[gear.slash].chain&&magnitude>.35&&canMove&&
+         !gear.moves.buffer&&!input.fire){gear.slashProgress=-1;gear.struck.clear();syncMoves(gear)}
       const dashing=samurai&&gear.slashProgress>=0&&gear.slash>=MOVES.first&&!!MOVES.moves[gear.slash].dash;
       m.sprinting=false;
       if(m.rolling){
@@ -896,7 +935,7 @@
         m.iframe=false;
         const from=gear.slashProgress,to=Math.min(1,from+dt/MOVES.duration(gear.slash,gear.moves.tier));
         let run=canMove?MOVES.dashStep(gear.slash,from,to,gear.used)/dt:0;
-        if(run>0&&MOVES.moves[gear.slash].impale)run=Math.min(run,thrustRoom(gear)/dt);
+        if(run>0&&(MOVES.moves[gear.slash].impale||MOVES.moves[gear.slash].stop))run=Math.min(run,thrustRoom(gear)/dt);
         m.vx=Math.sin(gear.slashYaw)*run;m.vz=Math.cos(gear.slashYaw)*run;
         m.regenDelay=Math.max(m.regenDelay,.3);
       }else{
@@ -2078,6 +2117,7 @@
       if(!cinematic)emit('goreSplash',{at,cinematic:false});
       fx?.burst?.(at,direction,floor,count,partial);
     }
+    const bladeOut=new THREE.Vector3();
     function bodyImpact(e,source,contact,amount,life,extra) {
       const victim=e?'zombie':'player',lethal=life===0;
       // Hollow points tear harder: bigger wounds and more severed limbs.
@@ -2091,13 +2131,19 @@
         if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
       }
       // Mist belongs to the contact, including the final hit of a cinematic.
-      if(e&&life!==null&&amount>0)fx?.impactMist?.(contact.at,contact.direction,contact.normal);
+      // A blade throws the blood along its own path instead.
+      const carried=!!e&&source==='sword'&&!!fx?.slash;
+      if(e&&life!==null&&amount>0&&!carried)fx?.impactMist?.(contact.at,contact.direction,contact.normal);
       // A full burst or cinematic knockout owns the other effects, even
       // when the same contact also detached one or more parts of the rig.
       data.cinematic=!!(e&&lethal&&bulletCam.phase==='impact'&&bulletCam.targetId===e.id);
       if(!data.burst&&!data.cinematic){
         if(e&&(data.detached||data.detachedParts?.length||(!bodyPieces&&data.sever))){
           tearEffect(data.at,data.direction,e.p.y,5,true);
+        }else if(carried){
+          const o=data.partner?partner:player;
+          bladeOut.set(data.at.x-o.x,data.at.y-o.y-1.25,data.at.z-o.z);
+          fx.slash(data.at,data.direction,bladeOut,lethal?1.15:.6,e.p.y);
         }else{
           fx?.blood?.(data.at,data.direction,data.normal,source,e?e.p.y:data.partner?partner.y:player.y,e?data.zone:undefined);
           if(e)fx?.gore?.(data.at,data.direction,data.gore||1,e.p.y);
@@ -2280,15 +2326,17 @@
       const burst=killed&&(cinematicKill||obliterate||torsoBurst||source==='launcher'&&(!!opts?.direct||opts?.blast<2.2));
       // A badly hurt leg that holds makes the zombie limp.
       if(!e.isBoss&&kind==='thigh'&&!sever&&!killed&&after>=ZONE_LIMIT.thigh*.5)e.limp=key.slice(-1);
-      let split=false;
+      let split=false,still=0;
       if(bladeHit){
         const {planeNormal,flaming}=opts;
         // sword-fx keeps its legacy budget when no cut options are given.
         const cut=opts.charged!==undefined||opts.impulse!==undefined||opts.force?cutOptions(opts):undefined;
-        split=!opts.impale&&!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
+        if(cut&&killed&&opts.still&&!flaming&&!protectedBody)cut.still=standAfterCut(guest?mate:host,e,opts.still);
+        split=(!opts.impale||!!opts.tear&&!protectedBody)&&!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
+        still=split?cut?.still||0:0;
         emit('swordHit',{targetId:e.id,lookIndex:e.lookIndex,elite:!!e.isElite,yaw:e.yaw,center:e.p,at,
-          planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest,charged:!!opts.charged,kind:e.kind,
-          impulse:cut?cut.impulse:.6,fury:!!opts.fury,kunai:!!opts.kunai,impale:!!opts.impale});
+          planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest,charged:!!opts.charged&&!still&&!opts.tear,kind:e.kind,
+          impulse:still?CUT_STILL:split&&opts.tear?CUT_TEAR:cut?cut.impulse:.6,still,fury:!!opts.fury,kunai:!!opts.kunai,impale:!!opts.impale});
         emit('goreSplash',{at,cinematic:false,partner:guest});
       }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
@@ -2334,7 +2382,8 @@
         if(split){
           e.gibbed=true;e.deadTime=.94;e.model.root.visible=false;
           const floor=groundFoot(e.p.x,e.p.z,e.p.y);
-          fx?.pool?.(e.p.x,Number.isFinite(floor)?floor:e.p.y,e.p.z,.82,5);
+          // A body still on its feet bleeds when it comes apart (sword-fx).
+          if(!still)fx?.pool?.(e.p.x,Number.isFinite(floor)?floor:e.p.y,e.p.z,.82,5);
         }else if(burst)gib(e,direction,detail.cinematic);
         else{
           startRagdoll(e,source,contact,opts);
@@ -2424,9 +2473,12 @@
     // Blade power before damage(): a heavy body takes the fixed stroke (122,
     // ×mult for the legacy fourth stroke and wave), every other body dies.
     function swordPower(e,mult=1){return heavyBody(e)?kit.launcher.power*mult:e.hp}
-    const cutOpts={charged:false,impulse:.6,force:false};
+    // Marks in the impulse of a cut event: how the partner's phone plays it.
+    const CUT_STILL=.01,CUT_TEAR=.02;
+    const cutOpts={charged:false,impulse:.6,force:false,still:0,tear:false};
     function cutOptions(opts){
       cutOpts.charged=!!opts.charged;cutOpts.impulse=Number.isFinite(opts.impulse)?clamp(opts.impulse,0,1):.6;cutOpts.force=!!opts.force;
+      cutOpts.still=0;cutOpts.tear=!!opts.tear;
       return cutOpts;
     }
     function immune(e,contact,source,guest){
@@ -3376,7 +3428,7 @@
       else if(s.move>=0){s.move=-1;s.t=-1;s.elapsed=0}
       return s;
     }
-    const pad={held:false,tap:false,dash:false,parry:false,locked:false,kunai:false,fury:false};
+    const pad={held:false,tap:false,dash:false,parry:false,locked:false,kunai:false,fury:false,dir:0};
     // Once per tick from advanceMotion: held attack (input.fire), a press and
     // release between ticks (swordTap) and the parry/dash edges, consumed here.
     function swordControl(gear,m,dt,input,yaw,dx,dz,directed){
@@ -3384,6 +3436,9 @@
       // Co-op input lost or paused (coop-game.js): forget the hold and any
       // pending charge, so no release is seen and nothing is unleashed.
       if(input.drop){input.drop=false;s.held=false;s.pending=false;s.hold=0;s.charge=-1;s.swallow=false}
+      // The Samurai's third stroke follows the stick (MOVES.DIR).
+      const ax=input.x||0,ay=input.y||0;
+      pad.dir=ax*ax+ay*ay<.09?0:ay>.5*Math.abs(ax)?1:ay<-Math.abs(ax)?4:ax<0?2:3;
       pad.held=!!input.fire;pad.tap=!!input.swordTap;pad.dash=!!input.dash;pad.parry=!!input.parry;
       // 2.0 edges: E/«Lame» throws the blade fan, G/«Furia» starts the fury.
       pad.kunai=!!input.kunai;pad.fury=!!input.fury;
@@ -3449,9 +3504,9 @@
         at:{x:victim.x+Math.sin(gear.slashYaw)*.45,y:victim.y+1.6,z:victim.z+Math.cos(gear.slashYaw)*.45}});
       return perfect?0:MOVES.parryFactor;
     }
-    const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1};
+    const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1,still:0};
     function moveOptions(gear,spec,plane){
-      moveHit.planeNormal=plane;moveHit.flaming=flameOn(gear);moveHit.charged=spec.charged;moveHit.mult=spec.damage;
+      moveHit.planeNormal=plane;moveHit.flaming=flameOn(gear);moveHit.charged=spec.charged;moveHit.mult=spec.damage;moveHit.still=spec.still||0;
       // A full Iaido throws the halves hardest; the counter is a strong spin.
       moveHit.impulse=gear.slash===kitOf(gear).IAIDO?.35+.65*clamp(gear.used,0,1):spec.charged?.8:.6;
       return moveHit;
@@ -3470,6 +3525,7 @@
       // Samurai impalements: held on the steel, then torn out; `arc` is the
       // window in which the same move also cuts.
       if(spec.impale){stepImpale(gear,spec,from,to);if(!spec.arc)return}
+      if(index>=MOVES.count)flick(gear,index,spec,from,to);
       const reach=spec.arc||spec.active,lo=Math.max(reach[0],from),hi=Math.min(reach[1],to);
       // The swept path starts where the move began, so the Iaido's first
       // contact tick also covers the run made while the blade left the scabbard.
@@ -3482,6 +3538,21 @@
         else bladeArc(gear,spec,lo,hi);
       }finally{tauntBatch--;flushTaunt()}
       if(gear.struck.size!==before)notify();
+    }
+    // The blade stops dead and the blood on it flies on, off the point.
+    function flick(gear,index,spec,from,to){
+      const stop=(spec.arc||spec.active)[1]-.035;
+      if(from>=stop||to<stop||!gear.struck.size||!fx?.slash)return;
+      const o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw);
+      for(let b=MOVES.twin(index,gear.moves.tier)?1:0;b>=0;b--){
+        if(b){MOVES.offhand(index,stop,grip);MOVES.offhand(index,stop-.012,previousGrip)}
+        else{MOVES.pose(index,stop,grip);MOVES.pose(index,stop-.012,previousGrip)}
+        const vx=grip.x-previousGrip.x+1.1*(grip.dx-previousGrip.dx),vy=grip.y-previousGrip.y+1.1*(grip.dy-previousGrip.dy),vz=grip.z-previousGrip.z+1.1*(grip.dz-previousGrip.dz);
+        blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
+        edge.set(o.x+cs*grip.x+sn*grip.z,o.y+grip.y,o.z+cs*grip.z-sn*grip.x).addScaledVector(blade,1.1);
+        sweep.set(cs*vx+sn*vz,vy,cs*vz-sn*vx);
+        fx.slash(edge,sweep,blade,.38,o.y,.75);
+      }
     }
     // Dash and Iaido cut while running: everything within the move's reach
     // (1.5 / 2.6 m) of the path covered this tick is cut at the waist; at the
@@ -3589,7 +3660,8 @@
     // earlier if the move is broken off. Heavy bodies take the thrust and
     // keep standing; the Sentinel's shield still turns it.
     const pinPlane=new THREE.Vector3(),pinDir=new THREE.Vector3(),pinCut=makeContact(),
-      pinOpts={planeNormal:pinPlane,flaming:false,charged:true,impulse:.8,mult:1,impale:true};
+      pinOpts={planeNormal:pinPlane,flaming:false,charged:true,impulse:.8,mult:1,impale:true,tear:false};
+    let tears=0;
     function pinContact(gear,e,out){
       const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),o=gear.owner,K=kitOf(gear);
       let shape=null;
@@ -3601,7 +3673,15 @@
       if(!out)pinDir.set(sn,gear.slash===K.FLYKICK?-1.4:.05,cs);
       else if(gear.slash===K.COUNTER)pinDir.set(sn*.4-cs,.25,cs*.4+sn);
       else pinDir.set(sn,.45,cs);
-      pinDir.normalize();pinPlane.set(-cs*.2,1,sn*.2).normalize();
+      pinDir.normalize();
+      // How the body opens: apart on the two blades, slantwise on the twisted
+      // thrust, across when the hips drag the edge out.
+      if(gear.slash===K.COUNTER)pinPlane.set(-cs*.2,1,sn*.2);
+      else if(gear.slash===K.KUNAI||gear.slash===K.FLYKICK)pinPlane.set(cs,.12,-sn);
+      else pinPlane.set(cs*.8,.6,-sn*.8);
+      pinPlane.normalize();
+      const both=gear.slash===K.KUNAI,dive=gear.slash===K.FLYKICK;
+      pinOpts.tear=dive||!!out&&(both||gear.tearing||(tears++&1)===0);
       surfaceContact(shape,point,pinDir,pinCut);pinCut.at.copy(point);
       pinOpts.flaming=flameOn(gear);pinOpts.mult=MOVES.moves[gear.slash].damage;
       return true;
@@ -3620,7 +3700,9 @@
             if(held&&gear.pinCount>=im.max||!pinContact(gear,e,false)||!canSee(torso,point))continue;
             struck.add(e);
             damage(e,held?.5:swordPower(e),'sword',pinCut,pinOpts,null,held?1:damageFactor(gear),gear.guest);
-            if(held&&e.hp>0){gear.pinMove=gear.slash;gear.pins[gear.pinCount++]=e;e.leap=0;e.swing=0}
+            if(held&&e.hp>0){
+              if(!gear.pinCount)gear.tearing=!gear.guest&&--pinsToSlow<=0;
+              gear.pinMove=gear.slash;gear.pins[gear.pinCount++]=e;e.leap=0;e.swing=0}
             emit('swordImpale',{phase:'in',held,targetId:e.id,at:{x:point.x,y:point.y,z:point.z},partner:gear.guest});
           }
           for(const target of targets){
@@ -3633,6 +3715,8 @@
         }finally{tauntBatch--;flushTaunt()}
       }
       if(gear.pinCount){
+        const cue=im.out-.055;
+        if(gear.tearing&&from<cue&&to>=cue&&beginSlow(2.5,.22,gear.pins[0]))pinsToSlow=4+Math.floor(cosmetic()*3);
         if(to>=im.out)releasePins(gear);
         else{
           const dt=(to-from)*strokeDuration(gear.slash,gear.moves.tier),near=1-Math.exp(-dt*16),up=smoothStep((to-im.in)/(im.out-im.in)*1.6-.3)*im.raise;
@@ -4247,7 +4331,7 @@
       _wake(i){const e=props.filter(q=>q.ambush)[i];return e?wake(e,false):false},_rags:rags,pinCorpse,_hitCorpse:(e,power,c,src)=>hitCorpse(e,power,src||'ak',c),
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
       _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot?.list||(()=>[]),equip,addEnemies,endTrainingEnemies,toggleTargets,state,
-      buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,refreshBodies,
+      buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,slow,stepSlow,refreshBodies,
       get exitMarker(){return !!exitPoint&&marker.visible},
       get liveBoss(){const e=focusedBoss();return e?.model.root.visible?e:null},
       get liveRival(){const e=secondBoss();return e?.model.root.visible?e:null},
@@ -4286,6 +4370,8 @@
       _strike:(e,guest=false)=>strike(e,guest&&mate?partner:player),
       _queueBlast:(p,kind='boom',power=.45,guest=false)=>queueBlast(p.x,p.y,p.z,0,kind==='chain'?BLAST_CHAIN:BLAST_BOOM,power,guest,0),
       _furyTick:(guest=false)=>furyTick(guest&&mate?mate:host),_moves:(guest=false)=>(guest&&mate?mate:host).moves,
+      // Film moments for the tests: kills and impalements left, delayed-cut fraction.
+      _film(kills,pins,still){killsToSlow=kills;pinsToSlow=pins;stillness=still},
       // Rig state of the samurai moves: Iaido charge (-1 idle, 0..1) and the
       // Twin Power aura (seconds left, 0 when off).
       get swordCharge(){return host.sword?host.charge:-1},get mateSwordCharge(){return mate?.sword?mate.charge:-1},
