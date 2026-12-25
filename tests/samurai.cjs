@@ -1,5 +1,6 @@
 /* The Samurai (docs/SAMURAI.md): move kit and clock, rig (palms on the
- * grip, feet, somersault), impalements in the real combat loop, tiers,
+ * grip, feet locked to the ground), impalements, delayed cuts,
+ * slow motion, stick combos in the real combat loop, tiers,
  * shop, wardrobe, co-op ranges and no THREE allocation in the steady loop.
  * node tests/samurai.cjs */
 'use strict';
@@ -25,12 +26,12 @@ const hero=heroes.find(h=>h.id==='samurai');
 assert(hero.sword&&hero.style===1&&hero.price===7000000);
 
 // ---- Kit and clock.
-assert.equal(M.moves.length,22);assert.equal(M.count,12,'Skanderbeg keeps his twelve moves');
+assert.equal(M.moves.length,24);assert.equal(M.count,12,'Skanderbeg keeps his twelve moves');
 assert.deepEqual(M.kit(1),{SLASH:12,IAIDO:16,COUNTER:17,KUNAI:18,FLYKICK:19,FLURRY:20,TURBINE:21,leapTier:2});
 assert.equal(M.kit(0).IAIDO,M.IAIDO);
-for(let i=12;i<22;i++){
+for(let i=12;i<24;i++){
  const out={},prev={};
- if(i!==21)assert.equal(M.duration(i,2)/M.duration(i,0),.74);
+ if(i!==21)assert(Math.abs(M.duration(i,2)/M.duration(i,0)-(i===23?.90:.78))<1e-9);
  for(const f of [M.pose,M.offhand]){
   let step=0;
   for(let k=0;k<=600;k++){
@@ -43,8 +44,16 @@ for(let i=12;i<22;i++){
   assert(step<.06,'no jump in move '+i+': '+step);
  }
 }
-for(const i of [13,15,16,17,18,20])assert(Math.abs(M.spinYaw(i,.9999)+2*Math.PI)<1e-6,'whole turn '+i);
-assert(M.lift(19,.25)>1.4&&M.flip(19,.399)>6&&M.flip(19,.5)===0);
+// Real body mechanics: no somersault, no turntable; the only whole turns are
+// the stepped Kaiten and the storm. Nobody jumps higher than a man in armour.
+assert.equal(M.flip,undefined);
+for(let i=12;i<21;i++){
+ const b=new Float64Array(8);
+ for(let k=0;k<=200;k++){M.body(i,k/200,b);assert(Math.abs(b[0])<1.3,'pelvis turned away in move '+i+': '+b[0]);assert(M.lift(i,k/200)<=.63)}
+}
+{const b=new Float64Array(8);let last=0,peak=0;
+ for(let k=1;k<=400;k++){M.body(23,k/400*.9999,b);const yaw=b[0]+M.spinYaw(23,k/400*.9999);peak=Math.max(peak,Math.abs(yaw-last)*400/M.duration(23,0));last=yaw}
+ assert(Math.abs(Math.abs(last)-2*Math.PI)<.05,'Kaiten goes all the way round '+last);assert(peak<16,'pelvis speed rad/s '+peak)}
 
 // ---- Rig: palms on the grips through every move, planted feet, dispose.
 for(const tier of [0,1,3]){
@@ -57,7 +66,8 @@ for(const tier of [0,1,3]){
  actor.root.traverseVisible(m=>{if(m.isMesh)triangles+=(m.geometry.index?.count||0)/3});
  assert(triangles<30000,'light model '+triangles);
  const last=tier===3?21:tier===1?18:17;
- for(let i=12;i<=last;i++){
+ for(let i=12;i<24;i++){
+  if(i>last&&i<22)continue;
   const d=M.duration(i,tier);
   for(let k=0;k<30;k++)actor.update(dt,{...state,slashProgress:-1});
   for(let t=0;t<1;t+=dt/d){
@@ -114,7 +124,7 @@ function scenario(run,stats){
  finally{game.dispose();world.dispose()}
 }
 
-scenario(({game,player,input,frame,ticks,of,enemies,place,reset,until})=>{
+scenario(({game,player,input,frame,ticks,of,events,enemies,place,reset,until})=>{
  assert.equal(game.swordStyle,1);assert.equal(game.state().swordStyle,1);ticks(10);
  // Four different strokes, then again; never the shock wave.
  for(let i=0;i<5;i++){
@@ -138,8 +148,8 @@ scenario(({game,player,input,frame,ticks,of,enemies,place,reset,until})=>{
  assert(b.hp>0&&b.frozen>0,'held on the blade');
  assert(Math.abs(Math.hypot(b.p.x-player.x,b.p.z-player.z)-1.12)<.25,'pulled to the hilt');
  until(()=>b.hp<=0);
- assert(b.hp<=0&&!b.gibbed&&b.hop===0,'falls whole '+[b.hp,b.gibbed,b.hop]);assert(c.hp===c.maxHp,'beside the thrust');
- assert(of('swordHit').filter(h=>h.id===b.id).every(h=>h.impale&&!h.split));
+ assert(b.hp<=0&&b.gibbed===of("swordHit").some(h=>h.id===b.id&&h.split)&&b.hop===0,'comes off the blade '+[b.hp,b.gibbed,b.hop]);assert(c.hp===c.maxHp,'beside the thrust');
+ assert(of('swordHit').filter(h=>h.id===b.id).every(h=>h.impale));
  reset();
 
  // A roll breaks the thrust: the body still comes off the blade, dead.
@@ -157,6 +167,35 @@ scenario(({game,player,input,frame,ticks,of,enemies,place,reset,until})=>{
  const z=player.z;input.fire=true;until(()=>game.swordCharge>=1);assert.equal(game.swordCharge,1);
  place(e1,.4,3);place(e2,-.9,5.4);const z0=player.z;input.fire=false;frame();assert.equal(game.slash,16);ticks(75);
  assert(Math.abs(player.z-z0-7)<.05,'iai run '+(player.z-z0));assert(e1.hp<=0&&e2.hp<=0);reset();
+
+ // Third tap with the stick: back, right, left (no tier: a single thrust).
+ for(const [x,y,move] of [[0,-1,22],[1,0,23],[-1,0,17],[0,1,14],[0,0,14]]){
+  game._moves().combo=2;Object.assign(input,{x,y,swordTap:true});frame();
+  assert.equal(game.slash,move,'stick '+[x,y]);input.x=input.y=0;until(()=>game.slashProgress<0);reset();
+ }
+ // The retreating cut reaches its victim before the leap back.
+ const [r1]=enemies(1);place(r1,0,1.7);const back=player.z;
+ game._moves().combo=2;Object.assign(input,{y:-1,swordTap:true});frame();input.y=0;until(()=>game.slashProgress<0);
+ assert(r1.hp<=0,'cut while retreating');assert(Math.abs(back-player.z-3.4)<.1,'leap back '+(back-player.z));reset();
+ // A pause starts the combo again.
+ game._moves().combo=2;ticks(70);input.swordTap=true;frame();assert.equal(game.slash,12);until(()=>game.slashProgress<0);reset();
+
+ // Delayed cut and slow motion.
+ const [s1]=enemies(1);place(s1,0,1.3);game._film(99,99,1);game._moves().combo=0;input.swordTap=true;frame();until(()=>s1.hp<=0);
+ let hit=of('swordHit').find(h=>h.id===s1.id&&h.killed);assert(hit.split&&hit.still>=.7&&hit.still<=1.1);
+ assert(!game.slow.active&&game.stepSlow(dt)===1);reset();
+ const [s2]=enemies(1);place(s2,0,1.3);game._film(1,99,0);input.swordTap=true;frame();until(()=>s2.hp<=0);
+ assert(game.slow.active);let slowest=1,real=0;while(game.slow.active){slowest=Math.min(slowest,game.stepSlow(dt));real+=dt}
+ assert(slowest<.3&&real>2.5&&real<3.2);reset();
+ // One impalement in 4 to 6 is slowed, and then the body is torn in two.
+ const [s3]=enemies(1);place(s3,0,1.7);game._film(99,1,0);thrust();until(()=>s3.hp<=0);
+ assert(game.slow.active);while(game.slow.active)game.stepSlow(dt);
+ assert(of('swordHit').some(h=>h.id===s3.id&&h.impale&&h.split),'torn in two');reset();
+ // Over many kills about one body in four stays up.
+ game._film(1e9,1e9,0);let stood=0,total=0; // not while the blade burns: fire has its own death
+ for(let i=0;i<40;i++){const [e]=enemies(1);place(e,0,1.3);e.hp=1;game._moves().combo=i%2;input.swordTap=true;frame();until(()=>e.hp<=0,60);
+  const k=of('swordHit').find(h=>h.id===e.id&&h.killed);if(k&&!k.flaming){total++;if(k.still>0)stood++}until(()=>game.slashProgress<0);events.length=0}
+ assert(total>=20&&stood>=total/5&&stood<=total/2.5,'delayed cuts '+stood+' of '+total);reset();
 
  // Without tiers the special buttons do nothing.
  input.kunai=true;frame();assert.equal(game.slashProgress,-1);input.fury=true;frame();assert.equal(game.slashProgress,-1);
@@ -216,7 +255,7 @@ for(const n of ['coop-replica','coop-game'])require(path.join(assets,n+'.js'));
 const pose=(slash,t=.5)=>[0,0,0,0,0,0,100,-1,0,6,0,0,0,0,0,slash,t,0,-1,0,0];
 const ok=(i,tier,style)=>UTCoopGame.poseValid(pose(i),45,tier,style);
 for(let i=12;i<18;i++)assert(ok(i,0,1)&&!ok(i,3,0));
-assert(!ok(18,0,1)&&ok(18,1,1)&&!ok(19,1,1)&&ok(20,2,1)&&!ok(21,2,1)&&ok(21,3,1)&&!ok(22,3,1));
+assert(!ok(18,0,1)&&ok(18,1,1)&&!ok(19,1,1)&&ok(20,2,1)&&!ok(21,2,1)&&ok(21,3,1)&&ok(22,0,1)&&ok(23,0,1)&&!ok(24,3,1)&&!ok(22,3,0));
 assert(ok(5,0,1)&&ok(6,0,1)&&!ok(4,3,1)&&!ok(11,3,1)&&ok(11,3,0));
 
 // ---- Two phones: every packet accepted, both screens show the same moves.
@@ -255,4 +294,4 @@ for(const [a,b,tier] of [[hero,hero,3],[heroes[0],hero,1],[heroes[3],hero,2],[he
   if(a.sword&&a.id!=='samurai')assert([...seen].some(m=>/^m[0-3]$/.test(m)));
  }finally{leader.game.dispose();guest.game.dispose();leader.world.dispose();guest.world.dispose()}
 }
-console.log('OK · Samurai: kit, poses, rig T0/T1/T3, combo, impalements, iai, tiers, storm, shop, wardrobe, co-op ranges, two phones');
+console.log('OK · Samurai: kit, poses, rig T0/T1/T3, stick combos, delayed cuts, slow motion, impalements, iai, tiers, storm, shop, wardrobe, co-op ranges, two phones');

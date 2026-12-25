@@ -8,13 +8,13 @@
  const packet=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6);
  const scale=n=>Math.round(n*1000)/1000;
  const arms=host.ArcCombat.order;
- const bit=n=>n===0||n===1,MOVE_LAST=21,HOLD=1.5;
+ const bit=n=>n===0||n===1,MOVE_LAST=23,HOLD=1.5;
  // 2.0 tiers (docs/V2_0.md §2bis): moves 8-10 need «Arte ninja» (T1), the
  // Turbine (11) and the fury bit need «Furia dell'Aquila» (T3).
  const NINJA_FIRST=8,TURBINE=11;
- // Samurai (style 1): moves 12-21 with the tier that unlocks each, plus the
+ // Samurai (style 1): moves 12-23 with the tier that unlocks each, plus the
  // shared dash (5) and parry (6). An unknown style accepts either set.
- const SAMURAI_FIRST=12,SAMURAI_TIER=[0,0,0,0,0,0,1,2,2,3];
+ const SAMURAI_FIRST=12,SAMURAI_TIER=[0,0,0,0,0,0,1,2,2,3,0,0];
  const moveAllowed=(i,tier,style)=>i>=SAMURAI_FIRST?style!==0&&tier>=SAMURAI_TIER[i-SAMURAI_FIRST]:
   (style!==1||i<4||i===5||i===6)&&(i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3);
  // Controls (UT/2.0/5): p[13] parry and p[14] dash are press edges, p[15]

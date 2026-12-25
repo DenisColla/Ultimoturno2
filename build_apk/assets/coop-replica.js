@@ -333,7 +333,7 @@
   }
   // tiers: [host, guest] Skanderbeg tiers from the hello kits (moves 8-11,
   // the fury bit and thrown blades are refused for a lower tier).
-  // styles: [host, guest] 0 Skanderbeg, 1 Samurai (moves 12-21, no blades).
+  // styles: [host, guest] 0 Skanderbeg, 1 Samurai (moves 12-23, no blades).
   function create({scene,world,player,level=1,mode='levels',mateSword=false,tiers=[3,3],styles=[],effect=()=>{},playZombieVoice,releaseZombieVoice}){
     const open=mode==='open';
     if(open){
@@ -369,7 +369,7 @@
     const limit=open?openLimits.actor:levelLimits.actor;
     const kinds=host.UTOpenWaves?.KINDS||[],traits=host.UTOpenWaves?.TRAITS||{normal:{scale:1,anim:1}};
     const bosses=slots.slice(total,total+recipes.length),at=new T.Vector3(),normal=new T.Vector3(),dir=new T.Vector3(),end=new T.Vector3();
-    const transient=cuts?{p:new T.Vector3(),pose:{footHeight:ground},vx:0,vz:0,hp:0,scale:1}:null;
+    const cutOut=new T.Vector3(),transient=cuts?{p:new T.Vector3(),pose:{footHeight:ground},vx:0,vz:0,hp:0,scale:1}:null;
     const cutOpts={charged:false,impulse:.6,force:true};
     // Thrown blades (T1): a visual pool on the guest, fed by KUNAI events.
     const MOVES=host.UTSwordMoves,kunaiPool=cuts&&MOVES?.createKunai?MOVES.createKunai(16):null;
@@ -519,13 +519,15 @@
        source:person?'touch':source,killed:!!lethal,lethal:!!lethal,tier};
       if(!person){
         if(e)e.hit=true;
-        fx.impactMist(at,dir,normal);
+        const carried=source==='sword'&&lethal!==2&&!!fx.slash;
+        if(!carried)fx.impactMist(at,dir,normal);
         if(lethal===2)fx.burst(at,dir,ground(at.x,at.z,at.y));
         else{
           if(lethal||!(e?.isBoss||e?.isElite||e?.mutation))e?.model.damageLook?.hit(data);
           const floor=ground(at.x,at.z,at.y);
-          fx.blood(at,dir,normal,source,floor,zone);
-          if(source==='sword')fx.gore(at,dir,4.5,floor);
+          // Away from whoever holds the blade: opposite the outward normal.
+          if(carried)fx.slash(at,dir,cutOut.copy(normal).negate(),lethal?1.15:.6,floor);
+          else fx.blood(at,dir,normal,source,floor,zone);
         }
       }
       effect(id===TEAMMATE?'mateImpact':'bodyImpact',data);
@@ -551,8 +553,10 @@
       normal.set(a[11],a[12],a[13]).normalize();dir.set(a[14],a[15],a[16]).normalize();
       // The host already authorised this cut: skip the local per-frame budget.
       cutOpts.charged=!!(flags&CHARGED);cutOpts.impulse=a[18]/100;
+      // Marks of the host (combat.js): delayed cut, body torn open.
+      cutOpts.still=!cutOpts.charged&&a[18]===1?.85:0;cutOpts.tear=!cutOpts.charged&&a[18]===2;
       cuts.hit(e,at,normal,dir,fire,split,cutOpts);
-      if(split)fx.pool(e.p.x,ground(e.p.x,e.p.z,e.p.y),e.p.z,.82,5);
+      if(split&&!cutOpts.still)fx.pool(e.p.x,ground(e.p.x,e.p.z,e.p.y),e.p.z,.82,5);
       if(e===transient)release(e);
     }
     function replay(a){

@@ -1130,7 +1130,7 @@
   let lastX=NaN,lastZ=NaN,lastYaw=0,elapsed=0,walkPhase=0,effort=0,deviceKick=0;
   // Open-world kinds (Segugio, Bruto): 0 = upright, 1 = low hunting crouch.
   let posture=0;
-  let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0;
+  let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0,danceMove=-1,danceAt=0;
   let pelvisDrop=0,lastHeadingX=0,lastHeadingZ=1;
   let gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
   const swingHome=v();
@@ -1487,11 +1487,46 @@
     restingLeg=side;restProgress=0;const f=feet[side];f.start.copy(f.position);f.fromPitch=f.pitch;f.fromHeading=f.heading;
     nominal(side,f.goal);
    }
+   // Samurai strokes: each foot follows its own steps and is locked to the
+   // ground between them, whatever the body above it does.
+   const dance=reset?null:regalia?.steps?.(state)||null;
+   function danceSteps(move){
+    const p=state.slashProgress;
+    if(danceMove!==state.slash||p<danceAt-.25){danceMove=state.slash;feet.L.row=feet.R.row=-1}
+    danceAt=p;travelling=false;restingLeg=null;
+    for(const side of ['L','R']){
+     const f=feet[side],rows=move[side];
+     let k=rows.length-1;while(k>=0&&p<rows[k][0])k--;
+     if(k>=0&&f.row!==k){
+      f.row=k;f.landed=false;f.start.copy(f.position);f.fromPitch=f.pitch;f.fromHeading=f.heading;
+     }
+     if(k<0||f.landed){
+      f.swinging=false;f.wing=0;f.position.y=mix(f.position.y,tread(f.position.x,f.position.z,f.heading),response);
+     }else{
+      const r=rows[k],u=clamp((p-r[0])/(r[1]-r[0]),0,1),v=smooth(u);
+      if(r[2]===null)f.goal.copy(f.start);
+      else{const a=r[2]*anatomyScale,b=r[3]*anatomyScale;f.goal.set(x+c*a+s*b,f.start.y,z-s*a+c*b)}
+      f.position.lerpVectors(f.start,f.goal,v);
+      let swing=shortest(yaw+r[4]-f.fromHeading);
+      // Stepping round to the right: never unwind the other way.
+      if(r[4]<-1.3&&swing>.9)swing-=2*Math.PI;
+      f.heading=f.fromHeading+swing*v;f.pitch=mix(f.fromPitch,r[6],v);
+      f.wing=r[5]?Math.sin(Math.PI*u):0;f.swinging=f.wing>0;
+      f.position.y=Math.max(mix(f.start.y,tread(f.position.x,f.position.z,f.heading),v),tread(f.position.x,f.position.z,f.heading))+r[5]*anatomyScale*f.wing;
+      if(u>=1){f.landed=true;f.swinging=false;f.wing=0;if(r[5]>=.05)state.onFootfall?.(side)}
+     }
+     // A long lunge drags the rear toes once the leg is at full stretch.
+     const dx=f.position.x-x,dz=f.position.z-z,far=Math.hypot(dx,dz),limit=.60*anatomyScale;
+     if(far>limit){f.position.x=x+dx*limit/far;f.position.z=z+dz*limit/far}
+    }
+   }
    if(reset){
     for(const side of ['L','R']){
      const f=feet[side];nominal(side,f.position);f.pitch=0;f.swinging=false;f.wing=0;f.heading=yaw;
     }
     travelling=false;restingLeg=null;pelvisDrop=0;gaitPhase=0
+   }else if(dance){
+    danceSteps(dance);
    }else if(moving){
     if(!travelling){
      // Release one foot from the current stance. Keep the opposite foot fixed at startup.
@@ -1639,13 +1674,11 @@
    // Lower immediately for support, but release the compression smoothly after the load shifts.
    const difference=Math.max(Math.abs(feet.L.position.y-y),Math.abs(feet.R.position.y-y));
    const stairAllowance=Math.max(0,y-Math.min(feet.L.position.y,feet.R.position.y));
-   const lower=clamp(drop,0,zombie?.155:.040+Math.min(.11,stairAllowance));
+   const lower=clamp(drop,0,zombie?.155:dance?.20:.040+Math.min(.11,stairAllowance));
    if(zombie||difference>.04&&stairAllowance>.035)pelvisDrop=Math.max(lower,mix(pelvisDrop,lower,1-Math.exp(-dt*22)));
    else pelvisDrop=mix(pelvisDrop,lower,1-Math.exp(-dt*18));
    bones.hips.position.y-=pelvisDrop;
    const ground=surface(x,z);shadow.patch(0,0,ground-y+.018,-.015,.43,.55,.18*(1-.55*fall));
-   // Samurai pirouettes: the feet are carried round with the hips.
-   const pivot=regalia?.feetYaw||0,pc=Math.cos(pivot),ps=Math.sin(pivot);
    for(const side of ['L','R']){
     const f=feet[side],dx=f.position.x-x,dz=f.position.z-z;
     let localX=c*dx-s*dz,localZ=s*dx+c*dz,under=surface(f.position.x,f.position.z),floor=f.position.y;
@@ -1657,17 +1690,16 @@
      floor+=tread(sx,sz,f.heading)-tread(f.position.x,f.position.z,f.heading)+regalia.lift;
      under=surface(sx,sz);
     }
-    if(regalia&&regalia.liftR&&side==='R')floor+=regalia.liftR;
-    if(pivot){const t=localX*pc+localZ*ps;localZ=-localX*ps+localZ*pc;localX=t}
     floor+=jumpFeet;
     const air=Math.max(0,floor-under);
     shadow.patch(side==='L'?1:2,localX,under-y+.020,localZ+.044,.134+air*.12,.201+air*.12,.46*Math.exp(-air*9)*(1-fall)*(1-tuck));
     const pitch=regalia&&side==='R'?f.pitch+regalia.toeOff:f.pitch;
-    const heading=f.heading-yaw+pivot,advance=ankleTravel(pitch);
+    const heading=f.heading-yaw,advance=ankleTravel(pitch);
     target.set(localX+Math.sin(heading)*advance,floor-y+ankleLift(pitch)+(fall?.045*fall:0),localZ+Math.cos(heading)*advance);
     target.sub(bones.hips.position).applyQuaternion(hipQInv);
     normalPole.set(side==='L'?.08:-.08,0,1);
-    if(pivot)normalPole.applyAxisAngle(up,pivot);
+    // Through a turn the knees follow the toes.
+    if(dance)normalPole.applyAxisAngle(up,heading);
     normalPole.applyQuaternion(hipQInv);
     soleQ.setFromAxisAngle(up,heading).multiply(endQ.setFromAxisAngle(right,pitch));
     endQ.copy(hipQInv).multiply(soleQ);
@@ -1787,11 +1819,6 @@
     tail.rotation.z=clamp(tail.rotation.z+tailSwing*step,-.67,.67);
    }else if(hair&&look.hair>=2){hair.rotation.x=.025*effort*Math.cos(walkPhase-.65);hair.rotation.z=-bones.head.rotation.z*.32}
    if(risingPose&&state.rise>=0&&state.rise<1)risePose(state.rise,ground*actorScale);
-   if(regalia?.flip&&!rolling&&!fall){
-    // Falcon dive: somersault about the pelvis (undone by the next update).
-    model.quaternion.setFromAxisAngle(right,regalia.flip);
-    model.position.copy(bones.hips.position).applyQuaternion(model.quaternion).multiplyScalar(-1).add(bones.hips.position);
-   }
    if(rolling)rollPose(roll,Number.isFinite(state.rollYaw)?shortest(state.rollYaw-yaw):0,tuck,ground*actorScale);
    for(const [helper,driver] of blended){helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
    lastX=x;lastZ=z;lastYaw=yaw

@@ -733,6 +733,37 @@
       }
       dirty=true;
     }
+    // Blood carried by a blade. It leaves the wound with the speed of the
+    // edge and, thrown outwards as the arc goes on, opens into a thin sheet
+    // in the plane of the cut: the fan starts along `dir` (velocity of the
+    // edge) and bends towards `out` (away from the swordsman). power 0..1.5,
+    // length: metres of blade it leaves from.
+    const sheetOut=new T.Vector3(),sheetN=new T.Vector3();
+    function slash(at,dir,out,power=1,floor=-Infinity,length=.18){
+      if(!at||!dir||!Number.isFinite(at.x+at.y+at.z+dir.x+dir.y+dir.z))return 0;
+      main.copy(dir);if(main.lengthSq()<1e-8)return 0;main.normalize();
+      sheetOut.set(out?.x||0,out?.y||0,out?.z||0).addScaledVector(main,-(main.x*(out?.x||0)+main.y*(out?.y||0)+main.z*(out?.z||0)));
+      if(sheetOut.lengthSq()<1e-6)sheetOut.set(-main.z,.15,main.x);
+      sheetOut.normalize();sheetN.crossVectors(main,sheetOut);
+      const count=Math.round(84*power*(host.UTQuality?.low?.5:host.UTQuality?.medium?.75:1));
+      for(let k=0;k<count;k++){
+        const i=n<cap?n++:recycle++%cap,o=i*3,u=k/count,heavy=k%7===0;
+        // Ligaments: drops of the same thread share the heading, the later
+        // ones slower, so the sheet reads as streaks and not as a cloud.
+        const thread=k%7/7,a=-.10+1.05*Math.pow(u,1.35)+(random()-.5)*.05,ca=Math.cos(a),sa=Math.sin(a);
+        const sp=(7.6-3.4*u)*(1-.42*thread)*(.88+random()*.24)*(.72+.28*Math.min(1.2,power)),lean=(random()-.5)*.13;
+        V[o]=(main.x*ca+sheetOut.x*sa+sheetN.x*lean)*sp;
+        V[o+1]=(main.y*ca+sheetOut.y*sa+sheetN.y*lean)*sp+.55+random()*.35;
+        V[o+2]=(main.z*ca+sheetOut.z*sa+sheetN.z*lean)*sp;
+        // Spread over the width of the body the edge has crossed.
+        const back=-.20*random(),wide=(random()-.4)*length;
+        P[o]=at.x+main.x*back+sheetOut.x*wide;P[o+1]=at.y+main.y*back+sheetOut.y*wide;P[o+2]=at.z+main.z*back+sheetOut.z*wide;
+        F[i]=Number.isFinite(floor)?floor:-Infinity;A[i]=0;
+        if(heavy){G[i]=JET;S[i]=.022+random()*.020;L[i]=1.4}
+        else{G[i]=k%3===0?LEAD:0;S[i]=.008+random()*.012;L[i]=2.2}
+      }
+      dirty=true;return count;
+    }
     function spray(at,dir,count,speed=2.6,spread=.55,floor=-Infinity,radial=false){
       if(!at||!Number.isFinite(at.x+at.y+at.z))return 0;
       count=Math.max(0,Math.min(60,Math.round(count*(host.UTQuality?.low ? .55 : host.UTQuality?.medium ? .78 : 1))));
@@ -839,7 +870,7 @@
       }
       mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=n>0||dirty;dirty=false;
     }
-    return {spray,impact,step,get count(){return n},dispose(){mesh.dispose();geo.dispose()}};
+    return {spray,slash,impact,step,get count(){return n},dispose(){mesh.dispose();geo.dispose()}};
   }
   // A local sequence keeps cosmetic variation out of the encounter RNG.
   function fxRandom(seed){
@@ -1642,7 +1673,7 @@
       group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
+    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
       get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the

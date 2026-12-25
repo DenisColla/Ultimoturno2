@@ -44,19 +44,35 @@
   hud.classList.toggle('touchLarge',large);
   px(joy,'width',stick);px(joy,'height',stick);
   px(fire,'width',hit);px(fire,'height',hit);
-  const rollW=roll.offsetWidth,rollH=roll.offsetHeight;
-  const pad=clamp(clamp(w*.043,17,84)+stepX*prefs.moveX,9,reach-stick-(stacked?0:rollW+4));
+  // Landscape: the movement buttons follow the rim of the joystick, from its
+  // outer side over the top, so that nothing stands in front of the hero.
+  hud.classList.toggle('touchArc',!stacked);
+  const rollH=roll.offsetHeight,size=large?56:short?44:48;
+  const pad=clamp(clamp(w*.043,17,84)+stepX*prefs.moveX,stacked?9:Math.min(size+12,reach-stick-size),reach-stick-(stacked?0:size));
   const right=clamp(clamp(w*.037,15,80)+stepX*prefs.actX,9,reach-actions.offsetWidth);
   const maxHeight=h-Math.min(95,h*.30);
   const moveFloor=pad+stick>gutter||stacked?low:9;
-  const jy=clamp(edge+stepY*prefs.moveY,moveFloor,maxHeight-stick-(stacked?rollH+12:0));
-  const ry=stacked?jy+stick+12:clamp(Math.max(short?50:54,h*.08)+stepY*prefs.moveY,low,maxHeight-rollH);
+  const jy=clamp(edge+stepY*prefs.moveY,moveFloor,maxHeight-stick-(stacked?rollH+12:size*.8));
   const ay=clamp(edge+stepY*prefs.actY,right+hit>gutter||stacked?low:9,maxHeight-(stacked?actions.offsetHeight:Math.max(hit,side.offsetHeight)));
   position(joy,!lefty,pad,jy);
-  position(roll,!lefty,stacked?pad:pad+stick+4,ry);
+  position(roll,!lefty,pad,stacked?jy+stick+12:jy);
+  if(stacked){if(roll.style.width)roll.style.width=roll.style.height=''}
+  else{px(roll,'width',stick);px(roll,'height',stick);arc(stick,size,pad,lefty)}
   // Auxiliary buttons always clear the health strip, even when fire is lower.
   px(side,'marginBottom',stacked?0:Math.max(3,low-ay));
   position(actions,lefty,right,ay);
+ }
+ // Buttons on an arc around the stick, first one on the outer side.
+ function arc(stick,size,pad,lefty){
+  const r=stick/2+size/2+6,c=stick/2,room=Math.min(1,(c+pad-4-size/2)/r);
+  const step=2*Math.asin(Math.min(1,(size+4)/2/r));
+  let a=Math.PI-Math.acos(room);
+  for(const node of roll.children){
+   if(node.hidden)continue;
+   const x=c+r*Math.cos(a)*(lefty?-1:1)-size/2,y=c+r*Math.sin(a)-size/2;
+   px(node,'width',size);px(node,'height',size);px(node,'left',x);px(node,'bottom',y);
+   a-=step;
+  }
  }
  let pending=0;
  function schedule(){
@@ -67,6 +83,7 @@
  const changes=new MutationObserver(arrange);
  changes.observe(document.body,{attributes:true,attributeFilter:['class']});
  changes.observe(hud,{attributes:true,attributeFilter:['hidden']});
+ for(const node of roll.children)changes.observe(node,{attributes:true,attributeFilter:['hidden']});
  function edit(parent,{el,button,selected,section,icon},left,setLeft){
   const summary=el('div','touchSummary');
   const reset=button('Ripristina','soft',()=>{
