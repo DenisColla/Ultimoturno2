@@ -59,7 +59,7 @@ public final class GameActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
-        final boolean coop = "it.atelier.ultimoturno.coop".equals(getPackageName())
+        final boolean coop = "it.atelier.ultimoturno.samurai".equals(getPackageName())
                 || "it.atelier.ultimoturno.online".equals(getPackageName());
         final String relay = coop ? configuredRelay() : "";
         settings.setBlockNetworkLoads(relay.isEmpty());

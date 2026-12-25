@@ -19,7 +19,7 @@ VARIANTS = {
     'standard': (BASE_PACKAGE, 'Ultimo Turno'),
     'test': (BASE_PACKAGE + '.assettest', 'Ultimo Turno Test'),
     'cloud': (BASE_PACKAGE + '.cloud', 'Ultimo Turno Cloud'),
-    'coop': (BASE_PACKAGE + '.coop', 'Ultimo Turno Co-op'),
+    'coop': (BASE_PACKAGE + '.samurai', 'Ultimo Turno Samurai'),
     'online': (BASE_PACKAGE + '.online', 'Ultimo Turno Online'),
 }
 NETWORK_VARIANTS = ('coop', 'online')
