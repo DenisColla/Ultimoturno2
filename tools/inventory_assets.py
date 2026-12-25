@@ -21,6 +21,9 @@ ROLES = {
     "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
     "damage-look.js": "Aspetto dei danni", "loose-hand.js": "Mano separata",
     "skanderbeg.js": "Armatura, mantello, spada e presa a due mani",
+    "samurai.js": "Armatura, katana e fodero del Samurai",
+    "samurai-moves.js": "Tracce, tempi e infilzate delle mosse del Samurai",
+    "samurai-data.js": "Mesh, pesi e UV del Samurai",
     "sword-wave.js": "Onda d’urto, scia e particelle",
     "sword-pose.js": "Traiettoria condivisa fra posa e simulazione",
     "sword-fx.js": "Taglio della mesh animata, caduta e fiamme",
@@ -37,7 +40,7 @@ ROLES = {
     "coop-relay.js": "Client WebSocket per le stanze Internet",
     "coop-replica.js": "Replica della scena sul secondo telefono",
 }
-SKIP = {"three.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
+SKIP = {"three.js", "samurai-data.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'skanderbeg.js': 'create helmet beard cuirass cloak blade fire step pose getBladeWorld',
     'sword-wave.js': 'profile strip create show hide dispose',

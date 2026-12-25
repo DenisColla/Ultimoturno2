@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 377 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 387 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 58 file
+## JavaScript · 61 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -35,6 +35,9 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `ragdoll.js` | 15.7 | Cadute e articolazioni | 22 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 16.0 | Roster usato dal gioco | Dati o proprietà |
+| `samurai-data.js` | 490.8 | Mesh, pesi e UV del Samurai (non leggere per intero) | Solo metadati |
+| `samurai-moves.js` | 9.5 | Mosse 12-21 del Samurai: tracce, tempi, infilzate (vedi [docs/SAMURAI.md](docs/SAMURAI.md)) | `pose`, `spin`, `flip`, `lift`, `duration`, `specs` |
+| `samurai.js` | 12.5 | Armatura, katana e fodero del Samurai sullo scheletro del gioco | `dress`, `katana`, `hilt`, `saya`, `body` |
 | `skanderbeg.js` | 24.1 | Armatura, mantello, spada e presa a due mani | 29 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
 | `story-actors.js` | 13.8 | Pose, gesti e labiale dei protagonisti e di Idramo | 13 · `v`, `unit`, `wardrobe`, `finish`, `mesh` |
 | `story-chapters.js` | 25.9 | Stiva, ascensore della Compagnia ed emiciclo | 35 · `unit`, `smooth`, `linear`, `kit`, `rand` |

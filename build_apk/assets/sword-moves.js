@@ -5,7 +5,8 @@
  * and the network replica can sample the same clock.
  * 2.0: tier 1 adds the ninja moves 8-10 (flying kick, blade fan, flurry),
  * tier 2 the second blade (offhand pose, faster strokes), tier 3 the
- * eagle fury (move 11, a looping whirlwind with area ticks). */
+ * eagle fury (move 11, a looping whirlwind with area ticks).
+ * Moves 12-21 belong to the Samurai (samurai-moves.js, optional). */
 (function(host){
  'use strict';
  const TAU=Math.PI*2;
@@ -103,8 +104,12 @@
   }
   return {n,key,tan};
  }
+ const SAM=host.UTSamuraiMoves||null,TOTAL=SAM?SAM.END:COUNT;
+ const samKeys=SAM?SAM.build({rest:REST,sheathed:SHEATHED,slid:SLID}):null;
+ const leftTracks=SAM?samKeys.left.map(k=>k&&track(k)):null;
  const tracks=[null,null,null,null,track(iaidoKeys),track(dashKeys),track(parryKeys),track(counterKeys),
   track(flykickKeys),track(kunaiKeys),track(flurryKeys),track(turbineKeys)];
+ if(SAM)for(const keys of samKeys.right)tracks.push(track(keys));
  const frame=new Float64Array(5);
  function sample(tr,t){
   const {n,key,tan}=tr;
@@ -118,21 +123,25 @@
  // Body rotation of the counter: a short wind to the left, then a full turn
  // to the right. It ends at exactly -2π, the same facing as it started.
  function spinYaw(index,t){
+  if(index>=COUNT)return SAM&&index<TOTAL?SAM.spin(index,t):0;
   if(index===TURBINE)return t>0&&t<1?-TAU*t:0;
   if(index!==COUNTER||!(t>0&&t<1))return 0;
   const wind=.38*smooth(t/.12)*(1-smooth((t-.12)/.18));
   return wind-TAU*smoother((t-.16)/.52);
  }
+ // Set by offhand() around a call: sample the Samurai's left-hand keys,
+ // before the turn of the body (no extra calls, so nothing is boxed).
+ let leftHand=false;
  function pose(index,t,out){
   if(index<SLASHES)return host.UTSword.pose(index,t,out);
   // Unknown indices hold the guard (sword-pose delegates them here).
-  const tr=index<COUNT?tracks[index|0]:null;
+  const tr=index<TOTAL?leftHand&&leftTracks[index-COUNT]||tracks[index|0]:null;
   let x,y,z,az,el;
   if(!tr||!(t>=0&&t<1)){x=REST[0];y=REST[1];z=REST[2];az=REST[3];el=REST[4]}
   else{
    const f=sample(tr,t);
    x=f[0];y=f[1];z=f[2];az=f[3];el=f[4];
-   const yaw=spinYaw(index,t);
+   const yaw=leftHand?0:spinYaw(index,t);
    if(yaw){
     const c=Math.cos(yaw),s=Math.sin(yaw),rx=x*c+z*s;
     z=-x*s+z*c;x=rx;az+=yaw;
@@ -179,7 +188,8 @@
    stabs:STABS,stabsOff:STABS_OFF,dash:Object.freeze({min:1.2,max:1.2,start:.10,end:.80})}),
   // T3. Whirlwind of the fury, looped while it lasts; area ticks, no arc.
   move('Turbine',.45,[0,1],1,{tier:3,reach:FURY_RADIUS,area:FURY_RADIUS,spin:true,charged:true,damage:.5,span:.14,
-   trail:Object.freeze([0,1])})
+   trail:Object.freeze([0,1])}),
+  ...(SAM?SAM.specs(move):[])
  ]);
  function active(index,t){
   const m=moves[index];
@@ -219,20 +229,26 @@
  // ---- 2.0 tier helpers (pure, allocation-free).
  // Vertical offset of the body (m): the leap of the flying kick.
  function lift(index,t){
+  if(index>=COUNT)return SAM&&index<TOTAL?SAM.lift(index,t):0;
   if(index!==FLYKICK||!(t>0&&t<.62))return 0;
   return 1.2*Math.sin(Math.PI*clamp01((t-.05)/.57));
  }
  // Seconds of a move for a tier: twin blades cut strokes 0-3 by 10%.
  function duration(index,tier){
   const m=moves[index];
+  if(m&&index>=COUNT)return SAM.duration(index,tier);
   return m?m.duration*(tier>=2&&index<SLASHES?.9:1):0;
+ }
+ // Whether the second blade cuts too: from T2, for the Samurai from T1.
+ function twin(index,tier){
+  return tier>=(index>=COUNT&&SAM?SAM.DUAL_TIER:2);
  }
  // Index of the thrust in contact (0-5 sword, 6-11 second blade) or -1.
  function stabActive(index,t,tier){
   const m=moves[index];
   if(!m?.stabs||!(t>=0&&t<1))return -1;
   for(let k=0;k<m.stabs.length;k++)if(Math.abs(t-m.stabs[k])<=m.stabHalf)return k;
-  if(tier>=2)for(let k=0;k<m.stabsOff.length;k++)if(Math.abs(t-m.stabsOff[k])<=m.stabHalf)return m.stabs.length+k;
+  if(twin(index,tier))for(let k=0;k<m.stabsOff.length;k++)if(Math.abs(t-m.stabsOff[k])<=m.stabHalf)return m.stabs.length+k;
   return -1;
  }
  // Second blade (T2) in player space, same format as pose(). Mirror means
@@ -246,6 +262,19 @@
  function offhand(index,t,out){
   index=index|0;
   const live=t>=0&&t<1;
+  if(live&&index>=COUNT&&index<TOTAL){
+   if(index===SAM.ARASHI){
+    pose(index,t,out);out.x=-out.x;out.z=-out.z;out.dx=-out.dx;out.dz=-out.dz;return out;
+   }
+   // The left hand has its own keys, mirrored inside the turning body.
+   const yaw=SAM.spin(index,t);
+   leftHand=true;pose(index,t,out);leftHand=false;mirror(out);
+   if(yaw){
+    const c=Math.cos(yaw),s=Math.sin(yaw),x=out.x*c+out.z*s,dx=out.dx*c+out.dz*s;
+    out.z=-out.x*s+out.z*c;out.x=x;out.dz=-out.dx*s+out.dz*c;out.dx=dx;
+   }
+   return out;
+  }
   if(!live||index<0||index>=COUNT)return mirror(pose(IAIDO,-1,out));
   if(index<SLASHES)return mirror(host.UTSword.pose(index,clamp01(t-.12),out));
   if(index===PARRY)return setHeading(mirror(pose(PARRY,t,out)),-.35*smooth(t/.07)*(1-smooth((t-.74)/.26)));
@@ -268,18 +297,22 @@
  // ---- Input state machine. One state per swordsman, owned by combat.
  const ACT=Object.freeze({NONE:0,SLASH:1,IAIDO:2,DASH:3,PARRY:4,COUNTER:5,CHARGE:6,END:7,CANCEL:8,
   FLYKICK:9,KUNAI:10,FLURRY:11,FURY:12,FURY_END:13,FURY_TICK:14});
- // tier (0..3) is set by combat from the owner's upgrades.
+ // tier (0..3) is set by combat from the owner's upgrades, style from the
+ // hero: 0 Skanderbeg, 1 Samurai. Each style maps the inputs to its moves.
+ const KIT=[{SLASH:0,IAIDO,COUNTER,KUNAI,FLYKICK,FLURRY,TURBINE,leapTier:1}];
+ KIT.push(SAM?{SLASH:SAM.KESA,IAIDO:SAM.IAI,COUNTER:SAM.HIKINUKI,KUNAI:SAM.FUTATSU,FLYKICK:SAM.HAYABUSA,FLURRY:SAM.RENGEKI,TURBINE:SAM.ARASHI,leapTier:2}:KIT[0]);
+ const kitOf=s=>KIT[s.style===1?1:0];
  function createState(){
   return {move:-1,t:-1,elapsed:0,combo:0,charge:-1,used:0,held:false,hold:0,
    pending:false,swallow:false,buffer:0,cooldown:0,counter:0,
-   tier:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
+   tier:0,style:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
  }
  function start(s,index){
   s.move=index;s.t=0;s.elapsed=0;s.buffer=0;s.pending=false;
-  if(index!==IAIDO)s.used=0;
+  if(index!==kitOf(s).IAIDO)s.used=0;
  }
  function startSlash(s){
-  start(s,s.combo);s.combo=(s.combo+1)%SLASHES;
+  start(s,kitOf(s).SLASH+s.combo);s.combo=(s.combo+1)%SLASHES;
  }
  function chainOpen(s){
   return s.move<0||s.t>=moves[s.move].chain;
@@ -287,7 +320,10 @@
  // Moves can be cancelled defensively outside their contact window.
  function guardable(s){
   if(s.move<0)return true;
-  if(s.move===DASH||s.move===COUNTER||s.move===FLYKICK||s.move===TURBINE)return false;
+  const k=kitOf(s);
+  if(s.move===DASH||s.move===k.COUNTER||s.move===k.FLYKICK||s.move===k.TURBINE)return false;
+  // An impalement is never dropped half way.
+  if(moves[s.move].impale)return s.t>=moves[s.move].chain;
   if(s.move===PARRY)return s.t>=moves[PARRY].chain;
   return !active(s.move,s.t);
  }
@@ -313,7 +349,7 @@
   dt=dt>0&&dt<1?dt:0;
   const held=!!input?.held,tap=!!input?.tap&&!held;
   const pressed=(held&&!s.held)||tap,released=!held&&s.held;
-  const tier=s.tier|0;
+  const tier=s.tier|0,K=kitOf(s);
   s.held=held;
   s.cooldown=Math.max(0,s.cooldown-dt);s.counter=Math.max(0,s.counter-dt);s.buffer=Math.max(0,s.buffer-dt);
   s.kunaiCooldown=Math.max(0,s.kunaiCooldown-dt);s.furyLock=Math.max(0,s.furyLock-dt);
@@ -334,7 +370,7 @@
    const d=duration(s.move,tier);
    s.elapsed+=dt;s.t=s.elapsed/d;
    if(s.t>=1){
-    if(s.move===TURBINE&&s.fury>0){s.elapsed%=d;s.t=s.elapsed/d}
+    if(s.move===K.TURBINE&&s.fury>0){s.elapsed%=d;s.t=s.elapsed/d}
     else{
      if(s.move===DASH)s.dashEnded=0;
      s.move=-1;s.t=-1;s.elapsed=0;s.used=0;act=ACT.END;
@@ -342,7 +378,7 @@
    }
   }
   if(ended){
-   if(s.move===TURBINE){s.move=-1;s.t=-1;s.elapsed=0}
+   if(s.move===K.TURBINE){s.move=-1;s.t=-1;s.elapsed=0}
    s.charge=-1;s.pending=false;s.buffer=0;s.swallow=held;
    return ACT.FURY_END;
   }
@@ -352,14 +388,14 @@
     start(s,DASH);s.cooldown=DASH_COOLDOWN;s.swallow=held;
     return ACT.DASH;
    }
-   if(s.move!==DASH&&s.move!==TURBINE)start(s,TURBINE);
+   if(s.move!==DASH&&s.move!==K.TURBINE)start(s,K.TURBINE);
    s.tick=Math.min(2*FURY_TICK,s.tick+dt);
    if(s.tick>=FURY_TICK){s.tick-=FURY_TICK;return ACT.FURY_TICK}
    return act;
   }
   if(input?.fury&&tier>=3&&s.furyGauge>=1&&s.furyLock<=0){
    s.charge=-1;s.pending=false;s.buffer=0;s.counter=0;s.hold=0;s.used=0;
-   s.fury=FURY_SECONDS;s.tick=0;start(s,TURBINE);s.swallow=held;
+   s.fury=FURY_SECONDS;s.tick=0;start(s,K.TURBINE);s.swallow=held;
    return ACT.FURY;
   }
   if(input?.dash&&s.cooldown<=0&&s.move!==DASH){
@@ -371,21 +407,21 @@
    return ACT.PARRY;
   }
   if(input?.kunai&&tier>=1&&s.kunaiCooldown<=0&&guardable(s)){
-   s.charge=-1;s.pending=false;start(s,KUNAI);s.kunaiCooldown=KUNAI_COOLDOWN;s.swallow=held;
+   s.charge=-1;s.pending=false;start(s,K.KUNAI);s.kunaiCooldown=KUNAI_COOLDOWN;s.swallow=held;
    return ACT.KUNAI;
   }
   if(pressed){
    if(s.counter>0&&(s.move<0||s.move===PARRY||chainOpen(s))){
-    s.counter=0;s.charge=-1;start(s,COUNTER);s.swallow=held;
+    s.counter=0;s.charge=-1;start(s,K.COUNTER);s.swallow=held;
     return ACT.COUNTER;
    }
-   if(tier>=1){
+   if(tier>=K.leapTier){
     if((s.move===DASH&&s.t<.9)||(s.move<0&&s.dashEnded<FLYKICK_WINDOW)){
-     s.charge=-1;s.pending=false;s.dashEnded=9;start(s,FLYKICK);s.swallow=held;
+     s.charge=-1;s.pending=false;s.dashEnded=9;start(s,K.FLYKICK);s.swallow=held;
      return ACT.FLYKICK;
     }
     if(s.move===PARRY&&s.t>=PARRY_PERFECT/moves[PARRY].duration&&s.counter<=0){
-     s.charge=-1;s.pending=false;start(s,FLURRY);s.swallow=held;
+     s.charge=-1;s.pending=false;start(s,K.FLURRY);s.swallow=held;
      return ACT.FLURRY;
     }
    }
@@ -396,7 +432,7 @@
   }
   if(s.charge>=0){
    if(held){s.hold+=dt;s.charge=chargeFraction(s.hold);return act}
-   s.used=s.charge;s.charge=-1;start(s,IAIDO);s.used=Math.max(0,s.used);
+   s.used=s.charge;s.charge=-1;start(s,K.IAIDO);s.used=Math.max(0,s.used);
    return ACT.IAIDO;
   }
   if(s.pending){
@@ -475,6 +511,7 @@
  host.UTSwordMoves={moves,pose,active,invulnerable,spinYaw,dashDistance,dashOffset,dashStep,
   chargeFraction,parryResult,heavyDamage,createState,chain,block,cancel,ACT,
   lift,duration,offhand,stabActive,gain,kunaiFan,createKunai,throwKunai,stepKunai,
+  twin,kit:style=>KIT[style===1?1:0],total:TOTAL,samurai:SAM,flip:(i,t)=>SAM?SAM.flip(i,t):0,
   SLASHES,IAIDO,DASH,PARRY,COUNTER,FLYKICK,KUNAI,FLURRY,TURBINE,COUNT,first:SLASHES,count:COUNT,
   kunaiCooldown:KUNAI_COOLDOWN,kunaiSpeed:KUNAI_SPEED,kunaiRange:KUNAI_RANGE,kunaiHeight:KUNAI_HEIGHT,
   flykickWindow:FLYKICK_WINDOW,furySeconds:FURY_SECONDS,furyLock:FURY_LOCK,furyTick:FURY_TICK,furyRadius:FURY_RADIUS,

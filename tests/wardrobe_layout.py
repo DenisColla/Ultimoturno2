@@ -35,7 +35,7 @@ for device in ('phone', 'tablet'):
         p.wait_for_function("document.body.dataset.screen==='home'&&!document.getElementById('interface').hasAttribute('inert')", timeout=120000)
         p.click('#homeWardrobe')
         p.wait_for_function("document.body.dataset.screen==='wardrobe'")
-        for hero in ('edo', 'skanderbeg'):
+        for hero in ('edo', 'skanderbeg', 'samurai'):
             p.click(f'.heroTabs [data-hero="{hero}"]')
             p.wait_for_timeout(150)
             check_tabs(p, '.heroTabs .tabBtn', f'{device} {hero} eroi')

@@ -675,8 +675,8 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 @keyframes furyPulse{50%{box-shadow:0 0 14px #ff6a2acc}}
 @media(prefers-reduced-motion:reduce){#furyBtn.ready{animation:none;box-shadow:0 0 10px #ff6a2acc}}
 #kunaiBtn.cooling{color:#a7bdb2}
-.heroTabs{grid-template-columns:repeat(4,minmax(0,1fr))}
-.heroTabs .tabBtn{display:flex;align-items:center;justify-content:center;gap:4px}
+.heroTabs{grid-template-columns:minmax(44px,auto) repeat(4,auto)}
+.heroTabs .tabBtn{display:flex;align-items:center;justify-content:center;gap:3px;padding-inline:4px;letter-spacing:0}
 .heroTabs .tabBtn i{font-size:13px;opacity:.7}
 .heroLinks{display:grid;gap:6px}
 .upgradeList{display:grid;gap:6px}

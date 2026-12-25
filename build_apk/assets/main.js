@@ -19,7 +19,8 @@
    {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
    {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
    {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'}
+   {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'},
+   {id:'samurai',name:'Samurai',price:7000000,sword:true,style:1,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.02,widthScale:1.07,hair:0,hairColor:3,skin:1,shirt:0,face:2,shirtColor:'#2a1c1a',gait:'incerto'}
   ];
   const clamp = (v,lo,hi) => Math.min(hi, Math.max(lo,v));
   const shortest = a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -82,7 +83,7 @@
   let heroLook='',heroAura=null;
   const heroStates = () => HEROES.map(h => ({
     id: h.id, name: h.name, bonus: h.bonus, world: h.world, unlocked: unlockedHeroes.has(h.id), active: h.id === selectedHeroId,
-    sword:!!h.sword,price:h.price||0,
+    sword:!!h.sword,style:h.style|0,price:h.price||0,
     lockText: h.price ? window.ArcEconomy?.format(h.price)||'7.000.000 Lek' : h.world > 1 ? 'Sblocca al Mondo ' + h.world : 'Sbloccato'
   }));
 
@@ -932,8 +933,16 @@
       return;
     }
     if(type==='swordFury'){
-      if(!data.partner)ui.banner?.(data.phase==='start'?"FURIA DELL'AQUILA · "+Math.round(data.seconds||8)+' s':'Furia esaurita');
+      if(!data.partner)ui.banner?.(data.phase==='start'?(player.swordStyle===1?'TEMPESTA DI LAME · ':"FURIA DELL'AQUILA · ")+Math.round(data.seconds||8)+' s':player.swordStyle===1?'Tempesta esaurita':'Furia esaurita');
       if(data.phase==='start'&&audio?.state==='running')noiseCue('wave',data);
+      return;
+    }
+    // The thrust itself sounds as a hit; the blade torn out is a swing.
+    if(type==='swordImpale'){
+      if(data.phase==='out'){
+        if(!data.partner&&(blastAge>=.9||blastPower<.32)){blastPower=.32;blastAge=0}
+        if(audio?.state==='running')noiseCue('sword',data);
+      }
       return;
     }
     if(type==='kunai'||type==='swordLand'){
@@ -1087,7 +1096,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.heroBonus=base.bonus;player.sword=!!base.sword;player.stats=heroStats(base);
+    player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1126,14 +1135,15 @@
       if(!receipt.ok)return receipt;
       syncHeroUnlocks();
     }
-    return selectHero(id)?{ok:true,message:'Skanderbeg selezionato.'}:{ok:false,message:'Riapri Personaggi.'};
+    return selectHero(id)?{ok:true,message:hero.name+' selezionato.'}:{ok:false,message:'Riapri Personaggi.'};
   }
   function selectHero(id) {
     if(session?.mode==='coop'&&section!=='menu')return false;
     if (!unlockedHeroes.has(id)) return false;
     if (selectedHeroId === id) return true;
     const inPlay=(section==='paused'||section==='playing')&&combat;
-    if(inPlay&&combat.setSword?.(!!HEROES.find(h=>h.id===id).sword)===false)return false;
+    const next=HEROES.find(h=>h.id===id);
+    if(inPlay&&combat.setSword?.(!!next.sword,next.style|0)===false)return false;
     selectedHeroId = id;
     try { localStorage.setItem(HERO_SAVE, id); } catch (_) {}
     ui.setHeroes?.(heroStates());
@@ -1317,7 +1327,7 @@
       makeWorld(kind,level);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.stats=heroStats(activeHero());
+    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();

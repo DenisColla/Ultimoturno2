@@ -925,7 +925,7 @@
  }
  function create(settings={},zombie=false,actorScale=1,options={}){
   const pick=(key,lo,hi,def)=>clamp(Math.round(Number.isFinite(+settings[key])?+settings[key]:def),lo,hi);
-  const knight=!zombie&&(settings.sword===true||settings.id==='skanderbeg');
+  const knight=!zombie&&(settings.sword===true||settings.id==='skanderbeg'||settings.id==='samurai'),samurai=knight&&(settings.style===1||settings.id==='samurai');
   const female=!zombie&&!knight&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:knight?0:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
@@ -933,7 +933,7 @@
    pantsColor:hexColour(settings.pantsColor)||'#334554',hat:knight||zombie?0:pick('hat',0,5,0),accessory:knight||zombie?0:pick('accessory',0,4,0),
    armorFinish:knight?pick('armorFinish',0,3,0):0,cloakColor:knight?hexColour(settings.cloakColor):null,helm:knight?pick('helm',0,2,0):0,
    tunicColors:knight&&Array.isArray(settings.tunicColors)&&settings.tunicColors.length===4&&settings.tunicColors.every(hexColour)?settings.tunicColors.slice():null,
-   tier:knight?pick('tier',0,3,0):0,
+   tier:knight?pick('tier',0,3,0):0,bladeColor:samurai?pick('bladeColor',0,3,0):0,
    hero:!zombie&&!female&&['edo','salo','aaron'].includes(settings.id)?settings.id:null};
   const scaleY=zombie?1:clamp(Number(settings.scaleY)||1,.78,1.25);
   const widthScale=zombie?1:clamp(Number(settings.widthScale)||1,.75,1.25);
@@ -1121,8 +1121,8 @@
    shapeHand('R',id?gripHand:restHand);shapeHand('L',id?gripHand:restHand);
    contactsFresh=false;
   }
-  const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,
-   look:{armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm}}):null;
+  const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,style:samurai?1:0,
+   look:{armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor}}):null;
   const feet={};
   for(const side of ['L','R'])feet[side]={position:v(),start:v(),goal:v(),pitch:0,wing:0,swinging:false,fromPitch:0,heading:0,fromHeading:0};
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
@@ -1644,6 +1644,8 @@
    else pelvisDrop=mix(pelvisDrop,lower,1-Math.exp(-dt*18));
    bones.hips.position.y-=pelvisDrop;
    const ground=surface(x,z);shadow.patch(0,0,ground-y+.018,-.015,.43,.55,.18*(1-.55*fall));
+   // Samurai pirouettes: the feet are carried round with the hips.
+   const pivot=regalia?.feetYaw||0,pc=Math.cos(pivot),ps=Math.sin(pivot);
    for(const side of ['L','R']){
     const f=feet[side],dx=f.position.x-x,dz=f.position.z-z;
     let localX=c*dx-s*dz,localZ=s*dx+c*dz,under=surface(f.position.x,f.position.z),floor=f.position.y;
@@ -1655,14 +1657,18 @@
      floor+=tread(sx,sz,f.heading)-tread(f.position.x,f.position.z,f.heading)+regalia.lift;
      under=surface(sx,sz);
     }
+    if(regalia&&regalia.liftR&&side==='R')floor+=regalia.liftR;
+    if(pivot){const t=localX*pc+localZ*ps;localZ=-localX*ps+localZ*pc;localX=t}
     floor+=jumpFeet;
     const air=Math.max(0,floor-under);
     shadow.patch(side==='L'?1:2,localX,under-y+.020,localZ+.044,.134+air*.12,.201+air*.12,.46*Math.exp(-air*9)*(1-fall)*(1-tuck));
     const pitch=regalia&&side==='R'?f.pitch+regalia.toeOff:f.pitch;
-    const heading=f.heading-yaw,advance=ankleTravel(pitch);
+    const heading=f.heading-yaw+pivot,advance=ankleTravel(pitch);
     target.set(localX+Math.sin(heading)*advance,floor-y+ankleLift(pitch)+(fall?.045*fall:0),localZ+Math.cos(heading)*advance);
     target.sub(bones.hips.position).applyQuaternion(hipQInv);
-    normalPole.set(side==='L'?.08:-.08,0,1).applyQuaternion(hipQInv);
+    normalPole.set(side==='L'?.08:-.08,0,1);
+    if(pivot)normalPole.applyAxisAngle(up,pivot);
+    normalPole.applyQuaternion(hipQInv);
     soleQ.setFromAxisAngle(up,heading).multiply(endQ.setFromAxisAngle(right,pitch));
     endQ.copy(hipQInv).multiply(soleQ);
     solve(legs[side],target,normalPole,endQ)
@@ -1781,6 +1787,11 @@
     tail.rotation.z=clamp(tail.rotation.z+tailSwing*step,-.67,.67);
    }else if(hair&&look.hair>=2){hair.rotation.x=.025*effort*Math.cos(walkPhase-.65);hair.rotation.z=-bones.head.rotation.z*.32}
    if(risingPose&&state.rise>=0&&state.rise<1)risePose(state.rise,ground*actorScale);
+   if(regalia?.flip&&!rolling&&!fall){
+    // Falcon dive: somersault about the pelvis (undone by the next update).
+    model.quaternion.setFromAxisAngle(right,regalia.flip);
+    model.position.copy(bones.hips.position).applyQuaternion(model.quaternion).multiplyScalar(-1).add(bones.hips.position);
+   }
    if(rolling)rollPose(roll,Number.isFinite(state.rollYaw)?shortest(state.rollYaw-yaw):0,tuck,ground*actorScale);
    for(const [helper,driver] of blended){helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
    lastX=x;lastZ=z;lastYaw=yaw

@@ -17,8 +17,12 @@
   const POWER=19,KUNAI=20;
   // CUT ends with the launch impulse (0..100) of charged halves (docs §5).
   const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8];
-  const MOVE_LAST=11,NINJA_FIRST=8,TURBINE=11;
-  const moveAllowed=(i,tier)=>i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3;
+  const MOVE_LAST=21,NINJA_FIRST=8,TURBINE=11;
+  // Samurai (style 1): moves 12-21 with the tier that unlocks each, plus the
+  // shared dash (5) and parry (6). An unknown style accepts either set.
+  const SAMURAI_FIRST=12,SAMURAI_TIER=[0,0,0,0,0,0,1,2,2,3];
+  const moveAllowed=(i,tier,style)=>i>=SAMURAI_FIRST?style!==0&&tier>=SAMURAI_TIER[i-SAMURAI_FIRST]:
+   (style!==1||i<4||i===5||i===6)&&(i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3);
   // Open world: one kind field per actor (UTOpenWaves.KINDS index, +8 while
   // the Sentinel's golden shield is up) instead of more flag bits.
   const ROW=18,OPEN_ROW=19,SHIELD=8,BOSS_KIND=7,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
@@ -329,7 +333,8 @@
   }
   // tiers: [host, guest] Skanderbeg tiers from the hello kits (moves 8-11,
   // the fury bit and thrown blades are refused for a lower tier).
-  function create({scene,world,player,level=1,mode='levels',mateSword=false,tiers=[3,3],effect=()=>{},playZombieVoice,releaseZombieVoice}){
+  // styles: [host, guest] 0 Skanderbeg, 1 Samurai (moves 12-21, no blades).
+  function create({scene,world,player,level=1,mode='levels',mateSword=false,tiers=[3,3],styles=[],effect=()=>{},playZombieVoice,releaseZombieVoice}){
     const open=mode==='open';
     if(open){
       if(!world.open||!host.UTOpenWaves)throw new Error('La replica del mondo aperto richiede openworld.js e ow-waves.js');
@@ -666,10 +671,10 @@
       // Both players can use Skanderbeg. Only the host can report impacts.
       for(const a of frame.e){
         if(a[1]!==CUT&&a[1]!==SWING&&a[1]!==WAVE&&a[1]!==PARRY&&a[1]!==KUNAI)continue;
-        const guest=a[1]===CUT?a[4]&FROM_GUEST:a[2],tier=tiers[guest?1:0]|0;
+        const guest=a[1]===CUT?a[4]&FROM_GUEST:a[2],tier=tiers[guest?1:0]|0,style=styles[guest?1:0];
         if(!(guest?player.sword:mateSword))return false;
         // 2.0 tiers: ninja moves and blades need T1, the Turbine and the fury T3.
-        if(a[1]===SWING&&!moveAllowed(a[3],tier)||a[1]===KUNAI&&tier<1||a[1]===CUT&&(a[4]&FURY)&&tier<3)return false;
+        if(a[1]===SWING&&!moveAllowed(a[3],tier,style)||a[1]===KUNAI&&(tier<1||style===1)||a[1]===CUT&&(a[4]&FURY)&&tier<3)return false;
       }
       if(!loot.apply(frame.p))return false;
       // Split before recycling a missing rig, once even if the event is

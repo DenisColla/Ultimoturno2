@@ -8,7 +8,7 @@
 (function(host){
  'use strict';
  const KEY='turno.wardrobe',OWNED_KEY='turno.wardrobeOwned',LEK=1000;
- const HUMANS=['edo','salo','aaron'],KNIGHT='skanderbeg';
+ const HUMANS=['edo','salo','aaron'],KNIGHT='skanderbeg',SAMURAI='samurai';
  const item=(name,price=0,extra)=>Object.freeze(Object.assign({name,price:price*LEK},extra));
  // Prices in thousands of Lek (×LEK): 1000 = 1.000.000 Lek.
  const CATALOG=Object.freeze({
@@ -32,11 +32,17 @@
    {id:'helm',name:'Elmo',items:[item('Originale'),item('Senza elmo'),item('Elmo con pennacchio rosso',4000)]},
    {id:'tunic',name:'Tunica',items:[item('Originale',0,{color:'#421823'}),item('Nera',0,{color:'#1c1a1d'}),
     item('Verde bosco',500,{color:'#24371f'}),item('Grigio pietra',500,{color:'#55565a'})]}
+  ].map(s=>Object.freeze({id:s.id,name:s.name,items:Object.freeze(s.items)}))),
+  samurai:Object.freeze([
+   {id:'armor',name:'Armatura',items:[item('Lacca originale'),item('Acciaio notturno',3000,{color:'#3d4a6b'}),item('Lacca rossa',6000,{color:'#a3241c'}),
+    item('Avorio cerimoniale',12000,{color:'#d8c9a4'})]},
+   {id:'blade',name:'Katana',items:[item('Acciaio'),item('Acciaio nero',2000,{color:'#4a4f5c'}),item('Lama cremisi',4000,{color:'#d4381f'}),
+    item('Giada',4000,{color:'#5fd8ab'})]}
   ].map(s=>Object.freeze({id:s.id,name:s.name,items:Object.freeze(s.items)})))
  });
  const human=id=>HUMANS.includes(id);
- const group=id=>id===KNIGHT?'knight':'human';
- const known=id=>human(id)||id===KNIGHT;
+ const group=id=>id===KNIGHT?'knight':id===SAMURAI?'samurai':'human';
+ const known=id=>human(id)||id===KNIGHT||id===SAMURAI;
  const list=id=>CATALOG[group(id)];
  const store=()=>{try{return host.localStorage||null}catch(_){return null}};
  function slotIndex(id,slot){
@@ -50,7 +56,7 @@
  }
  function ownedList(){
   const raw=readJSON(OWNED_KEY,[]);
-  return Array.isArray(raw)?raw.filter(x=>typeof x==='string'&&/^(human|knight)\.[a-z]+\.\d{1,2}$/.test(x)):[];
+  return Array.isArray(raw)?raw.filter(x=>typeof x==='string'&&/^(human|knight|samurai)\.[a-z]+\.\d{1,2}$/.test(x)):[];
  }
  function slots(id){
   return list(id).map(s=>({id:s.id,name:s.name,items:s.items.map((it,i)=>{
@@ -113,7 +119,8 @@
   if(!owns(id,k,index))return {ok:false,reason:'Capo non posseduto.'};
   const now=look(id);now[k]=index;
   const out={};
-  for(const h of [...HUMANS,KNIGHT])out[h]=h===id?now:look(h);
+  for(const h of [...HUMANS,KNIGHT,SAMURAI])out[h]=h===id?now:look(h);
+  if(!out[SAMURAI].some(v=>v))delete out[SAMURAI];
   try{write(KEY,out)}catch(_){return {ok:false,reason:'Salvataggio non riuscito.'}}
   return {ok:true};
  }
@@ -135,6 +142,9 @@
    out.helm=a[2];
    out.tunic=a[3];
    out.tunicColors=KNIGHT_TUNICS[a[3]].slice();
+  }else if(id===SAMURAI){
+   out.armorFinish=a[0];
+   out.bladeColor=a[1];
   }else{
    const shirt=CATALOG.human[0].items[a[0]],pants=CATALOG.human[1].items[a[1]];
    out.shirtColor=a[0]?shirt.color:hero.shirtColor;
