@@ -12,7 +12,7 @@
  const OPEN_WAVES=6,OPEN_KILLS=2000,OPEN_SECONDS=86400;
  // Heartbeat and resume timing (OPEN_WORLD.md §6). A silent peer is only
  // suspected after SUSPECT_MS; the room closes for good after RESUME_MS.
- const PING_MS=2000,SUSPECT_MS=6000,STALL_MS=6000,RESUME_MS=90000,GRACE_MS=5000,OUTBOX=64;
+ const PING_MS=2000,SUSPECT_MS=6000,PROBE_MS=900,STALL_MS=6000,RESUME_MS=90000,GRACE_MS=5000,OUTBOX=64;
  // An acknowledged pause never closes the room (§6): Android may freeze a
  // phone sent to the background, so its silence is not a loss and the relay
  // keeps a paused seat for PAUSED_MS (server.py PAUSED_REJOIN_SECONDS).
@@ -29,7 +29,7 @@
  // 2.0 hello kit (docs/V2_0.md §5.1): [GAME, tier, dmg, hp, spd, look].
  // Upgrades and look come from upgrades.js / wardrobe.js; without them (old
  // test harnesses) the defaults and the same range rules are used.
- const GAME=5;
+ const GAME=6;
  const knight=id=>id==='skanderbeg'||id==='samurai';
  const slotCount=id=>id==='samurai'?2:knight(id)?4:5;
  function localKit(id){
@@ -102,6 +102,19 @@
   else seed[0]=Math.random()*0x100000000;
   return (seed[0]&0x7fffffff)||1;
  }
+ // Last sector reached by the host. If the room is lost for good, a new room of the
+ // same level within half an hour starts from there instead of from the entrance.
+ const SECTOR='turno.coop.settore',SECTOR_MS=30*60000;
+ const sector={
+  keep(level,mark){try{host.localStorage?.setItem(SECTOR,JSON.stringify({level,at:Date.now(),...mark}))}catch(_){}},
+  clear(){try{host.localStorage?.removeItem(SECTOR)}catch(_){}},
+  read(level){
+   try{
+    const v=JSON.parse(host.localStorage?.getItem(SECTOR)||'null'),age=Date.now()-v?.at;
+    return record(v)&&v.level===level&&age>=0&&age<SECTOR_MS&&Number.isInteger(v.stage)&&v.stage>=1&&v.stage<=4?v:null;
+   }catch(_){return null}
+  }
+ };
  let recipient=null;
  function create(cb={}){
   let session=null;
@@ -241,7 +254,8 @@
     if(!s.transportDown&&s.blocked!==null&&t-s.blocked>resumeWindow(s)+GRACE_MS)return stop(s,FAILED);
     cb.status?.('reconnecting',{seconds:remaining(s)});
     // On LAN the peer may only be slow: keep it informed.
-    if(session===s&&s.phase!=='hello'&&t-s.lastPing>=PING_MS)ping(s);
+    // Ask more often while the other phone is silent: the match resumes on the first answer.
+    if(session===s&&s.phase!=='hello'&&t-s.lastPing>=PROBE_MS)ping(s);
     return;
    }
    if(t>s.deadline)return stop(s,s.phase==='opening'&&s.host?'Stanza scaduta. Creane una nuova.':TIMEOUT);
@@ -270,8 +284,10 @@
     s.phase='loading';s.deadline=now()+90000;
     cb.status?.('connected',{level:s.level,host:s.host,mode:s.mode});
     if(session!==s)return;
+    // Solo l'host riparte dal settore salvato: l'ospite lo segue dai fotogrammi.
+    const kept=s.host&&s.round===1&&s.mode==='levels'?sector.read(s.level):null;
     const ok=await cb.load?.({host:s.host,mateId:s.mateId,seed:s.seed,level:s.level,mode:s.mode,continuing,
-     mateKit:s.mateKit,kit:s.kit});
+     mateKit:s.mateKit,kit:s.kit,...(kept?{resume:kept}:{})});
     if(session!==s||s.round!==round)return; // Never revive a superseded load.
     if(ok===false)throw Error();
     s.localReady=true;
@@ -311,7 +327,7 @@
    if(!validResult(s,won,stats))return stop(s,INVALID);
    if(s.host&&!send(s,'end',[won,stats]))return false;
    s.phase=won&&(s.mode==='open'||s.level===quotas.length)?'complete':'result';
-   s.won=won;s.paused=s.localReady=s.peerReady=false;
+   sector.clear();s.won=won;s.paused=s.localReady=s.peerReady=false;
    cb.finish?.(won,stats);return true;
   }
   function advance(s,level,seed){
@@ -532,5 +548,5 @@
    }
   };
  }
- host.UTCoop={create,receive(kind,text){recipient?.receive(recipient,kind,text)},GAME,localKit,kitValid};
+ host.UTCoop={create,receive(kind,text){recipient?.receive(recipient,kind,text)},GAME,localKit,kitValid,sector};
 })(typeof window==='undefined'?globalThis:window);

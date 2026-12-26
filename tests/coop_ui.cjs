@@ -516,15 +516,15 @@ for(const inPause of [false,true]){
  assert(!$('homeUpgrades').hidden&&!$('homeWardrobe').hidden);
  $('homeUpgrades').click();assert.equal(ui.screen,'upgrades');assert.equal($('pageTitle').textContent,'Potenziamenti');
  let buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');
- assert.equal(buy.textContent,'Potenzia · 1000000 Lek');assert(!buy.disabled);
- buy.click();assert.equal(U.levels('edo').dmg,1);assert.equal(eco.points,19000000);
- buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');assert.equal(buy.textContent,'Potenzia · 2000000 Lek');
+ assert.equal(buy.textContent,'Potenzia · 400000 Lek');assert(!buy.disabled);
+ buy.click();assert.equal(U.levels('edo').dmg,1);assert.equal(eco.points,19600000);
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='dmg');assert.equal(buy.textContent,'Potenzia · 800000 Lek');
  eco.points=500;ui.upgradesPanel('edo');
- buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='hp');assert.equal(buy.textContent,'Ti mancano 999500 Lek');assert(buy.disabled);
+ buy=pick($('upgradeList'),n=>n.dataset?.upgrade==='hp');assert.equal(buy.textContent,'Ti mancano 399500 Lek');assert(buy.disabled);
  eco.points=40000000;ui.upgradesPanel('skanderbeg');
  assert.equal($('tierList').children.length,3);
- const tier=pick($('tierList'),n=>n.dataset?.tierBuy==='1');assert.equal(tier.textContent,'Sblocca · 8000000 Lek');
- tier.click();assert.equal(U.levels('skanderbeg').tier,1);assert.equal(eco.points,32000000);
+ const tier=pick($('tierList'),n=>n.dataset?.tierBuy==='1');assert.equal(tier.textContent,'Sblocca · 3000000 Lek');
+ tier.click();assert.equal(U.levels('skanderbeg').tier,1);assert.equal(eco.points,37000000);
  assert.match(all($('tierList').children[0]).map(n=>n.textContent).join(' '),/Acquistato/);
  assert.match(all($('tierList').children[1]).map(n=>n.textContent).join(' '),/Disponibile/);
  assert.match(all($('tierList').children[2]).map(n=>n.textContent).join(' '),/Richiede il potenziamento precedente/);
@@ -534,7 +534,7 @@ for(const inPause of [false,true]){
  chips.children[6].click();
  assert.equal(JSON.stringify(looks.at(-1)),'["edo",[6,0,0,0,0]]','anteprima del capo provato');
  assert.equal($('wardrobeAction').textContent,'Compra · 1000000 Lek');
- $('wardrobeAction').click();assert.equal(W.look('edo')[0],6);assert.equal(eco.points,31000000);
+ $('wardrobeAction').click();assert.equal(W.look('edo')[0],6);assert.equal(eco.points,36000000);
  assert.equal($('wardrobeAction').textContent,'Indossato');assert($('wardrobeAction').disabled);
  ui.back();assert.equal(ui.screen,'home');
  // LAME with tier ≥ 1, FURIA with tier 3; E and G as on the touch buttons.

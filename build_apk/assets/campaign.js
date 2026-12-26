@@ -94,6 +94,9 @@
    if(detail)line.append(el('small','',detail));
    wrap.append(line);
   }
+  const fmt=window.ArcEconomy?.format,side=window.UTTeam?.GOALS[data.level-1];
+  if(fmt&&side)wrap.append(el('p',data.goalDone?'done':'',(data.goalDone?'✓ ':'· ')+side.label+' · '+fmt(window.UTTeam.GOAL_LEK)));
+  if(fmt&&data.starLek>0)wrap.append(el('p','done','Premio stelle: +'+fmt(data.starLek)));
   return wrap;
  }
  function reference(el,name,data,home){

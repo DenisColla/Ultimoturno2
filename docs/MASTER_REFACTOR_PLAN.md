@@ -10,7 +10,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 5 | Luce, materiali, ambienti, musica a tre strati | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
-| 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Da iniziare |
+| 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 
 ## Regole fisse
 
@@ -31,6 +31,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | `claude/fase-3-oggetti` | Fase 3 | PR in bozza verso `claude/fase-2-sensazione` |
 | `claude/fase-4-boss-eroi` | Fase 4 | PR in bozza verso `claude/fase-3-oggetti` |
 | `claude/fase-5-luce-audio` | Fase 5 | PR in bozza verso `claude/fase-4-boss-eroi` |
+| `claude/fase-6-economia-storia` | Fase 6 | PR in bozza verso `claude/fase-5-luce-audio` |
 | `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
 
 Le PR sono impilate: vanno unite nell’ordine della tabella.
@@ -144,7 +145,27 @@ Regole e numeri in [LUCE_E_MUSICA.md](LUCE_E_MUSICA.md).
 | Test nel browser | 39 | 39 |
 | Moduli JavaScript | 65 | 67 |
 
+## Fase 6
+
+Regole e numeri in [ECONOMIA_E_STORIA.md](ECONOMIA_E_STORIA.md).
+
+- [x] **Economia.** Potenziamenti ridotti del 62%. Lek per le stelle e per 13 obiettivi satirici facoltativi.
+- [x] **Co-op.** 100% dei propri guadagni più bonus d’intesa. Brindisi di Rakia e caveau a due chiavi.
+- [x] **Rete.** La partita interrotta riparte dal settore raggiunto. `GAME` 6.
+- [x] **Difetto trovato dai test.** Oltre il milione di Lek l’ospite scartava lo stato della partita. Corretto prima della consegna.
+- [x] **Filmati.** Stiva, Ascensore ed Emiciclo ai livelli 5, 8 e 13. Epilogo 3D di 39 secondi.
+- [x] **Archivio.** Un documento per livello, raggiungibile in tutti i 13, con quattro radio in albanese.
+- [x] **Lingue.** Italiano, albanese e inglese. Sottotitoli a doppia riga.
+- [x] **Primo avvio.** Menu ridotto e sei suggerimenti che non fermano il gioco.
+- [ ] **Telefono vero.** Ritmo dei guadagni, Brindisi e caveau in due, ripresa della partita su reti diverse.
+
+| Misura | Fase 5 | Fase 6 |
+|---|---:|---:|
+| Test Node | 85 | 89 |
+| Test nel browser | 39 | 41 |
+| Moduli JavaScript | 67 | 74 |
+
 ## Domande aperte
 
 - Indirizzo del sito ufficiale.
-- Bilanciamento: con i costi attuali servono 404,1 milioni di Lek contro circa 60 guadagnati in una campagna. Si affronta nella Fase 6.
+- Lettura dei testi e delle voci in albanese da parte di chi parla la lingua ogni giorno.

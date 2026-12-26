@@ -192,7 +192,7 @@ scenario(9,({scene,world,player,partner,game,step,call,watch})=>{
   assert(seen.some(e=>e.type==='slogan'&&e.text));
   game._damage(spin,1,contact(spin,'head',player),'pistol');step();send();assert.equal(at(spin.id).shield,false);
   assert(seen.some(e=>e.type==='gadget'&&e.kind===5),'il megafono vola anche dall’ospite');
-  const cash=world._props.find(p=>!p.destroyed&&UTSatire.RULES[p.satire]?.greed),b=cash.bounds;
+  const cash=world._props.find(p=>!p.destroyed&&UTSatire.RULES[p.satire]?.greed),b=cash.bounds;cash.locked=false; // In co-op è un caveau a due chiavi (tests/team.cjs).
   if(plain.hp>0){Object.assign(plain.p,{x:(b.x1+b.x2)/2,y:b.y1,z:(b.z1+b.z2)/2+1.6});plain.isRunner=false}
   world.hitProp(cash.id,999);let grab=0;
   for(let i=0;i<30;i++){step(3);send();const q=at(plain.id);if(q)grab=Math.max(grab,q.pose.grab)}

@@ -181,7 +181,7 @@
     }
     function react(b){
       const rule=host.UTSatire?.RULES[b.satire];if(!rule)return;
-      const at=b.center;
+      const at=b.center;M.team?.broke(b.satire,b.id);
       if(rule.burst)fx?.paper?.(rule.burst,at,b.origin);
       if(rule.greed){
         const n=greedNear(at,rule.greed);

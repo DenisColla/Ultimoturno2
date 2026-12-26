@@ -3,11 +3,11 @@
   'use strict';
   // Split modules. The page loads them first; Node tests may require this file alone.
   if(!window.UTCombatBosses&&typeof module==='object'&&typeof require==='function')
-    for(const part of ['economy','reactions','missions','ai','bosses','politics'])require('./combat-'+part+'.js');
+    for(const part of ['economy','team','reactions','missions','ai','bosses','politics'])require('./combat-'+part+'.js');
   if(!window.UTAbilities&&typeof module==='object'&&typeof require==='function')require('./hero-abilities.js');
   const {MAX_PROPS,levels,coopQuota,hasElite,seeded,pickupSeed,MAX_BOSSES,openRecord,saveOpenRecord,kit,SHOP_WEAPONS,GORE,
     PACE,BITE,HEADSHOT,WOUND_TIER,ZONE_LIMIT,zoneGroup,ORDER,finiteGun,ACCESSORIES,LEK,SUPPLY_LEK,economy,catalog,
-    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek}=window.UTCombatEconomy,RX=window.UTReactions;
+    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica}=window.UTCombatEconomy,TEAM=window.UTTeam,{coopLek}=TEAM,RX=window.UTReactions;
   // The guidance and the host's rescue timer must agree, including stairs
   // and solid objects. The caller supplies two reusable scratch points.
   function reviveStatus(world,a,b,from,to){
@@ -226,7 +226,7 @@
       return Number.isFinite(v)&&v>0?v:heroFactor(owner);
     }
     // Shots, blades, blades thrown and the fury: upgrades × «Danno doppio».
-    function damageFactor(gear){return statFactor(gear.owner,'dmg')*(gear.power?PW.damage(gear.power):1)}
+    function damageFactor(gear){return statFactor(gear.owner,'dmg')*(gear.power?PW.damage(gear.power):1)*team.damage()}
     // Walking: upgrades × «Super velocità» (×1.6, total capped at 2), × 1.15 in the fury.
     function moveFactor(gear,samurai){
       let f=statFactor(gear.owner,'spd');
@@ -512,9 +512,10 @@
           const m=gear.magazines[id],room=m?maxReserve(id)-m.reserve:0;
           if(room>0){m.reserve+=Math.min(room,kit[id].capacity*2);gained=true}
         }
-        if(!coop){economy.addPoints(SUPPLY_LEK);gained=true}
+        if(coop)team.earn(SUPPLY_LEK,gear.guest);else economy.addPoints(SUPPLY_LEK);
+        gained=true;
         if(!gained)return false;
-        banner('Cassa di rifornimento'+(coop?'':' · +'+economy.format(SUPPLY_LEK)),gear.guest);
+        banner('Cassa di rifornimento'+' · +'+economy.format(SUPPLY_LEK),gear.guest);
       }else if(kind==='lek'){
         economy.addPoints(value);gear.pickupGain=value;
       }else if(kind==='health'){
@@ -593,7 +594,7 @@
         weapons:gear.sword?['sword']:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
         exitRequired:cleared&&!crossing, exitDistance:cleared ? Math.round(Math.hypot(player.x-exitPoint.x,player.y-exitPoint.y,player.z-exitPoint.z)) : 0,
         targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:mission?world.taskPoint(mission,player):null};
-      heroStatus(out,gear);
+      heroStatus(out,gear);team.status(out,gear);
       return open?openStatus(out,gear):out;
     }
     // 2.0 HUD fields (docs/V2_0.md §5.4, §6): Skanderbeg's tier moves and fury,
@@ -649,7 +650,7 @@
         // Stars: finished, health never under 35%, and inside the level's time.
         const par=90+Math.round(total*4.5/30)*30+(tasks?tasks.flat().length*10:0);
         s.time=age;s.par=par;s.lowest=lowest;s.headshots=headshots;s.healthy=lowest>=.35;s.quick=age<=par;
-        s.stars=1+s.healthy+s.quick;
+        s.stars=1+s.healthy+s.quick;s.goalDone=team.goalDone;
       }
       if(onFinish)onFinish(won,s);
     }
@@ -659,9 +660,28 @@
       if(!coop)return 0;
       if(coopCredit>=0)return coopCredit;
       const cleared=open?(won?OW.WAVES:Math.max(0,wave-1)):0;
-      coopCredit=coopLek(host.personalKills,cleared,open);
+      coopCredit=team.credit(host,won,cleared);
       if(coopCredit)economy.addPoints(coopCredit);
       return coopCredit;
+    }
+    // Co-op snapshot of the current sector: a new room of the same level starts from here.
+    const sectorMark=()=>({stage,kills:quotas[stage-1]||0,host:host.personalKills,mate:mate?.personalKills||0,pairs:team.pairs});
+    function resumeAt(mark){
+      const to=mark?.stage;
+      if(!coop||!journey||stage||kills||!Number.isInteger(to)||to<1||to>=quotas.length)return false;
+      for(let s=0;s<to;s++){
+        for(let i=0;i<(tasks?.[s]?.length||0);i++)world.completeTask(s,i);
+        world.openSectorGate();
+      }
+      stage=to;kills=spawned=quotas[to-1];wave=1;waveStart=0;waveEnd=Math.min(total,waveSize);
+      while(waveEnd<=kills&&waveEnd<total){wave++;waveStart=waveEnd;waveEnd=Math.min(total,waveEnd+waveSize)}
+      // The split between the two players only has to add up.
+      host.personalKills=clamp(Math.floor(mark.host)||0,0,kills);mate.personalKills=kills-host.personalKills;
+      const spots=(world.spawns||[]).filter(p=>validPoint(p)&&world.sectorAt(p)===sectors[to]),from=world.gateTarget?.(to-1)||player;
+      spots.sort((a,b)=>flat(a,from)-flat(b,from));
+      if(spots.length)for(const who of [player,partner]){const p=spots[who===partner&&spots[1]?1:0];who.x=p.x;who.y=p.y;who.z=p.z;who.vx=who.vz=who.vy=who.speed=0}
+      banner('Partita ripresa: '+(journey.names[to]||'settore '+(to+1)));notify();
+      return true;
     }
     const atExit=who=>who.hp>0&&flat(who,exitPoint)<=1.65&&Math.abs(who.y-exitPoint.y)<=.75;
     function checkEnd() {
@@ -1535,7 +1555,9 @@
         if(!coop)score+=e.isBoss?2500:e.isElite?300+level*5:100+level*5+(contact.zone==='head'?50:0);
         // A banknote bundle is counted once, at pickup or when the level is won.
         const head=contact.zone==='head';if(head&&!e.isExtra&&!guest)headshots++;
-        pointsGain=coop?0:((e.isBoss&&!open?1000:e.isElite&&!open?200:head?150:100)+(head&&!bladeHit&&economy.has('laser')?50:0))*LEK;
+        pointsGain=((e.isBoss&&!open?1000:e.isElite&&!open?200:head?150:100)+(head&&!bladeHit&&economy.has('laser')?50:0))*LEK;
+        // Co-op pays the same value, without bundles to fight over.
+        if(coop){team.earn(pointsGain,guest);pointsGain=0}
         loot?.drop(e,pointsGain);
         if(!e.isExtra&&!e.isBoss&&source==='pistol'&&!ak47UnlockedInStage){
           stagePistolKills++;
@@ -1572,6 +1594,7 @@
       const vg=guest?mate:host,taken=vg?.power?PW.taken(vg.power):1;
       if(taken<=0){if(guest)mateGrace=age+.32;else grace=age+.32;return}
       if(taken<1)raw=Math.max(1,Math.round(raw*taken));
+      if(team.toast>0)raw=Math.max(1,Math.round(raw*team.taken()));
       if(vg?.moves&&vg.sword&&vg.moves.fury>0)raw=Math.max(1,Math.round(raw*MOVES.furyTaken));
       if(!guest&&armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
       const lost=Math.min(raw,victim.hp);victim.hp-=lost;if(victim===player)lowest=Math.min(lowest,Math.max(0,victim.hp)/victim.maxHp);
@@ -1600,7 +1623,7 @@
       const guest=partner.hp<=0,down=guest?partner:player;
       down.hp=down.maxHp*.5;reviveTime=0;
       if(guest)mateGrace=age+2;else grace=age+2;
-      emit('revive',{partner:guest,hp:down.hp});notify();
+      team.revived();emit('revive',{partner:guest,hp:down.hp});notify();
     }
     // ---------------------------------------------------------------------------
     // Open world (mode 'open'): spawn rings, flow-field pursuit, spatial
@@ -1647,6 +1670,7 @@
       get remaining(){return remaining},set remaining(v){remaining=v},
       get total(){return total},
       get waveEnd(){return waveEnd},set waveEnd(v){waveEnd=v},
+      mate,economy,
       get stage(){return stage},
       get passage(){return passage},set passage(v){passage=v},
       get mateGrace(){return mateGrace},
@@ -1696,6 +1720,7 @@
       get spawnExtra(){return spawnExtra},
       get strike(){return strike},
       get prey(){return prey}};
+    const team=M.team=TEAM.create(M);
     const politics=M.politics=window.UTPolitics.create(M);
     const {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
       beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText}=window.UTCombatMissions.create(M);
@@ -2956,6 +2981,7 @@
       stepTasks(dt);
       age+=dt;for(const gear of inventories)gear.shotWait=Math.max(0,gear.shotWait-dt);
       if(coop){updateTeam(dt);if(finished)return}
+      team.step(dt);
       loot.update(dt,age,player,partner);
       if(bulletTime>0){bulletTime=Math.max(0,bulletTime-dt);if(bulletTime===0)notify()}
       // Start to start is 60 s, not 60 s of waiting after the 15 s window.
@@ -3088,6 +3114,7 @@
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
       _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot?.list||(()=>[]),equip,addEnemies,endTrainingEnemies,toggleTargets,state,
       buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,slow,stepSlow,refreshBodies,
+      get headshots(){return headshots},
       get exitMarker(){return !!exitPoint&&marker.visible},
       get liveBoss(){const e=focusedBoss();return e?.model.root.visible?e:null},
       get liveRival(){const e=secondBoss();return e?.model.root.visible?e:null},
@@ -3119,7 +3146,7 @@
       get furyGauge(){return host.moves?.furyGauge||0},get mateFuryGauge(){return mate?.moves?.furyGauge||0},
       get powerMask(){return host.power?PW.mask(host.power):0},get matePowerMask(){return mate?.power?PW.mask(mate.power):0},
       kunaiPool,powerSites:()=>powerFlat,statFactor:(guest,key)=>statFactor((guest&&mate?mate:host).owner,key),
-      damageFactor:guest=>damageFactor(guest&&mate?mate:host),creditCoopLek,
+      damageFactor:guest=>damageFactor(guest&&mate?mate:host),creditCoopLek,sectorMark,resumeAt,get stage(){return stage},team,
       // Test hooks: give a power-up, queue a blast, fire a fury tick.
       _givePower:(kind,guest=false)=>PW?givePower(guest&&mate?mate:host,kind):-1,
       _powerState:(guest=false)=>(guest&&mate?mate:host).power,_refreshPowers:w=>refreshPowers(w),

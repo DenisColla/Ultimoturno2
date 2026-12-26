@@ -8,7 +8,9 @@ Prima dei livelli 1, 4, 7 e 10 il gioco presenta una breve scena 3D. A Casa Edo 
 
 **Salta** o il tasto Indietro portano al livello. In co-op ciascuno può saltare la propria scena e la partita comincia quando entrambi sono pronti. **Riprova** riparte direttamente dal gioco. Per rivedere il prologo basta scegliere di nuovo il primo livello del mondo. Il Training resta immediato.
 
-Le nove battute locali in `build_apk/assets/audio-story/` seguono il volume Voci. In Impostazioni si possono attivare i sottotitoli di entrambi gli interlocutori. Se le voci sono mute o una battuta non è disponibile il gioco ne mostra il testo. L’MP3 originale resta privato, fuori dal repository. Lo script facoltativo `tools/prepare_story_audio.py` serve solo per ripetere il montaggio a partire dall’originale.
+Dopo la vittoria al livello 13 parte l’Epilogo. Il gioco è in italiano, albanese e inglese: vedi [ECONOMIA_E_STORIA.md](docs/ECONOMIA_E_STORIA.md).
+
+Le tredici battute locali in `build_apk/assets/audio-story/` seguono il volume Voci. In Impostazioni si possono attivare i sottotitoli di entrambi gli interlocutori. Se le voci sono mute o una battuta non è disponibile il gioco ne mostra il testo. L’MP3 originale resta privato, fuori dal repository. Lo script facoltativo `tools/prepare_story_audio.py` serve solo per ripetere il montaggio a partire dall’originale.
 
 ## Menu e comandi
 

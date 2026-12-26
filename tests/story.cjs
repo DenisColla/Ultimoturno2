@@ -8,7 +8,7 @@ const {eligible,timeline}=UTStory;
 const base=path.join(__dirname,'../build_apk/assets/audio-story');
 const expected=new Set();
 let seconds=0;
-for(const [world,level,count] of [['house',1,3],['ship',4,2],['office',7,2],['parliament',10,2]]){
+for(const [world,level,count] of [['house',1,3],['ship',5,2],['office',8,2],['parliament',13,2],['epilogue',0,4]]){
  for(let stage=1;stage<=13;stage++){
   for(const mode of ['arcade','coop','training']){
    assert.equal(eligible(world,stage,mode,false),level===stage&&mode!=='training');
@@ -27,11 +27,11 @@ for(const [world,level,count] of [['house',1,3],['ship',4,2],['office',7,2],['pa
  const mute=timeline(world),{lines,duration}=timeline(world,buffers);
  assert.equal(lines.length,count);
  assert.ok(Math.abs(mute.duration-duration)<.001);
- assert.ok(duration<30&&duration>10);
+ assert.ok(duration<(world==='epilogue'?42:30)&&duration>(world==='epilogue'?36:10));
  for(let i=0;i<lines.length;i++){
   const line=lines[i];
   assert.ok(line.start>(i===0?0:lines[i-1].end)&&line.end<duration);
-  assert.equal(line.hero,i!==1);
+  assert.equal(line.hero,world==='epilogue'?i%2===1:i!==1);
   assert.ok(line.lip.some(n=>n>.08)&&line.lip.every(n=>n>=0&&n<=1));
   assert.ok(line.lip.length>=Math.ceil(60*line.buffer.duration));
   assert.equal(line.words[0],0);
@@ -44,6 +44,7 @@ for(const [world,level,count] of [['house',1,3],['ship',4,2],['office',7,2],['pa
  console.log(world,level,lines.length,duration.toFixed(2)+'s');
 }
 assert.deepEqual(new Set(fs.readdirSync(base)),expected);
-assert.equal(seconds.toFixed(2),'61.76');
+assert.equal(seconds.toFixed(2),'77.09');
+for(let n=0;n<=13;n++)for(const mode of ['arcade','coop','training','open'])for(const won of [true,false])assert.equal(UTStory.epilogue(n,mode,won),won&&n===13&&/arcade|coop/.test(mode));
 assert.equal(eligible('empty',undefined,'arcade'),false);
-console.log('Story entry gates, nine recordings, captions, timing and lips OK');
+console.log('Story entry gates, thirteen recordings, captions, timing and lips OK');

@@ -13,3 +13,6 @@ body[data-story] #levelLoading{display:none}
 #storyDialogue{position:absolute;z-index:1;left:50%;bottom:max(calc(var(--matte) + 4px),calc(var(--cutB) + 6px));transform:translateX(-50%);padding:5px 16px 7px;text-align:center;width:max-content;max-width:min(84%,900px);background:#08090de0;border-radius:3px;pointer-events:none;color:#fff;font:600 clamp(14px,3.7vmin,25px)/1.21 'Segoe UI',sans-serif;text-shadow:0 1px 3px #000}
 #storyName{display:block;color:#ffbb83;text-transform:uppercase;font:700 .90em/1.16 'Barlow Condensed',sans-serif;letter-spacing:.09em;margin-bottom:2px}
 #storyDialogue.answer #storyName{color:#8ed6ff}
+#storyEnd{position:absolute;left:0;right:0;top:34%;margin:0;text-align:center;color:#fff3df;text-shadow:0 2px 18px #000c;pointer-events:none;text-transform:uppercase}
+#storyEnd strong{display:block;font:800 clamp(34px,12vmin,86px)/1 'Barlow Condensed',sans-serif;letter-spacing:.06em}
+#storyEnd span{display:block;margin-top:8px;font:600 clamp(15px,4vmin,26px)/1.2 'Barlow Condensed',sans-serif;letter-spacing:.09em;color:#ffcf8a}

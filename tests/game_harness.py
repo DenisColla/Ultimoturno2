@@ -39,7 +39,7 @@ def add_modules(page, *stop):
 
 
 @contextmanager
-def visit(source, device, binary, render=True, init_script=None):
+def visit(source, device, binary, render=True, init_script=None, full_menu=True):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         source = Path(source).resolve()
         if source.is_file():
@@ -73,6 +73,8 @@ def visit(source, device, binary, render=True, init_script=None):
         context.route('https://appassets.androidplatform.net/**',local_asset)
         if init_script:
             context.add_init_script(script=init_script)
+        if full_menu:  # il menu ridotto della prima partita lo prova languages.py
+            context.add_init_script(script="try{localStorage.setItem('turno.menu','tutto')}catch(_){}")
         page = context.new_page()
         page.set_default_timeout(60000)
         failures, remote = [], []

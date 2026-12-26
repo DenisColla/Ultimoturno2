@@ -298,10 +298,10 @@
   for(const id in window.UTRoster.heroLines){
     const lines=window.UTRoster.heroLines[id];
     TAUNT_BANKS[id]={from:TAUNT_URLS.length,count:lines.length-1,next:0,skill:TAUNT_URLS.length+lines.length-1};
-    for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text+' · '+line.caption)}
+    for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text,line.caption)}
   }
   const tauntBank=mate=>TAUNT_BANKS[mate?mateHeroId:activeHero().id]||TAUNT_BANKS.edo;
-  let mateHeroId='edo',clue=null;
+  let mateHeroId='edo',clue=null,dossier=null,coach=null;
   // undefined while loading, null only after a failed fetch or both decoders failed.
   const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
   let tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
@@ -789,7 +789,8 @@
     const buf=clip?.buffer,duration=buf?.duration||window.UTRoster.speechSeconds[url]||2;
     // Sotto la frase del boss c'è sempre la traduzione, su entrambi i telefoni.
     const who=[...window.UTRoster.levelBosses,window.UTRoster.finalRival].find(b=>(b.voiceId||b.id)===voiceId),sense=who?.captions?.[line-1];
-    window.UTAccess.speak(actor,'boss',sense&&sense!==text?text+' · '+sense:text,actor.root.name,actor.root.position,duration+.23);
+    window.UTAccess.sense(text,sense);
+    window.UTAccess.speak(actor,'boss',text,actor.root.name,actor.root.position,duration+.23);
     bossActor=actor;
     if(buf&&audio?.state==='running'){
       const src=audio.createBufferSource();bossSource=src;src.buffer=buf;src.connect(soundBus('voices'));
@@ -896,6 +897,31 @@
       menuAudio?.play('tap');
     }
   });
+  // Radio dell'archivio: una sola alla volta, sul canale delle voci. Con 0 si ferma.
+  let radio=null,radioAsk=0;
+  async function playRadio(level){
+    const ask=++radioAsk;
+    if(radio){try{radio.stop()}catch(_){}radio=null}
+    const file=level&&window.UTDossier.audio(level);
+    if(!file||!audio)return;
+    try{
+      const buffer=await decodeAudio(audio,await loadBinary(file));
+      if(ask!==radioAsk||audio.state!=='running')return;
+      const src=audio.createBufferSource();src.buffer=buffer;src.connect(soundBus('voices'));
+      src.onended=()=>{src.disconnect();if(radio===src)radio=null};radio=src;src.start();
+    }catch(error){console.warn('Radio non disponibile',error)}
+  }
+  /** Quello che i suggerimenti devono sapere, cinque volte al secondo. */
+  let strikes=0,strikeAt=-9;
+  function coachSense(s,dt){
+    const m=combat.motion;
+    s.sword=!!player.sword;s.sprinting=!!m.sprinting;s.rolling=!!m.rolling;
+    s.moved=!m.sprinting&&player.speed>.8?s.moved+dt:m.sprinting?0:s.moved;
+    s.heads=combat.headshots;s.strikes=strikes;s.broken=0;
+    s.near=99;for(const e of combat._npcs)if(e.hp>0&&Math.abs(e.p.y-player.y)<1.5)s.near=Math.min(s.near,Math.hypot(e.p.x-player.x,e.p.z-player.z));
+    s.prop=99;for(const p of world._props||[])if(p.satire&&p.destroyed)s.broken++;else if(p.satire&&!p.locked){const b=p.bounds;if(Math.abs(b.y1-player.y)<1.5)s.prop=Math.min(s.prop,Math.hypot((b.x1+b.x2)/2-player.x,(b.z1+b.z2)/2-player.z))}
+    const goal=combat.state().destination;s.goal=goal?Math.hypot(goal.x-player.x,goal.z-player.z):99;
+  }
   function cue(type, data={}) {
     window.UTHaptics?.cue(type,data,player);
     if(type==='swordWave'){
@@ -904,6 +930,7 @@
       return;
     }
     if(type==='swordSwing'){
+      if(!data.partner&&coach){const now=performance.now();strikes=now-strikeAt<1400?strikes+1:1;strikeAt=now}
       if(audio?.state==='running')noiseCue('sword',data);
       return;
     }
@@ -1039,7 +1066,7 @@
       if(audio?.state==='running')satireSound(type,data);
       return;
     }
-    if(type==='special')type='stage';
+    if(type==='special'||type==='team')type='stage';
     if(type==='kill'&&data.headshot&&!data.partner&&data.source!=='sword')hitStop('critical');
     if(type==='shot'){
       hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
@@ -1213,7 +1240,7 @@
   }
   function cleanCombat(){
     voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
-    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;
+    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;playRadio(0);
   }
   function resetInput(){
     pendingYaw=pendingPitch=0;
@@ -1264,11 +1291,12 @@
   async function showChapter(id,kind,level,mode){
     const coop=mode==='coop';
     const screen=window.UTStory.play({
-      world:kind,look:kind==='house'?HEROES[0]:activeHero(),renderer,low:quality.low,
+      world:kind,look:kind==='house'||kind==='epilogue'?HEROES[0]:activeHero(),renderer,low:quality.low,
       audio,loadBinary,decode:decodeAudio,resize,coop,
       bus:audio?{voices:soundBus('voices'),ambient:soundBus('ambient'),effects:soundBus('effects')}:null,
       isPaused:()=>devicePaused||document.hidden||glCtx.isContextLost(),
-      leave:()=>{if(id===loadingId)menu()}
+      leave:()=>{if(id===loadingId)menu()},
+      closing:()=>menuAudio?.menu(true,2.4)
     });
     story=screen;
     try{await screen.finished}
@@ -1332,7 +1360,7 @@
       if(combat.guest){
         const s=combat.state(),open=!!session.open,w=Math.trunc(Number(s.wave)||1);
         const cleared=open?(won?(window.UTOpenWaves?.WAVES||6):Math.max(0,w-1)):0;
-        lek=window.ArcCombat?.coopLek?.(s.personalKills,cleared,open)||0;
+        lek=window.ArcCombat?.coopLek?.({earned:s.earned,waves:cleared,open,won,pairs:s.pairs})||0;
         if(lek)economy?.addPoints(lek);
       }else lek=combat.simulation?.creditCoopLek?.(!!won)||0;
     }catch(_){lek=0}
@@ -1497,12 +1525,19 @@
     ui.showGame();startAmbience();
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
+    if((session.mode==='training'||session.mode==='arcade'&&session.level===1))coach=window.UTCoach?.create({sense:coachSense,show:ui.coach})||null;
     // Say where this place is and how it follows from the previous one.
     if(world.journey){
       ui.banner?.(world.journey.enter);
       clue=window.UTStories?.create({scene,world,player,hero:activeHero().id,level:world.journey.level,tell(text,title){
         ui.banner?.(title);window.UTAccess.tell('indizio',activeHero().name,text,Math.max(4,text.length*.062));
         cue('mission',{phase:'start'});
+      }})||null;
+      if(session.mode!=='training'&&world.journey)dossier=window.UTDossier?.create({scene,world,player,level:world.journey.level,avoid:clue?.at,tell(entry,title){
+        ui.banner?.(title);cue('mission',{phase:'start'});
+        const seconds=Math.max(4,entry.text.length*.066);
+        window.UTAccess.tell('archivio',window.UTDossier.KINDS[entry.kind].name,entry.text,seconds,entry.original);
+        if(entry.kind==='radio')playRadio(world.journey.level);
       }})||null;
     }
   }
@@ -1515,7 +1550,11 @@
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
       save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,session.level+1));
-      if(!pair&&stats?.stars)save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      if(!pair&&stats?.stars){
+        stats.starLek=window.UTTeam.starLek(save.stars[session.level],stats.stars);
+        if(stats.starLek)economy.addPoints(stats.starLek);
+        save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      }
       if(session.level===LEVELS.length)save.completed=true;
       try{localStorage.setItem(pair?COOP_SAVE:SAVE,JSON.stringify(save));}catch(_){}
       syncHeroUnlocks(true);
@@ -1523,11 +1562,19 @@
       if(pair)ui.setCoopProgress(save.unlocked);
       else ui.setProgress(save.unlocked);
     }
-    ui.finish(won,{...stats,level:session.level,mode:session.mode});
-    if(session.mode==='coop'){
-      voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
+    const ended=session,data={...stats,level:session.level,mode:session.mode};
+    const show=()=>{ui.finish(won,data);voiceAttempt(()=>cue(won?'win':'lose'))};
+    voiceAttempt(stopTauntAudio);
+    if(!window.UTStory?.epilogue(session.level,session.mode,won)){
+      if(session.mode==='coop'){voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience)}
+      show();return;
     }
-    voiceAttempt(stopTauntAudio);voiceAttempt(()=>cue(won?'win':'lose'));
+    // Il racconto si chiude prima del riepilogo: i premi sono già salvati qui sopra.
+    voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
+    showChapter(loadingId,'epilogue',session.level,session.mode).finally(()=>{
+      if(session!==ended||section!=='result')return;
+      menuAudio?.menu(false,.9);show();
+    });
   }
   // Open world: no campaign progress, only turno.openworld (docs §6). The host
   // (or the solo player) saved it inside combat; the guest saves its own copy.
@@ -1738,7 +1785,7 @@
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
-    clue?.update(dt);
+    clue?.update(dt);dossier?.update(dt);coach?.update(dt);
     if(section!=='playing')return;
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
@@ -2304,7 +2351,7 @@
   }
   window.ArcGame={back,background,foreground,getSnapshot,
     // Diagnostics for automated checks; read-only access to the live scene.
-    debug:{scene,camera,renderer,atmosphere,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
+    debug:{scene,camera,renderer,atmosphere,finish,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.UTDiag?.log('grafica','Contesto WebGL perso');background();});
   canvas.addEventListener('webglcontextrestored',()=>{devicePaused=false;clock=0;resize(true);});
   window.addEventListener('resize',()=>resize(true));
@@ -2332,7 +2379,7 @@
     stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
-    pause,resume,menu,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
+    pause,resume,menu,playRadio,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);

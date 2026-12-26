@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="touch-layout.css">
 <link rel="stylesheet" href="coop-support.css">
+<script defer src="i18n.js"></script>
 <script defer src="diagnostics.js"></script>
 <script defer src="save-vault.js"></script>
 <script defer src="three.js"></script>
@@ -47,6 +48,8 @@
 <script defer src="boss-stage.js"></script>
 <script defer src="hero-abilities.js"></script>
 <script defer src="hero-stories.js"></script>
+<script defer src="dossier.js"></script>
+<script defer src="coach.js"></script>
 <script defer src="boss-encounters.js"></script>
 <script defer src="sword-fx.js"></script>
 <script defer src="sword-wave.js"></script>
@@ -60,6 +63,7 @@
 <script defer src="gyro.js"></script>
 <script defer src="gamepad.js"></script>
 <script defer src="combat-economy.js"></script>
+<script defer src="combat-team.js"></script>
 <script defer src="combat-reactions.js"></script>
 <script defer src="combat-missions.js"></script>
 <script defer src="combat-ai.js"></script>
@@ -82,6 +86,7 @@
 <link rel="stylesheet" href="story.css">
 <script defer src="story-actors.js"></script>
 <script defer src="story-house.js"></script>
+<script defer src="story-epilogue.js"></script>
 <script defer src="story-chapters.js"></script>
 <script defer src="story-foley.js"></script>
 <script defer src="story.js"></script>
@@ -114,7 +119,8 @@
 <canvas id="stage" aria-label="Scena tridimensionale"></canvas>
 <section id="storyScreen" aria-label="Prologo del mondo" hidden>
  <div id="storyVeil"></div>
- <div id="storyDialogue" role="status" hidden><strong id="storyName"></strong><span id="storyText"></span></div>
+ <div id="storyDialogue" role="status" hidden><strong id="storyName"></strong><span id="storyText" data-raw></span><span id="storySense" class="sense" data-raw hidden></span></div>
+ <p id="storyEnd" hidden><strong>Fine del turno</strong><span>Il Paese resta di chi ci lavora.</span></p>
  <button type="button" id="storyLeave" hidden>Lascia la stanza</button>
  <button type="button" id="storySkip">Salta<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12l9-6Z" fill="currentColor"/><path d="M16 4v12" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
 </section>
@@ -124,19 +130,22 @@
   <section id="homeView" class="view">
    <div class="homeWrap">
     <h1 class="wordmark"><span>ULTIMO</span> <strong>TURNO</strong></h1>
-    <nav class="homeLinks" aria-label="Menu principale">
+    <nav class="homeLinks" id="homeLinks" aria-label="Menu principale">
      <div class="campaignActions">
       <button id="homeContinue" class="menuAction featured"><i data-icon="play"></i><span><strong id="continueTitle">Inizia la campagna</strong><small id="continueWorld">Le fogne · Liv. 1</small></span></button>
       <button id="homeArcade" class="menuAction" aria-label="Scegli livello Arcade"><i data-icon="arcade"></i><span>Scegli livello</span></button>
      </div>
      <button id="homeCoop" class="menuAction" hidden><i data-icon="figures"></i><span>Co-op</span><small id="coopBadge">Wi-Fi</small><i data-icon="arrow"></i></button>
-     <button id="homeOpenWorld" class="menuAction" aria-label="Mondo aperto · sei ondate in città"><i data-icon="city"></i><span>Mondo aperto</span><small id="openBadge">6 ondate</small><i data-icon="arrow"></i></button>
+     <button id="homeOpenWorld" class="menuAction later" aria-label="Mondo aperto · sei ondate in città"><i data-icon="city"></i><span>Mondo aperto</span><small id="openBadge">6 ondate</small><i data-icon="arrow"></i></button>
      <button id="homeTraining" class="menuAction"><i data-icon="training"></i><span>Training</span><i data-icon="arrow"></i></button>
      <button id="homeHeroes" class="menuAction"><i data-icon="figure"></i><span>Personaggio</span><small id="heroName"></small><i data-icon="arrow"></i></button>
-     <button id="homeUpgrades" class="menuAction" aria-label="Potenziamenti dei personaggi con i Lek"><i data-icon="up"></i><span>Potenziamenti</span><i data-icon="arrow"></i></button>
-     <button id="homeWardrobe" class="menuAction" aria-label="Guardaroba dei personaggi"><i data-icon="shirt"></i><span>Guardaroba</span><i data-icon="arrow"></i></button>
-     <button id="homeStore" class="menuAction"><i data-icon="shield"></i><span>Armeria</span><i data-icon="arrow"></i></button>
+     <button id="homeUpgrades" class="menuAction later" aria-label="Potenziamenti dei personaggi con i Lek"><i data-icon="up"></i><span>Potenziamenti</span><i data-icon="arrow"></i></button>
+     <button id="homeWardrobe" class="menuAction later" aria-label="Guardaroba dei personaggi"><i data-icon="shirt"></i><span>Guardaroba</span><i data-icon="arrow"></i></button>
+     <button id="homeStore" class="menuAction later"><i data-icon="shield"></i><span>Armeria</span><i data-icon="arrow"></i></button>
+     <button id="homeArchive" class="menuAction later" aria-label="Documenti, manifesti e radio trovati"><i data-icon="folder"></i><span>Archivio</span><small id="archiveCount"></small><i data-icon="arrow"></i></button>
+     <button id="homeMore" class="menuAction" aria-label="Altre modalità e personalizzazione" hidden><i data-icon="plus"></i><span>Altro</span></button>
     </nav>
+    <div id="homeLang" role="group" aria-label="Lingua · Gjuha · Language" data-raw></div>
     <button id="homeSettings" class="iconBtn" aria-label="Impostazioni"><i data-icon="settings"></i></button>
    </div>
   </section>
@@ -183,7 +192,7 @@
    </div>
    <div id="objective" aria-label="Obiettivo">
     <i id="countIcon" data-icon="figures"></i><i id="exitArrow" data-icon="heading" aria-hidden="true" hidden></i>
-    <span class="objectiveText"><span id="countLabel">Rimasti</span><small id="exitFloor" hidden></small></span>
+    <span class="objectiveText"><span id="countLabel">Rimasti</span><small id="exitFloor" hidden></small><small id="sideNote" hidden></small></span>
     <strong id="countValue"></strong><small id="hudScore" hidden></small>
    </div>
    <div id="openMap" hidden>
@@ -214,6 +223,7 @@
    <div id="waveBanner" role="status" hidden><strong id="waveTitle"></strong><span id="waveCountdown"></span></div>
    <div id="powerBanner" role="status" aria-live="polite" hidden><i id="powerBannerIcon" data-icon="pwBoom" aria-hidden="true"></i><span id="powerBannerText"></span></div>
    <div id="banner" role="status" aria-live="polite" hidden></div>
+   <div id="coach" role="status" aria-live="polite" hidden></div>
   </div>
   <div id="reticle" aria-hidden="true"><span></span>
    <svg id="waveRing" viewBox="0 0 44 44" fill="none" focusable="false" data-step="0">
@@ -243,7 +253,7 @@
   </div>
   <div id="bossSpeech" role="status" aria-live="polite" hidden>
    <div class="speechBy"><span id="speechDirection" role="img" aria-live="off" hidden></span><strong id="speechName"></strong></div>
-   <span id="speechText"></span>
+   <span id="speechText" data-raw></span><span id="speechSense" class="sense" data-raw hidden></span>
   </div>
   <div class="gunControls">
    <div class="gunSide">

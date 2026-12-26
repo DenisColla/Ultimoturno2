@@ -3198,7 +3198,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  // A blade or a shoulder against one prop: the same records as a shot (see shoot).
  function hitProp(id,power,at=null){
   const out=blank(),prop=destructibleProps[id-1];
-  if(!prop||prop.destroyed||!(power>0))return out;
+  if(!prop||prop.destroyed||prop.locked||!(power>0))return out;
   prop.hp-=power;
   if(prop.hp<=0)destroyProp(prop,out,at,false);
   else if(prop.bounds){
@@ -3295,7 +3295,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    chamber.presidencyFlag.hit(p,weapon);
   }else if(hit.kind==='prop'&&hit.prop&&!hit.prop.destroyed){
    const dmg={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140}[weapon]||25;
-   hit.prop.hp-=dmg;
+   if(!hit.prop.locked)hit.prop.hp-=dmg;
    if(hit.prop.hp<=0)destroyProp(hit.prop,out,p,false);
    else{
     if(hit.solid?.exact)addMark(p,n,shotgun?.17:.13,hit.solid.tint?tint.set(hit.solid.tint).lerp(white,.4):tint.setRGB(.8,.78,.75),hit.prop,0);
@@ -3363,7 +3363,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    const dz=c.z-clamp(c.z,prop.bounds.z1,prop.bounds.z2);
    const dist=Math.hypot(dx,dy,dz);
    if(dist>3.0*power)continue;
-   prop.hp-=(1-dist/(3.2*power))*145*power;
+   if(!prop.locked)prop.hp-=(1-dist/(3.2*power))*145*power;
    if(prop.hp<=0)destroyProp(prop,out,c,true);
   }
   for(const cell of floorCells){
@@ -3492,6 +3492,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  return {spawn,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},
   wet:wetPlace,journey,tasks,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
+  gateTarget:n=>crossings.find(c=>c.name===journey?.gates[n])?.target||null,
   get gatesOpen(){return journey?opened:+sectorGate.open},get crossing(){return journey?crossingPoint():null},taskPoint,
   sectorGate,openSectorGate,sectorAt,foodSites,
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
