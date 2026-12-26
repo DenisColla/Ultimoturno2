@@ -38,7 +38,7 @@ def check(page):
         save('home'+str(w))
         page.evaluate("ArcUI.setProgress(7); ArcUI.setCoopProgress(11)")
         assert '7' in page.locator('#continueTitle').text_content()
-        assert 'Compagnia' in page.locator('#continueWorld').text_content()
+        assert 'Il garage' in page.locator('#continueWorld').text_content()
         tap('homeContinue')
         assert page.evaluate('chosen')==dict(level=7,world='office',mode='arcade')
         assert page.locator('#sprintBtn').count()==0

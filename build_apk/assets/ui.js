@@ -550,7 +550,7 @@
  }
  function campaignWorld(n){return maps[firstLevel.filter(start=>start<=n).length-1]}
  function campaignLabel(){
-  const place=datasets[campaignWorld(maxLevel)][0];
+  const place=window.UTStages?.get(maxLevel)?.title||datasets[campaignWorld(maxLevel)][0];
   textIf('continueTitle',maxLevel===1?'Inizia la campagna':'Continua · Liv. '+maxLevel);
   textIf('continueWorld',maxLevel===1?place+' · Liv. 1':place);
   $('homeContinue').setAttribute('aria-label',(maxLevel===1?'Inizia la campagna':'Continua')+' · '+place+', dall’inizio del livello '+maxLevel)
