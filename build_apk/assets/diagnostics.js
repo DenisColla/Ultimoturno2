@@ -73,6 +73,7 @@ function meter(){
     scale:f(scale/count,2),minScale:f(minScale,2)}:null;
   }};
 }
+let hot=0;
 const whole=meter(),slice=meter(),glance=meter();
 let info=null,overlay=read(OVERLAY,false)===true,run=null,box=null,shown=0,battery=null;
 const heap=()=>{const m=host.performance?.memory;return m?Math.round(m.usedJSHeapSize/1048576):null};
@@ -93,7 +94,7 @@ const bench={
 };
 const refresh=()=>{bench.on=overlay||!!run;if(!bench.on&&box){box.remove();box=null}};
 function minuteRow(){
- run.minutes.push({...slice.row(),memoryMB:heap(),textures:info.memory?.textures||0,geometries:info.memory?.geometries||0,place:where});
+ run.minutes.push({...slice.row(),memoryMB:heap(),textures:info.memory?.textures||0,geometries:info.memory?.geometries||0,heat:hot,place:where});
  slice.reset();
 }
 const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -112,7 +113,7 @@ function charge(){
 }
 function start(seconds=SESSION){
  whole.reset();slice.reset();glance.reset();
- const mine=run={seconds,started:new Date().toISOString(),minutes:[],quality:host.ArcUI?.settings?.quality||null};
+ const mine=run={seconds,started:new Date().toISOString(),minutes:[],quality:host.ArcUI?.settings?.quality||null,frames:host.ArcUI?.settings?.frames||null};
  battery=null;charge().then(b=>{if(run===mine)battery=b});
  refresh();
 }
@@ -121,7 +122,7 @@ function finish(complete=false){
  if(slice.count)minuteRow();
  const total=whole.row(),old=run;run=null;refresh();
  if(!total)return null;
- const row={started:old.started,seconds:Math.round(whole.sum/1000),target:old.seconds,complete,quality:old.quality,
+ const row={started:old.started,seconds:Math.round(whole.sum/1000),target:old.seconds,complete,quality:old.quality,frames:old.frames,
   total,memoryMB:heap(),battery:{start:battery,end:null},minutes:old.minutes};
  save(REPORT,row);
  charge().then(b=>{if(b){row.battery.end=b;save(REPORT,row)}});
@@ -174,6 +175,6 @@ function panel(parent,kit){
  }
  paint();
 }
-host.UTDiag={bench,attach(renderer){info={render:renderer.info.render,memory:renderer.info.memory,gl:()=>renderer.getContext()}},
+host.UTDiag={bench,setHeat(n){hot=n|0},attach(renderer){info={render:renderer.info.render,memory:renderer.info.memory,gl:()=>renderer.getContext()}},
  start,finish,report,panel,log,playing,leaving,meter,get running(){return !!run},get errors(){return errors.slice()},get drawn(){return shown}};
 })(typeof window==='undefined'?globalThis:window);

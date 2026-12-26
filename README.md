@@ -170,6 +170,8 @@ In **Impostazioni → Qualità grafica**, dal menu o dalla pausa, **Automatica**
 
 Tutti i profili adattano la risoluzione della scena ai tempi dei fotogrammi. Testi e controlli mantengono la risoluzione dello schermo. Una scelta manuale resta in `turno.settings` finché si seleziona di nuovo Automatica. Aggiornando dalla versione precedente, Bassa resta attiva. La vecchia impostazione Alta era anche il valore predefinito e passa ad Automatica.
 
+**Fluidità** sceglie tra 60 fotogrammi, che scalda e consuma meno, e **Massima**, che segue lo schermo. Regole di luce, calore e musica in [docs/LUCE_E_MUSICA.md](docs/LUCE_E_MUSICA.md).
+
 Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della Villa, poi una scena affollata sulla Nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `qualityMode`, `autoQuality`, `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
 
 Vicino a pareti e pilastri la telecamera si avvicina al personaggio e sale per mantenere la visuale. Il controllo dello spazio tiene conto delle proporzioni dello schermo. Appena torna spazio, l’inquadratura si allarga gradualmente.

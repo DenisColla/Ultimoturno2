@@ -14,17 +14,17 @@ const BLOW=.6;
 
 // ---- Pezzi comuni -----------------------------------------------------------
 function lamp(t,k,x,y,z,facing=0){
- // Spia rossa che diventa verde: lo stesso linguaggio dei varchi in ogni livello.
- return t.dyn(k,[['#ff3a2a',x+Math.sin(facing)*.09,y,z+Math.cos(facing)*.09,.17,.17,.17]]);
+ // Spia d'oro che diventa ciano: lo stesso linguaggio dei varchi in ogni livello. Il rosso è solo dei nemici.
+ return t.dyn(k,[['#ffc53a',x+Math.sin(facing)*.09,y,z+Math.cos(facing)*.09,.17,.17,.17]]);
 }
-function lit(t,g){return ()=>{for(const m of g.children)m.material.color.setHex(0x52ffab)}}
+function lit(t,g){return ()=>{for(const m of g.children)m.material.color.setHex(0x4fe3ff)}}
 function valve(t,s,k,x,z,facing,label){
  const y=k*t.H,sx=Math.sin(facing),sz=Math.cos(facing);
  t.cyl(k,'#4a2a20',x-sx*.32,y+1.0,z-sz*.32,.2,2.0,.2,'metal');
  const prop=t.registerProp(k,72,'metal',null,p=>{
  p.tint='#8a3a2a';t.cyl(k,'#6d3a2a',x-sx*.32,y+1.0,z-sz*.32,.34,1.9,.34,'metal');
- t.shape(k,'ring','metal','#d43f2c',x-sx*.08,y+1.18,z-sz*.08,.72,.72,.72,0,facing);
- for(let i=0;i<3;i++)t.shape(k,'box','metal','#d43f2c',x-sx*.08,y+1.18,z-sz*.08,.06,.62,.05,0,facing,i*PI/3);
+ t.shape(k,'ring','metal','#e8b23a',x-sx*.08,y+1.18,z-sz*.08,.72,.72,.72,0,facing);
+ for(let i=0;i<3;i++)t.shape(k,'box','metal','#e8b23a',x-sx*.08,y+1.18,z-sz*.08,.06,.62,.05,0,facing,i*PI/3);
  t.addSolid(x-sx*.32,y,z-sz*.32,.42,2.0,.42);
  });
  t.task(s,'sabotage',x+sx*.75,y,z+sz*.75,label,lit(t,lamp(t,k,x-sx*.32,y+2.12,z-sz*.32,facing)),prop);
@@ -49,8 +49,8 @@ function sealCrate(t,s,k,x,z){
  breakable(t,s,k,x,z,'Distruggi le casse di sigilli',y=>{
   t.box(k,'#7a4b2b',x,y+.45,z,.92,.9,.92,'walnut');
   for(const d of [-.36,.36])t.box(k,'#2c2320',x+d,y+.45,z,.09,.94,.96,'metal');
-  t.cyl(k,'#e0251c',x,y+.93,z,.5,.07,.5,'glow');
-  t.box(k,'#ff6b3d',x,y+.98,z,.1,.05,.34,'glow');t.box(k,'#ff6b3d',x,y+.98,z,.34,.05,.1,'glow');
+  t.cyl(k,'#ffc53a',x,y+.93,z,.5,.07,.5,'glow');
+  t.box(k,'#fff0b0',x,y+.98,z,.1,.05,.34,'glow');t.box(k,'#fff0b0',x,y+.98,z,.34,.05,.1,'glow');
  });
 }
 // Il carico in movimento: un carrello a motore che gira tra i suoi punti finché qualcuno non lo ferma.
@@ -58,7 +58,7 @@ function sealCart(t,s,k,points,label,hp,speed,ballots=false){
  t.cart(s,k,points,label,hp,speed,[
   ['#2a3136',0,.34,0,1.36,.2,1.9],['#d59a2b',0,.5,1.02,1.4,.34,.16],['#12161a',-.6,.2,.62,.2,.4,.4],['#12161a',.6,.2,.62,.2,.4,.4],
   ['#12161a',-.6,.2,-.62,.2,.4,.4],['#12161a',.6,.2,-.62,.2,.4,.4],[ballots?'#e9e0c8':'#7a4b2b',0,.86,-.12,1.14,.82,1.32],
-  [ballots?'#8e2430':'#e0251c',0,1.32,-.12,.62,.12,.62],['#ff3a2a',0,1.42,.74,.18,.18,.18]]);
+  ['#ffc53a',0,1.32,-.12,.62,.12,.62],['#4fe3ff',0,1.42,.74,.18,.18,.18]]);
 }
 function crate(t,k,x,z,s=.95,col='#80593a'){
  const y=k*t.H;
@@ -76,17 +76,30 @@ function barrel(t,k,x,z,col='#8a4a2c'){
   t.addSolid(x,y,z,.56,.9,.56);
  });
 }
-// Auto ferma: carrozzeria, vetri, ruote e un faro ancora acceso.
+// Auto ferma: muso inclinato, abitacolo rastremato, paraurti, cerchi, specchietti e targa.
 function car(t,k,x,z,alongZ=true,col='#44525e',burnt=false){
- const y=k*t.H,b=(c,dx,dy,dz,w,h,d,m)=>t.box(k,c,x+(alongZ?dx:dz),y+dy,z+(alongZ?dz:dx),alongZ?w:d,h,alongZ?d:w,m);
- const body=burnt?'#2a2420':col;
- b(body,0,.58,0,1.78,.55,4.2,'metal');b(burnt?'#191512':'#1b2830',0,1.1,-.2,1.52,.52,2.1,'metal');
- b(body,0,1.38,-.2,1.46,.07,1.9,'metal');
- if(!burnt)for(const s of [-1,1]){b('#7fa7b5',s*.77,1.12,-.2,.02,.36,1.7);b('#ffe7b0',s*.6,.66,2.11,.3,.14,.03,'glow');b('#c02418',s*.6,.68,-2.11,.32,.12,.03,'glow')}
- for(const s of [-1,1])for(const e of [-1.32,1.32]){
-  const wx=x+(alongZ?s*.84:e),wz=z+(alongZ?e:s*.84);
-  t.shape(k,'cyl','matte','#121416',wx,y+.33,wz,.66,.22,.66,alongZ?0:PI/2,0,alongZ?PI/2:0);
+ const y=k*t.H,b=(c,dx,dy,dz,w,h,d,m='matte')=>t.box(k,c,x+(alongZ?dx:dz),y+dy,z+(alongZ?dz:dx),alongZ?w:d,h,alongZ?d:w,m);
+ const slope=(c,dx,dy,dz,w,h,d,tilt,m='metal')=>t.shape(k,'box',m,c,x+(alongZ?dx:dz),y+dy,z+(alongZ?dz:dx),alongZ?w:d,h,alongZ?d:w,alongZ?tilt:0,0,alongZ?0:-tilt);
+ const body=burnt?'#3a322c':col,glass=burnt?'#14110f':'#31505c',dark='#15191c';
+ slope(body,0,.56,0,1.78,.42,4.0,0);slope(body,0,.8,1.42,1.64,.1,1.3,.09);slope(body,0,.82,-1.6,1.64,.1,.9,-.06);
+ slope(dark,0,.36,0,1.82,.12,3.5,0,'matte');
+ for(const e of [-1,1]){slope(burnt?dark:'#8d979b',0,.46,e*2.04,1.8,.2,.16,0);slope(dark,0,.63,e*2.015,e>0?1.0:.5,.13,.03,0,'matte')}
+ // Abitacolo: vetri inclinati davanti e dietro, montanti e tetto più stretto della cintura.
+ slope(glass,0,1.08,.72,1.42,.62,.05,-.72,'metal');slope(glass,0,1.08,-1.22,1.42,.56,.05,.62,'metal');
+ slope(glass,0,1.08,-.24,1.5,.44,1.62,0,'metal');slope(body,0,1.36,-.26,1.36,.07,1.42,0);
+ for(const s of [-1,1]){
+  slope(body,s*.735,1.08,-.2,.05,.5,.09,0);slope(body,s*.70,1.09,.73,.07,.66,.07,-.72);slope(body,s*.70,1.09,-1.22,.07,.6,.07,.62);
+  slope(dark,s*.895,.6,.28,.012,.4,.02,0,'matte');slope(dark,s*.895,.6,-.78,.012,.4,.02,0,'matte');slope('#aeb6b8',s*.9,.74,-.02,.02,.03,.16,0);
+  slope(body,s*.96,.98,.62,.16,.11,.09,0);
+  if(!burnt){b('#ffe7b0',s*.62,.66,2.03,.34,.14,.04,'glow');b('#6d1a14',s*.64,.68,-2.03,.34,.12,.04)}
+  for(const e of [-1.28,1.28]){
+   const wx=x+(alongZ?s*.84:e),wz=z+(alongZ?e:s*.84),hx=x+(alongZ?s*.955:e),hz=z+(alongZ?e:s*.955);
+   slope(dark,s*.86,.62,e,.1,.3,.82,0,'matte');
+   t.shape(k,'cyl','matte','#101214',wx,y+.33,wz,.66,.22,.66,alongZ?0:PI/2,0,alongZ?PI/2:0);
+   t.shape(k,'hex','metal',burnt?'#4a3a30':'#a9b1b4',hx,y+.33,hz,.38,.03,.38,alongZ?0:PI/2,0,alongZ?PI/2:0);
+  }
  }
+ b('#e8e4d2',0,.5,2.13,.5,.11,.02);b('#e8e4d2',0,.5,-2.13,.5,.11,.02);
  t.addSolid(x,y,z,alongZ?1.8:4.24,1.42,alongZ?4.24:1.8);
 }
 function container(t,x,z,alongZ,col,floors=1,length=6){
@@ -96,6 +109,16 @@ function container(t,x,z,alongZ,col,floors=1,length=6){
   for(let j=0;j<=length/.5;j++){
    const u=-length/2+j*.5;
    for(const s of [-1,1])t.box(0,j%12===0?'#20292f':tone,x+(alongZ?s*1.235:u),y+1.29,z+(alongZ?u:s*1.235),alongZ?.06:.2,2.36,alongZ?.2:.06,'metal');
+  }
+  for(const e of [-1,1])for(const q of [-1,1]){
+   const ex=e*(length/2-.02),qx=q*1.17;
+   t.box(0,'#20292f',x+(alongZ?qx:ex),y+1.29,z+(alongZ?ex:qx),.18,2.58,.18,'metal');
+   for(const h of [.07,2.52])t.box(0,'#8b9498',x+(alongZ?qx:ex),y+h,z+(alongZ?ex:qx),.24,.15,.24,'metal');
+   for(const r of [.38,.82]){
+    const px=q*r,pz=e*(length/2+.045);
+    t.cyl(0,'#b9c0c2',x+(alongZ?px:pz),y+1.28,z+(alongZ?pz:px),.045,2.36,.045,'metal');
+    t.box(0,'#d8a63c',x+(alongZ?px-q*.1:pz),y+1.12,z+(alongZ?pz:px-q*.1),alongZ?.24:.05,.05,alongZ?.05:.24,'metal');
+   }
   }
   for(const e of [-1,1])t.box(0,'#c9ced0',x+(alongZ?0:e*(length/2+.01)),y+1.29,z+(alongZ?e*(length/2+.01):0),alongZ?.07:.03,2.3,alongZ?.03:.07,'metal');
  }
@@ -111,7 +134,10 @@ function barrier(t,k,axis,a,b,fix,mid,width,label,col='#3c4850',h=0,type='metal'
  }
  t.gate(axis,fix,mid,width,label,k);
 }
-function column(t,k,x,z,w=.62,col='#8d8f8a',type='plaster'){t.solidBox(k,col,x,k*t.H,z,w,t.H,w,type)}
+function column(t,k,x,z,w=.62,col='#8d8f8a',type='plaster'){
+ const y=k*t.H;t.solidBox(k,col,x,y,z,w,t.H,w,type);
+ for(const [h,s,d] of [[.1,1.24,.2],[.27,1.12,.14],[t.H-.42,1.14,.12],[t.H-.24,1.34,.24]])t.box(k,col,x,y+h,z,w*s,d,w*s,type);
+}
 function pipes(t,k,x,z1,z2,ys,col='#5c5148'){
  ys.forEach((y,i)=>t.shape(k,'cyl','metal',i%2?'#7b8488':col,x,y,(z1+z2)/2,.2+.07*(i%2),z2-z1,.2+.07*(i%2),PI/2));
 }
@@ -137,7 +163,8 @@ const flags=(t,x,z,yaw)=>t.flag?.(x,3.4,z,1.7,yaw);
 
 // ---- Livelli ----------------------------------------------------------------
 const L=[];
-L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.07,
+L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.05,
+ wet:true,light:{haze:0x1d2721,sky:3,lamp:1.7,reach:10.5,tint:0xffe2b4},
  goal:'Percorri il collettore, spacca le due valvole della cisterna e raggiungi la scala.',
  enter:'La tua casa è circondata. Passa dalle fogne.',leave:'Sali la scala',
  spawn:{x:0,z:-38,yaw:0},exit:{x:5,z:38.2},gates:['Cisterna','Condotto nord'],share:[.34,.66,1],
@@ -182,7 +209,8 @@ L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.07,
   t.sites(0,2,'Condotto nord',north.map(([s,z])=>[5+s*4.6,z]).concat([[5,33],[3.2,37],[6.8,21],[3.2,26]]));
   t.akAmmoSpawns.push(t.point(-4.6,0,-22.4),t.point(8.4,0,4.6),t.point(9.4,0,24));
  }};
-L[2]={title:'La villa',base:'villa',fog:.086,
+L[2]={title:'La villa',base:'villa',fog:.064,
+ light:{haze:0x1f1b18,sky:1.75,lamp:1.35,reach:9.5},
  goal:'Sbuchi in camera: libera l’ala ovest, sbarra le tre finestre ed esci in giardino.',
  enter:'Sei sbucato in camera. Riprenditi la casa.',leave:'Esci in giardino',
  spawn:{x:-9.6,z:8.4,yaw:PI},exit:{x:0,z:3.9},gates:['Salone','Giardino'],exitGate:true,share:[.36,1],
@@ -203,7 +231,8 @@ L[2]={title:'La villa',base:'villa',fog:.086,
   t.sites(0,1,'Villa',[[7,-10],[10.6,-6.4],[11,5],[10,-1],[2,.5],[-2,-11],[3,-7.5],[7.4,1]]);
   t.akAmmoSpawns.push(t.point(-7,0,-2),t.point(7,0,-2));
  }};
-L[3]={title:'Il giardino',base:'villa',fog:.086,
+L[3]={title:'Il giardino',base:'villa',fog:.05,
+ light:{haze:0x1a2430,sky:2.3,lamp:1.4,reach:10},
  goal:'Sfascia gli argani del frutteto, manda in corto il portone e raggiungi la strada.',
  enter:'Raggiungi la strada oltre il frutteto.',leave:'Esci in strada, verso il porto',
  spawn:{x:0,z:3.7,yaw:0},exit:{x:16.5,z:-12},gates:['Frutteto'],share:[.45,1],
@@ -222,6 +251,7 @@ L[3]={title:'Il giardino',base:'villa',fog:.086,
  }};
 const dock=['#92382c','#265e77','#a56a23','#34695f','#6a4a72'];
 L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
+ wet:true,light:{haze:0x202c38,sky:2.5,lamp:1.6,reach:11},
  goal:'Svuota gli schedari tra i container, sblocca le gru e ferma il carrello dei Sigilli prima che salga a bordo.',
  enter:'La nave è ormeggiata in fondo al porto.',leave:'Sali a bordo dal portellone',
  spawn:{x:-14,z:-33,yaw:0},exit:{x:0,z:33.4},gates:['Banchina','Molo'],share:[.36,.7,1],
@@ -242,7 +272,7 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
    t.box(0,'#d59a2b',s*8.5,8.9,-.5,.9,.8,8.4,'metal');
   }
   t.box(0,'#d59a2b',0,9.5,-.5,24,.9,1.1,'metal');t.box(0,'#23323b',4,8.6,-.5,2,1.3,1.8,'metal');
-  t.box(0,'#ff4a33',12,10.1,-.5,.3,.3,.3,'beacon');t.box(0,'#ff4a33',-12,10.1,-.5,.3,.3,.3,'beacon');
+  t.box(0,'#ffc53a',12,10.1,-.5,.3,.3,.3,'beacon');t.box(0,'#ffc53a',-12,10.1,-.5,.3,.3,.3,'beacon');
   t.box(0,'#20272b',4,6,-.5,.06,4.2,.06,'metal');t.box(0,dock[0],4,4.9,-.5,2.4,1.2,5.6,'metal');
   barrier(t,0,'x',-20,20,13,-9,3.2,'Molo','#4a565e',2.9);
   for(const [x,z] of [[-16,20],[-15,21.1],[14,19],[15.2,19.4],[8,25],[-6.5,28]])crate(t,0,x,z,1.05);
@@ -264,7 +294,8 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
   t.sites(0,2,'Molo',[[-18,16],[-10,24],[-17,31],[0,22],[10,18],[17,25],[11,31],[2.5,30]]);
   t.akAmmoSpawns.push(t.point(-7,0,-30),t.point(12,0,-4),t.point(-2,0,25));
  }};
-L[5]={title:'La stiva',base:'vessel',fog:.092,
+L[5]={title:'La stiva',base:'vessel',fog:.056,
+ light:{haze:0x1b2831,sky:2.5,lamp:1.8,reach:10.5,tint:0xffd9a0},
  goal:'Sabota i generatori della bolla, distruggi le casse di sigilli e sali in coperta.',
  enter:'Il portellone si chiude. Attraversa la nave dall’interno.',leave:'Sali la scala, in coperta',
  spawn:{x:0,z:23,yaw:PI},exit:{x:6.5,y:1,z:-15},gates:['Corridoi','Stiva centrale','Ponte scoperto'],exitGate:true,share:[.34,.62,1],
@@ -281,6 +312,7 @@ L[5]={title:'La stiva',base:'vessel',fog:.092,
   t.akAmmoSpawns.push(t.point(-8,0,-16),t.point(7,0,9.6),t.point(1,0,14));
  }};
 L[6]={title:'Ponte e prua',base:'vessel',storey:1,fog:.025,
+ wet:true,light:{haze:0x22303c,sky:2.4,lamp:1.5,reach:10},
  goal:'Trasmetti l’SOS dalla plancia, distruggi l’ultimo carico e arriva a prua.',
  enter:'Sei in coperta. Arriva fino a prua.',leave:'Cala la scialuppa a prua',
  spawn:{x:6.7,z:-15,yaw:0},exit:{x:0,z:24},gates:['Prua'],share:[.5,1],
@@ -294,7 +326,8 @@ L[6]={title:'Ponte e prua',base:'vessel',storey:1,fog:.025,
   t.sites(1,1,'Prua',[[8,7],[5.7,10.6],[-5,11.6],[0,20],[0,12],[-8.6,10],[2.4,6]]);
   t.akAmmoSpawns.push(t.point(-7,t.H,-15),t.point(0,t.H,16));
  }};
-L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.07,
+L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.045,
+ light:{haze:0x282e32,sky:3.3,lamp:1.8,reach:11.5,tint:0xf2f3e6},
  goal:'Attraversa il parcheggio, spacca le valvole e scappa prima che la caldaia esploda.',
  enter:'Le bolle portano alla Compagnia. Entra dal garage.',leave:'Prendi l’ascensore, sali al CED',
  spawn:{x:-12,z:-29.4,yaw:0},exit:{x:0,z:29.6},gates:['Locale pompe','Sala macchine'],share:[.36,.68,1],
@@ -336,7 +369,8 @@ L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.07,
   t.sites(0,2,'Sala macchine',[[0,13],[-7,21.6],[7,21.6],[-6,28.6],[6,28.6],[0,23],[7,12]]);
   t.akAmmoSpawns.push(t.point(8.4,0,-22),t.point(-9.6,0,5),t.point(0,0,20));
  }};
-L[8]={title:'La server farm',base:'tower',storey:1,fog:.076,
+L[8]={title:'La server farm',base:'tower',storey:1,fog:.056,
+ light:{haze:0x18262f,sky:1.9,lamp:1.35,reach:10,tint:0xd8ecff},
  goal:'Manda in corto il CED e difendi la copia delle prove tra i server.',
  enter:'Qui ci sono le prove. Copiale.',leave:'Raggiungi le scale del laboratorio',
  spawn:{x:0,z:-9.4,yaw:PI/2},exit:{x:0,z:15.9},gates:['CED'],share:[.28,1],
@@ -352,7 +386,8 @@ L[8]={title:'La server farm',base:'tower',storey:1,fog:.076,
   t.sites(1,1,'Server farm',[[-12.4,1],[12.4,1],[-7.5,7.2],[7.5,-6.4],[-10,12.6],[10,12.6],[2.5,12],[-2.5,-6.2],[2.5,8.6]]);
   t.akAmmoSpawns.push(t.point(3,t.H,8.8),t.point(-12.4,t.H,-3));
  }};
-L[9]={title:'Laboratorio attico',base:'tower',storey:2,fog:.076,
+L[9]={title:'Laboratorio attico',base:'tower',storey:2,fog:.056,
+ light:{haze:0x1b272c,sky:1.9,lamp:1.35,reach:10,tint:0xe4f0ff},
  goal:'Entra nel laboratorio, distruggi l’inchiostro e scappa prima dell’autodistruzione.',
  enter:'Qui producono l’inchiostro dei Sigilli. Distruggilo.',leave:'Ascensore per il tetto: l’elicottero aspetta',
  spawn:{x:0,z:15.4,yaw:PI},exit:{x:0,z:-9.7},gates:['Laboratorio'],share:[.34,1],
@@ -364,13 +399,14 @@ L[9]={title:'Laboratorio attico',base:'tower',storey:2,fog:.076,
   const y=2*t.H;
   for(const [x,z] of [[-4.6,5.9],[4.6,5.9],[-4.6,-5.9],[4.6,-5.9]])breakable(t,1,2,x,z,'Distruggi le capsule d’inchiostro',()=>{
    t.cyl(2,'#2a3a44',x,y+.18,z,1.15,.36,1.15,'metal');t.cyl(2,'#2a3a44',x,y+2.35,z,1.15,.3,1.15,'metal');
-   t.cyl(2,'#8c1420',x,y+1.25,z,.72,1.7,.72,'glow');t.cyl(2,'#9fd6de',x,y+1.27,z,.98,1.85,.98,'glass');
+   t.cyl(2,'#d99a1e',x,y+1.25,z,.72,1.7,.72,'glow');t.cyl(2,'#9fd6de',x,y+1.27,z,.98,1.85,.98,'glass');
   },1.05,2.5,85,'glass_tech');
   t.sites(2,0,'Uffici',[[-10,14.4],[10,14.4],[-8,10.6],[8.4,10.6],[-11.6,11.6]]);
   t.sites(2,1,'Laboratorio',[[-11.6,-14],[11,-14],[-8.6,-7],[8.6,-7],[-12,1],[12,1],[-8.4,6.4],[8.4,6.4]]);
   t.akAmmoSpawns.push(t.point(2.6,y,7.3),t.point(-3,y,-7.6));
  }};
-L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.03,
+L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.024,
+ wet:true,light:{haze:0x2a3240,sky:4.6,lamp:1.9,reach:12},
  goal:'Supera due barricate e arriva alla piazza del Parlamento.',
  enter:'Il voto è stanotte. Risali il viale.',leave:'Sali i gradini ed entra in Parlamento',
  spawn:{x:0,z:-41,yaw:0},exit:{x:0,z:39.6},gates:['Prima barricata','Piazza'],share:[.32,.64,1],
@@ -390,7 +426,7 @@ L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.03,
   for(const [x,z] of [[-8,-36],[8,-21],[-3,-11],[8,9],[-8,1]]){barrel(t,0,x,z,'#3a2a22');t.fire(0,x,.95,z)}
   for(const [x,z] of [[-10.6,-4],[10.6,-9],[10.6,7]])breakable(t,1,0,x,z,'Zittisci gli altoparlanti',y=>{
    t.cyl(0,'#30363a',x,y+1.2,z,.14,2.4,.14,'metal');
-   for(const s of [-1,1]){t.shape(0,'hex','metal','#5a666b',x+s*.26,y+2.2,z,.62,.5,.62,0,0,PI/2);t.box(0,'#ff4a33',x+s*.54,y+2.2,z,.04,.16,.16,'glow')}
+   for(const s of [-1,1]){t.shape(0,'hex','metal','#5a666b',x+s*.26,y+2.2,z,.62,.5,.62,0,0,PI/2);t.box(0,'#ffc53a',x+s*.54,y+2.2,z,.04,.16,.16,'glow')}
   },.6,2.5,55,'metal');
   for(let z=-38;z<13;z+=9){streetLamp(t,-9.6,z,1);streetLamp(t,9.6,z+4.5,-1)}
   // Facciata del Parlamento in fondo, sempre visibile come meta.
@@ -401,13 +437,15 @@ L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.03,
   for(const x of [-6,6]){streetLamp(t,x*2,19,0);flags(t,x,42,PI);t.plant(0,x*2.6,40.6)}
   for(const [x,z] of [[-10,27],[10,27],[0,25]]){t.solidBox(0,'#8d877a',x,0,z,2.6,.8,2.6,'plaster');t.cyl(0,'#3f5a3a',x,1.3,z,2,1,2)}
   streetLamp(t,-8,33,1);streetLamp(t,8,33,-1);
+  t.streamer?.(0,0,4.1,-27,8);t.streamer?.(0,0,4.1,5,8);t.streamer?.(0,0,4.3,22,9);
   t.zone(0,'Viale sud',-14,14,-43,-14,false);t.zone(0,'Barricate',-14,14,-14,14,false);t.zone(0,'Piazza del Parlamento',-20,20,14,43,false);
   t.sites(0,0,'Viale',[[-12,-30],[12,-34],[-12,-18],[12,-23.6],[0,-27],[-1,-17],[12,-16.4]]);
   t.sites(0,1,'Barricate',[[-12.4,-11],[12.4,-11.6],[-12,4],[12.4,3],[0,-6],[3.6,9.6],[-3,11.6],[-12,11.6]]);
   t.sites(0,2,'Piazza',[[-18,17],[18,17],[-17,30],[17,30],[-5,37],[6,37],[0,20.4],[-12,37]]);
   t.akAmmoSpawns.push(t.point(-12,0,-24),t.point(4,0,0),t.point(5,0,24));
  }};
-L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.045,
+L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
+ light:{haze:0x2c241c,sky:2.0,lamp:1.6,reach:12.5},
  goal:'Sabota le porte dei corridoi e ferma il carrello delle schede false.',
  enter:'Sei dentro. Attraversa i corridoi del potere.',leave:'Scendi negli archivi',
  spawn:{x:0,z:-33,yaw:0},exit:{x:-11.6,z:32.6},gates:['Corridoi','Passi perduti'],share:[.3,.68,1],
@@ -454,7 +492,8 @@ L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.045,
   t.sites(0,2,'Passi perduti',[[-10.6,16],[10.8,16],[0,18],[-5,27],[5,27],[13,32],[0,32.6],[-13,29]]);
   t.akAmmoSpawns.push(t.point(-4,0,-17.8),t.point(10,0,0),t.point(5,0,21));
  }};
-L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.08,
+L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.054,
+ light:{haze:0x24221f,sky:2.2,lamp:1.6,reach:10.5},
  goal:'Forza le cassette delle chiavi e distruggi i Sigilli nel caveau.',
  enter:'I contratti sono qui sotto. Distruggi i Sigilli.',leave:'Montacarichi: porta dritto in aula',
  spawn:{x:-12,z:-26.4,yaw:0},exit:{x:0,z:26.4},gates:['Caveau'],share:[.45,1],
@@ -466,7 +505,7 @@ L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.08,
   const shelf=(x,z,len)=>{
    t.solidBox(0,'#4b3a2a',x,0,z,len,2.5,.72,'walnut');
    for(let r=0;r<4;r++)for(let j=0;j<len/.42-1;j++){
-    const c=['#8a7652','#6d4a3a','#5b6a68','#94866a','#7a2f2b'][(j*3+r*5+Math.round(x+z))%5&7];
+    const c=['#8a7652','#6d4a3a','#5b6a68','#94866a','#7a2f2b'][Math.abs(j*3+r*7+Math.round(x+z))%5];
     for(const s of [-1,1])t.box(0,c,x-len/2+.36+j*.42,.42+r*.58,z+s*.34,.34,.4+.06*((j+r)%2),.1);
    }
   };
@@ -482,7 +521,7 @@ L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.08,
   }
   for(const [x,z] of [[-3.4,8],[3.4,8],[-3.4,18],[3.4,18]])breakable(t,1,0,x,z,'Distruggi i Sigilli originali',y=>{
    t.box(0,'#777d7c',x,y+.5,z,.9,1,.9,'plaster');t.box(0,'#c79a48',x,y+1.02,z,1,.06,1,'metal');
-   t.cyl(0,'#d2182a',x,y+1.34,z,.52,.5,.52,'glow');t.shape(0,'ring','metal','#e8bb5c',x,y+1.36,z,.8,.8,.8,PI/2);
+   t.cyl(0,'#ffb82e',x,y+1.34,z,.52,.5,.52,'glow');t.shape(0,'ring','metal','#e8bb5c',x,y+1.36,z,.8,.8,.8,PI/2);
   },.95,1.6,90,'wood');
   t.rug(0,0,13,3,24);
   for(const z of [4,11,18,25])for(const x of [-4,4])t.lightFixture(0,x,z,t.H-.4,'Caveau');
@@ -494,6 +533,7 @@ L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.08,
   t.akAmmoSpawns.push(t.point(0,0,-18),t.point(0,0,11));
  }};
 L[13]={title:'Emiciclo',base:'chamber',goal:'Occupa la tribuna, blocca il voto e sconfiggi i due boss.',
+ light:{haze:0x231c19,sky:1.5,lamp:1.2,reach:10},
  enter:'Ferma il voto. Poi tocca a Idramo.',leave:'Esci: il Parlamento è libero',
  gates:[],share:[1],names:['Aula'],
  chamberTasks:t=>t.task(0,'hold',0,0,5.4,'Occupa la tribuna e blocca il voto',null)};

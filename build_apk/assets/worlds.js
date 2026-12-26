@@ -201,6 +201,9 @@ function create(kind,scene,options={}){
   }
   return false;
  }
+ // Acqua, pozzanghere e muri che colano solo dove il luogo è bagnato davvero (stages.js `wet`):
+ // fogne, porto, ponte scoperto, viale sotto la pioggia. Altrove cemento, legno e tappeti restano opachi.
+ const wetPlace=journey?!!journey.wet:ship;
  const img=typeof document!=='undefined',solidMat={},currentFloor={value:0};let disposed=false,propPropId=0;
  // The low preset shares diffuse, occlusion and decal maps with the originals.
  // Keep both material identities stable so changing quality never reloads a texture
@@ -223,8 +226,9 @@ function create(kind,scene,options={}){
    // expensive wet-surface hooks, reflections, normal and roughness maps behind.
    T.Material.prototype.copy.call(simple,full);
    const key=full.customProgramCacheKey();
-   if(key==='wet-pbr-v2')simple.color.multiplyScalar(.78);
-   if(key==='wet-wall-v2')simple.color.multiplyScalar(.92);
+   if(full.userData.worldUV)worldTexture(simple,full.userData.worldUV);
+   if(key.startsWith('wet-pbr'))simple.color.multiplyScalar(.78);
+   if(key.startsWith('wet-wall'))simple.color.multiplyScalar(.92);
    simpleByFull.set(full,simple);fullBySimple.set(simple,full);resources.push(simple);
   }
   return simple;
@@ -367,6 +371,60 @@ if(wetActivePlanar>0.001){
   m.customProgramCacheKey=()=>'wet-pbr-v2';
   m.needsUpdate=true;
  }
+ // Textures follow metres of the world, not the size of each box: no more plaster or
+ // planks stretched along a twenty-metre slab. Works on both the full and the light material.
+ const WORLD_UV=(u,v)=>`
+{vec3 uvN=abs(objectNormal);vec4 uvW=vec4(transformed,1.0);
+#ifdef USE_INSTANCING
+ uvW=instanceMatrix*uvW;uvN=abs(mat3(instanceMatrix)*(objectNormal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));
+#endif
+ uvW=modelMatrix*uvW;uvN=abs(mat3(modelMatrix)*uvN);
+ vec2 uvM=uvN.y>max(uvN.x,uvN.z)?uvW.xz/${u.toFixed(2)}:uvN.x>uvN.z?uvW.zy/vec2(${u.toFixed(2)},${v.toFixed(2)}):uvW.xy/vec2(${u.toFixed(2)},${v.toFixed(2)});
+#ifdef USE_MAP
+ vMapUv=uvM;
+#endif
+#ifdef USE_NORMALMAP
+ vNormalMapUv=uvM;
+#endif
+#ifdef USE_ROUGHNESSMAP
+ vRoughnessMapUv=uvM;
+#endif
+#ifdef USE_AOMAP
+ vAoMapUv=uvM;
+#endif
+}`;
+ function worldTexture(m,size){
+  const setup=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.userData.worldUV=size;
+  m.onBeforeCompile=shader=>{setup.call(m,shader);shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',WORLD_UV(...size)+'\n#include <worldpos_vertex>')};
+  m.customProgramCacheKey=()=>key+'|uv'+size;
+ }
+ // Dry surfaces: a faint large-scale tone, no puddles, and a mirror-free studio reflection.
+ // Walls also darken softly where they meet floor and ceiling.
+ const CREASE=`float creaseY=mod(vWetWorldPos.y+0.02,${H.toFixed(3)});
+diffuseColor.rgb*=mix(1.0,mix(0.66,1.0,smoothstep(0.0,0.6,creaseY))*mix(0.76,1.0,smoothstep(0.0,0.55,${H.toFixed(3)}-creaseY)),1.0-smoothstep(0.35,0.65,abs(normalize(vWetWorldNormal).y)));`;
+ function applyDryShader(m,floor){
+  const key=(floor?'dry-floor':'dry-wall')+H;
+  m.onBeforeCompile=shader=>{
+   patchWetShader(shader,key,[
+    ['#include <common>\n#include <batching_pars_vertex>',`#include <common>\nvarying vec3 vWetWorldPos;\nvarying vec3 vWetWorldNormal;\n#include <batching_pars_vertex>`],
+    ['#include <worldpos_vertex>',WET_WORLD_VERT],
+    ['#include <common>\n#include <packing>',`#include <common>\nvarying vec3 vWetWorldPos;\nvarying vec3 vWetWorldNormal;\n${WET_GLSL_NOISE}\n#include <packing>`],
+    ['#include <color_fragment>',`#include <color_fragment>
+diffuseColor.rgb*=mix(0.90,1.08,wetVNoise(${floor?'vWetWorldPos.xz*0.45':'vec2(vWetWorldPos.x+vWetWorldPos.z,vWetWorldPos.y)*0.5'}));
+${floor?'':CREASE}`],
+    ['#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,${floor?'0.6':'0.82'});`],
+    ['#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#if defined( RE_IndirectDiffuse )
+ iblIrradiance*=0.20;
+#endif
+#if defined( RE_IndirectSpecular )
+ radiance*=${floor?'0.34':'0.18'};
+#endif`]
+   ]);
+  };
+  m.customProgramCacheKey=()=>key;m.needsUpdate=true;
+ }
  function applyWetWallShader(m){
   m.onBeforeCompile=shader=>{
    patchWetShader(shader,'wet-wall-v2',[
@@ -385,7 +443,8 @@ float wetSt2=wetVNoise(vec2(wetWallU*6.4-9.1,wetWallY*0.34+3.7));
 float wetBlotch=wetVNoise(vec2(wetWallU*0.48+2.7,wetWallY*0.58+8.1))*0.65+wetVNoise(vec2(wetWallU*1.15-5.2,wetWallY*1.25))*0.35;
 float wetWallField=(wetSt1*0.65+wetSt2*0.35)*0.58+wetBlotch*0.42;
 float wetWallMask=smoothstep(0.515,0.605,wetWallField)*wetIsWall;
-diffuseColor.rgb*=mix(1.0,0.70,wetWallMask);`],
+diffuseColor.rgb*=mix(1.0,0.70,wetWallMask);
+${CREASE}`],
     ['#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 roughnessFactor=mix(roughnessFactor,0.14,wetWallMask);`],
     ['#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -401,12 +460,18 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
 #endif`]
    ]);
   };
-  m.customProgramCacheKey=()=>'wet-wall-v2';
+  m.customProgramCacheKey=()=>'wet-wall-v3'+H;
   m.needsUpdate=true;
  }
  const unit={box:new T.BoxGeometry(1,1,1),cyl:new T.CylinderGeometry(.5,.5,1,12),leaf:new T.SphereGeometry(.5,8,6),cone:new T.ConeGeometry(.5,1,12),
   ring:new T.TorusGeometry(.43,.065,6,22),hex:new T.CylinderGeometry(.5,.5,1,6)};
  for(const g of Object.values(unit))if(g.attributes.uv)g.setAttribute('uv1',g.attributes.uv);
+ // Baked occlusion: furniture darkens toward its base, in every quality profile and at no cost.
+ for(const [name,g] of Object.entries(unit)){
+  const p=g.attributes.position,c=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++)c.fill(name==='ring'?1:.72+.28*Math.min(1,Math.max(0,p.getY(i)+.5)),i*3,i*3+3);
+  g.setAttribute('color',new T.BufferAttribute(c,3));
+ }
  resources.push(...Object.values(unit));
  for(let k=0;k<=count;k++){let g=new T.Group();root.add(g);layers.push(g);batches.push(new Map())}
  function loadPBRTex(file,srgb,rx=1,ry=1){
@@ -430,7 +495,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    if(img&&baseType==='plaster'){
     m.map=loadPBRTex('plaster-albedo.webp',true,2,1);
     m.normalMap=loadPBRTex('plaster-normal.webp',false,2,1);
-    m.normalScale=new T.Vector2(.85,.85);
+    m.normalScale=new T.Vector2(wetPlace?.6:.35,wetPlace?.6:.35);
     m.roughnessMap=loadPBRTex('plaster-roughness.webp',false,2,1);
     m.aoMap=loadPBRTex('plaster-ao.webp',false,2,1);
     m.aoMapIntensity=.55;
@@ -453,8 +518,12 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      shader.fragmentShader='varying vec2 lawn;\n'+WET_GLSL_NOISE+'\n'+shader.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n diffuseColor.rgb*=.49+.66*wetVNoise(lawn*.95)+.49*wetVNoise(lawn*vec2(32.,16.));');
     };
-   }else if(isFloor)applyWetFloorShader(m);
-   else if(baseType==='plaster')applyWetWallShader(m);
+   }else if(isFloor)wetPlace?applyWetFloorShader(m):applyDryShader(m,true);
+   else if(baseType==='plaster')wetPlace?applyWetWallShader(m):applyDryShader(m,false);
+   if(baseType==='plaster')worldTexture(m,[3,3.6]);
+   else if(isFloor&&(baseType==='teak'||baseType==='walnut'))worldTexture(m,[2.2,2.2]);
+   else if(isFloor&&baseType==='metal')worldTexture(m,[1.6,1.6]);
+   if(!isFloor&&['matte','metal','teak','walnut'].includes(baseType))m.vertexColors=true;
    resources.push(m);solidMat[type]=m;
   }
   return solidMat[type];
@@ -992,7 +1061,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    panel('#deb75e',side*.17,1.22,.08,.43,.35);
   }
   solidBox(k,trim,x,base+2.7,z,along?width:.25,plain&&!journey.indoor||k&&ship?.22:H-2.7,along?.25:width,'metal');
-  const lampMat=new T.MeshBasicMaterial({color:0xff3421}),lamp=new T.Mesh(unit.box,lampMat);
+  const lampMat=new T.MeshBasicMaterial({color:0xffb52e}),lamp=new T.Mesh(unit.box,lampMat);
   lamp.name='SectorGate';lamp.position.set(x,base+2.77,z);lamp.scale.set(along?width:.36,.1,along?.36:width);
   layers[k].add(lamp);resources.push(lampMat);
   gateParts.push({blocker:gate,parts,lamp});
@@ -1001,7 +1070,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   sign(k,label,x-(along?0:.14),base+3.04,z-(along?.14:0),along?Math.PI:-Math.PI/2,2.25);
  }
  function openCrossing(entry){
-  entry.blocker.destroyed=true;entry.lamp.material.color.setHex(0x52ffab);
+  entry.blocker.destroyed=true;entry.lamp.material.color.setHex(0x4fe3ff);
   for(const ref of entry.parts)hideInstance(ref);
  }
  function openSectorGate(training=false){
@@ -1432,7 +1501,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    for(const z of [-20,-7,0,8]){
     shape(0,'cyl','beacon','#406c86',side*9.86,1.78,z,1,.12,1,0,0,Math.PI/2);
     shape(0,'ring','metal','#dcb176',side*9.78,1.78,z,1.25,1.25,1.25,0,Math.PI/2);
-    cyl(0,'#fc402a',side*2.7,H-.44,z,.25,.32,.25,'beacon');
+    cyl(0,'#ffb52e',side*2.7,H-.44,z,.25,.32,.25,'beacon');
    }
    for(const z of [-7,.5]){
     shape(0,'ring','metal','#ec3f24',side*3.45,1.32,z,.84,.84,.84,0,Math.PI/2);
@@ -1457,7 +1526,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(const x of [-1.27,1.27])glassPane(1,'#78c9d3',x,H+1.82,-19.12,2.54,.86,.09).framed=true;
   cyl(1,'#95adb6',0,H+5.25,-21,.38,5,.38,'metal');
   for(const h of [4.7,6.2,7.2])box(1,'#e4e6df',0,H+h,-21,4.2,.18,.24,'metal');
-  cyl(1,'#fe4933',0,H+7.91,-21,.22,.33,.22,'beacon');
+  cyl(1,'#ffb52e',0,H+7.91,-21,.22,.33,.22,'beacon');
   sign(1,'Plancia',0,H+1.22,-19.08,0,2.4);
   sites(0,0,'Stiva',[[-7,-20],[7,-19],[0,-22],[-8,-6],[8,-7],[-7,1],[7,2],[-2,12],[3,16],[0,22]]);
   sites(1,1,'Ponte',[[8,-22],[-8,-22],[-8,-11],[8,-5],[-8,3],[8,6],[5.7,10],[-5,15],[0,20],[0,24]]);
@@ -1629,7 +1698,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
     #include <colorspace_fragment>
    }`});
   const leds=new T.InstancedMesh(unit.box,ledMat,lights.length);
-  const m=new T.Matrix4().makeScale(.045,.063,.13),colors=[0x34acff,0x00ff9e,0x3264ff,0xff383d];
+  const m=new T.Matrix4().makeScale(.045,.063,.13),colors=[0x34acff,0x00ff9e,0x3264ff,0xffb52e];
   lights.forEach(([x,y,z,n],i)=>{leds.setMatrixAt(i,m.setPosition(x,y,z));leds.setColorAt(i,new T.Color(colors[n%4]))});
   leds.name='LED rack';layers[1].add(leds);
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(mist,3));
@@ -1860,6 +1929,38 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   const m=new T.MeshStandardMaterial({map:flagTexture,side:T.DoubleSide,roughness:.9}),mesh=new T.Mesh(geo,m);
   mesh.position.set(x,y,z);mesh.rotation.y=yaw;layers[0].add(mesh);resources.push(geo,m);
  }
+ // Manifesti e schermi del regime sui muri liberi: mai davanti a porte, missioni o arredi.
+ const posters=img&&journey&&host.UTPosters?host.UTPosters.create(T,{layers,resources,clock,seed:journey.level}):null;
+ function postBills(){
+  if(!posters)return;
+  // Casa di Edo: nessuno ha mai appeso Idramo in salotto.
+  const placed=posters.items,near=(x,z,k,r)=>tasks.some(l=>l.some(q=>Math.hypot(q.x-x,q.z-z)<r))||crossings.some(c=>Math.hypot(c.target.x-x,c.target.z-z)<r)||
+   doors.some(d=>Math.hypot(d.x-x,d.z-z)<1.9)||Math.hypot(journey.exit.x-x,journey.exit.z-z)<2.4||placed.some(p=>p.k===k&&Math.hypot(p.x-x,p.z-z)<7.5);
+  const walls=journey.level===2?[]:solids.filter(s=>(s.panel?s.panel.finish!=='glass':s.exact&&s.wallAlong!==undefined&&!s.glass)&&s.y2-s.y1>2.4);
+  let n=0;
+  for(const s of walls){
+   const along=s.panel?s.panel.along:s.wallAlong,k=Math.round(s.y1/H),a=along?s.x1:s.z1,b=along?s.x2:s.z2,free=byStorey[k];
+   if(!free||b-a<1.7||Math.abs(s.y1-k*H)>.05)continue;
+   for(const side of [1,-1])for(let u=a+.85;u<=b-.85&&n<16;u+=.9){
+    const face=side>0?(along?s.z2:s.x2):(along?s.z1:s.x1),x=along?u:face+side*.05,z=along?face+side*.05:u;
+    const wide=b-a>8&&u>a+2.4&&u<b-2.4&&n%4===2,kind=wide?'banner':n%4===1&&!journey.wet?'screen':'poster',half=wide?2.1:.62;
+    if(near(x,z,k,2.3)||!canSpawnAt(along?point(x,k*H,z+side*.75):point(x+side*.75,k*H,z)))continue;
+    const X1=x-(along?half:.3),X2=x+(along?half:.3),Z1=z-(along?.3:half),Z2=z+(along?.3:half),y1=k*H+(wide?2.5:1),y2=k*H+(wide?3.1:2.5);
+    if(free.some(o=>o!==s&&!o.destroyed&&o.x2>X1&&o.x1<X2&&o.z2>Z1&&o.z1<Z2&&o.y2>y1&&o.y1<y2))continue;
+    if(wide&&s.y2<y2)continue;
+    const yaw=along?(side>0?0:Math.PI):side*Math.PI/2;
+    const it=posters.add(kind,k,x,k*H+(wide?2.8:kind==='screen'?1.95:1.78),z,yaw,wide?4.2:kind==='screen'?1.15:1);
+    if(kind==='screen')box(k,'#11171b',x-(along?0:side*.03),k*H+1.95,z-(along?side*.03:0),along?1.25:.05,.75,along?.05:1.25,'metal');
+    if(s.panel)(s.panel.bills??=[]).push(it);
+    n++;
+   }
+  }
+ }
+ // Uno striscione teso da un lato all'altro della strada.
+ function streamer(k,x,y,z,w,yaw=0){
+  posters?.add('banner',k,x,k*H+y,z,yaw,w);posters?.add('banner',k,x,k*H+y,z-.02,yaw+Math.PI,w);
+  for(const s of [-1,1])shape(k,'cyl','matte','#1c2023',x+s*(w/2+1.6),k*H+y+w*.041,z,.025,3.2,.025,0,0,Math.PI/2);
+ }
  function buildJourney(){
   // Rooms, pickups and spawns of the shared building belong to all its floors:
   // keep only what this level declares.
@@ -1868,7 +1969,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(const bank of spawnBanks)bank.length=0;
   journey.build({T,H,STONE,DECK,ROOM,layers,resources,lightSites,akAmmoSpawns,point,paint,boundaries,zone,
    sites(k,sector,label,points){for(const [x,z] of points){const p=location(label,x,k*H,z,false);spawnBanks[sector].push(p);foodSites[sector].push(p)}},
-   shape,box,cyl,addSolid,solidBox,wall,gate,registerProp,sign,lightFixture,plant,cabinet,desk,engine,dyn,task,cart,water,vapour,fire:bonfire,rug,flag});
+   shape,box,cyl,addSolid,solidBox,wall,gate,registerProp,sign,lightFixture,plant,cabinet,desk,engine,dyn,task,cart,water,vapour,fire:bonfire,rug,flag,streamer});
   host.UTSatire?.decorate({T,H,shape,box,cyl,addSolid,registerProp,sign},journey.level);
   // The walking floor cannot collapse: the storey below is not part of the level.
   if(floorStage)protect(floorStage,-W,W,-D,D+4);
@@ -1895,7 +1996,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    sites(0,1,'Area di prova',[[0,48],[0,55],[2,60],[8,58],[11,63]]);
   }
   if(base)buildJourney();
-  horizon();buildFloors();
+  horizon();buildFloors();postBills();posters?.build();
   for(const prop of destructibleProps){
    const sr=prop.supportRef;
    if(sr?.kind==='floor'&&prop.k>=1)sr.cells=floorCells.filter(c=>c.k===sr.k&&sr.x1<c.x2&&sr.x2>c.x1&&sr.z1<c.z2&&sr.z2>c.z1);
@@ -2989,7 +3090,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
     const i=r*stride+c+1;P.holes[i+stride]=P.holes[i]+row;
    }
   }
-  if(!P.converted){P.converted=true;hideInstance(P.body);hideInstance(P.trim)}
+  if(!P.converted){P.converted=true;if(P.bills)for(const it of P.bills)posters.remove(it);hideInstance(P.body);hideInstance(P.trim)}
   if(P.mesh){P.mesh.removeFromParent();P.mesh.geometry.dispose();P.mesh=null}
   const rects=greedy(P,1),t=P.thick/2;
   P.solid.parts=rects.map(([c,r,w,h])=>{
@@ -3001,7 +3102,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    const pm=mat('plaster');
    breachMaterial=new T.MeshStandardMaterial({map:pm.map,normalMap:pm.normalMap,normalScale:pm.normalScale,
     roughnessMap:pm.roughnessMap,aoMap:pm.aoMap,aoMapIntensity:.55,vertexColors:true,roughness:.92});
-   applyWetWallShader(breachMaterial);
+   wetPlace?applyWetWallShader(breachMaterial):applyDryShader(breachMaterial,false);worldTexture(breachMaterial,[3,3.6]);
    resources.push(breachMaterial);
   }
   const face=P.color,edge=breakPlaster.clone().lerp(P.color,.25),a=P.a;
@@ -3390,7 +3491,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(out?.cells.length)fx.debris(out,out.cells[0]);
  }
  return {spawn,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},
-  journey,tasks,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
+  wet:wetPlace,journey,tasks,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
   get gatesOpen(){return journey?opened:+sectorGate.open},get crossing(){return journey?crossingPoint():null},taskPoint,
   sectorGate,openSectorGate,sectorAt,foodSites,
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,

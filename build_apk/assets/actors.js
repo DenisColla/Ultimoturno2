@@ -254,12 +254,27 @@
   if(face.length)g.addGroup(skin.length,face.length,1);
   return g
  }
+ // Controluce: un filo di luce sui bordi stacca le giacche scure dallo sfondo in ogni profilo,
+ // anche dove ombre e riflessi sono spenti. Freddo sugli zombie, aranciato sui boss.
+ const rimPower={value:1};
+ function rimLight(m,boss,setup){
+  const tint=boss?'vec3(.34,.13,.045)':'vec3(.10,.135,.18)';
+  m.onBeforeCompile=shader=>{
+   setup?.(shader);shader.uniforms.rimPower=rimPower;
+   shader.fragmentShader='uniform float rimPower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+    'float rimEdge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);outgoingLight+='+tint+'*(rimPower*rimEdge*rimEdge*rimEdge);\n#include <opaque_fragment>');
+  };
+  return m;
+ }
  function zombieMaterial(id,face=false){
   const key=(face?'face_':'outfit_')+id;
   return mat(key,()=>{
-   const map=texture(key);
-   if(!face)return new T.MeshStandardMaterial({map,normalMap:texture(key+'-normal',false),
-    roughnessMap:texture(key+'-roughness',false),aoMap:texture(key+'-ao',false),aoMapIntensity:.65});
+   const map=texture(key),boss=!/^z\d$/.test(id);
+   if(!face){
+    const m=rimLight(new T.MeshStandardMaterial({map,normalMap:texture(key+'-normal',false),
+    roughnessMap:texture(key+'-roughness',false),aoMap:texture(key+'-ao',false),aoMapIntensity:.65}),boss);
+    m.customProgramCacheKey=()=>'ut-outfit-rim'+boss;return m;
+   }
    map.anisotropy=8;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
    const m=new T.MeshStandardMaterial({map,roughness:.72,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.23});
    const recipe=window.UTRoster.regularEnemyArchetypes.find(a=>a.id===id)||
@@ -267,12 +282,12 @@
    const tone=new T.Color(recipe?.skinHex||'#67301e');
    m.userData.isPortrait=true;
    // Fill transparent portrait margins without punching holes through the cheeks.
-   m.onBeforeCompile=shader=>{
+   rimLight(m,boss,shader=>{
     shader.uniforms.portraitSkin={value:tone};
     shader.fragmentShader='uniform vec3 portraitSkin;\n'+shader.fragmentShader.replace('#include <map_fragment>',
      '#include <map_fragment>\ndiffuseColor.rgb=mix(portraitSkin,diffuseColor.rgb,diffuseColor.a);diffuseColor.a=1.;');
-   };
-   m.customProgramCacheKey=()=>'ut-portrait-1';
+   });
+   m.customProgramCacheKey=()=>'ut-portrait-rim'+boss;
    return m;
   })
  }
@@ -2199,5 +2214,5 @@
   }
   return actor;
  }
- window.ArcActors={create};
+ window.ArcActors={create,setRim(v){rimPower.value=v}};
 })();

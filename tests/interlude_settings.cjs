@@ -81,7 +81,7 @@ function boot(storage){
   assert.equal(first.$('qualityLow').attrs['aria-pressed'],'true');
   first.ui.back();assert.equal(first.ui.screen,'home');
   const {$,ui,timers,changes}=boot(storage);
-  assert.deepEqual({...ui.settings},{quality:'low',leftHanded:true,sensitivity:1.55});
+  assert.deepEqual({...ui.settings},{quality:'low',frames:'cool',leftHanded:true,sensitivity:1.55});
   ui.openPause();$('pauseSettings').click();$('qualityHigh').click();
   assert.deepEqual(changes,['low','high']);
   $('privacyBtn').click();assert.equal(ui.screen,'privacy');

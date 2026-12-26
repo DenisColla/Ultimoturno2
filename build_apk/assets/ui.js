@@ -83,6 +83,7 @@
  const labels={low:'Bassa',medium:'Media',high:'Alta'};
  const preference=rawSettings.quality;
  const config={sensitivity:limit(Number(rawSettings.sensitivity)||1,.45,1.9),leftHanded:!!rawSettings.leftHanded,
+  frames:rawSettings.frames==='max'?'max':'cool',
   quality:preference==='low'||preference==='medium'||preference==='high'&&rawSettings.qualityVersion===2?preference:'auto'};
  let autoQuality='';
  function saveSettings(){write('settings',{...config,qualityVersion:2})}
@@ -703,6 +704,17 @@
    if(key==='auto')note.id='qualityAutoDetail';
    text.append(el('strong','',title),note);
    b.append(text,icon('check'));selected(b,config.quality===key);choices.append(b)
+  }
+  const pace=section('Fluidità'),paces=el('div','choiceGrid paceChoices');
+  paces.setAttribute('role','group');paces.setAttribute('aria-label','Fotogrammi al secondo');pace.append(paces);
+  for(const [key,title,detail] of [['cool','60 fotogrammi','Scalda e consuma meno'],['max','Massima','Segue lo schermo, scalda di più']]){
+   const b=button('','choice',()=>{
+    if(config.frames===key)return;
+    config.frames=key;for(const option of paces.children)selected(option,option===b);
+    saveSettings();syncSettings()
+   },'frames'+key[0].toUpperCase()+key.slice(1));
+   const text=el('span');text.append(el('strong','',title),el('small','',detail));
+   b.append(text,icon('check'));selected(b,config.frames===key);paces.append(b)
   }
   window.UTAccess?.controls(body(),{el,button,selected,section});
   const aim=section('Sensibilità della visuale'),ln=el('div','range-line'),slide=el('input'),out=el('output');

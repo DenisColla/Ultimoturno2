@@ -23,6 +23,7 @@ import build_flag
 import build_portraits
 import build_outfits
 import build_speech
+import build_combat_music
 import build_horror_audio
 import compress_audio
 import render_arnaout
@@ -133,7 +134,8 @@ def main(check_only=False, engine='auto'):
         build_outfits.main()
     verify_images()
     voices=build_speech.generate(engine=engine,check_only=check_only)
-    sounds=build_horror_audio.generate(assets=ASSETS,check_only=check_only)
+    sounds=[*build_horror_audio.generate(assets=ASSETS,check_only=check_only),
+            *build_combat_music.generate(ASSETS,check_only)]
     if build_speech.INDEX.exists():
         # Un indice locale precedente può includere le voci sintetiche dismesse.
         records=[c for c in json.loads(build_speech.INDEX.read_text(encoding='utf-8'))['clips']

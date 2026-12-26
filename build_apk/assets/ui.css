@@ -76,12 +76,12 @@ h2{font-size:24px}
 .choice i,.optionRow i{color:#a7bdb2}
 .choice.chosen,.level.chosen,.tabBtn.chosen{border-color:var(--amber);color:var(--amber);background:#3b3d2c}
 .choice.chosen i{color:var(--amber)}
-.qualityChoices .choice{justify-content:space-between;padding:7px 9px;gap:4px}
+.qualityChoices .choice,.paceChoices .choice{justify-content:space-between;padding:7px 9px;gap:4px}
 .qualityChoices .choice i{font-size:12px}
 @media(max-width:370px){.qualityChoices .choice{padding-inline:6px}.qualityChoices .choice strong{font-size:16px}}
-.qualityChoices strong{font:700 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
-.qualityChoices small{display:block;color:#bdbec6;font-size:12px;font-weight:400;margin-top:3px}
-.qualityChoices .choice:not(.chosen) i{visibility:hidden}
+.qualityChoices strong,.paceChoices strong{font:700 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.qualityChoices small,.paceChoices small{display:block;color:#bdbec6;font-size:12px;font-weight:400;margin-top:3px}
+.qualityChoices .choice:not(.chosen) i,.paceChoices .choice:not(.chosen) i{visibility:hidden}
 @media(orientation:portrait) and (max-width:345px){
  .qualityChoices{grid-template-columns:1fr}
  .qualityChoices .choice span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

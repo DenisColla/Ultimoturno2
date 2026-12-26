@@ -3,7 +3,7 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 120,
-    ".ogg": 110,
+    ".ogg": 112,
     ".json": 0
   },
   "original_files": 168,
@@ -2153,6 +2153,24 @@
       "sha256": "c7ecdda054a550bf7cb7dda6b53ec6c879e5413782f5492a7f05bb55f5b5aef5",
       "status": "new",
       "channels": 2,
+      "hz": 24000,
+      "seconds": 64.0
+    },
+    {
+      "file": "audio-music/assault.ogg",
+      "bytes": 890933,
+      "sha256": "c8bc0d1f2af3dd2fbb46a53e9e025e5715d9e66b85b100f156c21b429126589f",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 64.0
+    },
+    {
+      "file": "audio-music/climax.ogg",
+      "bytes": 825261,
+      "sha256": "6ba7c771dc84f0f0dd3cc7d1190de63a2f52622aec079bef0ad63390c1417bb0",
+      "status": "new",
+      "channels": 1,
       "hz": 24000,
       "seconds": 64.0
     },

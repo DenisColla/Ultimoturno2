@@ -82,6 +82,7 @@ public final class GameActivity extends Activity {
         // The page only names a vibration from a closed list (HapticPatterns).
         haptics = new HapticBridge(this, game);
         game.addJavascriptInterface(haptics, "TurnoHaptics");
+        game.addJavascriptInterface(new HeatBridge(this), "TurnoHeat");
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         game.setWebViewClient(new WebViewClient() {
