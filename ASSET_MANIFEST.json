@@ -791,8 +791,8 @@
     },
     {
       "file": "actor-media/outfit_candelabrum_boss.webp",
-      "bytes": 66744,
-      "sha256": "1930f7ae3b3bf56a6ca117dd72c44d2d91fee5217ac20019cc30f1ad9464876d",
+      "bytes": 66114,
+      "sha256": "c915bd0c48140e448bc2ce43dfa3375e05a56da41ed87179e12589673c343545",
       "status": "new",
       "pixels": [
         512,
@@ -802,8 +802,8 @@
     },
     {
       "file": "actor-media/outfit_candelabrum_boss-normal.webp",
-      "bytes": 50434,
-      "sha256": "57d34f0ea5ba466ea5ab5711b69b0dd50fb2749dc860bb8a7c9aef991f3f1899",
+      "bytes": 47868,
+      "sha256": "912acb17ffc0c0598e73166dd8cdd86f5ade9e030a47ffe4af428d7443bda29a",
       "status": "new",
       "pixels": [
         512,
@@ -813,8 +813,8 @@
     },
     {
       "file": "actor-media/outfit_candelabrum_boss-roughness.webp",
-      "bytes": 29750,
-      "sha256": "c4c032f0fea46ae649568c7232d56b23ae3d0d206500944e3e3d994d22960373",
+      "bytes": 29582,
+      "sha256": "3bda1ddc188a9a07c8be5d0d9acf562a56779500d8f38cca03416e951fe28dd5",
       "status": "new",
       "pixels": [
         512,
@@ -824,8 +824,8 @@
     },
     {
       "file": "actor-media/outfit_candelabrum_boss-ao.webp",
-      "bytes": 9476,
-      "sha256": "77e81c62965b23208835a67db16a936068ce3c333e6f2c9781eac6feaa5a5241",
+      "bytes": 9316,
+      "sha256": "303b81fbcc4e6881be15237c299707a143e55b4c630466489db3dffcd8c5c835",
       "status": "new",
       "pixels": [
         512,
@@ -846,8 +846,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss.webp",
-      "bytes": 61570,
-      "sha256": "e6e526f90e0bd20a4628ee79c35c5a80c3e59e56af7f9428cb8659dcb7481c9f",
+      "bytes": 60442,
+      "sha256": "f21100187b054256ddb1417262f9e7b5fe7333cb2662b123bfd11afa95de3563",
       "status": "new",
       "pixels": [
         512,
@@ -857,8 +857,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-normal.webp",
-      "bytes": 44006,
-      "sha256": "3bfec5c6c2e7bc9649e16cdaa06212b8b4801f616367f6c36cb62269a195f3f8",
+      "bytes": 43830,
+      "sha256": "42f66f15cc1bf82dbafc24ce3892a660cef747a1399e2231bc862f88b820bd63",
       "status": "new",
       "pixels": [
         512,
@@ -868,8 +868,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-roughness.webp",
-      "bytes": 25946,
-      "sha256": "da43c248e8291df8a420bcfca888495f012b331c6167c4ce41aa9078be160f5d",
+      "bytes": 25780,
+      "sha256": "eb871ef0e3c2057882d026f94fa3ad346ab3e2e77c80a6db537b7b764c4c04af",
       "status": "new",
       "pixels": [
         512,
@@ -879,8 +879,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-ao.webp",
-      "bytes": 8908,
-      "sha256": "73ba0e339f71a5491d08df7041f07835a012c43bc53d566de61cf16ee72a68f1",
+      "bytes": 8896,
+      "sha256": "30aa35527d2d21255c19a7b7bd8cdbb36bbd0fa345dc67257f2625e37cf2abac",
       "status": "new",
       "pixels": [
         512,
@@ -956,8 +956,8 @@
     },
     {
       "file": "actor-media/outfit_final_boss_z8.webp",
-      "bytes": 65782,
-      "sha256": "759891aea1c69d2a00b41bcb9f972007c052d1df5e569d6bc88551a1a920687a",
+      "bytes": 65500,
+      "sha256": "be82ac15537a48873662f94d8230d00407f8997c982f36d5704e7708bae1fd08",
       "status": "new",
       "pixels": [
         512,
@@ -967,8 +967,8 @@
     },
     {
       "file": "actor-media/outfit_final_boss_z8-normal.webp",
-      "bytes": 47614,
-      "sha256": "a9d422543fdccbd429b32a4ae1f6be9a5c9cc4f563f527c3e16dd0a276845b10",
+      "bytes": 47134,
+      "sha256": "3e70a6540039b8c6b751af43d0c98f8bd575d5ce94ba37dd48e64d7bc78d8429",
       "status": "new",
       "pixels": [
         512,
@@ -978,8 +978,8 @@
     },
     {
       "file": "actor-media/outfit_final_boss_z8-roughness.webp",
-      "bytes": 28910,
-      "sha256": "9078131522a67e62458ddb7dfb6f8c79a269f46c9ad2ee1bcb05e9eb6134a406",
+      "bytes": 28944,
+      "sha256": "dcb22303197a43922e56afef25e1279bc0ba7a9324030c108c6a44459de37404",
       "status": "new",
       "pixels": [
         512,
@@ -989,8 +989,8 @@
     },
     {
       "file": "actor-media/outfit_final_boss_z8-ao.webp",
-      "bytes": 9078,
-      "sha256": "aa194406f69e3ca6c026754ac141ceb2927e68deeb4dbf2776025425c776fce9",
+      "bytes": 9028,
+      "sha256": "af50bd62394e1339905c81cba555d22ed317a86e78998f6ddfecad06929d254f",
       "status": "new",
       "pixels": [
         512,

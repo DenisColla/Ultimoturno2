@@ -1009,7 +1009,7 @@
   const mouthWeights=!zombie&&!female?model.getObjectByName('body').morphTargetInfluences:null;
   const mouthRig=mouthWeights?speechMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
   const mouthDepth=mouthRig?.position.z;
-  const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_adidas_3stripes'?'#ffffff':'#211f21',.54):
+  const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_sneakers'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:!!options.kinds&&!boss,

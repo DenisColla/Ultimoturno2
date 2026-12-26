@@ -52,10 +52,10 @@
   pwBlade:'<path d="M12 22c-4 0-7.5-2.9-7.5-7.3 0-3.1 1.8-6.1 3.7-7.8-.2 2.2.6 3.2 1.8 3.7 2.5-2.2 3.1-5.9 1.1-9.1C17 4.3 20 9.6 19.5 15c-.4 3.8-3.4 7-7.5 7Z"/><path d="m9 18 6-8"/>'
  });
  const datasets = {
-  house:['Casa','Dalle stanze della villa al giardino recintato.','house'],
-  ship:['Nave','Dalla stiva al ponte scoperto, fino a prua.','ship'],
-  office:['Compagnia','Sala macchine, server farm e laboratorio attico.','office'],
-  parliament:['Parlamento','Dall’aula ai corridoi, fino alla strada e agli accessi esterni.','parliament'],
+  house:['Casa','Dalle fogne alla villa, poi fuori in giardino.','house'],
+  ship:['Nave','Dal porto alla stiva, poi in coperta fino a prua.','ship'],
+  office:['Compagnia','Dal garage alla server farm, fino al laboratorio attico.','office'],
+  parliament:['Parlamento','Dal viale all’atrio, dagli archivi all’emiciclo.','parliament'],
   empty:['Spazio vuoto','Piano libero con passaggio alla seconda zona.','empty'],
   openworld:['Città','Otto quartieri su un disco di 400 m: sei ondate, i Sigilli gemelli e due boss finali.','city']
  };
@@ -64,8 +64,7 @@
  const openTotal=coop=>OW?.total?.(coop)??0;
  const clockText=sec=>{const n=Math.max(0,Math.round(Number(sec)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
  const maps=['house','ship','office','parliament'],firstLevel=[1,4,7,10];
- const totals=window.ArcCombat?.levels||[10,20,30,35,40,45,50,55,60,65,70,75,80];
- const chambers=['Aula e tribuna','Aule interne e corridoi','Strada e ingressi esterni','La seduta finale'];
+ const totals=window.ArcCombat?.levels||[12,18,22,26,28,30,32,34,36,38,40,42,45];
  const gunNames={sword:'Spada',pistol:'Pistola',ak:'AK-47',launcher:'Lanciagranate',shotgun:'Shotgun',
   mp5:'MP5-SD',m870:'M870',python:'Python .44',scar:'SCAR-H',barrett:'Barrett M82',m249:'M249 SAW'};
  const gunOrder=(window.ArcCombat?.order||Object.keys(gunNames)).filter(id=>id!=='sword');
@@ -253,7 +252,7 @@
   const bossName=boss?.hudName||boss?.displayName;
   const title=pick===totals.length?'Idramo e Saliveriscia':bossName?'Boss · '+bossName:coopTitle(pick);
   const note=el('p','sceneNote','Gli Élite compaiono solo nei livelli 2 e 3 di ogni mondo. Completa i livelli in co-op per sbloccare i successivi.');
-  info.append(el('strong','',title),el('p','sceneNote',maps[index]==='parliament'?chambers[pick-start]:datasets[maps[index]][1]));
+  info.append(el('strong','',title),el('p','sceneNote',window.UTStages.get(pick).title+'. '+window.UTStages.get(pick).goal));
   body().append(worlds,levels,coopRules(pick),info,note);
   const apply=footer('Conferma · Livello '+pick,()=>{
    if(screen!=='coopSetup'||pick>coopUnlocked)return;
@@ -646,7 +645,7 @@
     selected(b,i===level);grid.append(b)
    }
    window.UTCampaign.preview({level,start,end,index,locked,worldName:datasets[world][0],
-    record:cb.stageRecord?.(level),quota:totals[level-1],duel:level===totals.length,el,icon});
+    record:cb.stageRecord?.(level),stars:cb.stageStars?.(level)||0,quota:totals[level-1],duel:level===totals.length,el,icon});
   }else{
    const note=el('div','stageCard sceneNote');
    note.append(el('strong','',datasets[world][0]),el('br'),document.createTextNode(
@@ -1147,7 +1146,7 @@
     const target=won?completed+1:completed;
     const note=el('p','coopSignal','Confermate entrambi per giocare.');
     note.id='coopReadyNote';note.setAttribute('role','status');
-    const prompt=el('strong','',won?'Prossima tappa · '+coopTitle(target):'Riprova in questa stanza');
+    const prompt=el('strong','',won?'Prossima tappa · '+(window.UTStages?.get(target)?.title||coopTitle(target)):'Riprova in questa stanza');
     prompt.id='coopNextPrompt';body().append(prompt,note);
     const next=footer(won?'Continua · Livello '+target:'Riprova · Livello '+target,()=>{
      if(screen!=='coopResult'||next.disabled)return;
@@ -1165,6 +1164,10 @@
   const box=section('Punteggio');box.append(el('span','metricBig',String(data.score??game.score??0)));
   body().append(el('p','sceneNote',(data.kills??game.kills??0)+' zombie eliminati'));
   const completed=(data.level??game.level??1);
+  if(won&&data.stars&&window.UTCampaign)body().append(window.UTCampaign.summary(data,el));
+  // The result says where the journey goes next, so it never reads as a replay.
+  const nextStop=window.UTStages?.get(completed+1);
+  if(won&&nextStop&&game.mode==='arcade')body().append(el('p','coopSignal','Prossima tappa · '+nextStop.title),el('p','sceneNote',nextStop.goal));
   if(won&&completed>=totals.length)body().append(el('p','sceneNote','Hai sconfitto Idramo e Saliveriscia. Quattro mondi completati!'));
   if(won&&completed===9)body().append(el('p','sceneNote','Mondo 4 sbloccato · Parlamento'));
   if(won&&completed<totals.length&&game.mode==='arcade'){
@@ -1534,11 +1537,12 @@
   // The elevator signal applies to both clients. Keep the route visible
   // for the player who still has to enter the cabin.
   const waiting=game.mode==='coop'&&game.waitingMate&&!game.crossing;
-  const guiding=game.exitRequired||game.crossing||bossActive||waiting;
+  const tasking=!!game.tasking&&!waiting&&!bossActive&&!game.crossing;
+  const guiding=tasking||game.exitRequired||game.crossing||bossActive||waiting;
   const locked=game.mode!=='training'&&game.sectorHalf&&game.kills<game.sectorHalf;
   const pausing=open&&open.intermission>0;
-  textIf('countLabel',pausing?'Prossima ondata':open&&!bossActive?'Rimasti nell’ondata':waiting?'Attendi il compagno':game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':duel?'Sconfiggi entrambi':bossActive?'Sconfiggi il boss':locked?'Quota da raggiungere':game.mode==='training'?'In scena':'Rimasti');
-  textIf('countValue',pausing?Math.ceil(open.intermission)+' s':open&&!bossActive?(open.waveLeft??0):waiting?'':game.exitRequired?(Number.isFinite(game.exitDistance)?Math.ceil(game.exitDistance)+' m':''):bossActive?'':game.remaining??0);
+  textIf('countLabel',pausing?'Prossima ondata':open&&!bossActive?'Rimasti nell’ondata':waiting?'Attendi il compagno':tasking?game.objective:game.exitRequired?'Raggiungi l’uscita':game.crossing?'Obiettivo':duel?'Sconfiggi entrambi':bossActive?'Sconfiggi il boss':game.mode==='training'?'In scena':'Zombie da eliminare');
+  textIf('countValue',pausing?Math.ceil(open.intermission)+' s':open&&!bossActive?(open.waveLeft??0):waiting?'':game.exitRequired?(Number.isFinite(game.exitDistance)?Math.ceil(game.exitDistance)+' m':''):tasking||bossActive?'':locked?game.sectorHalf-game.kills:game.remaining??0);
   const arrow=$('exitArrow'),floor=$('exitFloor');
   $('countIcon').hidden=!!guiding;
   // In the city the seal route has its own indicator (#openMission).
@@ -1548,8 +1552,10 @@
    if(arrow.style.transform!==rotation)arrow.style.transform=rotation
   }
   if('exitRequired' in state && !('exitFloorHint' in state))game.exitFloorHint='';
-  const hint=waiting?'':game.crossing?game.objective:locked?game.kills+' / '+game.sectorHalf+' eliminati':
-   game.exitRequired&&['Sali','Scendi'].includes(game.exitFloorHint)?game.exitFloorHint:'';
+  // One goal at a time: mission first, with the zombies still due underneath.
+  const due=locked?game.sectorHalf-game.kills:game.remaining||0;
+  const hint=waiting?'':game.crossing?game.objective:tasking?(due?'Zombie da eliminare: '+due:''):
+   game.exitRequired&&game.objective?game.objective:game.exitRequired&&['Sali','Scendi'].includes(game.exitFloorHint)?game.exitFloorHint:'';
   floor.hidden=!hint;
   if(hint)textIf('exitFloor',hint)
  }

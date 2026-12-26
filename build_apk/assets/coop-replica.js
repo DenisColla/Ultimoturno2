@@ -5,7 +5,7 @@
  * field per actor and interest culling around the guest. */
 (function(host){
   'use strict';
-  const T=host.THREE,VERSION=2,MAX_EVENTS=96,STRIDE=32;
+  const T=host.THREE,VERSION=3,MAX_EVENTS=96,STRIDE=32;
   const LOCAL_PLAYER=-999,TEAMMATE=-998,HP10=1500;
   // STILL: a ragdoll whose joints match the last ones sent; the row omits them
   // and the guest keeps its last pose.
@@ -185,6 +185,12 @@
     const ex=a[6]-viewer.x*100,ez=a[8]-viewer.z*100;   // a shot also counts where it lands
     return ex*ex+ez*ez>EVENT_RANGE*EVENT_RANGE;
   }
+  // One bit per mission of the level, in sector order.
+  function taskMask(world){
+    let mask=0,bit=0;
+    if(world.journey)for(const list of world.tasks)for(const q of list){if(q.done)mask|=1<<bit;bit++}
+    return mask;
+  }
   // viewer: the guest's confirmed position in the open world (null = no culling).
   function snapshot(game,world,viewer=null){
     const c=channel(game),actors=[],broken=[],shots=[],visuals=[],bolts=[];
@@ -236,13 +242,13 @@
     const events=[];
     for(const x of c.log)if(!viewer||!remote(x.a,viewer))events.push(x.a);
     return {v:VERSION,f:fronts,t:c.frame,l:game.level,w:world.sceneFrame(),p:game.pickupFrame(),c:visuals,o:bolts,
-      g:+!!world.sectorGate?.open,x:+!!game.exitMarker,a:actors,b:broken,s:shots,e:events};
+      g:world.gatesOpen??+!!world.sectorGate?.open,k:taskMask(world),x:+!!game.exitMarker,a:actors,b:broken,s:shots,e:events};
   }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const list=(a,n)=>Array.isArray(a)&&a.length<=n;
   function valid(frame,last,maxProp,level,total,recipes,seen,projectiles,cues,open=false){
     const A=open?openLimits.actor:levelLimits.actor,E=open?openLimits.event:levelLimits.event,base=open?OPEN_ROW:ROW;
-    if(!frame||frame.v!==VERSION||frame.l!==level||!int(frame.t,last+1,2147483647)||!int(frame.g,0,1)||!int(frame.x,0,1)||
+    if(!frame||frame.v!==VERSION||frame.l!==level||!int(frame.t,last+1,2147483647)||!int(frame.g,0,4)||!int(frame.k??0,0,1048575)||!int(frame.x,0,1)||
        !list(frame.a,seen.length)||!list(frame.b,maxProp)||!list(frame.s,projectiles.length)||!list(frame.c,cues.length)||
        !list(frame.o,16)||!list(frame.e,MAX_EVENTS))return false;
     seen.fill(0);
@@ -688,7 +694,13 @@
       if(fronts)syncFronts(frame.f,previous);
       for(const e of slots)if(e.seen&&!incoming[e.key])release(e);
       marker.visible=!!(frame.x&&world.exit);
-      if(frame.g&&!world.sectorGate.open)world.openSectorGate();
+      if(world.journey){
+        // Missions and gates of a journey level: both only move forward.
+        for(let left=4;left--&&world.gatesOpen<frame.g;)world.openSectorGate();
+        let bit=0;
+        for(const [sector,list] of world.tasks.entries())for(let i=0;i<list.length;i++,bit++)
+          if(frame.k>>bit&1&&!list[i].done)world.completeTask(sector,i);
+      }else if(frame.g&&!world.sectorGate.open)world.openSectorGate();
       for(const id of frame.b){
         if(seenProps[id])continue;
         seenProps[id]=1;

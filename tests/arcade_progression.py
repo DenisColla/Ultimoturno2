@@ -8,7 +8,7 @@ from pathlib import Path
 from game_harness import visit
 
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--browser');p.add_argument('--report',type=Path);p.add_argument('--levels',type=int,nargs='+',default=list(range(1,10)));args=p.parse_args()
-spec=Path(__file__).with_suffix('.js').read_text();rows=[];expected=[10,20,30,35,40,45,50,55,60]
+spec=Path(__file__).with_suffix('.js').read_text();rows=[];expected=[12,18,22,26,28,30,32,34,36]
 with visit(args.source,'tablet',args.browser,False) as (_,page,failures,remote):
     page.add_script_tag(url='https://appassets.androidplatform.net/assets/combat.js')
     page.evaluate("""() => {window.ArcActors={create:()=>({root:new THREE.Group(),update(){},dispose(){}})}}""")

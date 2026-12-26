@@ -171,7 +171,7 @@ window.UTRoster = {
       "worldVoice": "audio-boss/world_1.wav",
       "id": "trump",
       "displayName": "Il Magnate",
-      "hudName": "Donald Trump",
+      "hudName": "Il Magnate",
       "visualRecipe": {
         "skinHex": "#e89b68",
         "hairStyle": "bronze_mask",
@@ -223,7 +223,7 @@ window.UTRoster = {
     {
       "levelGlobalIndex": 5,
       "id": "desert_insurgent_boss",
-      "displayName": "Il Custode delle Dune",
+      "displayName": "Il Contrabbandiere",
       "visualRecipe": {
         "skinHex": "#c79a76",
         "hairStyle": "desert_sentinel",
@@ -232,13 +232,13 @@ window.UTRoster = {
         "jacketHex": "#555d36",
         "tunicHex": "#e6dfd3",
         "accessories": [
-          "white_turban_3d",
-          "long_beard_3d",
+          "wool_cap_3d",
+          "diving_goggles_3d",
           "olive_field_jacket"
         ],
         "baseArchetype": "z6"
       },
-      "outfitPreset": "white_turban_olive_jacket_long_cream_tunic_beard",
+      "outfitPreset": "wool_cap_olive_jacket_cream_tunic",
       "weaponType": "timed_explosive_packs_and_burst",
       "voiceLang": "it-IT",
       "catchphrases": [
@@ -252,7 +252,7 @@ window.UTRoster = {
       "worldVoice": "audio-boss/world_2.wav",
       "id": "candelabrum_boss",
       "displayName": "Il Cerimoniere",
-      "hudName": "Benjamin Netanyahu",
+      "hudName": "Il Cerimoniere",
       "visualRecipe": {
         "skinHex": "#dfb092",
         "hairStyle": "ember_mask",
@@ -262,14 +262,14 @@ window.UTRoster = {
         "shirtHex": "#ffffff",
         "tieHex": "#1d4f91",
         "accessories": [
-          "dark_kippah_3d",
-          "hexagram_medallion_necklace_3d",
-          "golden_7branch_candelabrum_3d"
+          "bronze_circlet_3d",
+          "round_medallion_necklace_3d",
+          "ceremonial_brazier_3d"
         ],
         "baseArchetype": "z7"
       },
-      "outfitPreset": "dark_suit_kippah_star_of_david_necklace",
-      "weaponType": "menorah_candelabrum_fire",
+      "outfitPreset": "dark_suit_round_medallion",
+      "weaponType": "ceremonial_brazier_fire",
       "voiceLang": "en-US",
       "catchphrases": [
         "Total victory!",
@@ -299,12 +299,12 @@ window.UTRoster = {
         "suitHex": "#8c734b",
         "pantsHex": "#2a2622",
         "accessories": [
-          "red_white_black_band_generic",
+          "steel_band_generic",
           "high_black_riding_boots"
         ],
         "baseArchetype": "z4"
       },
-      "outfitPreset": "tan_uniform_armband_dark_breeches_high_boots",
+      "outfitPreset": "tan_uniform_steel_band_dark_breeches_high_boots",
       "weaponType": "rapid_pistol_and_gas_canisters",
       "voiceLang": "de-DE",
       "catchphrases": [
@@ -342,8 +342,8 @@ window.UTRoster = {
       "levelGlobalIndex": 9,
       "worldVoice": "audio-boss/world_3.wav",
       "id": "final_boss_z8",
-      "displayName": "Il Boss Finale",
-      "hudName": "Edi Rama",
+      "displayName": "L’Architetto",
+      "hudName": "L’Architetto",
       "visualRecipe": {
         "baseArchetype": "z8",
         "skinHex": "#d4a281",
@@ -352,13 +352,13 @@ window.UTRoster = {
         "facialHair": "trimmed_white_grey_beard_mustache",
         "suitHex": "#16181d",
         "shirtHex": "#1e2026",
-        "footwear": "white_adidas_3stripes",
+        "footwear": "white_sneakers",
         "accessories": [
-          "white_adidas_3stripes_3d"
+          "white_sneakers_3d"
         ]
       },
-      "outfitPreset": "presidential_dark_suit_white_adidas",
-      "footwear": "white_adidas_3stripes",
+      "outfitPreset": "dark_suit_white_sneakers",
+      "footwear": "white_sneakers",
       "weaponType": "heavy_lek_and_gold_barrage",
       "voiceLang": "sq-AL",
       "catchphrases": [
@@ -435,12 +435,12 @@ window.UTRoster = {
         "suitHex": "#8c734b",
         "pantsHex": "#2a2622",
         "accessories": [
-          "red_white_black_band_generic",
+          "steel_band_generic",
           "high_black_riding_boots"
         ],
         "baseArchetype": "z4"
       },
-      "outfitPreset": "tan_uniform_armband_dark_breeches_high_boots",
+      "outfitPreset": "tan_uniform_steel_band_dark_breeches_high_boots",
       "weaponType": "rapid_pistol_and_gas_canisters",
       "voiceLang": "de-DE",
       "catchphrases": [

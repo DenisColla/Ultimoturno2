@@ -111,7 +111,7 @@ frames(800,.016);assert.equal(renderer.d,mediumScale);
 settings({quality:'auto'});assert.equal(UTQuality.mode,'auto');
 assert.equal(UTQuality.profile,'medium'); // test renderer has no GPU capabilities
 high();frame(6);low();frame(1);
-assert.deepEqual(UTRoster.levelBosses.filter(r=>r.hudName).map(r=>r.hudName),['Donald Trump','Benjamin Netanyahu','Edi Rama']);
+assert.deepEqual(UTRoster.levelBosses.filter(r=>r.hudName).map(r=>r.hudName),['Il Magnate','Il Cerimoniere','L’Architetto']);
 for(const [i,r] of UTRoster.levelBosses.entries()){
   assert(r.hudName||r.displayName);
   assert.equal(r.hudName,require('../politician_roster.json').levelBosses[i].hudName);

@@ -182,7 +182,7 @@ try{
  assert.equal(nframe,100);assert.equal(ninput,100);
  assert.equal(guest.game.state().reserve,Infinity);
  assert.equal(guest.game.state().ammoTable.pistol[1],Infinity);
- assert.equal(guest.game.state().total,12);
+ assert.equal(guest.game.state().total,14);
  console.log('host and guest packets',nframe,ninput,'events',guest.events.slice(0,11));
  assert(guest.events.includes('shot'));assert(guest.events.includes('mateShot'));assert(guest.events.includes('reload'));
  // The helper sees the same confirmed timer on either device. Moving out

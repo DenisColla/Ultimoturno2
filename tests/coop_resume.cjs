@@ -27,7 +27,7 @@ const LINK=read('coop-link.js'),RELAY=read('coop-relay.js');
 const endpoint='wss://relay.example/room';
 const clean=v=>JSON.parse(JSON.stringify(v));
 const input=(x=0,parry=0,dash=0,charge=0)=>[x,0,.25,0,1,0,0,0,0,0,1,4,0,parry,dash,charge];
-const coopStats=(level,won)=>({kills:won?[12,24,36,42,48,54,60,66,72,78,84,90,96][level-1]:1,score:0,level,mode:'coop'});
+const coopStats=(level,won)=>({kills:won?[14,22,26,31,34,36,38,41,43,46,48,50,54][level-1]:1,score:0,level,mode:'coop'});
 
 // A virtual clock shared by every phone in one scenario.
 function clockwork(){

@@ -91,10 +91,6 @@ def verify_images():
                     gray=np.asarray(im.convert('L'))
                     for y in (327,387):
                         require((gray[y:y+52,206:306]>190).sum()>1200, 'Calzatura chiara assente')
-                        for row in (26,29,32):
-                            black=gray[y+row,230:282]<80
-                            runs=np.diff(np.r_[False,black].astype(int))
-                            require(np.sum(runs==1)==3, 'Tre strisce richieste su entrambe le scarpe')
     count=len(recipes)+int(any(b.get('phase2') for b in ROSTER['levelBosses']))
     require(len(faces)==len(outfits)==count,'Ritratti o costumi duplicati')
     print(f'{count} volti, {count} costumi con 4 mappe ciascuno, 5 immagini aquila e bandiera. OK')
