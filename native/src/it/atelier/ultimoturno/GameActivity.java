@@ -2,6 +2,7 @@ package it.atelier.ultimoturno;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -32,6 +33,7 @@ import android.webkit.WebViewClient;
 public final class GameActivity extends Activity {
     private WebView game;
     private LanBridge lan;
+    private SaveBridge saves;
     private boolean ready;
     private boolean inBackground;
     private final int[] safe = new int[4];
@@ -61,7 +63,7 @@ public final class GameActivity extends Activity {
         settings.setAllowFileAccess(false);
         final boolean coop = "it.atelier.ultimoturno.samurai".equals(getPackageName())
                 || "it.atelier.ultimoturno.online".equals(getPackageName());
-        final String relay = coop ? configuredRelay() : "";
+        final String relay = coop ? configured("RELAY") : "";
         settings.setBlockNetworkLoads(relay.isEmpty());
         final Map<String, String> pageHeaders = new HashMap<>();
         pageHeaders.put("Cache-Control", "no-store");
@@ -76,6 +78,8 @@ public final class GameActivity extends Activity {
             game.addJavascriptInterface(lan, "TurnoLAN");
         }
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        saves = new SaveBridge(this, game, configured("SITE"), coop);
+        game.addJavascriptInterface(saves, "TurnoSave");
         // A single, system-controlled touch pulse. No waveform or duration is
         // accepted from the WebView, and no vibration permission is needed.
         game.addJavascriptInterface(new Object() {
@@ -97,6 +101,7 @@ public final class GameActivity extends Activity {
 
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
                 if (lan != null) lan.loaded(false);
+                if (saves != null) saves.loaded(false);
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -126,6 +131,7 @@ public final class GameActivity extends Activity {
                     if ("1".equals(value)) {
                         ready = true;
                         if (lan != null) lan.loaded(true);
+                        if (saves != null) saves.loaded(true);
                         publishInsets();
                         if (inBackground) notifyBackground();
                     } else if (!"2".equals(value)) {
@@ -138,6 +144,7 @@ public final class GameActivity extends Activity {
                 if (view != game) return true;
                 ready = false;
                 if (lan != null) { lan.dispose(); lan = null; }
+                if (saves != null) { saves.loaded(false); saves = null; }
                 game = null;
                 removeWebView(view);
                 if (!isFinishing() && !isDestroyed()) {
@@ -174,10 +181,15 @@ public final class GameActivity extends Activity {
         game.loadUrl(AssetOrigin.ENTRY);
     }
 
-    private String configuredRelay() {
+    @Override protected void onActivityResult(int request, int outcome, Intent data) {
+        super.onActivityResult(request, outcome, data);
+        if (saves != null) saves.result(request, outcome, data);
+    }
+
+    private String configured(String name) {
         try {
             Bundle data = getPackageManager().getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA).metaData;
-            return data == null ? "" : data.getString("it.atelier.ultimoturno.RELAY", "");
+            return data == null ? "" : data.getString("it.atelier.ultimoturno." + name, "");
         } catch (PackageManager.NameNotFoundException missing) {
             return "";
         }
@@ -263,6 +275,7 @@ public final class GameActivity extends Activity {
     @Override protected void onDestroy() {
         ready = false;
         if (lan != null) { lan.dispose(); lan = null; }
+        if (saves != null) { saves.loaded(false); saves = null; }
         if (game != null) {
             game.stopLoading();
             removeWebView(game);

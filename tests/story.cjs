@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 global.window=globalThis;
 require('../build_apk/assets/story.js');
+const recording=require('./recording.cjs');
 const {eligible,timeline}=UTStory;
 const base=path.join(__dirname,'../build_apk/assets/audio-story');
 const expected=new Set();
@@ -16,17 +17,10 @@ for(const [world,level,count] of [['house',1,3],['ship',4,2],['office',7,2],['pa
  }
  const buffers=[];
  for(let i=1;i<=count;i++){
-  const filename=world+'-'+i+'.wav';
+  const filename=world+'-'+i+'.ogg';
   expected.add(filename);
-  const wav=fs.readFileSync(path.join(base,filename));
-  assert.equal(wav.toString('ascii',0,4),'RIFF');
-  assert.equal(wav.readUInt16LE(22),1);
-  assert.equal(wav.readUInt32LE(24),24000);
-  assert.equal(wav.readUInt16LE(34),16);
-  const p=wav.indexOf('data')+8;
-  assert.ok(p>=44);
-  const samples=new Float32Array(wav.readUInt32LE(p-4)/2);
-  for(let j=0;j<samples.length;j++)samples[j]=wav.readInt16LE(p+j*2)/32768;
+  const {sampleRate,samples}=recording(path.join(base,filename));
+  assert.equal(sampleRate,24000);
   seconds+=samples.length/24000;
   buffers.push({sampleRate:24000,duration:samples.length/24000,getChannelData:()=>samples});
  }
@@ -52,4 +46,4 @@ for(const [world,level,count] of [['house',1,3],['ship',4,2],['office',7,2],['pa
 assert.deepEqual(new Set(fs.readdirSync(base)),expected);
 assert.equal(seconds.toFixed(2),'61.76');
 assert.equal(eligible('empty',undefined,'arcade'),false);
-console.log('Story entry gates, nine WAVs, captions, timing and lips OK');
+console.log('Story entry gates, nine recordings, captions, timing and lips OK');

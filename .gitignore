@@ -11,6 +11,8 @@
 .env.*
 local.properties
 key.properties
+*.pass
+.turno-firma/
 secrets/
 .android/
 

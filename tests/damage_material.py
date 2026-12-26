@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse, base64, io, json
 from PIL import Image
 import numpy as np
-from game_harness import visit
+from game_harness import add_modules, visit
 
 opts=argparse.ArgumentParser(description=__doc__)
 opts.add_argument('source',type=Path)
@@ -11,8 +11,7 @@ opts.add_argument('--browser')
 opts.add_argument('--images',type=Path)
 args=opts.parse_args()
 with visit(args.source,'tablet',args.browser,False) as (_,p,failures,remote):
-    for js in ['actor-data.js','arcade-fx.js','damage-look.js','actors.js']:
-        p.add_script_tag(url='https://appassets.androidplatform.net/assets/'+js)
+    add_modules(p)
     p.evaluate("""() => {
       const T=THREE;
       const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(520,510);document.body.appendChild(r.domElement);

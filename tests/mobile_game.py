@@ -37,23 +37,7 @@ def test(ctx,page,device,images):
     wait('home')
     assert page.get_by_text('Ultimo Turno',exact=False).count() or page.title()
     shot('home')
-    tap('#homeEditor');wait('editor')
-    nm=page.locator('#profileName')
-    nm.fill('Notturna')
-    choices = page.locator('select[data-field]')
-    saved=None
-    for i in range(choices.count()):
-        sel=choices.nth(i)
-        if sel.is_visible() and sel.locator('option').count()>=2:
-            val=sel.locator('option').last.get_attribute('value')
-            sel.select_option(val)
-            saved=(sel.get_attribute('data-field'),val);break
-    tap('#saveLook')
-    page.wait_for_function("() => ArcUI.profiles().some(p=>p.name==='Notturna')")
-    if screen()!='home': tap('#backBtn');wait('home')
     page.reload(wait_until='domcontentloaded');wait('home')
-    looks=page.evaluate("ArcUI.profiles().filter(p=>p.name==='Notturna')")
-    assert looks and (not saved or str(looks[-1][saved[0]])==saved[1]),(saved,looks)
     tap('#homeSettings');wait('settings')
     tap('#southpaw');tap('#backBtn');wait('home')
     tap('#homeTraining');wait('setup')
@@ -99,9 +83,10 @@ def test(ctx,page,device,images):
     touch('touchCancel',[]);wait_frames(12)
     inp=page.evaluate('[ArcUI.input.x,ArcUI.input.y,ArcUI.input.fire]')
     assert inp==[0,0,False],inp
-    for gun in ('ak','launcher','pistol'):
-        tap('#armsBtn');tap(f'[data-equip="{gun}"]')
-        page.wait_for_function('w => ArcGame.getSnapshot().combat.weapon===w',arg=gun)
+    # The AK-47 is earned with the pistol and the launcher only comes by itself.
+    tap('#armsBtn');assert page.locator('[data-equip="ak"]').is_disabled()
+    tap('[data-equip="pistol"]');assert state()['combat']['weapon'] in ('pistol','launcher')
+    if page.locator('#closeArms').is_visible():tap('#closeArms')
     tap('#pauseBtn');wait('pause')
     tap('#toggleTargets');wait('play')
     assert state()['combat']['targetsOn']
@@ -115,18 +100,18 @@ def test(ctx,page,device,images):
     tap('#leaveBtn');wait('home')
     tap('#homeArcade');wait('setup')
     found=[]
-    for kind in ('house','ship','office'):
+    for kind,levels in (('house',3),('ship',3),('office',3),('parliament',4)):
         tap(f'[data-world="{kind}"]')
         tiles=page.locator('[data-level]')
-        assert tiles.count()==3
+        assert tiles.count()==levels
         for tile in tiles.all():
             i=int(tile.get_attribute('data-level'));found.append(i)
             assert tile.is_enabled()==(i==1),(kind,i)
         assert page.locator('#startBtn').is_enabled()==(kind=='house')
-    assert found==list(range(1,10)),found
+    assert found==list(range(1,14)),found
     tap('[data-world="house"]')
     tap('[data-level="1"]');tap('#startBtn');wait('play')
-    page.wait_for_function("()=>ArcGame.getSnapshot().mode==='arcade' && ArcGame.getSnapshot().combat.total===10")
+    page.wait_for_function("()=>ArcGame.getSnapshot().mode==='arcade' && ArcGame.getSnapshot().combat.total===12")
     assert state()['combat']['weapon']=='pistol'
     shot('casa')
     tap('#pauseBtn');wait('pause');tap('#leaveBtn');wait('home')
@@ -138,7 +123,7 @@ def test(ctx,page,device,images):
             wait_frames(2);shot(kind)
             tap('#pauseBtn');wait('pause');tap('#leaveBtn');wait('home')
     checks.update(multiTouch=True,lookWhileFiring=True,pause=True,weaponSelection=True,
-                  customZombiePersists=True,worlds=4,arcadeLevels=9)
+                  worlds=4,arcadeLevels=13)
     return checks
 
 

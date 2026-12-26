@@ -13,6 +13,31 @@ from playwright.sync_api import sync_playwright
 DEVICES = {'phone': (915, 412), 'tablet': (1280, 800)}
 
 
+# Each zombie archetype keeps its five maps once it has been met. Which ones turn
+# up is drawn at random, so they are counted apart, against their own ceiling.
+ARCHETYPE_MAPS = """()=>{
+ const live=window.archetypeMaps=new Set(),proto=THREE.EventDispatcher.prototype,add=proto.addEventListener;
+ proto.addEventListener=function(type,fn){
+  if(type==='dispose'&&this.isTexture&&/(face|outfit)_z\\d/.test(this.image?.src||'')&&!live.has(this)){
+   live.add(this);add.call(this,'dispose',()=>live.delete(this))
+  }
+  return add.call(this,type,fn)
+ }
+}"""
+
+
+def add_modules(page, *stop):
+    """Load the game modules as index.html does, without starting main.js."""
+    names = page.evaluate("""async () => [...(await (await fetch('index.html')).text())
+        .matchAll(/<script defer src="([^"]+)"/g)].map(row => row[1])""")
+    loaded = page.evaluate("[...document.scripts].map(s => s.getAttribute('src')?.split('/').pop())")
+    # UI modules need the markup of index.html; combat rules and rigs do not.
+    skip = {'main.js', 'ui.js', 'touch-layout.js', 'graphics.js', *loaded, *stop}
+    for name in names:
+        if name not in skip:
+            page.add_script_tag(url=name)
+
+
 @contextmanager
 def visit(source, device, binary, render=True, init_script=None):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:

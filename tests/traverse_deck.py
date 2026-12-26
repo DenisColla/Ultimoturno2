@@ -10,11 +10,13 @@ options.add_argument('--image',type=Path)
 args=options.parse_args()
 script=(parent/'replay_clock.js').read_text()
 with visit(args.source,'tablet',args.browser,init_script=script) as (_,p,errors,remote):
+    p.evaluate("""() => {const create=ArcCombat.create;ArcCombat.create=opts=>{window.walker=opts.player;return create(opts)}}""")
     for control in ('#homeTraining','[data-world="ship"]','#startBtn'):p.locator(control).tap()
     p.wait_for_function("document.body.dataset.screen==='play'")
     data=p.evaluate("""() => replayGame(advance=>{
       const w=ArcWorld.create('ship',new THREE.Scene()),s=ArcGame.getSnapshot;
-      const target = w.landmarks.find(p=>p.label==='Prua');
+      w.openSectorGate(true); // As Training does.
+      const target = w.landmarks.filter(p=>p.label==='Ponte').sort((a,b)=>b.y-a.y||b.z-a.z)[0];
       let path=w.route(s().player,target),walked=0,last,arrived=false;
       for(let f=0;f<4500;f++) {
         const {player,yaw}=s();const q=path[0];
@@ -24,6 +26,7 @@ with visit(args.source,'tablet',args.browser,init_script=script) as (_,p,errors,
         const speed=Math.min(.59, .15+.42*dd);
         ArcUI.input.x=(-Math.cos(yaw)*dx+Math.sin(yaw)*dz)*speed/Math.max(dd,.001);
         ArcUI.input.y=(Math.sin(yaw)*dx+Math.cos(yaw)*dz)*speed/Math.max(dd,.001);
+        walker.hp=walker.maxHp; // Lurkers may wake up on the way: this is a walk, not a fight.
         advance();if(last)walked+=Math.hypot(last.x-player.x,last.z-player.z);
         last=player;
       }
@@ -35,7 +38,7 @@ with visit(args.source,'tablet',args.browser,init_script=script) as (_,p,errors,
       return {walked,arrived,target,player:s().player,next:path[0],room:s().room};
     })""")
     print(data,flush=True)
-    assert data['arrived'] and data['walked']>25 and data['room']=='Prua',data
+    assert data['arrived'] and data['walked']>25 and data['room']=='Prua' and data['player']['y']>3,data
     # WebGL draw calls are live at this point. Let real browser frames paint.
     before=p.evaluate('ArcGame.getSnapshot().frames')
     p.wait_for_function('previous => ArcGame.getSnapshot().frames > previous + 2',arg=before)

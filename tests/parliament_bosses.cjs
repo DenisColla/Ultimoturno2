@@ -135,7 +135,7 @@ function scenario(level,rivalFirst){
       assert.equal(find('exit').length,0);
     }
     for(const {data:{voiceId,line}} of find('bossSpeech')){
-      assert(UTRoster.speechSeconds['audio-boss/'+voiceId+'_'+line+'.wav']>0);
+      assert(UTRoster.speechSeconds['audio-boss/'+voiceId+'_'+line+'.ogg']>0);
     }
     hit(game,game.liveBoss);step(90);
     assert.equal(game.liveBoss,null);assert.equal(game.liveRival,null);

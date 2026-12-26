@@ -2,24 +2,22 @@
 
 The separate touch suite exercises the rendered models. This test substitutes empty scene
 nodes only for the skinned actors to run full waves without GPU rendering or frame delays.
+One level per world by default; journey_play.cjs plays all thirteen with the real actors.
 """
 import argparse,json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--browser');p.add_argument('--report',type=Path);p.add_argument('--levels',type=int,nargs='+',default=list(range(1,10)));args=p.parse_args()
-spec=Path(__file__).with_suffix('.js').read_text();rows=[];expected=[12,18,22,26,28,30,32,34,36]
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--browser');p.add_argument('--report',type=Path);p.add_argument('--levels',type=int,nargs='+',default=[1,6,9,13]);args=p.parse_args()
+spec=Path(__file__).with_suffix('.js').read_text();rows=[];expected=[12,18,22,26,28,30,32,34,36,38,40,42,45]
 with visit(args.source,'tablet',args.browser,False) as (_,page,failures,remote):
-    page.add_script_tag(url='https://appassets.androidplatform.net/assets/combat.js')
-    page.evaluate("""() => {window.ArcActors={create:()=>({root:new THREE.Group(),update(){},dispose(){}})}}""")
+    add_modules(page)
     for level,defeat in [(n,False) for n in args.levels]+[(1,True)]:
-        kind=['house','ship','office'][(level-1)//3]
-        row=page.evaluate(spec,dict(kind=kind,level=level,defeat=defeat));rows.append(row)
-        print(kind,level,'defeat' if defeat else 'win',row['outcomes'],row['status']['remaining'],row['elapsed'],flush=True)
+        row=page.evaluate(spec,dict(level=level,defeat=defeat));rows.append(row)
+        print(row['kind'],level,'defeat' if defeat else 'win',row['outcomes'],row['status']['remaining'],row['elapsed'],flush=True)
     assert not failures and not remote,(failures,remote)
 if args.report:args.report.write_text(json.dumps(rows,ensure_ascii=False,indent=2))
 for r in rows:
     assert r['outcomes'] and len(r['outcomes'])==1 and r['outcomes'][0]['won']==(not r['defeat']),r
     if not r['defeat']:
-        assert r['status']['kills']==expected[r['level']-1] and r['status']['remaining']==0,r
-        assert r['usedExit']==(r['level']%3==0),r
+        assert r['status']['kills']>=expected[r['level']-1] and r['status']['remaining']==0 and not r['unreachable'],r

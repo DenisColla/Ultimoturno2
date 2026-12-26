@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from game_harness import visit
+from game_harness import ARCHETYPE_MAPS, visit
 
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -26,7 +26,7 @@ observe = """() => {
     replayHits.length = 0;
     // Repeat the same shooting layout with authored spawn points. The real director
     // still checks routes, emits the NPCs and moves them towards the player.
-    const facingSpawns = options.world.spawns.filter(p => p.z > 22);
+    const facingSpawns = options.world.spawns.filter(p => p.z > 15);
     const world = {...options.world, spawns: facingSpawns};
     return createCombat.call(this, {
       ...options, world,
@@ -75,6 +75,7 @@ play = """() => replayGame(advance => {
 })"""
 
 with visit(args.source, 'phone', args.browser, init_script=clock) as (_, page, errors, remote):
+    page.evaluate(ARCHETYPE_MAPS)
     page.evaluate(observe)
     footprint = []
     for round_number in range(1, 5):
@@ -90,6 +91,7 @@ with visit(args.source, 'phone', args.browser, init_script=clock) as (_, page, e
         frames = page.evaluate('ArcGame.getSnapshot().frames')
         page.wait_for_function('t => ArcGame.getSnapshot().frames > t+4', arg=frames)
         gpu = page.evaluate('ArcGame.getSnapshot().resources')
+        gpu['textures'] -= page.evaluate('archetypeMaps.size')
         footprint.append(gpu)
         print(f'Round {round_number}: {len(killed_heads)} head hits, '
               f'{sum(len(h["parts"]) for h in killed_heads)} parts, '

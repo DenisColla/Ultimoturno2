@@ -1,0 +1,69 @@
+# Piano generale di Ultimo Turno
+
+Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla fine di ogni fase. Una fase comincia dopo il «Procedi» di Deno e con tutti i test verdi.
+
+| Fase | Contenuto | Stato |
+|---|---|---|
+| 0 | Ricognizione e test | Fatta, 26 dicembre 2026 |
+| 1 | Firma, salvataggi, diagnostica, audio, `combat.js` | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
+| 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Da iniziare |
+| 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Da iniziare |
+| 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Da iniziare |
+| 5 | Luce, materiali, ambienti, musica a tre strati | Da iniziare |
+| 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Da iniziare |
+
+## Regole fisse
+
+- APK dal sito ufficiale. Niente Google Play, niente AAB, niente censura della satira. I personaggi sono di fantasia.
+- Script globali con `<script defer>` in ordine, nessun bundler.
+- Nessuna allocazione nel ciclo a 60 Hz. Casualità con seme e replica co-op a 20 Hz.
+- La sequenza dei 13 luoghi, la meccanica corporea del Samurai e il prezzo di 7.000.000 di Lek dei due eroi con la spada non cambiano. Nessun acquisto in denaro reale.
+
+## Rami
+
+| Ramo | Contenuto | Destinazione |
+|---|---|---|
+| `claude/clever-rubin-dyh7zq` | Versione 2.0.0 | PR 1 verso `main` |
+| `claude/samurai` | Samurai | PR 2 verso il ramo 2.0.0 |
+| `claude/viaggio-arcade` | Arcade in 13 luoghi | PR 3 verso `claude/samurai` |
+| `claude/fase-1-infrastruttura` | Fasi 0 e 1 | PR in bozza verso `claude/viaggio-arcade` |
+| `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
+
+Le PR sono impilate: vanno unite nell’ordine 1, 2, 3 e poi questa.
+
+## Fase 0
+
+- [x] Letti mappa, Viaggio, Samurai, Mondo aperto, V2.0, ordine degli script e compilazione.
+- [x] `ui_controls.py`: dalla 2.0 l’interfaccia resta sulla schermata di avvio finché `main.js` non apre il menu, e l’editor degli zombie non esiste più. Il test usava ancora il flusso 1.x. Corretto il test, il gioco era giusto.
+- [x] Altri 19 test nel browser erano fermi alla 1.3.1. Riscritti sulle regole attuali. Quelli sulle funzioni rimosse ora provano le funzioni che le hanno sostituite.
+- [x] Nessun ramo con modifiche in sospeso fuori dalle PR elencate.
+
+## Fase 1
+
+- [x] **Firma stabile.** `build/firma.py` crea una sola volta la chiave di produzione, `build/android.py` la legge da percorso sicuro o variabili d’ambiente e controlla l’impronta del certificato. Verificato con due APK firmati dallo stesso certificato.
+- [ ] **Chiave di Deno.** Da creare e custodire fuori dal repository, poi da salvare nei segreti di GitHub. Istruzioni in [COMPILAZIONE.md](../build/COMPILAZIONE.md). Fino ad allora gli APK di Actions hanno una firma temporanea.
+- [x] **Salvataggi.** Copia interna automatica con scrittura atomica, impronta e versione precedente. Ripristino da solo se la WebView perde i dati. Esportazione e importazione in Impostazioni → Salvataggio.
+- [x] **Versione nuova.** Controllo su richiesta, attivo quando la build conosce l’indirizzo del sito.
+- [ ] **Indirizzo del sito.** Da impostare in `TURNO_SITE_URL`.
+- [x] **Diagnostica.** Impostazioni → Diagnostica: FPS medi, 1% low, p95, draw call, triangoli, scala, memoria. Sessione di 20 minuti di gioco effettivo con una riga al minuto e rapporto JSON.
+- [x] **Registro errori.** Errori non gestiti, promesse, perdita del contesto grafico e chiusure improvvise durante una partita. Al massimo 30 voci, solo sul telefono.
+- [x] **Audio.** 92 registrazioni da WAV a Ogg Opus. Voci spaziali invariate.
+- [x] **`combat.js`.** Diviso in economia, missioni, AI e boss. Sei partite complete simulate prima e dopo danno gli stessi numeri: uccisioni, danni, punteggio e tempi.
+- [ ] **Benchmark su telefoni veri.** Serve il rapporto JSON di almeno un telefono medio e uno economico.
+
+### Misure
+
+| Misura | Prima | Dopo |
+|---|---:|---:|
+| Audio | 31,6 MB | 5,3 MB |
+| APK | circa 72 MB | 45,9 MB |
+| Righe di `combat.js` | 4.481 | 3.044 |
+| Test Node | 71 | 74 |
+| Test nel browser verdi | 15 su 35 | 37 su 37 |
+
+`combat.js` contiene ancora armi, spada, esplosioni e corpi. La spada è il prossimo blocco da estrarre, insieme al lavoro della Fase 2 che la tocca.
+
+## Domande aperte
+
+- Indirizzo del sito ufficiale.
+- Bilanciamento: con i costi attuali servono 404,1 milioni di Lek contro circa 60 guadagnati in una campagna. Si affronta nella Fase 6.

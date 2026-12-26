@@ -142,11 +142,11 @@ Le otto registrazioni del protagonista sono in `build_apk/assets/audio-player/`.
 
 ## Voci dei nemici
 
-I cinque file `audio-zombie/zombie_1.wav` … `zombie_5.wav` corrispondono in ordine a z1–z5. Z6, z7 e z8 comuni restano muti. I richiami ambientali sono indipendenti. Al massimo due zombie parlano insieme. Un nemico entro 5 m può prendere il posto di uno oltre i 12 m con una breve dissolvenza.
+I cinque file `audio-zombie/zombie_1.ogg` … `zombie_5.ogg` corrispondono in ordine a z1–z5. Z6, z7 e z8 comuni restano muti. I richiami ambientali sono indipendenti. Al massimo due zombie parlano insieme. Un nemico entro 5 m può prendere il posto di uno oltre i 12 m con una breve dissolvenza.
 
-I boss dei livelli 3, 6 e 9 usano rispettivamente `audio-boss/world_1.wav`, `world_2.wav` e `world_3.wav` all’atterraggio. Baal mantiene la voce del livello 6. Gli altri sei boss conservano i dialoghi precedenti.
+I boss dei livelli 3, 6 e 9 usano rispettivamente `audio-boss/world_1.ogg`, `world_2.ogg` e `world_3.ogg` all’atterraggio. Baal mantiene la voce del livello 6. Gli altri sei boss conservano i dialoghi precedenti.
 
-`voice-space.js` aggiorna volume, direzione stereo e filtro in base alla posizione della testa rispetto al giocatore. I WAV contengono già l’equalizzazione e la distorsione. Il gioco aggiunge il riverbero stereo dei boss in funzione della distanza. Il manifesto protegge 39 WAV di dialoghi, incluse le vecchie battute. La sintesi lascia inalterate le registrazioni anche con `--force`.
+`voice-space.js` aggiorna volume, direzione stereo e filtro in base alla posizione della testa rispetto al giocatore. Le registrazioni contengono già l’equalizzazione e la distorsione. Il gioco aggiunge il riverbero stereo dei boss in funzione della distanza. Il manifesto protegge 39 file di dialoghi, incluse le vecchie battute. La sintesi lascia inalterate le registrazioni anche con `--force`.
 
 ## Mutazioni e agguati
 

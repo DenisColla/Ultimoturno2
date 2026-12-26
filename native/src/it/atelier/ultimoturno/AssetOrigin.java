@@ -46,7 +46,7 @@ final class AssetOrigin {
             case "woff2": return "font/woff2";
             case "glb": return "model/gltf-binary";
             case "gltf": return "model/gltf+json";
-            case "ogg": return "audio/ogg";
+            case "ogg": case "opus": return "audio/ogg";
             case "wav": return "audio/wav";
             default: return "application/octet-stream";
         }

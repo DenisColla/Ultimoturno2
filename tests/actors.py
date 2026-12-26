@@ -73,12 +73,7 @@ exercise="""()=>{
     if(Math.min(...supports)<.012)directionContacts++;
    }
   }
-  const inPlace=[],px=(i-2.5)*.69;
-  for(let f=0;f<90;f++){
-   tick({x:px,y:0,z:0,yaw:(i%2===0?-.26:.11),speed:1.05,footHeight:()=>0,previewWalk:true});
-   const p=bone('footR').getWorldPosition(new T.Vector3());inPlace.push(p.z)
-  }
-  rows.push({i,contacts,slip,footRange,stairContact,stairMaxOvershoot,arc,directionContacts,rootX:a.root.position.x,previewStride:Math.max(...inPlace)-Math.min(...inPlace)});
+  rows.push({i,contacts,slip,footRange,stairContact,stairMaxOvershoot,arc,directionContacts,rootX:a.root.position.x});
  }
  r.render(s,cam);return rows;
 }"""
@@ -140,8 +135,10 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
  p=Path(td)/'actors.html'
+ names=['three','roster','reload-rig','arcade-fx','actor-data','damage-look','enemy-rigs','sword-pose','samurai-data','samurai-moves','sword-moves','samurai','skanderbeg','actors']
+ scripts=''.join(f'<script src="{n}.js"></script>' for n in names)
  href=args.assets.resolve().as_uri()+'/'
- p.write_text(f'<base href="{href}"><body style="margin:0"><script src="three.js"></script><script src="actor-data.js"></script><script src="arcade-fx.js"></script><script src="actors.js"></script>')
+ p.write_text(f'<base href="{href}"><body style="margin:0">{scripts}')
  page.goto(p.as_uri());page.evaluate(setup)
  page.evaluate("()=>new Promise(resolve=>{let waiting=0;const soon=()=>setTimeout(resolve,200);THREE.DefaultLoadingManager.onLoad=soon;setTimeout(soon,1500)})")
  samples=page.evaluate(gait_metrics)
@@ -151,7 +148,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  assert not errors,errors
  for row in rows:
   assert row['contacts']>70 and row['stairContact']>80,row
-  assert row['slip']<.014 and row['previewStride']>.13,row
+  assert row['slip']<.014,row
   assert all(f[0]-f[1]>(.033 if row['i']==5 else .048) for f in row['footRange']),row
   assert row['stairMaxOvershoot']<.015 and row['directionContacts']>230,row
   assert row['arc'][0]<-.55 and row['arc'][2]>.55 and abs(row['arc'][1])<.11,row

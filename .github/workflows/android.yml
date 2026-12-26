@@ -47,6 +47,7 @@ jobs:
         env:
           VARIANT: ${{ inputs.variant || 'cloud' }}
           COOP_RELAY_URL: ${{ inputs.relay_url || vars.COOP_RELAY_URL }}
+          TURNO_SITE_URL: ${{ vars.TURNO_SITE_URL }}
           STORE_B64: ${{ secrets.CLOUD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
         run: |

@@ -1,4 +1,4 @@
-"""Check that two real medkits heal the hero's material and meter in step."""
+"""Check that two real bites of food heal the hero's material and meter in step."""
 from pathlib import Path
 import argparse
 from game_harness import visit
@@ -11,6 +11,8 @@ def verify(source, browser):
         tap=lambda key:page.locator(key).tap()
         for key in ['#homeTraining','[data-world="empty"]','#startBtn','#pauseBtn','#addEnemies']:
             tap(key)
+        # Lurkers are placed at random. One waking up on the way would change the expected health.
+        page.evaluate('()=>{for(const e of ArcGame.debug.combat._propsList)e.ambush=false}')
         contact=page.evaluate("""() => replayGame(advance=>{
           for(let i=0;i<3500;i++){
             advance(1/30);
@@ -23,17 +25,20 @@ def verify(source, browser):
         })""")
         assert contact['heroHP']==40 and contact['heroStage']==3, contact
         tap('#clearEnemies')
-        coverage=[contact['heroCoverage']]
-        for hp,stage in [(70,2),(100,0)]:
+        coverage,hp=[contact['heroCoverage']],40
+        for _ in range(2):
             collected=page.evaluate(WALK,'health')
+            food,gain=collected['combat']['pickupFood'],collected['combat']['pickupGain']
+            assert food['tierPct'] in (.01,.02,.025,.035) and abs(gain-100*food['tierPct'])<.51,collected
+            hp+=gain
             assert collected['combat']['hp']==hp and collected['combat']['lastPickup']=='health',collected
             feedback=page.evaluate('ArcGame.getSnapshot().feedback')
-            assert feedback['heroHP']==hp and feedback['heroStage']==stage,feedback
-            assert int(page.locator('#healthMeter').get_attribute('aria-valuenow'))==hp
+            assert feedback['heroHP']==hp and feedback['heroStage']==2,feedback
+            assert int(page.locator('#healthMeter').get_attribute('aria-valuenow'))==round(hp)
             assert abs(feedback['shakeAngle'])<1e-6 and feedback['heroCoverage']<coverage[-1],feedback
             coverage.append(feedback['heroCoverage'])
-        assert coverage[-1]==0 and not failures and not remote,(coverage,failures,remote)
-        print('Two medkits collected on foot; health 40/70/100, material stages 3/2/0, coverage',coverage,flush=True)
+        assert not failures and not remote,(coverage,failures,remote)
+        print('Two bites collected on foot; health 40 to',hp,'coverage',coverage,flush=True)
 
 
 if __name__=='__main__':

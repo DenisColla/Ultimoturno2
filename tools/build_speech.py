@@ -28,6 +28,7 @@ from scipy import ndimage, signal
 from scipy.io import wavfile
 
 from asset_common import ASSETS, ROSTER
+import compress_audio
 
 FS = 44_100
 INDEX = ASSETS / "audio-boss" / "voices.json"
@@ -78,7 +79,7 @@ def jobs():
                                     ("baal", boss.get("phase2", {}), "it-IT")]:
             for i, text in enumerate(source.get("catchphrases", []), 1):
                 yield dict(actor=actor, line=i, text=text, lang=lang,
-                           file=f"audio-boss/{actor}_{i}.wav")
+                           file=f"audio-boss/{actor}_{i}.ogg")
 
 
 def sapi_voices():
@@ -265,6 +266,9 @@ def process(raw_path, job):
 
 
 def inspect(filename):
+    if filename.suffix == ".ogg":
+        return dict(duration=compress_audio.inspect(filename)["seconds"],
+                    sha256=hashlib.sha256(filename.read_bytes()).hexdigest())
     with wave.open(str(filename), "rb") as wav:
         if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (FS, 1, 2, "NONE"):
             raise ValueError("Richiesto PCM mono 44100 Hz 16 bit")
@@ -282,7 +286,7 @@ def player_recordings():
     paths = []
     seen = set()
     for i, clip in enumerate(ROSTER["protagonistTaunts"], 1):
-        name = f"audio-player/taunt_{i}.wav"
+        name = f"audio-player/taunt_{i}.ogg"
         if clip.get("source") != "recording" or clip["id"] != i or clip["file"] != name:
             raise ValueError(f"Registrazione fuori sequenza nel roster: {name}")
         path = ASSETS / name
@@ -343,7 +347,7 @@ def generate(engine="auto", force=False, check_only=False):
             staged = []
             for job in pending:
                 dest = ASSETS / job["file"]
-                wav = tmp / ("master_" + dest.name)
+                wav = tmp / ("master_" + dest.stem + ".wav")
                 data = process(tmp / dest.name, job)
                 wavfile.write(wav, FS, data)
                 job.update(inspect(wav))
@@ -352,9 +356,10 @@ def generate(engine="auto", force=False, check_only=False):
                 raise ValueError("Frasi duplicate")
             for wav, dest in staged:
                 dest.parent.mkdir(exist_ok=True, parents=True)
-                part = dest.with_suffix(".wav.tmp")
-                shutil.copyfile(wav, part)
-                part.replace(dest)
+                master = dest.with_suffix(".wav")
+                shutil.copyfile(wav, master)
+                compress_audio.compress(master)
+                master.unlink()
     if len({j["sha256"] for j in targets}) != len(targets):
         raise ValueError("Frasi duplicate")
     if not check_only and (pending or not INDEX.exists()):
@@ -366,7 +371,7 @@ def generate(engine="auto", force=False, check_only=False):
         part.replace(INDEX)
     for job in targets:
         print(f'{job["file"]:<43} {job["duration"]:.3f}s  {job["lang"]}  {job["voice"]} {job.get("pronunciation", "")}')
-    print(f"{len(recordings) + len(targets)} WAV verificati, {len(pending)} generati")
+    print(f"{len(recordings) + len(targets)} registrazioni verificate, {len(pending)} generati")
     return recordings + [ASSETS / j["file"] for j in targets] + ([INDEX] if INDEX.exists() else [])
 
 

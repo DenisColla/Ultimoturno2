@@ -6,9 +6,15 @@ Il menu riprende le prime 24 battute in 2/4 di **Arnaout, The Albanian Dance** i
 
 La traccia del gioco è un adattamento strumentale della melodia e del basso di questa edizione. Il generatore abbassa di un’ottava la voce superiore e riduce i raddoppi del basso. Simula due corde pizzicate, un registro grave e le risonanze della cassa. Non utilizza registrazioni o edizioni moderne. A 84 pulsazioni al minuto, la ripetizione dura circa 34,29 secondi. Le code di risonanza proseguono oltre il punto di giunzione.
 
-Per rigenerare il WAV mono PCM a 24 kHz usare `python tools/render_arnaout.py`. Il percorso è `build_apk/assets/audio-music/arnaout.wav`. Lo script fa parte della procedura di generazione e verifica delle risorse. Se si cambia il rendering, aggiornare dimensioni, durata e impronta nel manifesto prima di eseguire `python tools/check_project.py`.
+Per rigenerare la traccia usare `python tools/render_arnaout.py`. Il percorso è `build_apk/assets/audio-music/arnaout.ogg`. Lo script fa parte della procedura di generazione e verifica delle risorse. Se si cambia il rendering, aggiornare dimensioni, durata e impronta nel manifesto prima di eseguire `python tools/check_project.py`.
 
 Il video introduttivo resta muto. La musica entra nei 900 ms della transizione dal nero alla bandiera. Nella WebView del gioco le risorse sono locali e la riproduzione è abilitata all’avvio. Se il browser sospende l’audio, il primo gesto consente di riprenderlo. Il cambio di pannello non riavvia la traccia. Durante il caricamento la traccia resta in ascolto fino alla partenza effettiva, inclusa l’attesa del compagno. A quel punto si attenua in 760 ms mentre la musica del livello entra in 860 ms. La pausa sospende la musica del livello senza richiamare la bandiera.
+
+## Formato
+
+Le 92 registrazioni sono in Ogg Opus, 5,3 MB invece dei 31,6 MB dei WAV. La frequenza originale e il numero di canali restano nei metadati. `audio-decode.js` decodifica alla frequenza della registrazione, senza ricampionarla due volte, e raccorda il punto di giunzione delle tracce in ciclo. I buffer arrivano al mixer e a `voice-space.js` come prima, quindi posizione, filtro e riverbero non cambiano.
+
+Per aggiungere una registrazione: copiare il WAV nella cartella, eseguire `python tools/compress_audio.py` e poi `python tests/audio_codec.py`, che controlla che ogni file si decodifichi intero e alla sua frequenza.
 
 ## Effetti
 
