@@ -3,10 +3,10 @@
   'use strict';
   // Split modules. The page loads them first; Node tests may require this file alone.
   if(!window.UTCombatBosses&&typeof module==='object'&&typeof require==='function')
-    for(const part of ['economy','missions','ai','bosses'])require('./combat-'+part+'.js');
+    for(const part of ['economy','reactions','missions','ai','bosses'])require('./combat-'+part+'.js');
   const {MAX_PROPS,levels,coopQuota,hasElite,seeded,pickupSeed,MAX_BOSSES,openRecord,saveOpenRecord,kit,SHOP_WEAPONS,GORE,
     PACE,BITE,HEADSHOT,WOUND_TIER,ZONE_LIMIT,zoneGroup,ORDER,finiteGun,ACCESSORIES,LEK,SUPPLY_LEK,economy,catalog,
-    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek}=window.UTCombatEconomy;
+    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek}=window.UTCombatEconomy,RX=window.UTReactions;
   // The guidance and the host's rescue timer must agree, including stairs
   // and solid objects. The caller supplies two reusable scratch points.
   function reviveStatus(world,a,b,from,to){
@@ -778,12 +778,20 @@
       for(const gear of inventories){gear.magazines.ak=magazine('ak');if(!gear.lastFinite)gear.lastFinite='ak'}
       if(!host.sword){banner('AK-47 SBLOCCATO! (50 colpi)');emit('unlock',{weapon:'ak'})}
     }
+    // Glasses, toupee, hat or earpiece: whatever the head wears flies off once.
+    function dropGadget(e,direction,guest) {
+      const kind=e.model?.gadget|0;if(!kind)return;
+      const mesh=e.model.gadgetMesh,at=mesh.getWorldPosition(spurtAt);
+      fx?.gadget?.(mesh,direction,e.p.y);
+      e.model.setGadget(0);
+      emit('gadget',{kind,at:{x:at.x,y:at.y,z:at.z},targetId:e.id,partner:!!guest});
+    }
     function recycle(e) {
       if(e.rag){rags?.remove(e.rag);e.rag=null}
       bodyPieces?.clearActor(e.model);
       e.model.root.visible=false;group.remove(e.model.root);
       if(e.isBoss){e.model.dispose();return}
-      e.model.setElite?.(false);
+      e.model.setElite?.(false);e.model.setGadget?.(0);
       if(e.kind&&e.kind!=='normal'&&e.kind!=='runner')e.model.setKind?.('normal',1);
       for(let i=spurts.length-1;i>=0;i--)if(spurts[i].e===e)spurts.splice(i,1);
       if(!pools.has(e.lookIndex))pools.set(e.lookIndex,[]);
@@ -815,9 +823,18 @@
     }
     // Death: the animated rig hands over to the ragdoll from its current pose. The round's
     // impulse strikes the nodes nearest the wound; the knees give way.
+    const RAG_LIMBS=['armL','armR','thighL','thighR','head'],ragTone={limp:-1,clutch:NaN};
     function startRagdoll(e,source,contact,opts) {
       if(!rags||e.rag||e.gibbed)return null;
-      const rag=rags.add(e.model,{floor:e.p.y,where:e.p,owner:e,onSleep:settled});
+      // Blasts leave a dead weight. A bullet or a blade leaves some muscle tone, except in
+      // the limb it struck; a round in the belly or chest brings the hands to the wound.
+      let tone=null;
+      if(source!=='launcher'){
+        const key=zoneGroup(contact.zone);
+        tone=ragTone;ragTone.limp=RAG_LIMBS.indexOf(key);
+        ragTone.clutch=key==='torso'&&!(source==='sword')?clamp((contact.at.y-e.p.y)/(e.scale||1)*2-1.95,.2,.9):NaN;
+      }
+      const rag=rags.add(e.model,{floor:e.p.y,where:e.p,owner:e,onSleep:settled,tone});
       if(!rag)return null;
       e.rag=rag;e.impulse=0;
       const force=(RAG_FORCE[source]||30)*(hollow&&source!=='sword'?1.35:1);
@@ -876,6 +893,7 @@
       const zones=e.zones||(e.zones={}),after=(zones[key]||0)+power*gore*(hollow?1.4:1);zones[key]=after;
       const kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       if(kind==='torso'&&after>=ZONE_LIMIT.torso*1.4&&source!=='launcher'){burstBody(e,contact.direction);return}
+      if(kind==='head')dropGadget(e,contact.direction,guest);
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,heavy:false,corpse:true,sever:kind!=='torso'&&after>=(ZONE_LIMIT[kind]||999)};
       bodyImpact(e,source,contact,power,null,extra);
       emit('corpseHit',{at:{x:contact.at.x,y:contact.at.y,z:contact.at.z},zone:contact.zone,source});
@@ -1442,6 +1460,9 @@
       const burst=killed&&(cinematicKill||obliterate||torsoBurst||source==='launcher'&&(!!opts?.direct||opts?.blast<2.2));
       // A badly hurt leg that holds makes the zombie limp.
       if(!e.isBoss&&kind==='thigh'&&!sever&&!killed&&after>=ZONE_LIMIT.thigh*.5)e.limp=key.slice(-1);
+      // Each region answers in its own way; blades and blasts keep the whole-body recoil.
+      const reaction=!killed&&!bladeHit&&source!=='launcher'?RX.strike(e,kind,key.slice(-1),at,direction):'';
+      if(kind==='head'||burst||bladeHit&&killed)dropGadget(e,direction,guest);
       let split=false,still=0;
       if(bladeHit){
         const {planeNormal,flaming}=opts;
@@ -1507,7 +1528,7 @@
           if(detail.cinematic)tearEffect(at,direction,e.p.y,12,false,true);
         }
       }
-      else {if(!coop)score+=2;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at})}
+      else {if(!coop)score+=2;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at,reaction})}
     }
     function hurtPlayer(e,contact,raw,origin,claw,victim){
       const guest=victim===partner;

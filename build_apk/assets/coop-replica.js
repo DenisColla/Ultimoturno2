@@ -5,7 +5,7 @@
  * field per actor and interest culling around the guest. */
 (function(host){
   'use strict';
-  const T=host.THREE,VERSION=3,MAX_EVENTS=96,STRIDE=32;
+  const T=host.THREE,VERSION=4,MAX_EVENTS=96,STRIDE=32;
   const LOCAL_PLAYER=-999,TEAMMATE=-998,HP10=1500;
   // STILL: a ragdoll whose joints match the last ones sent; the row omits them
   // and the guest keeps its last pose.
@@ -25,7 +25,8 @@
    (style!==1||i<4||i===5||i===6)&&(i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3);
   // Open world: one kind field per actor (UTOpenWaves.KINDS index, +8 while
   // the Sentinel's golden shield is up) instead of more flag bits.
-  const ROW=18,OPEN_ROW=19,SHIELD=8,BOSS_KIND=7,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
+  // The last two fields of every row are the localized hit: stumble and torn shoulder.
+  const ROW=20,OPEN_ROW=21,GADGET=128,SHIELD=8,BOSS_KIND=7,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
   // Interest culling for the 400 m city: actors within 70 m of the guest,
   // bosses and Sentinels always, at most 40 actors and 12 corpses.
   const INTEREST=70,CORPSE_RANGE=45,MAX_ACTORS=40,MAX_CORPSES=12;
@@ -140,9 +141,10 @@
       (e.isRunner?RUNNER:0)|(e.isBoss?BOSS:0)|(e.falling?FALL:0)|(r?RAG:0)|(still?STILL:0)|(e.phase===2?BAAL:0);
     // A Hound in mid-leap travels with its hop height.
     const a=[slot,e.lookIndex,e.id,flags,q(e.hp,10),q(e.maxHp||e.hp,10),q(p.x),q(p.y+(open&&!r&&e.hop>0?e.hop:0)),q(p.z),
-      q(wrapped(e.yaw),1000),q(e.swing)*(e.swingSide?-1:1),q(e.hitTime),q(Math.min(1,(e.deadTime||0)/.69)),
-      q(e.mutation),e.rising>0?q(1-e.rising/e.riseDuration):-1,q(e.charge),e.limp==='L'?-1:e.limp==='R'?1:0,cuts];
+      q(wrapped(e.yaw),1000),q(e.swing)*(e.swingSide?-1:1),e.snap>.02?-Math.max(1,q(e.snap)):q(e.hitTime),q(Math.min(1,(e.deadTime||0)/.69)),
+      q(e.mutation),e.rising>0?q(1-e.rising/e.riseDuration):-1,q(e.charge),e.limp==='L'?-1:e.limp==='R'?1:0,cuts+GADGET*(e.model?.gadget|0)];
     if(open)a.push((e.kindIndex|0)&7|(e.shielded&&shieldUp&&e.hp>0?SHIELD:0));
+    a.push(e.trip>0?q(host.UTReactions.tripPose(e)):0,q(e.twist||0));
     if(r&&!still)for(let i=0;i<39;i++)a.push(rest.q[i]-a[6+i%3]);
     return a;
   }
@@ -258,8 +260,8 @@
       if(!Array.isArray(a)||!int(a[0],0,seen.length-1)||seen[a[0]]||!int(a[1],0,7)||
         !int(a[3],0,1023)||(a[3]&STILL)&&!(a[3]&RAG)||a.length!==((a[3]&RAG)&&!(a[3]&STILL)?base+39:base)||
         !int(a[4],0,100000)||!int(a[5],a[4],100000)||!int(a[9],-3142,3142)||!int(a[10],-100,100)||
-        !int(a[11],0,100)||!int(a[12],0,100)||!int(a[13],0,100)||!int(a[14],-1,100)||
-        !int(a[15],0,100)||!int(a[16],-1,1)||!int(a[17],0,127))return false;
+        !int(a[11],-100,100)||!int(a[12],0,100)||!int(a[13],0,100)||!int(a[14],-1,100)||
+        !int(a[15],0,100)||!int(a[16],-1,1)||!int(a[17],0,GADGET*5-1)||!int(a[base-2],-100,100)||!int(a[base-1],-100,100))return false;
       const [slot,,id,flags]=a,boss=slot>=total&&slot<total+recipes.length;
       if(!!(flags&BOSS)!==boss||!!(flags&(PROP|EXTRA))!==(slot>=total+2)||(flags&BAAL)&&(!boss||open||level!==6))return false;
       if(open){
@@ -431,6 +433,7 @@
       if(e.isBoss&&e.hp>0)effect('bossSilence',{actor:e.model});
       e.hp=0;e.model.root.visible=false;e.model.stopSpeaking?.();e.model.ragdollRelease?.();
       e.model.setElite?.(false);e.model.damageLook?.reset?.();
+      e.model.setGadget?.(0);
       if(open&&!e.isBoss&&e.kind){e.model.setShield?.(false);e.model.setKind?.('normal',1)}
       if(!e.isBoss)pools[e.lookIndex].push(e.model);
       e.kind=0;e.shield=false;e.scale=e.isBoss?2:1;
@@ -444,8 +447,8 @@
       s.bossPhase=e.phase||0;s.charge=e.charge;s.isElite=e.isElite;s.mutation=e.mutation;
       e.model.update(dt,s);
     }
-    // Joint offsets follow the row: 18 fields, 19 with the open world's kind.
-    const base=open?OPEN_ROW:ROW;
+    // Joint offsets follow the row: 20 fields, 21 with the open world's kind.
+    const base=open?OPEN_ROW:ROW,away={x:0,y:0,z:0};
     function readActor(a,t){
       const e=slots[a[0]],flags=a[3],prop=!!(flags&PROP),old=e.seen!==0;
       const yaw=a[9]/1000,wasPinned=e.pinned,wasProp=e.prop,wasFalling=e.falling;
@@ -477,7 +480,9 @@
       }
       e.pose.limp=a[16]<0?'L':a[16]>0?'R':null;
       e.pose.swing=Math.abs(a[10])/100;e.pose.swingSide=+(a[10]<0);
-      e.pose.hit=a[11]/100;e.pose.dead=a[12]/100;e.pose.rise=a[14]<0?undefined:a[14]/100;
+      // A head hit travels in the sign: the flinch fades with the whip of the neck.
+      e.pose.hit=Math.abs(a[11])/100;e.pose.snap=a[11]<0?-a[11]/100:0;
+      e.pose.trip=a[base-2]/100;e.pose.twist=a[base-1]/100;e.pose.dead=a[12]/100;e.pose.rise=a[14]<0?undefined:a[14]/100;
       const growth=a[13]/100;
       if(e.mutation!==growth){
         if(e.mutation<.23&&growth>=.23)effect('eliteMutation',{at:e.p});
@@ -487,9 +492,18 @@
         e.mutation=growth;e.model.setEliteProgress?.(growth);
         if(e.isElite)e.model.setElite?.(true);
       }
-      if(e.cuts!==a[17]){
-        for(let i=0;i<parts.length;i++)if((a[17]&~e.cuts)&(1<<i))e.model.damageLook?.removePart?.(parts[i]);
-        e.cuts=a[17];
+      const cuts=a[17]%GADGET,gadget=a[17]/GADGET|0;
+      if(!e.isBoss&&gadget!==(e.model.gadget|0)){
+        // Knocked off on the host's phone: here it flies away from the wearer's face.
+        if(old&&!gadget){
+          away.x=-Math.sin(e.yaw);away.z=-Math.cos(e.yaw);
+          fx.gadget?.(e.model.gadgetMesh,away,e.p.y);effect('gadget',{at:e.p,kind:e.model.gadget});
+        }
+        e.model.setGadget?.(gadget);
+      }
+      if(e.cuts!==cuts){
+        for(let i=0;i<parts.length;i++)if((cuts&~e.cuts)&(1<<i))e.model.damageLook?.removePart?.(parts[i]);
+        e.cuts=cuts;
       }
       if(old&&wasProp&&!prop){
         e.model.beginRise?.(wasPinned);effect('ambush',{at:e.p,wall:wasPinned});

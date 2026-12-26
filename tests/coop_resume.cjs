@@ -109,7 +109,7 @@ async function deterministic(){
   }
   const hello=JSON.parse(a.sent[0]);
   // 2.0 hello: a fourth element, the kit [GAME, tier, dmg, hp, spd, look] (neutral without UTUpgrades).
-  assert.deepEqual(hello[2],['UT/2.0/5','salo',[1,hello[2][2][1],'open'],[2,0,0,0,0,[0,0,0,0,0]]]);
+  assert.deepEqual(hello[2],['UT/2.0/5','salo',[1,hello[2][2][1],'open'],[3,0,0,0,0,[0,0,0,0,0]]]);
   // Inputs: 16 numbers with parry / dash bits and the Iaido charge; 2.0 adds an
   // optional 17th (bit0 Lame, bit1 Furia), so only 0..3 is accepted there.
   for(const bad of [input(0,2),input(0,0,-1),input(0,0,0,1.6),input().slice(0,15),[...input(),4],[...input(),.5],[...input(),0,0]])
@@ -258,10 +258,10 @@ async function paired(){
  const ws=p.sockets[0];ws.open();
  assert.deepEqual(JSON.parse(ws.sent[0]),{action:'join',version:1,code});
  ws.message({event:'connected',role:'guest'});
- assert.deepEqual(JSON.parse(ws.sent[1]),['hello',1,['UT/2.0/5','edo',null,[2,0,0,0,0,[0,0,0,0,0]]]]);
+ assert.deepEqual(JSON.parse(ws.sent[1]),['hello',1,['UT/2.0/5','edo',null,[3,0,0,0,0,[0,0,0,0,0]]]]);
  assert(!p.relay.resumable);
  ws.message({event:'ticket',ticket});assert(p.relay.resumable);
- ws.message('["hello",1,["UT/2.0/5","salo",[4,77,"levels"],[2,0,0,0,0,[0,0,0,0,0]]]]');
+ ws.message('["hello",1,["UT/2.0/5","salo",[4,77,"levels"],[3,0,0,0,0,[0,0,0,0,0]]]]');
  await turn();
  assert.equal(p.setup.level,4);assert.equal(p.setup.mode,'levels');
  assert.equal(JSON.parse(ws.sent.at(-1))[0],'ready');

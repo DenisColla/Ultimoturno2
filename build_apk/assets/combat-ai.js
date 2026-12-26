@@ -3,6 +3,7 @@
 (function(host){
 'use strict';
   const {AMBUSH_RANGE,RISE,WALL_RISE,MUTATION,hasElite,seeded,KIND_INDEX,PACE,clamp,flat,validPoint}=host.UTCombatEconomy;
+  const RX=host.UTReactions;
   function create(M){
     const {library,standingBody,bodyTouches,npcBody,world,player,getPlayerBody,partner,getPartnerBody,level,playZombieVoice,
       open,OW,training,coop,nextArchetype,tier,clawDamage,swingTime,swingRest,STRIKE,CLAW_REACH,lift,sectors,
@@ -48,6 +49,7 @@
         attackTimer:.36,zones:{},limp:null,woke:M.age,navTimer:0
       });
       enemyTraits(e);
+      e.model.setGadget?.(RX.gadgetFor(e.lookIndex,e.id));
       e.model.root.visible=true;npcs.push(e);
       animate(e,0,0,0,0);
       emit('ambush',{at:{...p},shot:!!shot,wall,runner:false,elite:false});notify();
@@ -261,6 +263,7 @@
       const e=enemyRecord(model,i,p,entry.path,vitality,M.spawned);
       if(open)e.kind=openDeck[M.spawned-M.waveStart]||'normal';
       enemyTraits(e);
+      model.setGadget?.(RX.gadgetFor(i,M.spawned,e.kind));
       model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
       M.spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.elite,archetypeId,kind:e.kind});
       if(open&&e.shielded)M.sentinelArrived(e);
@@ -271,12 +274,14 @@
         yaw:Math.atan2(player.x-p.x,player.z-p.z),path,goal:{...player},navTimer:.7+(id%3)*.10,
         attackTimer:.9,swing:0,swingSide:id%2,hitTime:0,deadTime:0,nextTouch:0,contactUntil:0,impulse:0,
         impactDir:{x:0,z:1},impactHeight:.6,stuck:0,attempts:0,lastProgress:{...p},progressClock:0,
-        speedFactor:1,isRunner:false,animRate:1,vy:0};
+        speedFactor:1,isRunner:false,animRate:1,vy:0,
+        trip:0,tripSpan:1,tripSide:1,twist:0,snap:0};
     }
     function animate(e,dt,vx,vz,speed) {
       e.model.update(dt,{...e.p,y:e.hop?e.p.y+e.hop:e.p.y,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
         firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
-        hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,footHeight:e.falling?null:groundFoot,
+        hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,
+        trip:RX.tripPose(e),twist:e.twist,snap:e.snap,footHeight:e.falling?null:groundFoot,
         airborne:e.falling||e.hop>.04,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
         isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
     }
@@ -474,6 +479,7 @@
         if(validPoint(moved))e.p=moved;
         e.impulse*=Math.exp(-dt*6.6);
       }
+      RX.step(e,dt);
       if(e.hp<=0){e.deadTime+=dt;if(!e.rag)animate(e,dt,0,0,0);return}
       if(e.charge>0){animate(e,dt,0,0,0);return}
       if(e.rising>0){
@@ -537,7 +543,7 @@
       // Shuffle while the arm goes up, lunge into the slash, then stagger.
       const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
       // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
-      const pace=pursuit*e.speedFactor*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge;
+      const pace=pursuit*e.speedFactor*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge*RX.pace(e);
       const old=e.p;
       if(to) {
         let dx=to.x-old.x,dz=to.z-old.z,dist=Math.hypot(dx,dz);

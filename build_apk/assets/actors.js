@@ -840,6 +840,24 @@
    return bakeParts(parts);
   });
  }
+ // What an enemy wears on its head until a round knocks it off (combat-reactions.js):
+ // 1 glasses, 2 toupee, 3 felt hat, 4 bodyguard earpiece. Head-local, one material.
+ function gadgetGeometry(kind,variant){
+  if(kind===1)return glassesGeometry(variant);
+  return geo('gadget-'+kind+'-'+variant,()=>{
+   if(kind===2)return bakeParts([[placed(dome(.106,.1,.124),0,.074,-.014,-.16,.14),'#8a4a1c'],
+    [placed(new T.SphereGeometry(1,14,8).scale(.074,.03,.044),.014,.112,.092,.5,.14,-.16),'#a55d25'],
+    [placed(new T.SphereGeometry(1,12,8).scale(.046,.024,.034),-.046,.094,.09,.4,.1,.34),'#94501f']]);
+   if(kind===3)return bakeParts([[placed(new T.CylinderGeometry(.168,.168,.009,28),0,.09,-.006,-.13,0,.05),'#2b2622'],
+    [placed(new T.CylinderGeometry(.094,.119,.11,28),0,.146,-.014,-.13,0,.05),'#352f29'],
+    [placed(band(.121,.026,.121),0,.104,-.009,-.13,0,.05),'#8d1c1f']]);
+   const parts=[];
+   parts.push([placed(new T.SphereGeometry(1,10,8).scale(.013,.017,.013),.083,.034,.004),'#e9e4d8']);
+   parts.push([placed(new T.TorusGeometry(.027,.0045,6,14,Math.PI*1.2),.089,.04,-.012,0,Math.PI/2,.5),'#d9d3c4']);
+   for(let i=0;i<9;i++)parts.push([placed(new T.TorusGeometry(.0085,.0034,5,9),.086-i*.0016,.006-i*.0125,-.024-i*.0045,1.35),'#efeadf']);
+   return bakeParts(parts);
+  });
+ }
  // Spine space: tactical backpack (3) and bandolier (4).
  function packGeometry(kind,variant){
   return geo('acc-'+kind+'-'+variant,()=>{
@@ -1656,6 +1674,15 @@
     const lp=(gaitPhase+(limp==='L'?0:.5))%1,load=lp<stance?Math.sin(Math.PI*lp/stance):0,sign=limp==='L'?1:-1;
     const k=load*(.6+.4*effort);bones.hips.position.y-=.07*k;bones.hips.rotation.z+=sign*.14*k;bones.hips.position.x+=sign*.03*k;
    }
+   // Localized hits. `trip` runs from 0 to 1 with the sign of the leg (left +);
+   // the knee gives way at once and the body climbs back on it.
+   const trip=zombie?clamp(Number(state.trip)||0,-1,1)*(1-fall):0,tripSign=trip<0?-1:1;
+   const buckle=trip?Math.sin(Math.PI*Math.pow(Math.min(1,Math.abs(trip)),.58)):0;
+   const twist=zombie?clamp(Number(state.twist)||0,-1,1)*(1-fall):0,snap=zombie?clamp(Number(state.snap)||0,0,1)*(1-fall):0;
+   if(buckle>0){
+    bones.hips.position.y-=.17*buckle;bones.hips.position.x+=tripSign*.045*buckle;bones.hips.position.z+=.05*buckle;
+    bones.hips.rotation.x+=.15*buckle;bones.hips.rotation.z+=tripSign*.20*buckle;
+   }
    if(regalia)regalia.step(dt,state,elapsed,drive,fall,tuck);
    // Flying kick: the feet leave the ground with the body (knees tucked).
    const jumpFeet=regalia?.jump?regalia.jump*1.12:0;
@@ -1748,6 +1775,20 @@
     bones.neck.rotation.set(-.018+(zombie?.045:0)+fallZ*flinch*.10,0,(zombie?off*1.2:0)-fallX*flinch*.09,'YXZ');
     bones.head.rotation.set(-.024+.018*idle+(zombie?.043*Math.sin(elapsed*factor+variation):0)+fallZ*bend*.43,
      zombie?.077*Math.sin(elapsed*.83+variation):-.023*swing*effort,-off-fallX*bend*.45,'YXZ');
+    // Localized hits (combat-reactions.js): the head whips back, a struck
+    // shoulder turns the trunk, a struck leg pitches the body forward.
+    if(snap>0){
+     bones.neck.rotation.x+=fallZ*snap*.30;bones.neck.rotation.z-=fallX*snap*.24;
+     bones.head.rotation.x+=fallZ*snap*.42;bones.head.rotation.z-=fallX*snap*.34;
+    }
+    if(twist){
+     bones.spine.rotation.y+=twist*.72;bones.spine.rotation.z-=twist*.13;
+     bones.neck.rotation.y-=twist*.24;bones.head.rotation.y-=twist*.22;
+    }
+    if(buckle>0){
+     bones.spine.rotation.x+=.46*buckle;bones.spine.rotation.z-=tripSign*.17*buckle;
+     bones.neck.rotation.x-=.20*buckle;bones.head.rotation.x-=.16*buckle;
+    }
     // The crouch bends the back forward while the head keeps watching the prey.
     if(posture&&!dead){bones.spine.rotation.x+=.5*posture;bones.neck.rotation.x-=.34*posture;bones.head.rotation.x-=.28*posture}
     applyHeadTaunt();
@@ -1780,6 +1821,15 @@
       const up=smooth(state.charge);
       ax=mix(ax,-1.26,up);ay=mix(ay,-sign*.38,up);az=mix(az,sign*.23,up);
       fx=mix(fx,-.76,up);hx=mix(hx,.28,up);
+     }
+     if(twist){
+      // The struck arm is thrown the way the round pushed it.
+      const flung=twist*sign;
+      ax+=flung*.86;az+=sign*Math.abs(twist)*.42;fx-=Math.abs(twist)*.38;
+     }
+     if(buckle>0){
+      // Both hands reach out for balance, wider on the side that gives way.
+      ax-=.52*buckle;az+=sign*(sign===tripSign?.62:.34)*buckle;fx+=.24*buckle;
      }
      bones['arm'+side].rotation.set(ax,ay,az);
      bones['fore'+side].rotation.set(fx,sign*.06,0);
@@ -1946,6 +1996,19 @@
     sync(){for(const [helper,driver] of blended)helper.quaternion.copy(identity).slerp(driver.quaternion,.5)}
    });
   }else damageLook=window.ArcDamageLook?.attach(actor,zombie);
+  if(zombie&&!boss){
+   // One mesh per body, built with it: the fight only swaps shared geometry.
+   const wearable=new T.Mesh(gadgetGeometry(1,variant),mat('gadget',()=>
+    new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.08,side:T.DoubleSide})));
+   wearable.name='accessorio';wearable.visible=false;bones.head.add(wearable);
+   actor.gadget=0;actor.gadgetMesh=wearable;
+   actor.setGadget=kind=>{
+    kind|=0;if(kind===actor.gadget)return;
+    actor.gadget=kind;
+    if(kind)wearable.geometry=gadgetGeometry(kind,variant);
+    wearable.visible=!!kind;
+   };
+  }
   if(enemyRig){
    const armR=bodyCapsules.find(c=>c.zone==='armR'),foreR=bodyCapsules.find(c=>c.zone==='foreR');
    let mutating=false;
