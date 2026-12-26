@@ -1,9 +1,12 @@
 /* Ultimo Turno. All timings, ranges, and effects below are arcade game rules. */
 (function () {
   'use strict';
-  const MAX_PROPS=8, AMBUSH_RANGE=3.4, RISE=.45, WALL_RISE=.36, MUTATION=1.35;
-  const levels = [12, 18, 22, 26, 28, 30, 32, 34, 36, 38, 40, 42, 45];
-  const coopQuota=level=>Math.round(levels[level-1]*1.2);
+  // Split modules. The page loads them first; Node tests may require this file alone.
+  if(!window.UTCombatBosses&&typeof module==='object'&&typeof require==='function')
+    for(const part of ['economy','missions','ai','bosses'])require('./combat-'+part+'.js');
+  const {MAX_PROPS,levels,coopQuota,hasElite,seeded,pickupSeed,MAX_BOSSES,openRecord,saveOpenRecord,kit,SHOP_WEAPONS,GORE,
+    PACE,BITE,HEADSHOT,WOUND_TIER,ZONE_LIMIT,zoneGroup,ORDER,finiteGun,ACCESSORIES,LEK,SUPPLY_LEK,economy,catalog,
+    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek}=window.UTCombatEconomy;
   // The guidance and the host's rescue timer must agree, including stairs
   // and solid objects. The caller supplies two reusable scratch points.
   function reviveStatus(world,a,b,from,to){
@@ -11,168 +14,7 @@
     if(Math.hypot(a.x-b.x,a.z-b.z)>2)return 'far';
     return world.clearLine(from.set(a.x,a.y+.88,a.z),to.set(b.x,b.y+.88,b.z))?'near':'blocked';
   }
-  const hasElite=level=>[2,3,5,6,8,9,11,12].includes(level);
-  function seeded(seed){let x=(Math.abs(Math.floor(seed))%2147483646)+1;return ()=>{x=x*16807%2147483647;return (x-1)/2147483646}}
-  const rounded=n=>Math.round(n*100)/100;
-  const pickupSeed=(world,level,training=false)=>level*29389+(training?401:0)+String(world.kind||'').length*213+19*(world.rooms?.length||1);
-  const MAX_BOSSES=2,MAX_DROPS=coopQuota(levels.length)+MAX_BOSSES+MAX_PROPS/2;
-  // Stable numeric kind for replication (same order as UTOpenWaves.KINDS).
-  const KIND_INDEX={normal:0,runner:1,elite:2,armored:3,hound:4,brute:5,sentinel:6,boss:7};
-  // Open-world save: turno.openworld = {best:{wave,kills,seconds}, clears}.
-  function openRecord(){
-    try{
-      const r=JSON.parse(localStorage.getItem('turno.openworld')||'null'),b=r?.best;
-      const n=v=>Number.isFinite(+v)&&+v>=0?Math.floor(+v):0;
-      return {best:b?{wave:Math.min(6,n(b.wave)),kills:n(b.kills),seconds:n(b.seconds)}:null,clears:n(r?.clears)};
-    }catch(e){return {best:null,clears:0}}
-  }
-  function saveOpenRecord(won,wave,kills,seconds){
-    const r=openRecord(),b=r.best;
-    // A higher wave wins; then more kills; a clear also prefers the faster time.
-    const better=!b||wave>b.wave||wave===b.wave&&(kills>b.kills||won&&kills===b.kills&&seconds<b.seconds);
-    if(better)r.best={wave,kills,seconds};
-    if(won)r.clears++;
-    try{localStorage.setItem('turno.openworld',JSON.stringify(r))}catch(e){}
-    return r;
-  }
-  // Base guns keep an endless reserve. Purchased guns (price>0) carry a finite
-  // reserve; pen = how many zombies one round can pass through and still hurt.
-  const kit = {
-    pistol: {capacity: 12, wait: .28, reload: 1.05, power: 34, color: 0xffdfa0},
-    ak: {name:'AK-47',capacity: 25, wait: .115, reload: 1.35, power: 24, reserve: 25, maxReserve: 100, color: 0xffb686},
-    launcher: {capacity: 3, wait: .75, reload: 1.8, power: 122, color: 0x7cead4},
-    shotgun: {capacity:6, wait:.66, power:210, color:0xffe6a3},
-    mp5: {name:'MP5-SD',capacity:30,wait:60/800,reload:1.65,power:22,spread:.015,pen:1,auto:true,reserve:120,maxReserve:240,price:1200,wall:'ak'},
-    m870: {name:'Remington M870',capacity:8,wait:60/72,reload:2.6,power:14,pellets:8,spread:.075,close:5,pen:1,reserve:32,maxReserve:64,price:1800,heavy:true,wall:'shotgun'},
-    python: {name:'Colt Python .44',capacity:6,wait:60/140,reload:2.2,power:110,pen:2,reserve:24,maxReserve:60,price:2400,heavy:true,wall:'pistol'},
-    scar: {name:'FN SCAR-H',capacity:20,wait:60/580,reload:2.0,power:48,pen:2,auto:true,reserve:80,maxReserve:180,price:3200,wall:'pistol'},
-    barrett: {name:'Barrett M82 .50',capacity:5,wait:60/48,reload:3.1,power:285,pen:3,reserve:15,maxReserve:40,price:4500,heavy:true,obliterate:true,wall:'pistol'},
-    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:42,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,walk:.8,wall:'ak'}
-  };
-  const SHOP_WEAPONS=['mp5','m870','python','scar','barrett','m249'];
-  // Gore: how much a weapon tears (droplets, splatter size, zone damage) and the wound tier it leaves.
-  const GORE={pistol:1,mp5:1.15,ak:1.55,m870:2.4,python:2.1,scar:1.85,barrett:3.8,m249:1.75,launcher:6,shotgun:2.4,sword:4.5};
-  // Campaign curve per level (pursuit speed, claw damage) and head multiplier.
-  const PACE=1.05,BITE=1.076,HEADSHOT=2.5;
-  const WOUND_TIER={pistol:1,mp5:1,ak:2,m870:2,scar:2,m249:2,shotgun:2,python:3,barrett:3,launcher:3,sword:3};
-  // Accumulated (gore-weighted) damage at which a zone gives way.
-  const ZONE_LIMIT={head:95,arm:70,thigh:85,torso:260};
-  function zoneGroup(zone){
-    if(zone==='head')return 'head';
-    const m=/^(arm|fore|hand|thigh|shin|foot)([LR])$/.exec(zone||'');
-    return m?(/^(arm|fore|hand)$/.test(m[1])?'arm':'thigh')+m[2]:'torso';
-  }
-  const pistolBaseDamage=kit.pistol.power;
-  const BOSS_SCALE=2,BOSS_SPEED_FACTOR=.90;
-  const ORDER=['pistol','ak','launcher','shotgun',...SHOP_WEAPONS,'sword'];
-  const finiteGun=id=>id==='ak'||!!kit[id]?.price;
-  // Accessories. scope: 'match' lasts the current game, 'level' the current
-  // level, 'perm' forever, 'stack' is a stored consumable.
-  const ACCESSORIES={
-    kevlar:{name:'Giubbotto Kevlar',price:1000,scope:'match',text:'+100 armatura. Assorbe l\'80% dei danni degli artigli. Vale per la partita in corso.'},
-    speed:{name:'Super Velocità',price:1500,scope:'perm',text:'Movimento +30% e ricarica più rapida del 25%. Permanente.'},
-    laser:{name:'Mira Laser',price:1600,scope:'perm',text:'Laser rosso visibile, dispersione dimezzata e bonus colpo alla testa. Permanente.'},
-    belt:{name:'Cinturone Sciacallo',price:1400,scope:'perm',text:'+20% probabilità di munizioni dagli zombie e riserva massima +50%. Permanente.'},
-    hollow:{name:'Munizioni Hollow-Point',price:900,scope:'level',text:'+35% spinta e +40% danni da smembramento. Solo per il livello in corso.'},
-    adrenaline:{name:'Iniettore Adrenalina',price:800,scope:'stack',max:2,text:'Consumabile (max 2). Rallenta i nemici per 8 s, senza curare le ferite.'}
-  };
-  // Monetary fields (including the legacy public name "points") are integer Lek.
-  // Arcade score and records are separate and do not purchase items.
-  const LEK=1000,SUPPLY_LEK=500*1000,lekDigits=new Intl.NumberFormat('it-IT',{maximumFractionDigits:0});
-  const amount=n=>Number.isFinite(+n)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(+n))):0;
-  for(const id of SHOP_WEAPONS)kit[id].price*=LEK;
-  for(const accessory of Object.values(ACCESSORIES))accessory.price*=LEK;
-  const economy=(()=>{
-    const load=(k,f)=>{try{const raw=localStorage.getItem('turno.'+k);return raw?JSON.parse(raw):f}catch(e){return f}};
-    const save=(k,v)=>{try{localStorage.setItem('turno.'+k,JSON.stringify(v))}catch(e){}};
-    const ownedRaw=load('owned',[]),upRaw=load('upgrades',[]);
-    try{localStorage.removeItem('turno.akUnlocked');localStorage.removeItem('turno.pistolKills')}catch(e){}
-    // A separate storage key avoids ever multiplying a migrated balance twice.
-    // Keep legacy numeric balances. Once purchased, write the hero and
-    // balance in the same storage operation so a failed save costs nothing.
-    const wallet=load('lek',null),paid=wallet?.hero==='skanderbeg';
-    // 'samurai' alone in the wallet means that only the second sword hero is owned.
-    const paidSamurai=wallet?.hero==='samurai'||paid&&wallet.samurai===true,wrapped=paid||paidSamurai;
-    const savedLek=wrapped?wallet.balance:wallet;
-    const data={
-      skanderbeg:paid,samurai:paidSamurai,points:amount(savedLek??(amount(load('points',0))*LEK)),
-      owned:Array.isArray(ownedRaw)?ownedRaw.filter(id=>SHOP_WEAPONS.includes(id)):[],
-      upgrades:Array.isArray(upRaw)?upRaw.filter(id=>ACCESSORIES[id]?.scope==='perm'):[],
-      adrenaline:Math.max(0,Math.min(2,Math.floor(Number(load('adrenaline',0))||0)))
-    };
-    if(savedLek===null)save('lek',data.points);
-    const record=(balance,knight=data.skanderbeg,samurai=data.samurai)=>!knight&&!samurai?balance:
-      knight&&samurai?{hero:'skanderbeg',samurai:true,balance}:{hero:knight?'skanderbeg':'samurai',balance};
-    const SWORD_HEROES=['skanderbeg','samurai'];
-    const setBalance=n=>{data.points=amount(n);save('lek',record(data.points));return data.points};
-    return {
-      format:n=>lekDigits.format(amount(n))+' Lek',
-      get points(){return data.points},get owned(){return data.owned.slice()},get adrenaline(){return data.adrenaline},
-      get akUnlocked(){return false},get pistolKills(){return 0},
-      ownsHero:id=>SWORD_HEROES.includes(id)&&data[id]===true,
-      buyHero(id,price){
-        if(!SWORD_HEROES.includes(id)||price!==7000*LEK)return {ok:false,message:'Personaggio non disponibile.'};
-        if(data[id])return {ok:true};
-        if(data.points<price)return {ok:false,message:'Lek insufficienti.'};
-        const balance=data.points-price;
-        try{localStorage.setItem('turno.lek',JSON.stringify(record(balance,data.skanderbeg||id==='skanderbeg',data.samurai||id==='samurai')))}
-        catch(_){return {ok:false,message:'Salvataggio non riuscito. Nessun addebito.'}}
-        data.points=balance;data[id]=true;
-        return {ok:true};
-      },
-      owns:id=>data.owned.includes(id),has:id=>data.upgrades.includes(id),
-      addPoints(n){return setBalance(data.points+amount(n))},
-      setPoints:setBalance,
-      spend(n){if(!Number.isSafeInteger(n)||n<=0||data.points<n)return false;setBalance(data.points-n);return true},
-      grantWeapon(id){if(SHOP_WEAPONS.includes(id)&&!data.owned.includes(id)){data.owned.push(id);save('owned',data.owned)}},
-      grantUpgrade(id){if(ACCESSORIES[id]?.scope==='perm'&&!data.upgrades.includes(id)){data.upgrades.push(id);save('upgrades',data.upgrades)}},
-      setAdrenaline(n){data.adrenaline=Math.max(0,Math.min(2,n|0));save('adrenaline',data.adrenaline)},
-      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills','heroUpgrades','wardrobe','wardrobeOwned'])try{localStorage.removeItem('turno.'+k)}catch(e){}
-        Object.assign(data,{points:0,skanderbeg:false,samurai:false,owned:[],upgrades:[],adrenaline:0})}
-    };
-  })();
-  // Catalogue for the store UI. Prices and texts are read-only copies.
-  const shopStats=id=>({damage:kit[id].power*(kit[id].pellets||1),rpm:Math.round(60/kit[id].wait),
-    clip:kit[id].capacity,reserve:kit[id].reserve,pen:kit[id].pen||1});
-  const catalog={
-    stats:Object.fromEntries(ORDER.filter(id=>kit[id]).map(id=>[id,shopStats(id)])),
-    weapons:SHOP_WEAPONS.map(id=>({id,name:kit[id].name,price:kit[id].price,stats:shopStats(id)})),
-    accessories:Object.entries(ACCESSORIES).map(([id,a])=>({id,...a}))
-  };
-  // The menu shares the saved inventory. Round-only items need a live match.
-  function storeStatus(match){
-    const pts=economy.points,list=Object.create(null);
-    for(const id of SHOP_WEAPONS){
-      const owned=economy.owns(id),price=kit[id].price;
-      list[id]={price,state:owned?'owned':'buy',can:!owned&&pts>=price&&!match?.finished};
-    }
-    for(const [id,a] of Object.entries(ACCESSORIES)){
-      let state='buy';
-      if(!match&&(a.scope==='match'||a.scope==='level'))state='match';
-      else if(a.scope==='perm'&&economy.has(id))state='owned';
-      else if(id==='kevlar'&&match?.armor>=100)state='active';
-      else if(id==='hollow'&&match?.hollow)state='active';
-      else if(id==='adrenaline'&&economy.adrenaline>=a.max)state='max';
-      list[id]={price:a.price,state,can:state==='buy'&&pts>=a.price&&!match?.finished,count:id==='adrenaline'?economy.adrenaline:undefined};
-    }
-    return list;
-  }
-  function purchase(id,match){
-    const status=storeStatus(match)[id];
-    if(!status)return {ok:false,msg:'Articolo sconosciuto'};
-    if(match?.finished)return {ok:false,msg:'Partita terminata'};
-    if(status.state==='match')return {ok:false,msg:'Disponibile in partita'};
-    if(status.state!=='buy')return {ok:false,msg:status.state==='owned'?'Già posseduto':status.state==='max'?'Hai già il massimo':'Già attivo'};
-    if(!economy.spend(status.price))return {ok:false,msg:'Lek insufficienti'};
-    if(kit[id])economy.grantWeapon(id);
-    else if(id==='adrenaline')economy.setAdrenaline(economy.adrenaline+1);
-    else if(ACCESSORIES[id].scope==='perm')economy.grantUpgrade(id);
-    return {ok:true};
-  }
   const library=window.ARCADE_BODIES.zombies;
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const flat = (a, b) => Math.hypot(a.x-b.x, a.z-b.z);
-  const validPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
   // Capsule endpoints are provided by the animated skeleton. Tests without a skinned model
   // use the same body envelope in a standing pose.
@@ -252,356 +94,6 @@
   }
   const boneForZone={torso:'spine',shoulders:'spine',pelvis:'hips'};
   function npcBody(e){return e.model.contactBody?.()||standingBody(e.p)}
-
-  const foods=[
-    {id:'sarma',label:'Pezzetto di Sarma',tierPct:.010},
-    {id:'djathe',label:'Cubetto di formaggio bianco di capra',tierPct:.020},
-    {id:'qengji',label:'Pezzetto di carne d’agnello',tierPct:.025},
-    {id:'byrek',label:'Boccone di Byrek',tierPct:.035}
-  ];
-  // Bake one bite per type and one bound stack of banknotes at level load.
-  // The atlas has a neutral texel for folds, bands and other unpainted detail.
-  function foodGeometry(tile){
-    const positions=[],normals=[],colors=[],uv=[],indices=[];
-    function part(g,x,y,z,color,paint=false){
-      const {position:p,normal:n,uv:t}=g.attributes,base=positions.length/3,c=new THREE.Color(color);
-      for(let i=0;i<p.count;i++){
-        positions.push(x+p.getX(i),y+p.getY(i),z+p.getZ(i));
-        normals.push(n.getX(i),n.getY(i),n.getZ(i));colors.push(c.r,c.g,c.b);
-        if(paint)uv.push((tile%2+.07+.86*t.getX(i))*.5,1-((tile>>1)+.93-.86*t.getY(i))*.5);
-        else uv.push(8/512,1-8/512);
-      }
-      for(const index of g.index.array)indices.push(base+index);
-      g.dispose();
-    }
-    const disc=(r,h,n=16)=>new THREE.CylinderGeometry(r,r,h,n);
-    const oval=(a,b,c)=>new THREE.SphereGeometry(1,12,7).scale(a,b,c);
-    if(tile===0){
-      part(disc(.069,.247,12).rotateZ(Math.PI/2),0,0,0,0xffffff,true);
-      for(const s of [-1,1]){
-        part(disc(.052,.01,10).rotateZ(Math.PI/2),s*.123,0,0,0xe9d7a0);
-        part(disc(.071,.018,12).rotateZ(Math.PI/2),s*.086,0,0,0x526024);
-        part(oval(.009,.013,.012),s*.128,.008,.016,0xfff4ce);
-      }
-    }else if(tile===1){
-      part(new THREE.BoxGeometry(.16,.138,.17).rotateY(.12),0,0,0,0xfff9ee,true);
-      for(let j=0;j<3;j++)part(oval(.012,.006,.009),-.042+j*.04,.068,.015*(j-1),0xfff4d6);
-    }else if(tile===2){
-      part(disc(.019,.12,9).rotateZ(-1.08),.08,0,0,0xe8ca97);
-      for(const z of [-.015,.015])part(oval(.024,.022,.018),.132,.025,z,0xffedbd);
-      part(oval(.108,.047,.09),-.024,0,0,0xf1b171);
-      part(oval(.103,.043,.084),-.024,.012,0,0xffffff,true);
-      for(let i=0;i<3;i++)part(oval(.025,.003,.006).rotateY(i*.53),-.052+i*.023,.054,.008,0x647537);
-    }else if(tile===3){
-      for(let i=0;i<4;i++){
-        part(disc(.149-i*.002,.016,3),0,-.035+i*.023,0,0xffffff,true);
-        if(i<3)part(disc(.145,.009,3),0,-.023+i*.023,0,i===1?0x9a692f:0xffdf91);
-      }
-      for(let i=-2;i<=2;i++)part(oval(.006,.003,.011),i*.027,.044,Math.cos(i*2)*.035,0xffe6a9);
-    }else{
-      for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.295,.014,.143).rotateY((i-2)*.024),
-        0,-.022+i*.016,0,i===3?0x588775:i%2?0xcbd1ae:0xf2e5b3);
-      part(new THREE.BoxGeometry(.273,.002,.121),0,.034,0,0xdeddb2);
-      part(new THREE.BoxGeometry(.252,.002,.101),0,.036,0,0x698376);
-      part(disc(.036,.004,12),-.072,.039,0,0xe7d28d);
-      part(new THREE.BoxGeometry(.054,.084,.162),.012,.003,0,0xf2bc4d);
-      part(new THREE.BoxGeometry(.026,.086,.164),.012,.003,0,0xe98e35);
-    }
-    const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);
-    return g;
-  }
-  function createPickups(world,group,start,level,collect,siteRandom,lootRandom,groundFoot) {
-    const geometries={box:new THREE.BoxGeometry(1,1,1),ring:new THREE.RingGeometry(.24,.29,32)};
-    const materials={},items=[];
-    const atlas=typeof document==='undefined'?null:new THREE.TextureLoader().load('world-media/food.webp');
-    if(atlas){atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4}
-    materials.food=new THREE.MeshStandardMaterial({map:atlas,vertexColors:true,roughness:.76});
-    materials.food.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.32,.28,.22);');
-    };
-    const from=new THREE.Vector3(),to=new THREE.Vector3();
-    const accessible=(p,player)=>world.clearLine(from.set(player.x,player.y+.72,player.z),to.set(p.x,p.y+.28,p.z));
-    const cap=MAX_DROPS,slots=Array.from({length:cap},()=>({x:0,y:0,z:0,value:0,food:null,phase:0})),stamp=new THREE.Object3D();
-    const batches=foods.concat({id:'lek',label:'Mazzette di Lek'}).map((type,i)=>{
-      const geo=geometries[type.id]=foodGeometry(i);
-      const batch=new THREE.InstancedMesh(geo,materials.food,cap);
-      batch.name=type.label;batch.count=0;batch.frustumCulled=false;
-      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(batch);return batch;
-    });
-    let cursor=0;
-    function drop(enemy,value){
-      // One slot per defeated foe, including both items. A normal stage never
-      // wraps (at most 96 regular enemies, four ambushes and two bosses).
-      const slot=slots[cursor],p=enemy.p;
-      if(slot.value)economy.addPoints(slot.value);
-      cursor=(cursor+1)%cap;
-      const floor=groundFoot(p.x,p.z,p.y),roll=lootRandom(),kind=Math.floor(lootRandom()*foods.length);
-      slot.x=p.x;slot.z=p.z;slot.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;
-      slot.value=value;slot.food=enemy.isElite||roll<.38?foods[kind]:null;
-      slot.phase=lootRandom()*Math.PI*2;
-    }
-    function present(batch,slot,age,medical){
-      const a=age*2.7+slot.phase,offset=medical?.18:-.14;
-      stamp.position.set(slot.x+Math.cos(slot.phase)*offset,slot.y+(medical?.31:.18)+.035*Math.sin(a),slot.z+Math.sin(slot.phase)*offset);
-      stamp.rotation.set(.22,age*.81+slot.phase,medical?.12:.35);stamp.updateMatrix();
-      batch.setMatrixAt(batch.count++,stamp.matrix);
-    }
-    function sweep(){
-      let n=0;for(const slot of slots){n+=slot.value;slot.value=0}
-      if(n)economy.addPoints(n);
-    }
-    function takeDrop(slot,who){
-      if(!who||who.hp<=0||Math.abs(who.y-slot.y)>.85||flat(slot,who)>1.36||!accessible(slot,who))return;
-      if(slot.value&&collect('lek',slot,null,slot.value,who))slot.value=0;
-      if(slot.food&&collect('health',slot,slot.food,0,who))slot.food=null;
-    }
-    function updateDrops(age,player,partner){
-      for(const batch of batches)batch.count=0;
-      for(const slot of slots){
-        if(!slot.value&&!slot.food)continue;
-        takeDrop(slot,player);
-        if(partner&&slot.food)takeDrop(slot,partner);
-        if(slot.value)present(batches[foods.length],slot,age,false);
-        if(slot.food)present(batches[foods.indexOf(slot.food)],slot,age,true);
-      }
-      for(const batch of batches)if(batch.count)batch.instanceMatrix.needsUpdate=true;
-    }
-    const mat=(color)=>{
-      if(!materials[color])materials[color]=new THREE.MeshStandardMaterial({color,roughness:.65,emissive:color,emissiveIntensity:.31,side:THREE.DoubleSide});
-      return materials[color];
-    };
-    function block(parent,x,y,z,w,h,d,color){
-      const mesh=new THREE.Mesh(geometries.box,mat(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);
-    }
-    function add(p,kind,food=null){
-      const root=new THREE.Group(),icon=new THREE.Group(),tint=food?0xffb450:kind==='akAmmo'?0x98cae4:kind==='supply'?0x7cf08a:0xf7ba4e;
-      root.name=food?food.label:kind==='akAmmo'?'Munizioni AK-47':kind==='supply'?'Cassa di rifornimento':'Shotgun bonus';root.position.set(p.x,p.y,p.z);
-      const ring=new THREE.Mesh(geometries.ring,mat(tint));ring.rotation.x=-Math.PI*.5;ring.position.y=.045;
-      root.add(ring,icon);group.add(root);
-      if(food){
-        ring.scale.setScalar(.68);
-        icon.add(new THREE.Mesh(geometries[food.id],materials.food));
-        icon.position.y=.14;
-      } else if(kind==='supply'){
-        // Open world: a military crate with a red cross, larger ring, no float.
-        ring.scale.setScalar(1.35);
-        block(icon,0,0,0,.62,.4,.44,0x4d5a35);
-        block(icon,0,.205,0,.64,.03,.46,0x2f3622);
-        block(icon,0,0,0,.66,.07,.47,0x8d7a3e);
-        block(icon,0,.225,0,.24,.012,.07,0xd83a30);
-        block(icon,0,.225,0,.07,.012,.24,0xd83a30);
-      } else if(kind==='akAmmo'){
-        block(icon,0,0,0,.38,.22,.24,0x355266);
-        block(icon,0,.04,0,.40,.06,.26,0x98cae4);
-        block(icon,0,.14,0,.22,.05,.12,0xd8c36c);
-      } else {
-        const display=window.ArcFX?.createWeapon?.('shotgun');
-        if(display){display.rotation.y=Math.PI/2;display.scale.setScalar(1.05);icon.add(display)}
-        else {
-          block(icon,0,0,0,.66,.095,.13,0xecc56d);
-          block(icon,-.18,-.07,0,.14,.12,.10,0x544842);
-        }
-        block(icon,0,-.19,0,.65,.035,.18,0xed9b33);
-      }
-      items.push({index:items.length,kind,food,p,root,icon,phase:siteRandom()*Math.PI*2});
-    }
-    const candidates=(world.allSpawns||world.spawns||[]).filter(p=>validPoint(p)&&flat(p,start)>3.4)
-      .map(p=>({p,rank:siteRandom()})).sort((a,b)=>a.rank-b.rank).map(o=>o.p);
-    const akCandidates=(world.akAmmoSpawns||[]).filter(p=>validPoint(p)&&flat(p,start)>2.8);
-    function place(kind,count,pool,menu=null){
-      for(let i=0;i<count&&pool.length;i++){
-        let best=-1,highest=-Infinity;
-        for(let j=0;j<pool.length;j++){
-          const p=pool[j];
-          const spacing=items.length?Math.min(...items.map(x=>Math.hypot(x.p.x-p.x,(x.p.y-p.y)*2,x.p.z-p.z))):30;
-          if(spacing<1.8)continue;
-          const distance=Math.hypot(start.x-p.x,(start.y-p.y)*2,start.z-p.z);
-          // Keep the pickups distributed across rooms and floors.
-          const rank=Math.min(spacing,13)*.32+(kind==='shotgun'?Math.min(distance,25)*.24:0)+siteRandom()*3;
-          if(rank>highest){best=j;highest=rank}
-        }
-        if(best<0)break;
-        const p=pool.splice(best,1)[0];add(p,kind,menu?foods[menu[i]]:null);
-      }
-    }
-    place('shotgun',level>=6?3:2,candidates);
-    place('akAmmo',level>=5?3:2,akCandidates.length?akCandidates:candidates);
-    // The open world replaces the food portions with restockable supply crates.
-    const openMap=!!world.open;
-    if(openMap)for(const p of world.open.supplySites||[])if(validPoint(p))add(p,'supply');
-    // Keep the same ten portions, distributed across the playable stages.
-    // Ten portions, split over as many sectors as the level has.
-    const JOURNEY_MENUS={1:[[0,1,2,0,1,0,1,2,0,3]],2:[[0,1,2,0,1],[0,1,2,0,3]],3:[[0,1,2,0],[0,1,2],[0,1,3]]};
-    const menus=world.journey?JOURNEY_MENUS[world.journey.share.length]:world.kind==='parliament'?[[0,1,2,0,1,0,1,2,0,3]]:world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
-    for(const [sector,bank] of (openMap?[]:world.foodSites||[]).entries()){
-      if(!menus[sector])continue;
-      const sites=bank.filter(p=>flat(p,start)>3.4&&world.canSpawnAt(p));
-      place('health',menus[sector].length,sites,menus[sector]);
-    }
-    // Only the authority collects. The guest rebuilds the same static sites
-    // from the level seed and reads the remaining indices plus pooled drops.
-    const sites=items.slice();
-    function take(item,who){
-      const p=item.p;
-      return who&&who.hp>0&&Math.abs(p.y-who.y)<=.75&&flat(p,who)<=.84&&accessible(p,who)&&collect(item.kind,p,item.food,0,who);
-    }
-    return {
-      drop,sweep,siteCount:sites.length,
-      frame(){
-        const food=[];
-        for(const s of slots)if(s.food)food.push([rounded(s.x),rounded(s.y),rounded(s.z),foods.indexOf(s.food),rounded(s.phase)]);
-        return [items.map(i=>i.index),food];
-      },
-      sync(indices,food){
-        for(const item of items)item.root.visible=false;
-        items.length=0;
-        for(const i of indices){const item=sites[i];item.root.visible=true;items.push(item)}
-        for(const slot of slots)slot.food=null;
-        for(let i=0;i<food.length;i++){
-          const s=slots[i],r=food[i];s.x=r[0];s.y=r[1];s.z=r[2];s.food=foods[r[3]];s.phase=r[4];
-        }
-      },
-      // «Calamita Lek» (2.0): banknotes and food within `radius` drift to `who` at `speed` m/s.
-      magnet(who,radius,speed,dt){
-        if(!who||who.hp<=0||!(dt>0))return 0;
-        let n=0;
-        for(const s of slots){
-          if(!s.value&&!s.food)continue;
-          const dx=who.x-s.x,dz=who.z-s.z,d=Math.hypot(dx,dz);
-          if(d>radius||d<.05||Math.abs(who.y-s.y)>2.5)continue;
-          const step=Math.min(d,speed*dt);s.x+=dx/d*step;s.z+=dz/d*step;s.y+=(who.y-s.y)*Math.min(1,dt*4);n++;
-        }
-        return n;
-      },
-      // Bring back every taken crate of a kind (open-world intermission).
-      // Indices stay ascending for the co-op pickup frame.
-      restock(kind){
-        let n=0;
-        for(const item of sites)if(item.kind===kind&&!items.includes(item)){item.root.visible=true;group.add(item.root);items.push(item);n++}
-        if(n)items.sort((a,b)=>a.index-b.index);
-        return n;
-      },
-      update(dt,age,player,partner,viewer=player){
-        updateDrops(age,player,partner);
-        for(let i=items.length-1;i>=0;i--){
-          const item=items[i];
-          // Far crates of the open world cost draw calls behind the fog.
-          if(openMap&&viewer){const dx=item.p.x-viewer.x,dz=item.p.z-viewer.z;item.root.visible=dx*dx+dz*dz<75*75}
-          item.icon.position.y=(item.food?.14:.55)+Math.sin(age*2.7+item.phase)*(item.food?.023:.055);
-          item.icon.rotation.y=age*(item.food?.44:.78)+item.phase;
-          if(take(item,player)||take(item,partner)){group.remove(item.root);items.splice(i,1)}
-        }
-      },
-      list(){
-        const out=items.map(i=>({kind:i.kind,...i.p,foodId:i.food?.id,tierPct:i.food?.tierPct}));
-        for(const {x,y,z,value,food} of slots){
-          if(value)out.push({kind:'lek',x,y,z,value});
-          if(food)out.push({kind:'health',x,y,z,foodId:food.id,tierPct:food.tierPct});
-        }
-        return out;
-      },
-      count(kind){
-        let n=0;
-        for(const item of items)if(item.kind===kind)n++;
-        if(kind==='health'||kind==='lek')for(const s of slots)if(kind==='lek'?s.value:s.food)n++;
-        return n;
-      },
-      dispose(){for(const i of sites)group.remove(i.root);items.length=sites.length=0;
-        for(const mesh of batches){group.remove(mesh);mesh.dispose()}
-        atlas?.dispose();
-        Object.values(geometries).forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose())}
-    };
-  }
-
-  // Ammo boxes dropped by the fallen: two instanced batches (case + band), a
-  // hard cap of 12 and a 35 s lifetime. Emissive only: no scene lights.
-  function createAmmoDrops(group,groundFoot,random) {
-    const CAP=12,TTL=35,REACH=1.75;
-    const caseGeo=new THREE.BoxGeometry(.34,.19,.22),bandGeo=new THREE.BoxGeometry(.355,.05,.235);
-    const caseMat=new THREE.MeshStandardMaterial({color:0x355266,emissive:0x539dbe,emissiveIntensity:.34,roughness:.55,metalness:.1});
-    const bandMat=new THREE.MeshStandardMaterial({color:0x8a7a32,emissive:0xffd85a,emissiveIntensity:.22,roughness:.45,metalness:.3});
-    const meshes=[new THREE.InstancedMesh(caseGeo,caseMat,CAP),new THREE.InstancedMesh(bandGeo,bandMat,CAP)];
-    let ready=false;
-    for(const m of meshes){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.name='Munizioni';group.add(m)}
-    // Compile the instanced program on the first frame (zero instances drawn).
-    meshes[0].onAfterRender=()=>{ready=true};
-    const items=[],spare=[],obj=new THREE.Object3D();
-    for(let i=0;i<CAP;i++)spare.push({x:0,y:0,z:0,t:0,phase:0});
-    function add(p){
-      const item=items.length>=CAP?items.shift():spare.pop();
-      const floor=groundFoot(p.x,p.z,p.y);
-      item.x=p.x;item.z=p.z;item.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;item.t=0;item.phase=random()*Math.PI*2;
-      items.push(item);return item;
-    }
-    function take(it,who,collect){
-      return who&&who.hp>0&&Math.abs(it.y-who.y)<1.2&&flat(it,who)<REACH&&collect(who);
-    }
-    function update(dt,age,player,collect,partner){
-      for(let i=items.length-1;i>=0;i--){
-        const it=items[i];it.t+=dt;
-        let gone=it.t>=TTL;
-        if(!gone&&player)gone=take(it,player,collect)||take(it,partner,collect);
-        if(gone){spare.push(it);items.splice(i,1)}
-      }
-      let n=0;
-      for(const it of items){
-        // Blink during the last five seconds before the box expires.
-        const fading=it.t>TTL-5&&Math.sin(it.t*14)>.3;
-        obj.position.set(it.x,it.y+.3+Math.sin(age*2.9+it.phase)*.07,it.z);
-        obj.rotation.set(0,age*1.4+it.phase,0);obj.scale.setScalar(fading?.001:1);obj.updateMatrix();
-        meshes[0].setMatrixAt(n,obj.matrix);
-        meshes[1].setMatrixAt(n,obj.matrix);n++;
-      }
-      for(const m of meshes){m.count=n;m.visible=n>0||!ready;if(n)m.instanceMatrix.needsUpdate=true}
-    }
-    return {add,update,get count(){return items.length},list:()=>items.map(i=>({x:i.x,y:i.y,z:i.z,t:i.t})),
-      frame:()=>items.map(s=>[rounded(s.x),rounded(s.y),rounded(s.z),rounded(s.t),rounded(s.phase)]),
-      sync(boxes){
-        while(items.length>boxes.length)spare.push(items.pop());
-        while(items.length<boxes.length)items.push(spare.pop());
-        for(let i=0;i<boxes.length;i++){
-          const s=items[i],r=boxes[i];s.x=r[0];s.y=r[1];s.z=r[2];s.t=r[3];s.phase=r[4];
-        }
-      },
-      clear(){spare.push(...items);items.length=0},
-      dispose(){for(const m of meshes){group.remove(m);m.dispose()}caseGeo.dispose();bandGeo.dispose();caseMat.dispose();bandMat.dispose()}};
-  }
-
-  function createPickupReplica(world,group,level){
-    const seed=pickupSeed(world,level);
-    const loot=createPickups(world,group,world.spawn,level,null,seeded(seed+107),seeded(seed+589));
-    const boxes=createAmmoDrops(group);
-    // Drops can lie anywhere in the 400 m city: widen the bound only there.
-    let age=0;const reach=world.open?world.open.radius+10:128;
-    function validRow(r){
-      return Array.isArray(r)&&r.length===5&&r.every(Number.isFinite)&&Math.max(Math.abs(r[0]),Math.abs(r[1]),Math.abs(r[2]))<reach&&
-        r[3]>=0&&r[4]>=0&&r[4]<=7;
-    }
-    function apply(frame){
-      if(!Array.isArray(frame)||frame.length!==3)return false;
-      const [indices,food,ammo]=frame;
-      if(!Array.isArray(indices)||indices.length>loot.siteCount||
-         !indices.every((n,i)=>Number.isInteger(n)&&n>=0&&n<loot.siteCount&&(!i||n>indices[i-1]))||
-         !Array.isArray(food)||food.length>MAX_DROPS||!food.every(r=>validRow(r)&&Number.isInteger(r[3])&&r[3]<foods.length)||
-         !Array.isArray(ammo)||ammo.length>12||!ammo.every(r=>validRow(r)&&r[3]<=35))return false;
-      loot.sync(indices,food);boxes.sync(ammo);return true;
-    }
-    return {apply,update(dt,viewer){age+=dt;loot.update(dt,age,null,null,viewer);boxes.update(dt,age)},
-      list:loot.list,ammo:boxes.list,dispose(){loot.dispose();boxes.dispose()}};
-  }
-
-  // Co-op Lek (docs/V2_0.md §2.6, D4): each phone credits its own at the end
-  // of the match: personal kills × 50 Lek and, in the open world, 750·w Lek
-  // for every wave w cleared. Returns internal units (×LEK).
-  function coopLek(kills,wavesCleared,open){
-    const k=Math.max(0,Math.floor(+kills||0)),w=open?clamp(Math.floor(+wavesCleared||0),0,6):0;
-    return (k*50+375*w*(w+1))*LEK;
-  }
   function create({scene, world, player, getPlayerBody, partner, getPartnerBody, mode, level=1, effect, playZombieVoice, onChange, onFinish, ambushSeed, openSettings}) {
     // Open world (docs/OPEN_WORLD.md §3): six waves on the 400 m city, alone
     // or with a partner. It never touches the level <-> map pairing.
@@ -619,25 +111,12 @@
         throw new Error('Co-op richiede due giocatori e la mappa del livello selezionato');
       world.bindCoopPartner?.(partner);
     }else partner=null;
-    const eliteStage=!open&&hasElite(level);
     const cosmetic=seeded(level*1867+41),dispersion=seeded(level*983+313);
     let ak47UnlockedInStage=false,stagePistolKills=0;
     const available = ['pistol'];
     // Both co-op inventories start equally, independent of either campaign.
     if(coop)available.push(...SHOP_WEAPONS.slice(0,open?OW.COOP_WEAPONS:Math.floor(level/2)));
     else for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
-    const runnerRng=seeded((training?313:level*4217)+String(world.kind||'').length*97+(world.rooms?.length||1)*53);
-    const runnerBag=(()=>{
-      let bag=[],idx=0,cycle=0;
-      function refill(){
-        const len=4+(cycle++%2);
-        bag.length=len;bag[0]=true;for(let i=1;i<len;i++)bag[i]=false;
-        for(let i=len-1;i>0;i--){const j=Math.floor(runnerRng()*(i+1));const t=bag[i];bag[i]=bag[j];bag[j]=t}
-        idx=0;
-      }
-      refill();
-      return {next(){if(idx>=bag.length)refill();return bag[idx++]}};
-    })();
     // The appearance stream never consumes a Runner or level-layout draw.
     const appearanceRng=seeded(7919*level+(training?101:0)+String(world.kind).length*137);
     const bag=library.map(look=>look.archetypeId);
@@ -658,7 +137,6 @@
     // speed and +7.6% claw damage, so a common zombie never outruns the player and
     // level 13 hits 2.4 times as hard. The open world keeps its own curve.
     const tier = training ? 0 : open ? OW.BASE_TIER : level-1;
-    const pursuit = training ? 1.49 : 1.332*Math.pow(open?1.09:PACE,tier);
     const clawDamage = training ? 10 : Math.round(10*Math.pow(open?1.12:BITE,tier));
     const swingTime = .62/Math.pow(1.035,tier), swingRest = .78/Math.pow(1.04,tier), STRIKE = .55, CLAW_REACH = 1.22;
     // The open world draws far more bodies per frame (gear on the new kinds):
@@ -673,8 +151,6 @@
     // Campaign levels are separate places: ordered sectors, gates and missions.
     const journey=!training&&!open&&world.journey||null,tasks=journey?world.tasks:null;
     const parliament=world.kind==='parliament'&&!journey,duel=!training&&level===13;
-    // Two bosses share the finale: level 13's duel and the open world's wave 6.
-    const pairBosses=duel||open;
     const quotas=training?[Infinity]:journey?journey.share.map(f=>Math.ceil(total*f-1e-9)):parliament||open?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
     const sectors=['A','B','C','D','E'];
     let stage=0,passage=false;
@@ -701,9 +177,6 @@
     const openSeed=Number.isFinite(ambushSeed)?ambushSeed:Math.floor(Math.random()*2147483646);
     const deckRng=open?seeded(openSeed+(coop?7151:911)):null;
     if(open){OW.deck(1,coop,deckRng,openDeck);bossCue=OW.bosses(1)>0}
-    const missionPlayers=[null,null],sealLevels=[-1,-1];
-    // Brute shoves: one decaying push per survivor, moved through world.move.
-    const knock=[{x:0,z:0,t:0},{x:0,z:0,t:0}];
     const magazine=id=>({rounds:kit[id].capacity,until:0,duration:0,reserve:finiteGun(id)?kit[id].reserve:Infinity});
     function inventory(owner,guest){
       const magazines=Object.fromEntries(available.map(id=>[id,magazine(id)]));
@@ -738,62 +211,6 @@
       if(training)return waveEnd;
       if(lift&&(lift.riding||world.sectorAt(waveAnchor())!==sectors[stage]))return spawned;
       return Math.min(waveEnd,quotas[stage]);
-    }
-    function objective(){
-      if(journey)return 'Vai: '+(journey.gates[stage]||journey.leave);
-      if(lift)return "Prendi l'Ascensore -> Piano "+(stage+2);
-      if(world.kind==='house')return 'Esci in Giardino!';
-      if(world.kind==='ship')return 'Sali sul Ponte Scoperto!';
-      return 'Attraversa il passaggio';
-    }
-    // Missions: stay next to a point, hold an area or break an object. Any
-    // living survivor can do it; progress on a point fades, an area pauses.
-    const tasksLeft=n=>tasks?.[n]?tasks[n].reduce((sum,q)=>sum+(q.done?0:1),0):0;
-    const onTask=(q,who)=>!!who&&who.hp>0&&Math.abs(who.y-q.y)<1.2&&flat(who,q)<=q.radius;
-    function stepTasks(dt){
-      if(!tasks||passage||cleared)return;
-      const list=tasks[stage];if(!list)return;
-      for(let i=0;i<list.length;i++){
-        const q=list[i];if(q.done)continue;
-        const near=onTask(q,player)||coop&&onTask(q,partner);
-        const old=q.progress;
-        if(q.prop?.destroyed)q.progress=1;
-        else if(near)q.progress=Math.min(1,q.progress+dt/q.seconds);
-        else if(q.kind!=='hold')q.progress=Math.max(0,q.progress-dt*.5);
-        if(q.progress<1){if((old*20|0)!==(q.progress*20|0))notify();continue}
-        if(q.prop&&!q.prop.destroyed){
-          const debris=world.breakProp?.(q.prop.id);
-          if(debris)fx?.propDebris?.(debris.center,debris.materialType,debris.count,debris.origin,debris);
-        }
-        world.completeTask(stage,i);
-        emit('task',{at:{x:q.x,y:q.y,z:q.z},left:tasksLeft(stage)});
-        const left=tasksLeft(stage);
-        banner(left?q.label+': '+(list.length-left)+' / '+list.length:'Missione completata');
-        notify();
-      }
-      tryPassage();
-    }
-    function tryPassage(){
-      if(!passage&&stage<quotas.length-1&&kills>=quotas[stage]&&!tasksLeft(stage))openPassage();
-    }
-    function nextTask(who){
-      const list=!passage&&!cleared&&tasks?.[stage];if(!list)return null;
-      let best=null,range=Infinity;
-      for(const q of list){if(q.done)continue;const d=flat(q,who);if(d<range){range=d;best=q}}
-      return best;
-    }
-    function taskText(who){
-      const q=nextTask(who);if(!q)return '';
-      const list=tasks[stage],done=list.length-tasksLeft(stage);
-      const pct=q.progress>0?' · '+Math.floor(q.progress*100)+'%':'';
-      return q.label+(list.length>1?' '+done+'/'+list.length:'')+pct;
-    }
-    function openPassage(){
-      passage=true;
-      if(lift)world.unlockLift(stage+1);else world.openSectorGate();
-      squads=[];recentSites=[];previousAnchors=null;nextSpawn=.1;
-      banner(lift?objective():'Obiettivo: '+objective());
-      notify();
     }
     // Read the active hero on demand so a switch in pause applies immediately.
     // Presets are relative to the starting hero, never to the last selection.
@@ -1057,51 +474,14 @@
     // The HUD, wave size and spawn cap only consider scheduled enemies.
     const liveCount=()=>npcs.reduce((n,e)=>n+(e.hp>0&&!e.isExtra?1:0),0);
     const emit=(type,payload={})=>{ if(effect)effect(type,payload) };
-    const enemyVoices=seeded(level*31103+37),entryDraw=seeded(level*13591+(training?11:53));
     const propOrigin=new THREE.Vector3(),propDir=new THREE.Vector3(),propEdge=new THREE.Vector3();
     const healthBars=window.UTEncounters.eliteBars(group,capacity+1);
     // Armoured, Brute and Sentinel bars reuse the elite sprites through fixed
     // proxies lifted to each body's scaled height (no allocation per frame).
     const heavyBars=open?window.UTEncounters.eliteBars(group,6):null;
-    const heavyList=[],heavyProxies=open?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
-    function updateHeavyBars(){
-      let n=0;
-      for(const e of npcs){
-        if(n===heavyProxies.length)break;
-        if(!e.heavy||e.isBoss||e.hp<=0)continue;
-        const q=heavyProxies[n];heavyList[n++]=q;
-        q.hp=e.hp;q.maxHp=e.maxHp;q.model=e.model;
-        q.p.x=e.p.x;q.p.z=e.p.z;q.p.y=e.p.y+1.66*(e.scale||1)+.42-2.06;
-      }
-      heavyList.length=n;heavyBars.update(heavyList);
-    }
     const scratchA=new THREE.Vector3(),scratchB=new THREE.Vector3();
-    const clawContact={direction:new THREE.Vector3(),normal:new THREE.Vector3(),at:new THREE.Vector3(),zone:'shoulders',capsuleT:.5};
     const bosses=[];
-    if(open){
-      // Wave 6: the level 13 parliamentarian and the final rival (docs §3).
-      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),0));
-      bosses.push(prepareBoss(window.UTRoster.finalRival,1));
-    }else if(!training){
-      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level),0));
-      if(duel)bosses.push(prepareBoss(window.UTRoster.finalRival,1));
-    }
     let arrivalPending=!training,retryArrival=0;
-    function focusedBoss(){
-      if(arrivalPending)return null;
-      if(bosses[0]?.hp>0)return bosses[0];
-      return bosses[1]?.hp>0?bosses[1]:null;
-    }
-    function secondBoss(){
-      return !arrivalPending&&pairBosses&&bosses[0].hp>0&&bosses[1].hp>0?bosses[1]:null;
-    }
-    function flushTaunt() {
-      if(tauntBatch>0)return;
-      for(const gear of inventories){
-        const prev=gear.tauntKills,next=gear.personalKills;gear.tauntKills=next;
-        for(let n=prev-prev%3+3;n<=next;n+=3)emit('taunt',{kills:n,partner:gear.guest});
-      }
-    }
     const lootSeed=pickupSeed(world,level,training);
     const ammoRandom=seeded(lootSeed+239),collectRandom=seeded(lootSeed+1429);
     const drops=createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
@@ -1144,9 +524,6 @@
     },seeded(lootSeed+107),seeded(lootSeed+589),groundFoot);
     function finiteTotal(gear) {
       let n=0;for(const id of available)if(finiteGun(id)){const m=gear.magazines[id];n+=m.rounds+m.reserve}return n;
-    }
-    function bossCaption(boss){
-      return boss.phase===2?boss.bossName:(boss.recipe.hudName||boss.bossName);
     }
     function state(gear=host) {
       const other=gear===host?mate:host,player=gear.owner,partner=other?.owner,movement=gear.guest?mateMotion:motion;
@@ -1743,33 +1120,6 @@
         if(world.bloodStreak?.(hit,.3+rng()*.25,Math.min(o.y-y-.05,.9+rng()*.9)))n++;
       }
     }
-    // Keep the fallen pose until the first frame of the rise. Wall bodies
-    // land at the clear foothold in front of the panel, never inside it.
-    function wake(e,shot){
-      if(!e.ambush||finished||cleared||lift?.riding)return false;
-      const r=e.rag,pos=r?.pos,wall=!!(e.pinned&&r?.pins.length);
-      const p={...e.place};
-      if(!wall&&pos){
-        const feet={x:(pos[30]+pos[36])*.5,y:e.p.y,z:(pos[32]+pos[38])*.5};
-        if(world.canSpawnAt(feet))Object.assign(p,feet);
-        else if(world.canSpawnAt(e.p))Object.assign(p,e.p);
-      }
-      const hp=training?45:44+(level-1)*7;
-      e.model.beginRise?.(wall);
-      e.ambush=false;
-      const i=props.indexOf(e);if(i>=0)props.splice(i,1);
-      hideRebar(e);rags.remove(r);
-      Object.assign(e,enemyRecord(e.model,e.lookIndex,p,[],hp,9000+ambushWoken++),{
-        isExtra:true,corpse:false,prop:false,pinned:false,anchor:null,rag:null,charge:0,
-        rising:wall?WALL_RISE:RISE,riseDuration:wall?WALL_RISE:RISE,
-        attackTimer:.36,zones:{},limp:null,woke:age,navTimer:0
-      });
-      enemyTraits(e);
-      e.model.root.visible=true;npcs.push(e);
-      animate(e,0,0,0,0);
-      emit('ambush',{at:{...p},shot:!!shot,wall,runner:false,elite:false});notify();
-      return true;
-    }
     // A settled body beyond the dense part of the fog can cost several draw
     // calls. Distance only affects drawing, never contact tests or recycling.
     let culledBodies=false;
@@ -1790,9 +1140,6 @@
         e.model.root.visible=!resting||dx*dx+dz*dz<range*range;
       }
       culledBodies=low||open;
-    }
-    function ambushNear(e,p){
-      return p.hp>0&&Math.abs(e.p.y-p.y)<.85&&flat(e.p,p)<AMBUSH_RANGE&&visibleAt(e.p,p,1.08);
     }
     function stepProps(dt){
       propClock-=dt;const check=propClock<=0;
@@ -1816,309 +1163,6 @@
           }
         }
       }
-    }
-    function pathBetween(a,b) {
-      if(flat(a,b)<.5 && Math.abs(a.y-b.y)<.45)return [b];
-      return world.route(a,b)||[];
-    }
-    // A stationary transformation needs a shorter sightline than a moving
-    // wave in the fog. Sample a small arc once per tenth entrance. Prefer a
-    // clear view of both the face and the shoulder, in the current sector.
-    const revealAngles=[-.24,.26,-.46,.48,0,-.69,.67];
-    const revealRanges=[10.4,8.5,12.25];
-    function nearTeammate(anchor,p){
-      if(!coop)return false;
-      const other=anchor===player?partner:player;
-      return other.hp>0&&Math.abs(other.y-p.y)<1.8&&flat(other,p)<3.4;
-    }
-    function mutationEntrance(player){
-      if(!world.canSpawnAt||!world.room||!world.floorIndexAt||!world.storeyHeight||player.vy||lift?.riding)return null;
-      const sector=world.sectorAt(player);
-      if(!training&&sector!==sectors[stage])return null;
-      const origin=scratchA.set(player.x,player.y+1.4,player.z);
-      const floor=world.floorIndexAt(player.y),y=floor*world.storeyHeight;
-      if(Math.abs(y-player.y)>.1)return null;
-      const side=(spawned+1)%20===0?-1:1;
-      for(const d of revealRanges)for(const angle of revealAngles){
-        const yaw=player.yaw+angle*side;
-        const p={x:player.x+d*Math.sin(yaw),y,z:player.z+d*Math.cos(yaw)};
-        if(world.sectorAt(p)!==sector||!world.canSpawnAt(p)||nearTeammate(player,p))continue;
-        if(npcs.some(e=>e.hp>0&&Math.abs(e.p.y-y)<1.70&&flat(e.p,p)<1.65))continue;
-        if(props.some(e=>Math.abs(e.p.y-y)<1&&flat(e.p,p)<1.6))continue;
-        if(world.doors?.some(door=>Math.abs(door.y-y)<1&&flat(p,door)<2.1))continue;
-        if(!canSee(origin,scratchB.set(p.x,y+1.54,p.z))||!canSee(origin,scratchB.set(p.x,y+.94,p.z)))continue;
-        const path=pathBetween(p,player);
-        if(path.length)return {p,path,site:{label:world.room(p),floor,sector}};
-      }
-      return null;
-    }
-    // The host simulates one shared encounter. A downed participant cannot
-    // pin the next wave, the mutation or the boss in the previous sector.
-    function waveAnchor(){
-      if(!coop||partner.hp<=0)return player;
-      if(player.hp<=0||world.sectorAt(player)!==sectors[stage]&&world.sectorAt(partner)===sectors[stage])return partner;
-      return player;
-    }
-    function pickSpawn(forRelocation) {
-      const player=waveAnchor();
-      const reveal=eliteStage&&!forRelocation&&(spawned+1)%10===0;
-      if(reveal){
-        const entry=mutationEntrance(player);
-        if(entry)return entry;
-      }
-      if(previousAnchors!==world.spawns){
-        previousAnchors=world.spawns;
-        const anchors=(previousAnchors||[]).filter(validPoint);
-        sites=world.spawnSites?world.spawnSites(anchors.length===previousAnchors?.length?previousAnchors:anchors):
-          anchors.map((anchor,i)=>({anchor,pads:[anchor],floor:Math.round(anchor.y/3.5),label:'Ingresso '+(i+1)}));
-        squads=[];recentSites=[];
-      }
-      const high=scratchA.set(player.x,player.y+1.35,player.z),ranked=[];
-      // Establish three separated approaches before sending the rest of each
-      // group. Further waves can reuse rooms after the party has moved on.
-      const newGroup=squads.length<Math.min(3,sites.length),vertical=newGroup&&squads.length===2;
-      const groupSize=level>=3?3:2;
-      const occupied=squads.map(s=>s.site);
-      const preferLanding=vertical&&entryDraw()<.54;
-      for(const site of sites){
-        const a=site.anchor,dx=a.x-player.x,dz=a.z-player.z;
-        const planar=Math.max(.01,Math.hypot(dx,dz)),dy=Math.abs(a.y-player.y);
-        const group=squads.find(s=>s.site===site);
-        let score=entryDraw()*12-Math.min(32,Math.abs(planar-11))*.22;
-        if(newGroup){
-          if(group)score-=90;
-          if(vertical){
-            // Start the third group on another level when there is one. An
-            // upstairs room and the stair landing lead to different journeys.
-            if(dy>1.8)score+=50-Math.max(0,dy-4)*1.6;
-            if(preferLanding===!!site.landing)score+=12;
-          }else{
-            if(dy>1.8)score-=35;
-            if(site.landing)score-=10;
-          }
-          if(squads.length){
-            let alignment=-1;
-            for(const other of occupied){
-              const x=other.anchor.x-player.x,z=other.anchor.z-player.z;
-              alignment=Math.max(alignment,(x*dx+z*dz)/(Math.max(.01,Math.hypot(x,z))*planar));
-            }
-            score+=14*(1-alignment);
-          }
-          const last=recentSites.lastIndexOf(site);
-          if(last>=0)score-=Math.max(0,8-(recentSites.length-1-last));
-        }else if(group&&group.count<groupSize){
-          score+=48-12*group.count;
-        }else if(group)score-=30;
-        const pads=[];
-        for(const p of site.pads){
-          const d=flat(p,player),otherFloor=Math.abs(player.y-p.y)>1.8;
-          if((!otherFloor&&d<3.4)||nearTeammate(player,p))continue;
-          if(npcs.some(e=>e.hp>0 && Math.abs(e.p.y-p.y)<1.70 && flat(e.p,p)<1.03))continue;
-          const visible=canSee(high,scratchB.set(p.x,p.y+1.12,p.z));
-          const inFront=(p.x-player.x)*Math.sin(player.yaw)+(p.z-player.z)*Math.cos(player.yaw)>d*.25;
-          // A visible reinforcement needs room to approach. In the indoor
-          // maps this usually means entering behind a real door or corner.
-          if(world.spawnSites && visible&&d<(inFront?12:6.5))continue;
-          if(forRelocation&&visible&&(inFront||d<12))continue;
-          // Prefer a safe in-view entrance for a transformation.
-          const show=reveal&&visible&&inFront&&Math.abs(p.y-player.y)<1.8&&d<19;
-          pads.push({p,visible,show,order:entryDraw()+(show?2:visible?0:.45)});
-        }
-        if(pads.length){
-          pads.sort((a,b)=>b.order-a.order);
-          ranked.push({site,pads,score:score+(pads[0].show?160:pads[0].visible?0:3)});
-        }
-      }
-      ranked.sort((a,b)=>b.score-a.score);
-      for(const entry of ranked)for(const {p} of entry.pads) {
-        // A swinging door may now occupy a pad which was clear at map load.
-        if(world.canSpawnAt&&!world.canSpawnAt(p))continue;
-        const path=pathBetween(p,player);
-        if(!path.length)continue;
-        if(!forRelocation){
-          const group=squads.find(s=>s.site===entry.site);
-          if(group)group.count++;else squads.push({site:entry.site,count:1});
-          recentSites.push(entry.site);if(recentSites.length>9)recentSites.shift();
-          if(squads.reduce((n,s)=>n+s.count,0)>=groupSize*Math.min(3,sites.length))squads=[];
-        }
-        return {p,path,site:entry.site};
-      }
-      return null;
-    }
-    // Only the scheduled deck advances the runner draw and the tenth slot.
-    function enemyTraits(e){
-      if(open&&!e.isExtra){openTraits(e);return}
-      e.isRunner=!e.isExtra&&runnerBag.next();
-      e.speedFactor=e.isRunner?1.55:1;e.animRate=e.isRunner?1.43:1;
-      e.elite=eliteStage&&!e.isExtra&&(spawned+1)%10===0;
-      e.isElite=false;e.mutation=0;e.waiting=0;e.sightCheck=0;
-      e.meleeDamage=clawDamage;
-      e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
-      e.model.setElite?.(false);
-      e.kind=e.elite?'elite':e.isRunner?'runner':'normal';e.kindIndex=KIND_INDEX[e.kind];
-    }
-    // Open-world kinds: the wave's growth times the kind's traits (docs §3).
-    // e.kind is assigned by the wave deck before this call.
-    function openTraits(e){
-      const t=OW.TRAITS[e.kind]||OW.TRAITS.normal,g=openGrowth;
-      e.kindIndex=KIND_INDEX[e.kind];
-      e.isRunner=e.kind==='runner';e.elite=!!t.mutate;
-      e.isElite=false;e.mutation=0;e.waiting=0;e.sightCheck=0;
-      e.speedFactor=t.speed*g.speed;e.animRate=Math.min(2.5,t.anim*(1+(g.speed-1)*.5));
-      e.maxHp=e.hp=Math.round(e.hp*t.hp*g.hp);
-      e.baseDamage=clawDamage*g.dmg;e.meleeDamage=Math.round(e.baseDamage*t.dmg);
-      e.scale=t.scale;e.radius=.27*t.scale;e.height=1.66*t.scale;
-      e.heavy=!!t.heavy;e.shielded=!!t.shield;e.leapRange=t.leap||0;e.pushes=!!t.push;
-      e.leap=0;e.leapCool=1.2;e.hop=0;e.farTime=0;e.immuneAt=0;e.frozen=0;e.slowed=0;
-      e.steer||(e.steer={x:0,y:0,z:0});
-      e.nextVoiceAt=e.archetypeId<=5?age:Infinity;
-      e.model.setElite?.(false);
-      e.model.setKind?.(e.kind,t.scale);
-      if(e.shielded)e.model.setShield?.(twinPower<=0);
-    }
-    function mutate(e,dt,player){
-      if(!e.mutation){
-        e.waiting+=dt;e.sightCheck-=dt;
-        // A short, still silhouette before the convulsion. Give an offscreen
-        // arrival time to come into view, but never stall a wave behind a wall.
-        if(e.waiting<.50)return;
-        if(e.waiting<1.95){
-          if(e.sightCheck>0)return;
-          e.sightCheck=.10;
-          const dx=e.p.x-player.x,dz=e.p.z-player.z;
-          if(dx*Math.sin(player.yaw)+dz*Math.cos(player.yaw)<.35*Math.hypot(dx,dz)||
-             !visibleAt(e.p,player,1.28))return;
-        }
-      }
-      const old=e.mutation,next=old+dt/MUTATION;
-      const t=e.mutation=next>1-1e-8?1:next;
-      e.model.setEliteProgress?.(t);
-      if(old<.23&&t>=.23)emit('eliteMutation',{at:{...e.p},archetypeId:e.archetypeId});
-      if(old<.51&&t>=.51){
-        const p=propOrigin.set(e.p.x,e.p.y+1.28,e.p.z);
-        fx?.light?.(p,2.1,0xe6462c,2.4,12);
-        fx?.dust?.(p,2,0x6a2b28);
-      }
-      if(t<1)return;
-      // Preserve every point of damage taken while changing. No resurrection.
-      const lost=e.maxHp-e.hp;e.maxHp*=2.8;e.hp=e.maxHp-lost;
-      e.isElite=true;e.meleeDamage=(e.baseDamage??clawDamage)*1.3;
-      e.navTimer=0;e.attackTimer=.3;e.model.setElite?.(true);
-    }
-    function spawn() {
-      const entry=open?openEntry(null):pickSpawn(false);if(!entry)return false;
-      const archetypeId=nextArchetype(),i=archetypeId-1;
-      const pool=pools.get(i);
-      if(!pool?.length){
-        // Reuse a matching old body if earlier gibs left the pool unbalanced.
-        const old=corpses.findIndex(c=>c.lookIndex===i&&!c.isBoss);
-        if(old<0){remaining++;return false}
-        recycle(corpses.splice(old,1)[0]);
-      }
-      const model=pool.pop();
-      model.damageLook?.reset();
-      const p={x:entry.p.x,y:entry.p.y,z:entry.p.z};
-      const vitality=training?45:44+(tier)*7;
-      const e=enemyRecord(model,i,p,entry.path,vitality,spawned);
-      if(open)e.kind=openDeck[spawned-waveStart]||'normal';
-      enemyTraits(e);
-      model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
-      spawned++;emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:!!entry.site.landing,runner:e.isRunner,elite:e.elite,archetypeId,kind:e.kind});
-      if(open&&e.shielded)sentinelArrived(e);
-      notify();return true;
-    }
-    function enemyRecord(model,i,p,path,hp,id){
-      return {p,model,lookIndex:i,archetypeId:library[i].archetypeId,hp,maxHp:hp,id,
-        yaw:Math.atan2(player.x-p.x,player.z-p.z),path,goal:{...player},navTimer:.7+(id%3)*.10,
-        attackTimer:.9,swing:0,swingSide:id%2,hitTime:0,deadTime:0,nextTouch:0,contactUntil:0,impulse:0,
-        impactDir:{x:0,z:1},impactHeight:.6,stuck:0,attempts:0,lastProgress:{...p},progressClock:0,
-        speedFactor:1,isRunner:false,animRate:1,vy:0};
-    }
-    function animate(e,dt,vx,vz,speed) {
-      e.model.update(dt,{...e.p,y:e.hop?e.p.y+e.hop:e.p.y,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
-        firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
-        hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,footHeight:e.falling?null:groundFoot,
-        airborne:e.falling||e.hop>.04,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
-        isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
-    }
-    // The global stage selects the encounter.
-    function prepareBoss(recipe,slot){
-      if(!recipe)throw new Error('Boss non configurato per il livello '+level);
-      const base=recipe.visualRecipe.baseArchetype;
-      const i=base?library.findIndex(s=>'z'+s.archetypeId===base):(level-1)%library.length;
-      const settings={...library[i],sex:'Uomo',build:1,archetypeId:library[i].archetypeId};
-      const model=ArcActors.create(settings,true,BOSS_SCALE,{boss:recipe});
-      model.damageLook?.prepare?.();
-      const fortitude=open?OW.BOSS_FORTITUDE:duel?116:60+(level-1)*6;
-      const bossMaxHp=Math.round(pistolBaseDamage*fortitude*(coop?1.2:1));
-      const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total+slot);
-      model.root.name=recipe.displayName;model.root.visible=false;group.add(model.root);
-      Object.assign(e,{isBoss:true,kind:'boss',kindIndex:KIND_INDEX.boss,heavy:true,recipe,bossName:recipe.displayName,phase:1,scale:BOSS_SCALE,
-        speedFactor:BOSS_SPEED_FACTOR,animRate:BOSS_SPEED_FACTOR,entered:false,falling:false,
-        slot,duel:pairBosses,charge:0,nextVoiceAt:Infinity,meleeDamage:duel?Math.round(clawDamage*1.12):clawDamage,
-        radius:.27*BOSS_SCALE,height:1.66*BOSS_SCALE,eyeHeight:model.eyeHeight,
-        target:new THREE.Vector3(),origin:new THREE.Vector3(),eyes:new THREE.Vector3(),sightTarget:new THREE.Vector3()});
-      e.encounter=window.UTEncounters.create(e,{world,player,partner,group,fx,emit,notify,capsuleEntry,
-        speed:BOSS_SPEED_FACTOR,hit(contact,amount,at,victim){
-          if(!finished&&!riding(victim)&&e.hp>0)hurtPlayer(e,contact,amount,at,false,victim);
-        }});
-      e.ring=e.encounter.ring;
-      return e;
-    }
-    function enterBoss(){
-      // Reserve both landing sites before adding either actor. A crowded
-      // entrance must not split the finale into two one-on-one fights.
-      for(let i=0;i<bosses.length;i++){
-        const e=bosses[i],avoid=i?bosses[0].plan:null;
-        const plan=world.planBossDrop(waveAnchor(),e.radius,e.height,avoid);
-        if(!plan||(avoid&&flat(plan,avoid)<e.radius*2)){retryArrival=age+.35;return}
-        e.plan=plan;
-      }
-      for(const e of bosses)startFall(e);
-      arrivalPending=false;
-      for(const e of bosses)emit('bossEnter',{at:e.target,targetFloor:e.plan.targetFloor,maxHp:e.maxHp,bossId:e.recipe.id});
-      notify();
-    }
-    function startFall(e){
-      const plan=e.plan;e.entered=e.falling=true;e.fallTime=0;
-      e.nextFloor=world.storeys-1;
-      e.p.x=plan.x;e.p.y=plan.roofTopY+14;e.p.z=plan.z;
-      const target=waveAnchor();e.yaw=Math.atan2(target.x-plan.x,target.z-plan.z);
-      e.ring.position.set(plan.x,plan.targetY+.04,plan.z);e.ring.visible=true;
-      e.target.set(plan.x,plan.targetY,plan.z);
-      e.model.root.visible=true;npcs.push(e);animate(e,0,0,0,0);
-    }
-    function stepBossFall(e,dt){
-      const plan=e.plan;
-      e.fallTime+=dt;
-      const y=Math.max(plan.targetY,plan.roofTopY+14-12*e.fallTime*e.fallTime);
-      // A long frame can cross several floors. Break each exactly once,
-      // from the roof down, without passing the landing to the blast system.
-      while(e.nextFloor>plan.targetFloor&&y<=e.nextFloor*world.storeyHeight){
-        const k=e.nextFloor--,out=world.breachBossFloor(plan,k);
-        if(!out?.count)continue;
-        const at=e.origin.set(plan.x,k*world.storeyHeight,plan.z);
-        applyWorldBreakFX(out,at);
-        fx?.debris?.(out,at,1.55);fx?.dust?.(at,12);
-        emit('crumble',{at,count:out.count,blast:true,floor:k});
-      }
-      e.p.y=y;
-      e.ring.scale.setScalar(1.03+.22*Math.sin(e.fallTime*15));
-      e.ring.material.opacity=.68+.27*Math.sin(e.fallTime*15);
-      animate(e,dt,0,0,0);
-      if(y>plan.targetY)return;
-      e.falling=false;e.landedAt=age;
-      e.navTimer=0;Object.assign(e.lastProgress,e.p);
-      fx?.dust?.(e.target,14);
-      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor,bossId:e.recipe.id});e.encounter.land();notify();
-    }
-    function stepBoss(e,dt){
-      if(e.falling){stepBossFall(e,dt);return}
-      if(e.ring.visible){
-        const t=clamp((age-e.landedAt)/.6,0,1);
-        e.ring.scale.setScalar(.85+5.5*t);e.ring.material.opacity=1-t;e.ring.visible=t<1;
-      }
-      if(!finished)e.encounter.update(dt,prey(e));
     }
     function addEnemies() {
       if(!training||finished || total-kills>=capacity*2)return false;
@@ -2465,35 +1509,6 @@
       }
       else {if(!coop)score+=2;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at})}
     }
-    // Bodies pressing together stop the walk. Damage only comes from a landed claw.
-    function touch(e,player) {
-      const near=Math.abs(e.p.y-player.y)<1.9&&flat(e.p,player)<(e.isBoss?3.1:2.05);
-      if(!near||!visibleAt(e.p,player,1.10))return false;
-      if(!bodyTouches(npcBody(e),(player===partner?getPartnerBody:getPlayerBody)?.()||standingBody(player)))return false;
-      e.contactUntil=age+.18;return true;
-    }
-    // The raised arm comes down from above the shoulder: the wound opens high on
-    // the chest and the push carries down and through.
-    function visibleAt(a,b,h){
-      return canSee(scratchA.set(a.x,a.y+h,a.z),scratchB.set(b.x,b.y+h,b.z));
-    }
-    function strike(e,player) {
-      let dx=player.x-e.p.x,dz=player.z-e.p.z,len=Math.hypot(dx,dz);
-      if(len<1e-4){dx=Math.sin(e.yaw);dz=Math.cos(e.yaw);len=1}
-      dx/=len;dz/=len;
-      const across=e.swingSide?-1:1,sx=-dz*across*.35,sz=dx*across*.35;
-      clawContact.direction.set(dx+sx,-.62,dz+sz).normalize();
-      clawContact.at.set(player.x-dx*.19+sx*.3,player.y+1.30,player.z-dz*.19+sz*.3);
-      clawContact.normal.set(-dx,.3,-dz).normalize();
-      clawContact.attackerZone=e.swingSide?'handR':'handL';clawContact.attackerId=e.id;
-      const before=player.hp;
-      hurtPlayer(e,clawContact,e.meleeDamage??clawDamage,e.p,true,player);
-      // The Brute's blow also throws the survivor back (applied in stepKnock).
-      if(e.pushes&&player.hp>0&&player.hp<before){
-        const k=player===partner?knock[1]:knock[0];k.x=dx*6.2;k.z=dz*6.2;k.t=.32;
-        emit('shove',{at:{x:e.p.x,y:e.p.y,z:e.p.z},partner:player===partner});
-      }
-    }
     function hurtPlayer(e,contact,raw,origin,claw,victim){
       const guest=victim===partner;
       if(victim.hp<=0||victim.invulnerable||age+1e-8<(guest?mateGrace:grace)||finished)return;
@@ -2562,537 +1577,84 @@
       emit('immune',{targetId:e.id,kind:e.kind,source,partner:guest,
         at:at?{x:at.x,y:at.y,z:at.z}:{x:e.p.x,y:e.p.y+1.2*(e.scale||1),z:e.p.z}});
     }
-    const ringPts=open?Array.from({length:8},()=>({x:0,y:0,z:0})):null;
-    const relocPts=open?Array.from({length:4},()=>({x:0,y:0,z:0})):null;
-    const openSite={label:'',sector:'A',floor:0,landing:false};
     let ringCount=0,ringNext=0,ringClock=0,ringSeed=1,ringAnchor=0;
     const alive=who=>!!who&&who.hp>0;
-    function nearestSurvivor(p){
-      if(!coop||!alive(partner))return alive(player)?player:null;
-      if(!alive(player))return partner;
-      return (p.x-player.x)**2+(p.z-player.z)**2<=(p.x-partner.x)**2+(p.z-partner.z)**2?player:partner;
-    }
-    // Never within 14 m of a survivor, never on top of another body.
-    function safeSpot(q){
-      const S=OW.SPAWN.safe*OW.SPAWN.safe;
-      if(alive(player)&&(q.x-player.x)**2+(q.z-player.z)**2<S)return false;
-      if(coop&&alive(partner)&&(q.x-partner.x)**2+(q.z-partner.z)**2<S)return false;
-      for(const o of npcs)if(o.hp>0&&Math.abs(o.p.y-q.y)<1.7&&(o.p.x-q.x)**2+(o.p.z-q.z)**2<1.06)return false;
-      return true;
-    }
-    function entryFor(q){
-      openSite.label=world.open.districtAt?.(q.x,q.z)?.name||'Piazza Grande';
-      return {p:{x:q.x,y:q.y,z:q.z},path:[],site:openSite};
-    }
-    // A new entry (e=null) comes from the ring of the anchor chosen in turn
-    // (24-45 m, out of sight first). A relocation (e) lands 20-45 m from the
-    // survivor nearest to it.
-    function openEntry(e){
-      const S=OW.SPAWN,O=world.open;
-      if(e){
-        const a=nearestSurvivor(e.p);if(!a)return null;
-        const n=O.spawnRing(a.x,a.z,S.relocateMin,S.relocateMax,relocPts,relocPts.length,++ringSeed);
-        for(let i=0;i<n;i++)if(safeSpot(relocPts[i]))return entryFor(relocPts[i]);
-        return null;
-      }
-      if(ringNext>=ringCount||age>=ringClock){
-        let a=alive(player)?player:partner;
-        if(coop){ringAnchor=1-ringAnchor;if(ringAnchor&&alive(partner))a=partner}
-        if(!a)return null;
-        ringCount=O.spawnRing(a.x,a.z,S.min,S.max,ringPts,ringPts.length,++ringSeed);ringNext=0;ringClock=age+2.5;
-      }
-      while(ringNext<ringCount){const q=ringPts[ringNext++];if(safeSpot(q))return entryFor(q)}
-      return null;
-    }
-    // Stragglers beyond 75 m of both survivors for 8 s come back closer, out of sight.
-    function openFar(e,dt){
-      const S=OW.SPAWN,limit=S.far*S.far;
-      let near=Infinity;
-      if(alive(player))near=(e.p.x-player.x)**2+(e.p.z-player.z)**2;
-      if(coop&&alive(partner))near=Math.min(near,(e.p.x-partner.x)**2+(e.p.z-partner.z)**2);
-      if(near<=limit){e.farTime=0;return}
-      e.farTime+=dt;if(e.farTime<S.farTime)return;
-      e.farTime=0;
-      const alt=openEntry(e);if(!alt)return;
-      e.p=alt.p;e.path.length=0;e.stuck=0;e.leap=0;e.hop=0;e.vy=0;
-      Object.assign(e.lastProgress,e.p);
-      emit('relocate',{targetId:e.id,at:{x:e.p.x,y:e.p.y,z:e.p.z}});
-    }
-    const flowDir={dx:0,dz:0};
-    function openSteer(e,target,distance){
-      if(distance<3.2&&Math.abs(e.p.y-target.y)<.6&&visibleAt(e.p,target,.72))return target;
-      const dir=world.open.flow(target===partner?1:0,e.p.x,e.p.z,flowDir);
-      if(!dir)return target;
-      e.steer.x=e.p.x+dir.dx*2;e.steer.y=e.p.y;e.steer.z=e.p.z+dir.dz*2;
-      return e.steer;
-    }
-    // Segugio: a 0.42 s pounce of up to 4 m once the prey is in clear view.
-    const LEAP_TIME=.42;
-    function stepLeap(e,dt,target,distance,sameFloor){
-      e.leapCool-=dt;
-      if(e.leap<=0){
-        if(e.leapCool>0||e.swing>0||!sameFloor||distance>e.leapRange||distance<1.3||!visibleAt(e.p,target,.9))return false;
-        const dx=target.x-e.p.x,dz=target.z-e.p.z,len=Math.hypot(dx,dz)||1;
-        e.leapX=dx/len;e.leapZ=dz/len;e.leapSpeed=Math.min(e.leapRange,distance-.55)/LEAP_TIME;e.leap=LEAP_TIME;
-        e.yaw=Math.atan2(dx,dz);
-        emit('leap',{targetId:e.id,at:{x:e.p.x,y:e.p.y,z:e.p.z}});
-      }
-      e.leap=Math.max(0,e.leap-dt);
-      const u=1-e.leap/LEAP_TIME,old=e.p,step=e.leapSpeed*dt;
-      e.hop=e.leap>0?Math.sin(Math.PI*u)*.62:0;
-      const moved=world.move(old,e.leapX*step,e.leapZ*step,e.radius||.27,true,e.height);
-      if(validPoint(moved))e.p=moved;   // world.move returns a fresh point
-      if(e.leap<=0){e.leapCool=2.4;e.attackTimer=Math.min(e.attackTimer,.05)}
-      const vx=(e.p.x-old.x)/dt,vz=(e.p.z-old.z)/dt;
-      animate(e,dt,vx,vz,Math.hypot(vx,vz));
-      return true;
-    }
-    // Separation through a hashed 1.5 m grid, rebuilt once per tick: each
-    // zombie reads its 3×3 neighbourhood instead of every other body.
-    const SEP_CELL=1.5,SEP_N=256,SEP_MAX=64,sepHead=new Int16Array(SEP_N),sepNext=new Int16Array(SEP_MAX),
-      sepItems=new Array(SEP_MAX).fill(null),sepOut={x:0,z:0};
-    let sepCount=0,sepStamp=0;
-    const sepKey=(i,j)=>(Math.imul(i,73856093)^Math.imul(j,19349663))&(SEP_N-1);
-    function buildSeparationGrid(){
-      sepHead.fill(-1);sepCount=0;
-      for(const e of npcs){
-        if(e.hp<=0||e.falling||sepCount===SEP_MAX)continue;
-        const k=sepKey(Math.floor(e.p.x/SEP_CELL),Math.floor(e.p.z/SEP_CELL));
-        sepItems[sepCount]=e;sepNext[sepCount]=sepHead[k];sepHead[k]=sepCount++;
-      }
-      for(let i=sepCount;i<SEP_MAX&&sepItems[i];i++)sepItems[i]=null;
-    }
-    function gridSeparation(e,old){
-      let sx=0,sz=0;const ci=Math.floor(old.x/SEP_CELL),cj=Math.floor(old.z/SEP_CELL),stamp=++sepStamp;
-      for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
-        for(let n=sepHead[sepKey(ci+di,cj+dj)];n>=0;n=sepNext[n]){
-          const other=sepItems[n];
-          if(other===e||other.sepStamp===stamp)continue;
-          other.sepStamp=stamp;
-          if(other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
-          const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
-          const spacing=e.duel&&other.duel?e.radius+other.radius+.32:Math.max(.58,(e.radius||.27)+(other.radius||.27)+.04);
-          if(d<spacing&&d>.001){sx+=x/d*(spacing-d);sz+=z/d*(spacing-d)}
-        }
-      }
-      sepOut.x=sx;sepOut.z=sz;return sepOut;
-    }
-    function stepKnock(dt){
-      for(let i=0;i<2;i++){
-        const k=knock[i],who=i?partner:player;
-        if(k.t<=0)continue;
-        if(!alive(who)){k.t=0;continue}
-        k.t-=dt;
-        const moved=world.move(who,k.x*dt,k.z*dt,.28,true);
-        if(validPoint(moved)){who.x=moved.x;who.y=moved.y;who.z=moved.z}
-        const f=Math.exp(-dt*6);k.x*=f;k.z*=f;
-      }
-    }
-    // ---- Sigilli gemelli
-    function paintSeals(){
-      if(!mission)return;
-      for(let side=0;side<2;side++){
-        const s=side?mission.b:mission.a;
-        const raw=s.lit||mission.phase==='done'?1:s.on?.45+.55*mission.hold:.3;
-        const level=Math.round(raw*20)/20;
-        if(level!==sealLevels[side]){sealLevels[side]=level;world.open.setSeal?.(mission.pair,side,level)}
-      }
-    }
-    function startMission(){
-      const pairs=world.open.sealPairs;if(!pairs?.length)return;
-      const both=coop&&alive(partner)&&alive(player);
-      const mx=both?(player.x+partner.x)/2:player.x,mz=both?(player.z+partner.z)/2:player.z;
-      const i=OW.pickPair(pairs,mx,mz,lastPair);if(i<0)return;
-      lastPair=i;mission=OW.createMission(++missionSerial,pairs,i,!coop);
-      for(const s of [mission.a,mission.b]){const y=world.support(s.x,s.z,0);s.y=Number.isFinite(y)?y:0}
-      sealLevels[0]=sealLevels[1]=-1;paintSeals();
-      banner(coop?'Sigilli gemelli: un giocatore per sigillo!':'Sigilli gemelli: attiva il Sigillo A, poi il B');
-      emit('mission',{phase:'start',id:mission.id,solo:mission.solo,a:{x:mission.a.x,z:mission.a.z},b:{x:mission.b.x,z:mission.b.z}});
-      notify();
-    }
-    function endMission(){
-      if(!mission)return;
-      world.open.setSeal?.(mission.pair,0,0);world.open.setSeal?.(mission.pair,1,0);
-      emit('mission',{phase:'end',id:mission.id});
-      mission=null;sealLevels[0]=sealLevels[1]=-1;
-    }
-    function sentinelArrived(e){
-      if(twinPower>0){e.model.setShield?.(false);return}
-      if(!mission)startMission();
-    }
-    function sentinelDown(e){
-      for(const o of npcs)if(o!==e&&o.shielded&&o.hp>0)return;
-      endMission();
-      banner(twinPower>0?'Sentinella abbattuta!':'Sentinella abbattuta · sigilli spenti');
-    }
-    function startPower(){
-      twinPower=OW.SEAL.power;
-      for(const e of npcs)if(e.shielded&&e.hp>0)e.model.setShield?.(false);
-      paintSeals();
-      banner('POTERE GEMELLO · '+OW.SEAL.power+' s');emit('twinPower',{on:true,seconds:twinPower});notify();
-    }
-    function stepPower(dt){
-      if(twinPower<=0)return;
-      twinPower=Math.max(0,twinPower-dt);
-      if(twinPower>0)return;
-      emit('twinPower',{on:false,seconds:0});
-      let shielded=false;
-      for(const e of npcs)if(e.shielded&&e.hp>0){shielded=true;e.model.setShield?.(true)}
-      endMission();
-      if(shielded){startMission();banner('Lo scudo è tornato: riaccendete i Sigilli!')}
-      else banner('Il Potere Gemello si è esaurito');
-      notify();
-    }
-    function stepMissionOpen(dt){
-      if(!mission||mission.phase==='done')return;
-      missionPlayers[0]=player;missionPlayers[1]=coop?partner:null;
-      const event=OW.stepMission(mission,dt,missionPlayers);
-      paintSeals();
-      if(event==='power')startPower();
-      else if(event==='seal'){
-        banner('Sigillo A attivo · raggiungi il Sigillo B entro '+OW.SEAL.soloWindow+' s');
-        emit('mission',{phase:'seal',id:mission.id});notify();
-      }else if(event==='reset'){
-        banner('Tempo scaduto · riattiva il Sigillo A');
-        emit('mission',{phase:'reset',id:mission.id});notify();
-      }
-    }
-    // ---- wave clock
-    function beginWave(w){
-      wave=w;waveStart=spawned;waveEnd=Math.min(total,spawned+OW.waveTotal(w,coop));
-      waveKillBase=kills;OW.growth(w,openGrowth);OW.deck(w,coop,deckRng,openDeck);
-      bossCue=OW.bosses(w)>0;intermission=0;nextSpawn=.6;ringNext=ringCount;
-      refreshPowers(w);
-      banner('Ondata '+w+'/'+OW.WAVES);
-      emit('wave',{wave:w,waves:OW.WAVES,total:waveEnd-waveStart,bosses:OW.bosses(w)});notify();
-    }
-    function waveCleared(){
-      if(wave>=OW.WAVES){if(age>=lastFallUntil)finish(true);return}
-      const bonus=coop?0:OW.bonus(wave)*LEK;
-      if(bonus)economy.addPoints(bonus);
-      intermission=OW.INTERMISSION;
-      const crates=loot.restock?.('supply')||0;
-      banner('Ondata '+wave+' superata!'+(bonus?' +'+economy.format(bonus):''));
-      emit('waveClear',{wave,next:wave+1,bonus,seconds:intermission,crates});notify();
-    }
-    function waveLeftCount(){
-      if(intermission>0)return 0;
-      return Math.max(0,waveEnd-spawned)+liveCount()+(bossCue&&arrivalPending?bosses.length:0);
-    }
-    function stepOpen(dt,wdt){
-      // Each flow field is refreshed every 0.5 s. In co-op the two Dijkstra
-      // passes alternate 0.25 s apart instead of landing on the same tick.
-      flowClock-=dt;
-      if(flowClock<=0){
-        flowClock=coop?.25:.5;flowTurn=coop?1-flowTurn:0;
-        if(flowTurn===0){if(alive(player))world.open.setFlowTarget(0,player.x,player.z)}
-        else if(alive(partner))world.open.setFlowTarget(1,partner.x,partner.z);
-      }
-      buildSeparationGrid();stepKnock(dt);stepMissionOpen(dt);stepPower(dt);
-      if(PW)stepPowers(dt);
-      // Collapses queued by world.blast (at most one per frame) surface here.
-      if(world.open.flushEvents?.(worldOut))flushWorldOut(null,false);
-      if(intermission>0){
-        intermission=Math.max(0,intermission-dt);
-        if(intermission===0)beginWave(wave+1);
-      }else{
-        nextSpawn-=wdt;
-        if(nextSpawn<=0&&spawned<waveEnd&&liveCount()<capacity){
-          const ok=spawn();nextSpawn=ok?(spawned-waveStart<4?.3:.55):.45;
-        }
-        // Wave 6: both bosses drop from a nearby roof once 40% of the wave has fallen.
-        if(bossCue&&arrivalPending&&kills-waveKillBase>=Math.ceil(.4*(waveEnd-waveStart))&&age>=retryArrival&&!waveAnchor().vy){
-          enterBoss();if(!arrivalPending)bossCue=false;
-        }
-        if(spawned===waveEnd&&liveCount()===0&&!bossCue&&!focusedBoss())waveCleared();
-      }
-      if((mission||intermission>0||twinPower>0)&&age-lastNotify>.25)notify();
-    }
     // ---- Power-ups (docs/V2_0.md §3.4): a new set of sites at the start of
     // every wave (host only; the guest gets it through world.sceneFrame),
     // pickup checks every 0.1 s for both survivors, timed effects per player.
-    const powerFlat=[];let powerClock=0;
-    const starOrigin=new THREE.Vector3(),starContact=makeContact();
-    function refreshPowers(w){
-      if(!PW||!world.open?.setPowers||!world.open.powerSites)return 0;
-      const n=PW.pickSites(world.open.powerSites,w,openSeed,coop,world.open.houseCollapsed,powerFlat);
-      world.open.setPowers(powerFlat);
-      emit('powerSites',{wave:w,count:n});
-      return n;
-    }
-    function givePower(gear,kind,site=-1){
-      const o=gear.owner,k=PW.give(gear.power,kind,gear.sword);
-      if(k<0)return -1;
-      const c=PW.catalog[k];
-      let gain=0;
-      if(k===PW.HEAL){const before=o.hp;o.hp=Math.min(o.maxHp,o.hp+o.maxHp*c.values.heal);gain=Math.round(o.hp-before)}
-      else if(k===PW.FROST)frostNova(o,c.values,gear.guest);
-      const seconds=k===PW.HEAL?0:PW.left(gear.power,k);
-      emit('power',{partner:gear.guest,kind:k,id:c.id,name:c.name,icon:c.icon,color:c.color,seconds,site,gain,
-        text:k===PW.HEAL?c.name+'! +'+gain:c.name+'! '+Math.ceil(seconds)+' s',at:{x:o.x,y:o.y,z:o.z}});
-      notify();
-      return k;
-    }
-    // Frost nova at pickup: 8 m, frozen for 2.5 s (never the shielded Sentinel).
-    function frostNova(o,values,guest){
-      const r2=values.novaRadius*values.novaRadius;let n=0;
-      for(const e of npcs){
-        if(e.hp<=0||e.falling||e.shielded&&twinPower<=0)continue;
-        if((e.p.x-o.x)**2+(e.p.z-o.z)**2>r2||Math.abs(e.p.y-o.y)>3)continue;
-        e.frozen=Math.max(e.frozen||0,values.novaFreeze);e.swing=0;n++;
-      }
-      emit('frostNova',{at:{x:o.x,y:o.y,z:o.z},radius:values.novaRadius,count:n,partner:guest});
-    }
-    // «Invincibile»: 200 damage/s to bodies touching the player (within 1 m), in 0.1 s steps.
-    function starTouch(gear,step){
-      const o=gear.owner,v=PW.catalog[PW.STAR].values;
-      starOrigin.set(o.x,o.y+1.1,o.z);
-      tauntBatch++;
-      try{
-        for(const e of npcs){
-          if(e.hp<=0||e.falling||e.pendingImpact||Math.abs(e.p.y-o.y)>1.6)continue;
-          const reach=v.contactRadius+(e.radius||.27)+.28;
-          if((e.p.x-o.x)**2+(e.p.z-o.z)**2>reach*reach)continue;
-          if(e.shielded&&twinPower<=0)continue;
-          starContact.at.set(e.p.x,e.p.y+1.1*(e.scale||1),e.p.z);
-          starContact.direction.set(e.p.x-o.x,0,e.p.z-o.z);
-          if(starContact.direction.lengthSq()<1e-8)starContact.direction.set(0,0,1);
-          starContact.direction.normalize();starContact.normal.copy(starContact.direction).negate();
-          starContact.zone='torso';starContact.capsuleT=.5;
-          damage(e,v.contactDps*step,'pistol',starContact,null,null,1,gear.guest);
-        }
-      }finally{tauntBatch--;flushTaunt()}
-    }
-    function stepPowers(dt){
-      for(const gear of inventories){
-        const gone=PW.tick(gear.power,dt);
-        if(gone){emit('powerEnd',{partner:gear.guest,mask:gone});notify()}
-        // «Munizioni infinite»: nothing to reload, an emptied magazine refills at once.
-        if(PW.infinite(gear.power)&&!gear.sword){
-          const m=gear.magazines[gear.activeWeapon];
-          if(m&&gear.activeWeapon!=='shotgun'){if(m.until>age){m.until=0;m.duration=0}if(m.rounds<=0)m.rounds=kit[gear.activeWeapon].capacity}
-        }
-      }
-      if(!coop&&PW.magnet(host.power)){const v=PW.catalog[PW.MAGNET].values;loot.magnet?.(player,v.radius,v.pull,dt)}
-      powerClock-=dt;
-      if(powerClock>0)return;
-      const step=.1-powerClock;powerClock=.1;
-      for(const gear of inventories){
-        const o=gear.owner;
-        if(o.hp<=0)continue;
-        if(PW.invulnerable(gear.power))starTouch(gear,Math.min(.2,step));
-        const site=world.open.powerNear(o.x,o.y,o.z,PW.PICKUP_RADIUS);
-        if(site<0)continue;
-        const kind=world.open.takePower(site);
-        if(kind>=0)givePower(gear,kind,site);
-      }
-    }
+    const powerFlat=[];
     // World events produced outside a blast: sword/fury/wave props and queued
     // collapses (world.open.flushEvents), drained into one reused record.
     const worldOut={cells:[],count:0,walls:0,doors:0,propBreaks:[],floorBroken:[],collapses:[],structureHits:[],windows:[]};
-    function flushWorldOut(origin,guest){
-      const o=worldOut;
-      if(o.propBreaks.length||o.collapses.length||o.structureHits.length||o.windows.length)applyWorldBreakFX(o,origin,guest,0);
-      o.propBreaks.length=o.collapses.length=o.structureHits.length=o.windows.length=o.floorBroken.length=o.cells.length=0;
-    }
-    function districtName(p){return world.open.districtAt?.(p.x,p.z)?.name||'Piazza Grande'}
-    // state().open (docs §3) plus the HUD fields that change meaning in the open world.
-    function openStatus(out,gear){
-      const owner=gear.owner,left=waveLeftCount(),m=mission;
-      out.remaining=left;out.waves=OW.WAVES;out.zoneName=districtName(owner);out.coop=coop;
-      const kinds={elite:0,armored:0,hound:0,brute:0,sentinel:0,boss:0};
-      let near=null,best=Infinity;
-      for(const e of npcs){
-        if(e.hp<=0||e.isExtra)continue;
-        if(e.kind in kinds)kinds[e.kind]++;
-        const d=(e.p.x-owner.x)**2+(e.p.z-owner.z)**2;
-        if(d<best){best=d;near=e}
-      }
-      let seal=null;
-      if(m&&m.phase!=='done')seal=m.solo?(m.step===0?m.a:m.b):gear.guest?m.b:m.a;
-      // One object per seal: main.js recomputes the HUD route when the
-      // destination reference changes, so a fresh copy per state() would
-      // run world.route() at every HUD update.
-      out.destination=seal?seal.dest||(seal.dest={x:seal.x,y:seal.y,z:seal.z}):null;
-      const mine=seal?.on,mate=m&&!m.solo?(gear.guest?m.a:m.b):null;
-      out.objective=intermission>0?'Prossima ondata tra '+Math.ceil(intermission)+' s':
-        twinPower>0?'Potere Gemello · '+Math.ceil(twinPower)+' s':
-        !seal?'':m.solo?(m.step===0?(mine?'Resta sul Sigillo A':'Attiva il Sigillo A'):(mine?'Resta sul Sigillo B':'Sigillo B entro '+Math.ceil(m.timer)+' s')):
-        mine?(mate.on?'Resta sul sigillo!':'Aspetta il compagno sul suo sigillo'):'Raggiungi il Sigillo '+(gear.guest?'B':'A');
-      out.open={wave,waves:OW.WAVES,waveLeft:left,waveTotal:waveEnd-waveStart+OW.bosses(wave),
-        intermission:Math.round(intermission*100)/100,kinds,
-        mission:m?{id:m.id,phase:m.phase,a:{x:m.a.x,z:m.a.z,on:m.a.on||m.a.lit},b:{x:m.b.x,z:m.b.z,on:m.b.on||m.b.lit},
-          hold:Math.round(m.hold*1000)/1000,solo:m.solo,timer:Math.round(m.timer*100)/100}:null,
-        power:Math.round(twinPower*100)/100,
-        nearest:near&&left<=6&&intermission<=0?{bearing:Math.atan2(near.p.x-owner.x,near.p.z-owner.z),distance:Math.round(Math.sqrt(best))}:null,
-        supplyCrates:loot?.count('supply')||0};
-      return out;
-    }
-    function prey(e){
-      if(!coop)return player;
-      if(!e.prey||e.prey.hp<=0||age>=e.reconsider){
-        const prev=e.prey;
-        let next=player;
-        if(player.hp<=0)next=partner;
-        else if(partner.hp>0){
-          const a=Math.hypot(e.p.x-player.x,e.p.y-player.y,e.p.z-player.z);
-          const b=Math.hypot(e.p.x-partner.x,e.p.y-partner.y,e.p.z-partner.z);
-          if(b<a)next=partner;
-          // Office floors have no enemy route through the lift shaft.
-          if(lift){
-            const floor=world.sectorAt(e.p);
-            if(world.sectorAt(player)===floor)next=player;
-            if(world.sectorAt(partner)===floor&&(world.sectorAt(player)!==floor||b<a))next=partner;
-          }
-          // Prefer the other survivor when the nearer one is behind cover and
-          // an unobstructed approach exists. Reconsider three times a second.
-          const other=next===partner?player:partner;
-          if((!lift||world.sectorAt(e.p)===world.sectorAt(other))&&
-            !visibleAt(e.p,next,1.1)&&visibleAt(e.p,other,1.1))next=other;
-        }
-        e.prey=next;e.reconsider=age+.32;
-        if(prev!==next){
-          e.path.length=0;e.navTimer=0;
-          if(prev){e.swing=0;e.attackTimer=Math.max(e.attackTimer,.16)}
-        }
-      }
-      return e.prey;
-    }
-    function track(e,dt,player) {
-      const radius=e.radius||.27;
-      if(e.hp>0&&e.elite&&!e.isElite){
-        e.impulse=0;e.hitTime=Math.max(0,e.hitTime-3*dt);
-        mutate(e,dt,player);animate(e,dt,0,0,0);return;
-      }
-      if(e.impulse>.035&&!e.rag){
-        const moved=world.move(e.p,e.impactDir.x*e.impulse*dt,e.impactDir.z*e.impulse*dt,radius,false,e.height);
-        if(validPoint(moved))e.p=moved;
-        e.impulse*=Math.exp(-dt*6.6);
-      }
-      if(e.hp<=0){e.deadTime+=dt;if(!e.rag)animate(e,dt,0,0,0);return}
-      if(e.charge>0){animate(e,dt,0,0,0);return}
-      if(e.rising>0){
-        e.rising=e.rising<=dt+1e-8?0:e.rising-dt;
-        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
-      }
-      // Frost nova: frozen still (no claw), then slowed to ×0.3.
-      if(e.frozen>0){
-        e.frozen=Math.max(0,e.frozen-dt);e.swing=0;e.attackTimer=Math.max(e.attackTimer,.25);
-        e.hitTime=Math.max(0,e.hitTime-dt*3);animate(e,dt,0,0,0);return;
-      }
-      if(e.slowed>0)e.slowed=Math.max(0,e.slowed-dt);
-      if(!e.isBoss&&playZombieVoice&&age>=e.nextVoiceAt){
-        const dx=e.p.x-player.x,dy=e.p.y-player.y,dz=e.p.z-player.z;
-        const audible=dx*dx+dy*dy+dz*dz<40*40;
-        e.nextVoiceAt=age+(audible&&playZombieVoice(e)?14+enemyVoices()*7:.27);
-      }
-      e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
-      if(open&&!e.isBoss)openFar(e,dt);
-      const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
-      const reach=CLAW_REACH*(e.scale||1);
-      const inRange=distance<reach+.22&&sameFloor;
-      const visible=inRange&&(e.isBoss?
-        canSee(e.model.eyePosition(e.eyes),e.sightTarget.set(player.x,player.y+1.1,player.z)):
-        visibleAt(e.p,player,1.1));
-      const reaching=visible&&distance<reach;
-      // Commit to a full overhead swing: raise, slash on STRIKE, recover. Backing
-      // away during the raise makes it miss.
-      if(e.swing>0){
-        const before=e.swing;e.swing=Math.min(1,e.swing+dt/swingTime);
-        if(before<STRIKE&&e.swing>=STRIKE){
-          if(visible&&age+1e-8>=(player===partner?mateGrace:grace)&&!finished)strike(e,player);
-          else emit('miss',{at:{...e.p}});
-        }
-        if(e.swing>=1){e.swing=0;e.attackTimer=swingRest}
-      }else if(reaching&&e.attackTimer<=0){e.swing=.001;e.swingSide=1-e.swingSide;emit('swing',{at:{...e.p}})}
-      if(touch(e,player)||reaching&&distance<(e.isBoss?1.25:.28)){
-        // A Hound that reaches its prey mid-pounce lands there: stepLeap no
-        // longer runs, so a pending leap would leave it hanging in the air.
-        if(e.leap>0||e.hop>0){e.leap=0;e.hop=0;e.leapCool=2.4}
-        e.stuck=0;e.progressClock=0;e.lastProgress={...e.p};
-        e.yaw=Math.atan2(player.x-e.p.x,player.z-e.p.z);
-        animate(e,dt,0,0,0);return;
-      }
-      if(e.leapRange&&stepLeap(e,dt,player,distance,sameFloor))return;
-      let to;
-      // Open world: the shared flow field replaces per-zombie routes (docs §2).
-      if(open&&!e.isBoss)to=openSteer(e,player,distance);
-      else{
-      const close=flat(e.p,player)<1.50 && Math.abs(e.p.y-player.y)<.17 && visibleAt(e.p,player,.72);
-      e.navTimer-=dt;
-      // A route has approach waypoints at doors and switchbacks. Keep them
-      // while pursuing a stationary target, or a mid-door replan cuts corners.
-      const targetMoved=flat(player,e.goal)>1.15 || Math.abs(player.y-e.goal.y)>.48;
-      if(!close && e.navTimer<=0 && (targetMoved || !e.path.length)) {
-        e.path=e.isBoss?world.route(e.p,player,radius):pathBetween(e.p,player);e.goal={...player};e.navTimer=.70+(e.id%4)*.1;
-      }
-      while(e.path.length && flat(e.p,e.path[0])<.095 && Math.abs(e.p.y-e.path[0].y)<.44)e.path.shift();
-      to=close?player:e.path[0];
-      }
-      // Shuffle while the arm goes up, lunge into the slash, then stagger.
-      const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
-      // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
-      const pace=pursuit*e.speedFactor*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge;
-      const old=e.p;
-      if(to) {
-        let dx=to.x-old.x,dz=to.z-old.z,dist=Math.hypot(dx,dz);
-        if(dist>.01) {
-          dx/=dist;dz/=dist;
-          let sx=0,sz=0;
-          if(open){const push=gridSeparation(e,old);sx=push.x;sz=push.z}
-          else for(const other of npcs) {
-            if(other===e||other.hp<=0||Math.abs(other.p.y-old.y)>.8)continue;
-            const x=old.x-other.p.x,z=old.z-other.p.z,d=Math.hypot(x,z);
-            const spacing=e.duel&&other.duel?e.radius+other.radius+.32:.58;
-            if(d<spacing&&d>.001){sx+=x/d*(spacing-d);sz+=z/d*(spacing-d)}
-          }
-          dx+=clamp(sx*2,-.48,.48);dz+=clamp(sz*2,-.48,.48);
-          const advance=Math.min(dist,dt*speed)/Math.max(1,Math.hypot(dx,dz));
-          const moved=world.move(old,dx*advance,dz*advance,radius,true,e.height);
-          if(validPoint(moved))e.p={x:moved.x,y:moved.y,z:moved.z};
-        }
-      }
-      if(e.vy<0||e.p.y>=.5){
-        const floorY=world.support(e.p.x,e.p.z,e.p.y);
-        if(Number.isFinite(floorY)&&(e.vy<0||e.p.y>floorY+.32)){
-          e.vy=(e.vy||0)-18*dt;e.p.y+=e.vy*dt;
-          if(e.p.y<=floorY){e.p.y=floorY;e.vy=0;e.path=[];e.navTimer=0}
-        }else e.vy=0;
-      }else e.vy=0;
-      const vx=(e.p.x-old.x)/dt,vz=(e.p.z-old.z)/dt,v=Math.hypot(vx,vz);
-      if(e.swing>0&&e.swing<.66){
-        const a=Math.atan2(player.x-e.p.x,player.z-e.p.z)-e.yaw;
-        e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*10);
-      }else if(v>.025) {
-        const target=Math.atan2(vx,vz),a=target-e.yaw;
-        e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7);
-      }
-      e.progressClock+=dt;
-      if(e.progressClock>=1) {
-        const displaced=flat(e.lastProgress,e.p)+Math.abs(e.lastProgress.y-e.p.y);
-        e.stuck=displaced>.24?0:e.stuck+e.progressClock;
-        e.progressClock=0;e.lastProgress={...e.p};
-        // A boss is wider than some doorways: pacing in front of one is not
-        // progress. Ten seconds out of sight without getting any closer along
-        // its route, and it finds another way in.
-        if(e.isBoss){
-          const seen=canSee(scratchA.set(player.x,player.y+1.4,player.z),scratchB.set(e.p.x,e.p.y+.9,e.p.z));
-          let left=0,from=e.p;
-          for(let i=0;i<=e.path.length;i++){const q=i<e.path.length?e.path[i]:player;left+=Math.hypot(q.x-from.x,q.y-from.y,q.z-from.z);from=q}
-          if(seen||!(left>e.nearestYet-.4)){e.blind=0;e.nearestYet=left}else e.blind++;
-          if(e.blind>=10){e.stuck=10;e.blind=0;e.nearestYet=Infinity}
-        }
-        if(e.stuck>3.5 && e.progressClock===0){e.path=[];e.navTimer=0;}
-        const stranded=lift&&!training&&world.sectorAt(e.p)!==sectors[stage]&&world.sectorAt(player)===sectors[stage];
-        if(!e.isExtra&&(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
-          scratchB.set(e.p.x,e.p.y+.9,e.p.z)) || flat(player,e.p)>13))) {
-          const rival=e.duel?bosses[1-e.slot]:null;
-          const landing=e.isBoss&&!lift?.riding?world.planBossDrop(player,radius,e.height,rival?.hp>0?rival.p:null):null;
-          const alt=e.isBoss?(landing&&{p:landing,path:world.route(landing,player,radius)}):open?openEntry(e):pickSpawn(!stranded);
-          if(alt){e.p={x:alt.p.x,y:alt.p.y,z:alt.p.z};e.path=alt.path;e.stuck=0;e.lastProgress={...e.p}}
-        }
-      }
-      animate(e,dt,vx,vz,v);
+    // Systems of the match (combat-missions.js, combat-ai.js, combat-bosses.js). M lends them
+    // the constants above, and live access to the counters that this closure owns.
+    const M={library,standingBody,bodyTouches,capsuleEntry,makeContact,npcBody,world,player,getPlayerBody,partner,
+      getPartnerBody,level,playZombieVoice,open,OW,PW,training,coop,nextArchetype,capacity,tier,clawDamage,swingTime,
+      swingRest,STRIKE,CLAW_REACH,lift,riding,journey,tasks,duel,quotas,sectors,openGrowth,openDeck,openSeed,deckRng,
+      host,inventories,banner,npcs,pools,corpses,group,fx,rags,groundFoot,canSee,liveCount,emit,propOrigin,heavyBars,
+      scratchA,scratchB,bosses,loot,notify,finish,recycle,props,hideRebar,damage,hurtPlayer,alive,powerFlat,worldOut,
+      applyWorldBreakFX,
+      get remaining(){return remaining},set remaining(v){remaining=v},
+      get total(){return total},
+      get waveEnd(){return waveEnd},set waveEnd(v){waveEnd=v},
+      get stage(){return stage},
+      get passage(){return passage},set passage(v){passage=v},
+      get mateGrace(){return mateGrace},
+      get spawned(){return spawned},set spawned(v){spawned=v},
+      get kills(){return kills},
+      get tauntBatch(){return tauntBatch},set tauntBatch(v){tauntBatch=v},
+      get wave(){return wave},set wave(v){wave=v},
+      get waveStart(){return waveStart},set waveStart(v){waveStart=v},
+      get nextSpawn(){return nextSpawn},set nextSpawn(v){nextSpawn=v},
+      get previousAnchors(){return previousAnchors},set previousAnchors(v){previousAnchors=v},
+      get sites(){return sites},set sites(v){sites=v},
+      get squads(){return squads},set squads(v){squads=v},
+      get recentSites(){return recentSites},set recentSites(v){recentSites=v},
+      get age(){return age},
+      get grace(){return grace},
+      get finished(){return finished},
+      get cleared(){return cleared},
+      get lastNotify(){return lastNotify},
+      get twinPower(){return twinPower},set twinPower(v){twinPower=v},
+      get intermission(){return intermission},set intermission(v){intermission=v},
+      get waveKillBase(){return waveKillBase},set waveKillBase(v){waveKillBase=v},
+      get bossCue(){return bossCue},set bossCue(v){bossCue=v},
+      get flowClock(){return flowClock},set flowClock(v){flowClock=v},
+      get flowTurn(){return flowTurn},set flowTurn(v){flowTurn=v},
+      get missionSerial(){return missionSerial},set missionSerial(v){missionSerial=v},
+      get lastPair(){return lastPair},set lastPair(v){lastPair=v},
+      get mission(){return mission},set mission(v){mission=v},
+      get lastFallUntil(){return lastFallUntil},
+      get arrivalPending(){return arrivalPending},set arrivalPending(v){arrivalPending=v},
+      get retryArrival(){return retryArrival},set retryArrival(v){retryArrival=v},
+      get focusedBoss(){return focusedBoss},
+      get flushTaunt(){return flushTaunt},
+      get ambushWoken(){return ambushWoken},set ambushWoken(v){ambushWoken=v},
+      get waveAnchor(){return waveAnchor},
+      get spawn(){return spawn},
+      get enemyRecord(){return enemyRecord},
+      get animate(){return animate},
+      get enterBoss(){return enterBoss},
+      get ringCount(){return ringCount},set ringCount(v){ringCount=v},
+      get ringNext(){return ringNext},set ringNext(v){ringNext=v},
+      get ringClock(){return ringClock},set ringClock(v){ringClock=v},
+      get ringSeed(){return ringSeed},set ringSeed(v){ringSeed=v},
+      get ringAnchor(){return ringAnchor},set ringAnchor(v){ringAnchor=v},
+      get buildSeparationGrid(){return buildSeparationGrid},
+      get stepKnock(){return stepKnock},
+      get sentinelArrived(){return sentinelArrived},
+      get prey(){return prey}};
+    const {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
+      beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus}=window.UTCombatMissions.create(M);
+    const {wake,ambushNear,pathBetween,waveAnchor,spawn,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track}=window.UTCombatAI.create(M);
+    const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss}=window.UTCombatBosses.create(M);
+    if(open){
+      // Wave 6: the level 13 parliamentarian and the final rival (docs §3).
+      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),0));
+      bosses.push(prepareBoss(window.UTRoster.finalRival,1));
+    }else if(!training){
+      bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===level),0));
+      if(duel)bosses.push(prepareBoss(window.UTRoster.finalRival,1));
     }
 
     const coverEnd=new THREE.Vector3(),coverDir=new THREE.Vector3(),blockedEnd=new THREE.Vector3();
