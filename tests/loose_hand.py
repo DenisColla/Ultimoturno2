@@ -27,10 +27,10 @@ spec = """() => {
    const direct={lethal:part==='head'||part.startsWith('thigh'),victim:'zombie',zone,at,direction};
    expect(!debris.detach(hero,{...direct,victim:'player'},3),'player');
    expect(!debris.detach(z,{...direct,zone:'torso',lethal:false},3),'regular torso');
-   const start=performance.now(),ok=debris.detach(z,direct,3),ms=performance.now()-start;
+   const seen=new Set(parts(scene)),start=performance.now(),ok=debris.detach(z,direct,3),ms=performance.now()-start;
    expect(ok&&direct.detachedParts?.includes(part),'direct '+part);
    expect(!debris.detach(z,direct,3),'repeat '+part);
-   const roots=parts(scene),count=roots.length;
+   const roots=parts(scene).filter(g=>!seen.has(g)),count=roots.length;
    expect(count===(part==='head'?5:1),'part count '+part+' '+count);
    expect(z.damageLook.missing(zone)&&!z.contactBody().some(c=>c.zone===zone),'collider '+part);
    const cap=z.root.getObjectByName('Chiusura '+part);
@@ -39,8 +39,8 @@ spec = """() => {
    expect(shells.some(s=>s.name==='body'),'body missing');
    expect(part==='head'?shells.some(s=>s.name==='capelli'):shells.some(s=>s.name==='cloth'),'costume '+part);
    if(part.startsWith('thigh'))expect(shells.some(s=>s.name==='scarpa'),'shoe');
-   const skin=shells.find(s=>s.name==='body'),material=Array.isArray(skin.material)?skin.material[0]:skin.material;
-   expect(material.map===b.material.map&&material.color.equals(b.material.color),'original pigment');
+   const skin=shells.find(s=>s.name==='body'),first=m=>Array.isArray(m)?m[0]:m,material=first(skin.material),worn=first(b.material);
+   expect(material.map===worn.map&&material.color.equals(worn.color),'original pigment');
    const output=[];
    for(const g of roots){g.updateMatrixWorld(true);for(const sh of g.children.filter(s=>s.name==='body')){
     const positions=sh.geometry.attributes.position;
@@ -66,7 +66,7 @@ spec = """() => {
     expect(minY>=2.999&&minY<3.015,'floor '+minY);
    }
    for(let i=0;i<90;i++)debris.update(1/60);
-   expect(parts(scene).length===0,'expire');
+   expect(parts(scene).length===seen.size+count&&parts(scene).length<=44,'remains stay on the floor');
    debris.clearActor(z);z.damageLook.reset();
    expect(!z.root.getObjectByName('Chiusura '+part)&&!z.damageLook.missing(zone)&&z.contactBody().some(s=>s.zone===zone),'pool reset');
    rows.push({sex,build,part,count,ms,checked});
@@ -80,7 +80,7 @@ spec = """() => {
    expect(zone==='shoulders'?!detached:detached&&hit.detachedParts.length===1&&hit.detachedParts[0].startsWith('arm'),'surviving heavy '+zone);
    expect(!z.damageLook.missing('thighL')&&!z.damageLook.missing('thighR'),'survivor legs');
   }
-  debris.dispose();z.dispose();hero.dispose();
+  debris.dispose();expect(parts(scene).length===0,'disposed');z.dispose();hero.dispose();
  }
  return rows;
 }"""

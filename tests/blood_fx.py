@@ -26,7 +26,7 @@ with visit(args.source, 'phone', args.browser, render=False) as (_, page, errors
       const actor=ArcActors.create({sex:'Uomo',hair:1,skin:2,shirt:1},true);
       scene.add(actor.root);actor.update(0,{x:0,y:0,z:0,yaw:0,footHeight:()=>0});
       let limit=Infinity;
-      const fx=ArcFX.createWorldFX(scene,{rayDistance:(p,dir,r)=>Math.min(limit,r),footHeight:()=>0});
+      const fx=ArcFX.createWorldFX(scene,{bloodDistance:(p,dir,r)=>Math.min(limit,r),footHeight:()=>0});
       const drops=scene.getObjectByName('Spruzzi'),out=new T.Vector3(.84,.05,.54).normalize();
       const shape=actor.contactBody().find(p=>p.zone==='armL');
       const at=shape.a.clone().lerp(shape.b,.40).addScaledVector(out,shape.r);

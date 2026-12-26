@@ -46,7 +46,8 @@ def run(source, device, binary):
         for control in ['#homeTraining','[data-world="empty"]','#startBtn','#armsBtn']:
             tap(control)
         assert page.locator('[data-equip="shotgun"]').count()==0
-        tap('[data-equip="ak"]')
+        assert page.locator('[data-equip="ak"]').is_disabled()  # Five pistol kills unlock it.
+        tap('#closeArms')
         tap('#pauseBtn')
         tap('#addEnemies')
         wounds = page.evaluate("""() => replayGame(advance => {
@@ -68,8 +69,9 @@ def run(source, device, binary):
         assert snap()['alive']==0 and hp()==70
         kit = page.evaluate(WALK, 'health')
         assert kit['walked']>5 and kit['metersToPickup']<.86, kit
-        assert kit['combat']['pickupGain']==30 and kit['combat']['lastPickup']=='health', kit
-        assert kit['combat']['hp']==100 and hp()==100
+        food,gain=kit['combat']['pickupFood'],kit['combat']['pickupGain']
+        assert food['tierPct'] in (.01,.02,.025,.035) and abs(gain-100*food['tierPct'])<.51, kit
+        assert kit['combat']['lastPickup']=='health' and kit['combat']['hp']==70+gain and hp()==round(70+gain), kit
         assert page.locator('#pickupHealthIcon').is_visible()
         bonus = page.evaluate(WALK, 'shotgun')
         assert bonus['walked']>3 and bonus['metersToPickup']<.86, bonus
@@ -97,14 +99,14 @@ def run(source, device, binary):
         })""")
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         assert used in ([3,2,1,0],[2,1,0]), used
-        assert 'shotgun' not in snap()['weapons'] and snap()['weapon']=='ak',snap()
-        assert page.locator('#ammoValue').inner_text()=='∞' and page.locator('#weaponName').inner_text()=='AK-47'
+        assert 'shotgun' not in snap()['weapons'] and snap()['weapon']=='pistol',snap()
+        assert page.locator('#ammoValue').inner_text()=='12 / ∞' and page.locator('#weaponName').text_content()=='Pistola'
         tap('#armsBtn')
         assert page.locator('[data-equip="shotgun"]').count()==0
         assert not errors and not remote,(errors,remote)
         print(device,{'life':wounds+[kit['combat']['hp']],
             'metresWalked':[round(kit['walked'],1),round(bonus['walked'],1)],
-            'shotgunCharges':[3,2,1,0],'equippedAfter':'AK-47'},flush=True)
+            'shotgunCharges':[3,2,1,0],'equippedAfter':'pistola'},flush=True)
 
 
 if __name__=='__main__':

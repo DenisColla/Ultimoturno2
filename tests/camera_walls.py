@@ -23,19 +23,21 @@ with visit(options.source,'phone',options.browser,init_script=clock) as (_,p,err
           const range=(v)=>Math.hypot(v.x,v.y,v.z);
           const delta=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
           const ds=[],radials=[],occluded=[];
-          let maxClip=0,frames=0;
+          let maxClip=0,frames=0,cuts=0;
           function freeze(){ArcUI.input.y=ArcUI.input.x=ArcUI.input.lookX=ArcUI.input.lookY=0;}
           function capture(old){
             const s=read(), eye=s.camera, pivot={x:s.player.x,y:s.player.y+1.31,z:s.player.z};
             const before=old.camera, db=range(delta(eye,before));
+            // A jamb passing in front of the old viewpoint forces a cut; nothing else may.
+            if(db>.24&&world.cameraCast(pivot,before,.105)<1){cuts++;frames++;return}
             ds.push(db); radials.push(Math.abs(range(delta(eye,pivot))-range(delta(before,pivot))));
             occluded.push(!world.clearLine(pivot,eye));
-            if(world.cameraCast){const q={x:0,y:0,z:0,depth:0};world.cameraCast(eye,eye,.070,q);maxClip=Math.max(maxClip,q.depth)}
+            {const q={x:0,y:0,z:0,depth:0};world.cameraCast(eye,eye,.070,q);maxClip=Math.max(maxClip,q.depth)}
             frames++;
           }
           function step(rate=0,inputX=0,inputY=0){
             ArcUI.input.lookX=-rate*dt/.0042;ArcUI.input.x=inputX;ArcUI.input.y=inputY;
-            const prev=read();advance(dt);capture(prev);
+            const prev=read();player.hp=player.maxHp;advance(dt);capture(prev); // Lurkers may wake up.
           }
           function place(x,z,az=0){
             freeze();Object.assign(player,{x,y:0,z,vx:0,vz:0,speed:0});
@@ -43,11 +45,12 @@ with visit(options.source,'phone',options.browser,init_script=clock) as (_,p,err
             for(let i=0;i<100;i++)advance(dt);
           }
           const side=world.doors.find(d=>!d.along&&d.x<0&&d.y===0);
-          for(const [x,z] of [[.15,world.spawn.z],[side.x+.41,side.z+1.55],[side.x-.68,side.z+1.60]]){
+          for(const [x,z] of [[.15,world.spawn.z],...side?[[side.x+.41,side.z+1.55],[side.x-.68,side.z+1.60]]:world.spawns.filter(p=>p.y===0).slice(2,4).map(p=>[p.x,p.z])]){
             place(x,z);
             for(let i=0;i<300;i++)step(1.38);
             for(let i=0;i<180;i++)step(-2.10);
           }
+          if(side){ // The office is one open floor, without inner doors.
           // Walk through a live pair of moving leaves, then orbit out into the hall.
           place(side.x+1.44,side.z,Math.PI*1.5);
           for(let i=0;i<180;i++)step(i<70?0:1.75,0,i<110?.84:.2);
@@ -63,13 +66,14 @@ with visit(options.source,'phone',options.browser,init_script=clock) as (_,p,err
               step(.90,(-Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dz)*gain,(Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dz)*gain);
             }
           }
+          }
           const ordered=a=>a.slice().sort((x,y)=>x-y),sorted=ordered(ds),rs=ordered(radials);
-          return {frames,max:sorted.at(-1),p99:sorted[Math.floor(.99*frames)],maxRadial:rs.at(-1),
+          return {frames,cuts,max:sorted.at(-1),p99:sorted[Math.floor(.99*frames)],maxRadial:rs.at(-1),
             jumps:ds.filter(v=>v>.24).length,occluded:occluded.filter(Boolean).length,maxClip};
         })""")
         print(kind,report,flush=True)
         if not options.baseline:
-            assert report['max'] < .20 and report['jumps']==0,report
+            assert report['max'] < .20 and report['jumps']==0 and report['cuts']<=2,report
             assert report['maxClip'] < .012 and report['occluded']==0,report
         for button in ['#pauseBtn','#leaveBtn']:p.locator(button).tap()
     assert not errors and not remote,(errors,remote)
