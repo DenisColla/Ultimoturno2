@@ -179,7 +179,15 @@ window.UTRoster = {
         "Gjithçka ka një çmim!",
         "Merrni lekët!"
       ],
-      "faceId": "corrupt_cash_boss"
+      "faceId": "corrupt_cash_boss",
+      "captions": [
+        "Ogni cosa ha un prezzo!",
+        "Prendete i lek!"
+      ],
+      "actBanners": [
+        "Il Collettore chiama i suoi esattori",
+        "Cassa vuota: il Collettore butta tutto"
+      ]
     },
     {
       "levelGlobalIndex": 2,
@@ -205,7 +213,16 @@ window.UTRoster = {
         "Një prerje e pastër!",
         "Radha jote tani!"
       ],
-      "faceId": "knife_assassin_boss"
+      "faceId": "knife_assassin_boss",
+      "captions": [
+        "Non mi scappi!",
+        "Un taglio pulito!",
+        "Adesso tocca a te!"
+      ],
+      "actBanners": [
+        "L’Accoltellatore fischia: arriva la scorta",
+        "Niente testimoni: l’Accoltellatore carica"
+      ]
     },
     {
       "levelGlobalIndex": 3,
@@ -214,19 +231,20 @@ window.UTRoster = {
       "displayName": "Il Magnate",
       "hudName": "Il Magnate",
       "visualRecipe": {
-        "skinHex": "#e89b68",
-        "hairStyle": "bronze_mask",
-        "hairHex": "#ebd078",
-        "facialHair": "none",
-        "suitHex": "#122244",
-        "shirtHex": "#ffffff",
-        "tieHex": "#d61818",
+        "skinHex": "#d9a27a",
+        "hairStyle": "tycoon_slick",
+        "hairHex": "#1d1a1c",
+        "facialHair": "gold_grin_pencil_moustache",
+        "suitHex": "#3a1d3f",
+        "shirtHex": "#f3ead6",
+        "tieHex": "#c9952e",
         "accessories": [
-          "extra_long_red_tie"
-        ],
-        "baseArchetype": "z3"
+          "top_hat",
+          "fur_collar",
+          "stolen_seals"
+        ]
       },
-      "outfitPreset": "navy_suit_long_red_tie_blonde_hair",
+      "outfitPreset": "oligarch_fur_coat_stolen_seals",
       "weaponType": "thrown_cash_and_gold_bricks",
       "voiceLang": "en-US",
       "catchphrases": [
@@ -234,7 +252,17 @@ window.UTRoster = {
         "Fake news!",
         "Billions and billions!"
       ],
-      "faceId": "z3"
+      "faceId": "magnate",
+      "captions": [
+        "Sei licenziato!",
+        "Notizie false!",
+        "Miliardi e miliardi!"
+      ],
+      "actBanners": [
+        "Il Magnate sub-appalta i Sigilli ai soci",
+        "Titoli in caduta: Il Magnate paga in lingotti"
+      ],
+      "outfitId": "magnate"
     },
     {
       "levelGlobalIndex": 4,
@@ -259,7 +287,15 @@ window.UTRoster = {
         "Miliarda në erë!",
         "Asnjë provë nuk mbetet!"
       ],
-      "faceId": "incinerator_boss"
+      "faceId": "incinerator_boss",
+      "captions": [
+        "Miliardi al vento!",
+        "Non resta nessuna prova!"
+      ],
+      "actBanners": [
+        "Secondo lotto: valigette doppie, stessi vincitori",
+        "Ispezione in arrivo: il Barone brucia le fatture"
+      ]
     },
     {
       "levelGlobalIndex": 5,
@@ -286,7 +322,11 @@ window.UTRoster = {
         "La trappola è pronta!",
         "Nessuna via di fuga!"
       ],
-      "faceId": "z6"
+      "faceId": "z6",
+      "actBanners": [
+        "Trappole accoppiate e rinforzi dalla stiva",
+        "Ultime cariche: nessuna via di fuga"
+      ]
     },
     {
       "levelGlobalIndex": 6,
@@ -326,33 +366,72 @@ window.UTRoster = {
           "Cenere alla cenere!"
         ]
       },
-      "faceId": "z7"
+      "faceId": "z7",
+      "captions": [
+        "Vittoria totale!",
+        "Non ci fermeremo mai!"
+      ],
+      "actBanners": [
+        "",
+        "Le fiamme chiedono tutto il ponte"
+      ]
     },
     {
       "levelGlobalIndex": 7,
       "id": "bunker_commander_boss",
       "displayName": "Il Comandante",
       "visualRecipe": {
-        "skinHex": "#e0b89c",
-        "hairStyle": "iron_visor",
-        "hairHex": "#1c1917",
-        "facialHair": "none",
-        "suitHex": "#8c734b",
-        "pantsHex": "#2a2622",
+        "skinHex": "#d6a27e",
+        "hairStyle": "contractor_beret",
+        "hairHex": "#2b2622",
+        "facialHair": "mirror_aviators_cigar",
+        "suitHex": "#5d6147",
+        "pantsHex": "#2f3128",
+        "shirtHex": "#23261f",
         "accessories": [
-          "steel_band_generic",
+          "contract_patches",
           "high_black_riding_boots"
-        ],
-        "baseArchetype": "z4"
+        ]
       },
-      "outfitPreset": "tan_uniform_steel_band_dark_breeches_high_boots",
+      "outfitPreset": "private_army_contractor",
       "weaponType": "rapid_pistol_and_gas_canisters",
-      "voiceLang": "de-DE",
+      "voiceLang": "sq-AL",
       "catchphrases": [
-        "Nein! Nein! Nein!",
-        "Das war ein Befehl!"
+        "Siguria ka tarifë!",
+        "Kontrata është me mua!",
+        "Faturoni çdo plumb!",
+        "Dyfish, me urgjencë!",
+        "Pa mua, digjeni vulat!",
+        "Avokatin tim, tani!"
       ],
-      "faceId": "z4"
+      "captions": [
+        "La sicurezza ha una tariffa!",
+        "Il contratto è con me!",
+        "Fatturate ogni proiettile!",
+        "Il doppio, con urgenza!",
+        "Senza di me, bruciate i Sigilli!",
+        "Il mio avvocato, subito!"
+      ],
+      "actLines": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "actBanners": [
+        "Clausola di urgenza: il Comandante fattura altri uomini",
+        "Contratto stracciato: il Comandante spara sul conto"
+      ],
+      "faceId": "bunker_commander_boss",
+      "outfitId": "bunker_commander_boss"
     },
     {
       "levelGlobalIndex": 8,
@@ -377,7 +456,11 @@ window.UTRoster = {
         "Operazione terminata!",
         "Taglio netto al bilancio!"
       ],
-      "faceId": "blade_syndicate_boss"
+      "faceId": "blade_syndicate_boss",
+      "actBanners": [
+        "Tagli lineari: il Chirurgo chiama i sindacalisti gialli",
+        "Sala operatoria chiusa: il Chirurgo opera da solo"
+      ]
     },
     {
       "levelGlobalIndex": 9,
@@ -407,7 +490,16 @@ window.UTRoster = {
         "Shtatë përqind!",
         "Unë jam ligji këtu!"
       ],
-      "faceId": "final_boss_z8"
+      "faceId": "final_boss_z8",
+      "captions": [
+        "Con calma e con amore!",
+        "Sette per cento!",
+        "Qui la legge sono io!"
+      ],
+      "actBanners": [
+        "Variante al progetto: il sette diventa quattordici per cento",
+        "Il cantiere crolla: l’Architetto scarica i costi"
+      ]
     },
     {
       "levelGlobalIndex": 10,
@@ -415,27 +507,58 @@ window.UTRoster = {
       "displayName": "Il Cancelliere",
       "visualRecipe": {
         "baseArchetype": "z1",
-        "skinHex": "#d8a886",
-        "hairStyle": "receding_dark",
-        "hairHex": "#252220",
-        "facialHair": "double_chin_clean",
-        "suitHex": "#1c2026",
-        "tieHex": "#8f1111",
+        "skinHex": "#d9cdb0",
+        "hairStyle": "powdered_judge_wig",
+        "hairHex": "#e9e4d6",
+        "facialHair": "gold_monocle_ink",
+        "suitHex": "#17171d",
+        "shirtHex": "#f6f1e2",
+        "tieHex": "#f6f1e2",
         "accessories": [
-          "bulging_cash_pockets",
-          "gold_watch"
+          "rubber_stamps",
+          "lace_jabot"
         ]
       },
-      "outfitPreset": "luxury_dark_suit_bulging_pockets",
+      "outfitPreset": "black_robe_lace_stamps",
       "weaponType": "thrown_lek_bundles",
       "voiceLang": "sq-AL",
       "catchphrases": [
-        "Gjithçka ka një çmim!",
-        "Merrni lekët!"
+        "Pa vulë, nuk ekziston!",
+        "Numri juaj është nëntëqind!",
+        "Mungon një dokument!",
+        "Kthehuni nesër!",
+        "Arkivi po digjet!",
+        "Nuk kam firmosur asgjë!"
       ],
-      "faceId": "corrupt_cash_boss",
-      "outfitId": "corrupt_cash_boss",
-      "voiceId": "corrupt_cash_boss"
+      "captions": [
+        "Senza timbro non esisti!",
+        "Il suo numero è il novecento!",
+        "Manca un documento!",
+        "Ripassi domani!",
+        "L’archivio va a fuoco!",
+        "Io non ho firmato niente!"
+      ],
+      "actLines": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "actBanners": [
+        "Il Cancelliere apre tutti gli sportelli insieme",
+        "Archivio in fiamme: decreti a raffica"
+      ],
+      "faceId": "parliament_clerk",
+      "outfitId": "parliament_clerk",
+      "voiceId": "parliament_clerk"
     },
     {
       "levelGlobalIndex": 11,
@@ -443,54 +566,118 @@ window.UTRoster = {
       "displayName": "La Guardia dei Sigilli",
       "visualRecipe": {
         "baseArchetype": "z3",
-        "skinHex": "#dfb192",
-        "hairStyle": "neat_side_part",
-        "hairHex": "#3b3531",
-        "facialHair": "rimless_glasses",
-        "suitHex": "#262b33",
-        "tieHex": "#1f5f8b",
+        "skinHex": "#cf8f6c",
+        "hairStyle": "waxed_shaven",
+        "hairHex": "#7a3a1c",
+        "facialHair": "handlebar_wax_seal",
+        "suitHex": "#14385e",
+        "shirtHex": "#f1e8cf",
+        "pantsHex": "#1a2230",
         "accessories": [
-          "metal_briefcase"
+          "key_ring",
+          "gold_frogging"
         ]
       },
-      "outfitPreset": "offshore_suit_briefcase",
+      "outfitPreset": "ceremonial_blue_gold_keys",
       "weaponType": "explosive_money_briefcase",
       "voiceLang": "sq-AL",
       "catchphrases": [
-        "Miliarda në erë!",
-        "Asnjë provë nuk mbetet!"
+        "Vulat janë të miat!",
+        "Çelësi kushton shtrenjtë!",
+        "Tenderi është i mbyllur!",
+        "Fitoi kushëriri im!",
+        "Kush e hapi derën?",
+        "Unë vetëm ruaja!"
       ],
-      "faceId": "incinerator_boss",
-      "outfitId": "incinerator_boss",
-      "voiceId": "incinerator_boss"
+      "captions": [
+        "I Sigilli sono miei!",
+        "La chiave costa cara!",
+        "La gara è chiusa!",
+        "Ha vinto mio cugino!",
+        "Chi ha aperto la porta?",
+        "Io facevo solo la guardia!"
+      ],
+      "actLines": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "actBanners": [
+        "La Guardia convoca i cugini vincitori della gara",
+        "Cassaforte aperta: la Guardia difende l’ultima chiave"
+      ],
+      "faceId": "parliament_warden",
+      "outfitId": "parliament_warden",
+      "voiceId": "parliament_warden"
     },
     {
       "levelGlobalIndex": 12,
       "id": "parliament_marshal",
       "displayName": "Il Maresciallo",
       "visualRecipe": {
-        "skinHex": "#e0b89c",
-        "hairStyle": "iron_visor",
-        "hairHex": "#1c1917",
-        "facialHair": "none",
-        "suitHex": "#8c734b",
-        "pantsHex": "#2a2622",
+        "baseArchetype": "z4",
+        "skinHex": "#e2a083",
+        "hairStyle": "short_grey_buzz",
+        "hairHex": "#e8e6df",
+        "facialHair": "walrus_sideburns",
+        "suitHex": "#e6e1d2",
+        "shirtHex": "#e6e1d2",
+        "pantsHex": "#20283c",
         "accessories": [
-          "steel_band_generic",
-          "high_black_riding_boots"
-        ],
-        "baseArchetype": "z4"
+          "bought_medals",
+          "red_sash",
+          "peaked_cap"
+        ]
       },
-      "outfitPreset": "tan_uniform_steel_band_dark_breeches_high_boots",
+      "outfitPreset": "white_dress_uniform_medals_sash",
       "weaponType": "rapid_pistol_and_gas_canisters",
-      "voiceLang": "de-DE",
+      "voiceLang": "sq-AL",
       "catchphrases": [
-        "Nein! Nein! Nein!",
-        "Das war ein Befehl!"
+        "Medaljet i bleva vetë!",
+        "Përpara, ju të parët!",
+        "Buxheti jam unë!",
+        "Kush pyet, shkon në front!",
+        "Tërheqje strategjike!",
+        "Pensionin tim, jo!"
       ],
-      "faceId": "z4",
-      "outfitId": "bunker_commander_boss",
-      "voiceId": "bunker_commander_boss"
+      "captions": [
+        "Le medaglie me le sono comprate!",
+        "Avanti, prima voi!",
+        "Il bilancio della difesa sono io!",
+        "Chi fa domande va al fronte!",
+        "Ritirata strategica!",
+        "La mia pensione no!"
+      ],
+      "actLines": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "actBanners": [
+        "Il Maresciallo manda avanti gli altri",
+        "Ritirata strategica: il Maresciallo spara a tutto"
+      ],
+      "faceId": "parliament_marshal",
+      "outfitId": "parliament_marshal",
+      "voiceId": "parliament_marshal"
     },
     {
       "levelGlobalIndex": 13,
@@ -498,26 +685,58 @@ window.UTRoster = {
       "displayName": "Idramo",
       "visualRecipe": {
         "baseArchetype": "z4",
-        "skinHex": "#c99674",
-        "hairStyle": "buzz_grey",
-        "hairHex": "#75757a",
-        "facialHair": "sharp_goatee",
-        "suitHex": "#141417",
+        "skinHex": "#c89468",
+        "hairStyle": "waxed_shaven",
+        "hairHex": "#ece7dc",
+        "facialHair": "gold_dipped_beard",
+        "suitHex": "#8f6a1c",
+        "shirtHex": "#141016",
+        "pantsHex": "#1b171d",
         "accessories": [
-          "black_leather_gloves",
-          "dual_steel_blades"
+          "paint_splashes",
+          "gold_chain"
         ]
       },
-      "outfitPreset": "dark_coat_gloves",
+      "outfitPreset": "gold_leaf_suit_paint",
       "weaponType": "parliament_gold",
       "voiceLang": "sq-AL",
       "catchphrases": [
-        "Gjithçka ka një çmim!",
-        "Merrni lekët!"
+        "Shteti jam unë!",
+        "Çdo kullë ka pjesën time!",
+        "Votoni, ose paguani!",
+        "Më shumë ar, më pak ligje!",
+        "Pa mua, vetëm errësirë!",
+        "Populli më detyrohet!"
       ],
-      "faceId": "blade_syndicate_boss",
-      "outfitId": "blade_syndicate_boss",
-      "voiceId": "corrupt_cash_boss"
+      "captions": [
+        "Lo Stato sono io!",
+        "Ogni torre ha la mia quota!",
+        "Votate, oppure pagate!",
+        "Più oro, meno leggi!",
+        "Senza di me solo buio!",
+        "Il popolo è in debito con me!"
+      ],
+      "actLines": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "actBanners": [
+        "Idramo pone la fiducia",
+        "L’Emiciclo è mio! Idramo delira dal banco"
+      ],
+      "faceId": "parliament_idramo",
+      "outfitId": "parliament_idramo",
+      "voiceId": "parliament_idramo"
     }
   ],
   "finalRival": {
@@ -526,27 +745,58 @@ window.UTRoster = {
     "displayName": "Saliveriscia",
     "visualRecipe": {
       "baseArchetype": "z2",
-      "skinHex": "#cca080",
-      "hairStyle": "slick_back_dark",
-      "hairHex": "#1f1b18",
-      "facialHair": "heavy_stubble_scar",
-      "suitHex": "#2b1e1e",
-      "shirtHex": "#d8d0c8",
+      "skinHex": "#d3b29c",
+      "hairStyle": "silver_bouffant",
+      "hairHex": "#d8dee6",
+      "facialHair": "bruised_eyes",
+      "suitHex": "#1c2f63",
+      "shirtHex": "#eef3f8",
+      "tieHex": "#54b7d3",
       "accessories": [
-        "blood_splatter_lapel"
+        "decree_scrolls",
+        "microphone_lapel"
       ]
     },
-    "outfitPreset": "bloodstained_open_collar_suit",
+    "outfitPreset": "midnight_blue_decrees",
     "weaponType": "parliament_shadow",
     "voiceLang": "sq-AL",
     "catchphrases": [
-      "Nuk më shpëton dot!",
-      "Një prerje e pastër!",
-      "Radha jote tani!"
+      "Dekret! Dekret! Dekret!",
+      "Fajin e ka tjetri!",
+      "Kam fakte, nesër!",
+      "Imuniteti nuk preket!",
+      "Do të kthehem gjithmonë!",
+      "Më rrëzoi ai, jo ju!"
     ],
-    "faceId": "knife_assassin_boss",
-    "outfitId": "knife_assassin_boss",
-    "voiceId": "knife_assassin_boss"
+    "captions": [
+      "Decreto! Decreto! Decreto!",
+      "La colpa è dell’altro!",
+      "Ho le prove, domani!",
+      "L’immunità non si tocca!",
+      "Io tornerò sempre!",
+      "Mi ha tradito lui, non voi!"
+    ],
+    "actLines": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5,
+        6
+      ]
+    ],
+    "actBanners": [
+      "Saliveriscia pone la fiducia",
+      "Complotto! Saliveriscia delira dal banco"
+    ],
+    "faceId": "parliament_saliveriscia",
+    "outfitId": "parliament_saliveriscia",
+    "voiceId": "parliament_saliveriscia"
   },
   "speechSeconds": {
     "audio-player/taunt_1.ogg": 1.793016,

@@ -5,7 +5,7 @@ import math
 import random
 
 from PIL import Image, ImageColor, ImageDraw
-from asset_common import ASSETS, ROSTER
+from asset_common import ASSETS, ROSTER, own_looks
 
 S = 3
 SIZE = 512
@@ -28,9 +28,15 @@ PROFILES = {
     "incinerator_boss": (.94, 91, 133, 223, 63, 4, 14, 7, 96, 33, "sneer", "#745337", 11),
     "desert_insurgent_boss": (.9, 87, 128, 228, 65, -4, 16, 0, 88, 38, "smirk", "#452f25", 0),
     "candelabrum_boss": (1.05, 105, 141, 229, 64, -6, 13, 9, 91, 40, "frown", "#54677c", 1),
-    "bunker_commander_boss": (.98, 91, 139, 221, 67, 8, 16, 17, 83, 34, "scowl", "#4b6580", 4),
+    "bunker_commander_boss": (1.02, 119, 141, 221, 67, 8, 14, 15, 83, 41, "sneer", "#4b6580", 9),
     "blade_syndicate_boss": (.9, 87, 137, 220, 65, 9, 12, 15, 93, 34, "smirk", "#357474", 8),
     "final_boss_z8": (.94, 90, 139, 213, 65, 2, 13, 12, 97, 44, "scowl", "#624c39", 12),
+    "magnate": (1.1, 108, 158, 226, 66, 5, 13, 9, 80, 45, "grin", "#5f7d4a", 3),
+    "parliament_clerk": (.86, 76, 124, 236, 60, -9, 12, -4, 104, 30, "purse", "#7d8a5a", 14),
+    "parliament_warden": (1.12, 124, 156, 222, 67, 3, 13, 15, 78, 50, "scowl", "#3f6f7a", 5),
+    "parliament_marshal": (1.17, 126, 163, 228, 67, -8, 13, 11, 82, 53, "frown", "#5c7896", -2),
+    "parliament_idramo": (.93, 88, 137, 214, 66, 6, 15, 9, 95, 38, "grin", "#c9952e", 17),
+    "parliament_saliveriscia": (.97, 97, 141, 225, 65, -9, 13, 18, 93, 45, "snarl", "#7fc7dd", 6),
     "baal": (1.03, 94, 142, 223, 64, 14, 17, 19, 84, 40, "fangs", "#fa5b14", 12),
 }
 
@@ -131,7 +137,8 @@ class Portrait:
         self.end = 439+self.chin
         self.im = Image.new("RGBA",(512*S,512*S))
         self.a = Art(self.im, 256*(1-w), 0, w, 1)
-        self.old = key in ("z5","z6","z7","trump","z8","candelabrum_boss","final_boss_z8")
+        self.old = key in ("z5","z6","z7","trump","z8","candelabrum_boss","final_boss_z8",
+                            "parliament_clerk","parliament_marshal","parliament_saliveriscia")
         self.grey = self.facial in ("short_white_stubble_beard","trimmed_white_grey_beard_mustache")
 
     def head(self):
@@ -201,6 +208,8 @@ class Portrait:
             q=self.tilt
             op=self.opening+.25*lift
             ring = self.key=="trump"
+            if self.key=="parliament_saliveriscia":
+                e.oval(mix(self.s,"#4a2c5c",.55),2,9,50,33)
             e.shape(self.dark if self.baal else self.sh,(-45,-21),(-16,-51,49,-51,55,-14),
                     (60,8,34,35,3,32),(-11,34,-26,28,-35,23),(-48,3,-45,-21))
             if ring:
@@ -421,6 +430,105 @@ class Portrait:
                 u=self.r.uniform(-25,-14)+.006*x*x
                 z.stroke(mix(c,l,self.r.uniform(.12,.72)),1.5,(x,u),(x+1,u+4,x+7,u+8))
 
+    def signature(self):
+        """Il tratto che si riconosce da lontano: uno solo per ciascun boss del Parlamento."""
+        a,y=self.a,self.eye
+        f=self.facial
+        if f=="gold_monocle_ink":
+            v=a.mirror(1).at(self.space,y+3)
+            v.oval(None,0,0,45,43,line=INK,lw=9)
+            v.oval(None,0,0,45,43,line="#d9a441",lw=5.5)
+            v.stroke("#fff7db",3,(17,-26),(29,-12))
+            v.stroke("#d9a441",2.6,(40,20),(62,70,40,120,58,168))
+            for x,z,r in ((-88,92,13),(-75,109,7),(-102,112,4.5),(-93,124,3)):
+                a.disc("#2a3566",256+x,y+z,r)
+        elif f=="handlebar_wax_seal":
+            p=a.at(256,self.mouth)
+            for s in (-1,1):
+                z=p.at(0,0,s)
+                z.shape(self.h,(0,-27),(26,-46,63,-32,83,-12),(102,8,124,-4,118,-31),
+                        (143,8,105,33,70,15),(42,0,18,-4,0,-9),line=INK,lw=3)
+                for i in range(11):
+                    z.stroke(mix(self.h,self.hl,.2+.06*i),1.6,(8+i*6,-26+i*1.4),(38+i*5,-24+i*3,72+i*3,2+i*.8))
+            q=a.at(256,112)
+            pts=[(math.cos(i*math.tau/18)*(47 if i%2 else 41),math.sin(i*math.tau/18)*(44 if i%2 else 38)) for i in range(18)]
+            q.shape("#a3161c",*pts,line=INK,lw=3)
+            q.oval("#c5282b",0,0,30,28,line="#7d0f15",lw=2.5)
+            q.oval("#7d0f15",0,-6,8.5,8.5)
+            q.shape("#7d0f15",(-5,-2),(5,-2),(9,17),(-9,17))
+            q.stroke("#f08a7c",3,(-27,-19),(-14,-32,4,-33))
+        elif f=="walrus_sideburns":
+            p=a.at(256,self.mouth)
+            for s in (-1,1):
+                b=a.mirror(s)
+                c=self.cheek
+                b.shape(self.h,(c-1,y+6),(c+13,y+70,c+6,y+112,self.jaw+15,y+146),(82,y+168,62,y+150,60,self.mouth-6),
+                        (88,self.mouth-8,104,y+92,c-32,y+44),(c-20,y+20,c-1,y+6),line=INK,lw=3)
+                for i in range(16):
+                    b.stroke(mix(self.h,self.hd,self.r.uniform(.1,.5)),1.7,(c-16+i*.6,y+34+i*6),(c-22-i*2,y+58+i*5,82-i,self.mouth-2+i))
+                z=p.at(0,0,s)
+                z.shape(self.h,(0,-34),(27,-47,62,-31,77,3),(81,29,58,41,39,30),(24,20,8,15,0,6),line=INK,lw=3)
+                for i in range(13):
+                    z.stroke(mix(self.h,self.hd,self.r.uniform(.1,.55)),1.7,(4+i*4,-32+i),(14+i*4,-14+i,20+i*4,8+i*1.6))
+            for s in (-1,1):
+                a.mirror(s).oval(mix(self.s,"#c5282b",.42),88,y+58,25,15)
+        elif f=="gold_dipped_beard":
+            # Metà volto coperta di foglia d'oro, colature comprese; pennellate di vernice sull'altra.
+            clip=Image.new("L",self.im.size)
+            Art(clip,a.x,a.y,a.w,a.h).shape(150,(256,58),(330,46,406,96,398,196),(400,262),(372,250,380,214,352,206),
+                    (344,232,330,214,316,176),(300,150,286,168,280,136),(268,104,262,82,256,58))
+            self.im.paste(Image.new("RGBA",self.im.size,"#f3b62f"),(0,0),clip)
+            a.stroke("#fff0a8",5,(300,78),(356,86,378,126,382,162))
+            p=a.at(256,self.mouth)
+            j=self.jaw
+            beard=[(0,38),(36,44,58,16,64,-16),(84,-40,106,-52,self.cheek-1,-78),(self.cheek+4,-10,j+10,22,j-8,46),
+                   (58,self.end-self.mouth+4,40,self.end-self.mouth+46,0,self.end-self.mouth+52)]
+            p2=Art(self.im,a.x,a.y+self.mouth,a.w,a.h)
+            p2.reflected("#ece7dc",*beard,line=INK,lw=3)
+            low=self.end-self.mouth
+            p2.reflected("#e2a326",(0,low+8),(24,low+2,44,low-4,j-26,low-12),(50,low+34,30,low+48,0,low+50))
+            for i in range(170):
+                x=self.r.uniform(-j+6,j-6)
+                z=self.r.uniform(42,low+38-abs(x)*.45)
+                if abs(x)>j-6-.55*z:
+                    continue
+                p.stroke(self.r.choice(("#b9b2a4","#fffaf0","#8f897f")) if z<low-2 else self.r.choice(("#ffd873","#b5771a")),1.4,(x,z),(x*.94,z+11))
+            for s in (-1,1):
+                z=p.at(0,0,s)
+                z.shape("#ece7dc",(0,-29),(20,-38,44,-30,62,-14),(70,2,60,8,46,2),(26,-14,12,-14,0,-14),line=INK,lw=2.5)
+            p.shape("#f0b52c",(-26,-10),(-12,-8),(-13,5),(-25,3),line=INK,lw=1.2)
+            for x,z,r,c in ((-104,34,15,"#d8407c"),(-86,49,7,"#d8407c"),(-117,58,5,"#2aa6a1"),(-96,14,6,"#2aa6a1")):
+                a.disc(c,256+x,y+z,r)
+        elif f=="gold_grin_pencil_moustache":
+            p=a.at(256,self.mouth)
+            # Tutta l'arcata in oro e un baffo tirato con il righello.
+            p.shape("#f0b52c",(-60,-13),(-17,-2,25,-2,58,-13),(31,13,-38,14,-60,-13),line=INK,lw=1.4)
+            for x in range(-48,49,14):
+                p.stroke("#8d5b12",2,(x,9-.007*x*x),(x*.98,-3-.004*x*x))
+            p.stroke("#fff3b0",3,(-42,-6),(-10,3,20,2))
+            for s in (-1,1):
+                z=p.at(0,0,s)
+                z.shape(self.h,(5,-27),(26,-34,48,-27,69,-14),(48,-19,26,-24,5,-19),line=INK,lw=1.6)
+            for s in (-1,1):
+                a.mirror(s).disc("#f5d15a",150,self.eye+80,7)
+                a.mirror(s).disc("#fffbe0",148,self.eye+78,2.4)
+        elif f=="mirror_aviators_cigar":
+            for s in (-1,1):
+                v=a.mirror(s).at(self.space,y+8)
+                frame=[(-47,-24),(-20,-34,26,-34,52,-22),(56,14,34,46,6,46),(-26,46,-46,16,-47,-24)]
+                v.shape("#20282c",*frame,line=INK,lw=7)
+                v.stroke("#d0a24a",3,*frame,(-47,-24))
+                v.shape("#5d7f86",(-38,-17),(-14,-26,22,-26,44,-16),(38,-2,-6,2,-37,-1))
+                v.stroke("#e9fbff",4,(8,-20),(20,-10,16,8,4,22))
+                v.stroke("#d0a24a",4.5,(51,-18),(82,-24))
+            a.stroke("#d0a24a",5,(238,y-15),(256,y-22,274,y-15))
+            a.stroke("#d0a24a",4,(238,y-2),(256,y-8,274,y-2))
+            p=a.at(256,self.mouth)
+            p.shape("#6b3f22",(18,0),(74,17),(70,34),(14,17),line=INK,lw=3)
+            p.shape("#c9952e",(30,4),(41,7),(37,24),(26,21))
+            p.shape("#ff7a2a",(74,17),(86,21),(82,37),(70,34),line=INK,lw=2)
+            p.stroke("#d8d4cb",4,(86,22),(104,2,82,-14,102,-38))
+
     def accessories(self):
         if self.facial not in ("glasses_clean","rimless_glasses"):
             return
@@ -454,6 +562,62 @@ class Portrait:
             return
         if self.baal:
             self.horns()
+            return
+        if key=="powdered_judge_wig":
+            # Parrucca da tribunale: riga in mezzo e rotoli ordinati ai lati, fin sotto le orecchie.
+            for s in (-1,1):
+                p=a.mirror(s)
+                for i,(x,y,r) in enumerate(((150,366,30),(160,310,32),(163,252,33),(158,194,34),(142,138,35))):
+                    p.oval(h,x,y,r+6,r,line=INK,lw=3)
+                    p.oval(mix(h,d,.34),x+2,y+3,r*.56,r*.5)
+                    p.oval(mix(h,d,.72),x+3,y+4,r*.24,r*.2)
+                    p.stroke("#ffffff",4,(x-r*.7,y-r*.35),(x-r*.2,y-r*.95,x+r*.5,y-r*.7))
+            a.reflected(h,(0,22),(62,14,121,38,139,112),(118,142,92,130,72,112),(48,100,22,92,0,104),line=INK,lw=3)
+            for s in (-1,1):
+                p=a.mirror(s)
+                for i in range(12):
+                    p.stroke(mix(h,d,.2+.05*(i%4)),1.8,(3+i*4,28+i*.6),(28+i*6,40+i*2,60+i*5,72+i*2,66+i*5.6,108))
+            a.stroke(d,3,(256,24),(253,60,256,103))
+            return
+        if key=="waxed_shaven":
+            a.stroke(self.light,8,(166,96),(186,62,232,47,268,49))
+            a.stroke(self.light,4,(296,53),(318,58))
+            return
+        if key=="tycoon_slick":
+            for s in (-1,1):
+                a.mirror(s).shape(h,(147,246),(141,196,132,164,122,140),(80,96,36,104,0,132),(0,30),(94,26,150,74,154,170),(154,210,152,232,147,246),line=INK,lw=3)
+            for i in range(26):
+                t=i/25
+                a.stroke(mix(h,l,.15+.5*self.r.random()),1.6,(256+(t-.5)*30,118-abs(t-.5)*20),(256+(t-.5)*140,60,256+(t-.5)*300,70+abs(t-.5)*150))
+            return
+        if key=="silver_bouffant":
+            path=[(104,206),(70,150,58,86,104,58),(110,14,206,-8,262,10),(340,-14,428,20,424,84),
+                  (452,126,428,170,404,204),(402,160,392,128,362,112),(316,136,232,134,172,104),
+                  (138,124,116,150,104,206)]
+            a.shape(h,*path,line=INK,lw=3)
+            mask=Image.new("L",self.im.size)
+            Art(mask,a.x,a.y,a.w,a.h).shape(255,*path)
+            layer=self.im.copy()
+            p=Art(layer,a.x,a.y,a.w,a.h)
+            for i in range(110):
+                t=i/110
+                p.stroke(mix(d,"#ffffff",self.r.random()),self.r.uniform(1.4,4.2),(170+t*18,108+t*3),
+                         (70+t*120,52-t*20,190+t*170,-26+t*66,404+t*18,60+t*118))
+            self.im.paste(layer,mask=mask)
+            a.stroke("#ffffff",6,(128,74),(176,24,282,22,366,54))
+            return
+        if key=="contractor_beret":
+            for s in (-1,1):
+                p=a.mirror(s)
+                p.shape(h,(146,236),(136,196,130,160,132,122),(104,118),(114,160,124,200,146,236),line=INK,lw=2.5)
+            a.shape("#262a20",(98,146),(62,96,84,34,190,26),(300,4,452,34,462,112),(464,146,430,152,404,138),
+                    (320,106,190,106,98,146),line=INK,lw=4)
+            a.shape("#3a4030",(120,96),(150,46,280,30,398,58),(330,56,210,66,120,96))
+            a.stroke("#11140e",9,(100,146),(190,106,320,106,406,139))
+            q=a.at(196,82)
+            q.shape("#d0a24a",(0,-30),(26,-18),(23,12),(0,30),(-23,12),(-26,-18),line=INK,lw=3)
+            q.oval("#262a20",0,-5,7,7)
+            q.shape("#262a20",(-4,0),(4,0),(8,16),(-8,16))
             return
         if key in ("receding_dark","bald_crown"):
             for side in (-1,1):
@@ -612,12 +776,13 @@ class Portrait:
         self.beard()
         self.accessories()
         self.cut()
+        self.signature()
         return self.im.resize((SIZE,SIZE),Image.Resampling.LANCZOS)
 
 
 def recipes():
     result = {x["id"]: x for x in ROSTER["regularEnemyArchetypes"]}
-    result.update({x["id"]: x["visualRecipe"] for x in ROSTER["levelBosses"] if not x.get("outfitId")})
+    result.update({key: x["visualRecipe"] for key,x in own_looks(ROSTER)})
     if any("phase2" in x and x["phase2"]["formPreset"].startswith("baal")
            for x in ROSTER["levelBosses"]):
         result["baal"] = dict(skinHex="#684132",hairHex="#261b21",

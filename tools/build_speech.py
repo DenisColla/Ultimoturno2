@@ -1,9 +1,11 @@
 """Verifica le registrazioni del protagonista e sintetizza le voci dei boss.
 
-python tools/build_speech.py [--engine auto|sapi|edge] [--force] [--check-only]
+python tools/build_speech.py [--engine auto|sapi|edge|piper] [--force] [--check-only]
 
 Anche con --force, i file in audio-player sono sorgenti di sola lettura.
 Auto preferisce edge-tts se sono disponibili il pacchetto e FFmpeg.
+Piper sintetizza le battute in albanese senza rete: UT_PIPER_MODEL indica il file
+sq_AL-edon-medium.onnx (voce CC0, vedi CREDITS.txt), con il suo .json accanto.
 In locale bastano Python, NumPy, SciPy e le voci di Windows (SAPI/OneCore).
 Non cambia le voci predefinite, il registro o il dispositivo di riproduzione.
 """
@@ -64,7 +66,12 @@ STYLE = {
     "desert_insurgent_boss": (0, -7, .898, .42, .120),
     "candelabrum_boss": (0, -9, .877, .31, .128),
     "baal": (-1, -9, .795, .49, .190),
-    "bunker_commander_boss": (1, +8, .992, .13, .091),
+    "bunker_commander_boss": (1, +2, .90, .34, .070),
+    "parliament_clerk": (-1, +6, 1.10, .06, .150),
+    "parliament_warden": (0, -8, .84, .48, .110),
+    "parliament_marshal": (1, -4, .925, .42, .125),
+    "parliament_idramo": (0, -2, .885, .30, .170),
+    "parliament_saliveriscia": (1, +5, 1.035, .12, .165),
     "blade_syndicate_boss": (1, +4, .925, .19, .063),
     "final_boss_z8": (-1, -4, .867, .39, .142),
 }
@@ -72,8 +79,8 @@ STYLE = {
 
 def jobs():
     """Solo i boss possono entrare nella coda di sintesi."""
-    for boss in ROSTER["levelBosses"]:
-        if boss.get("voiceId"):
+    for boss in [*ROSTER["levelBosses"], ROSTER["finalRival"]]:
+        if boss.get("voiceId", boss["id"]) != boss["id"]:
             continue
         for actor, source, lang in [(boss["id"], boss, boss["voiceLang"]),
                                     ("baal", boss.get("phase2", {}), "it-IT")]:
@@ -192,6 +199,21 @@ async def synth_edge(pending, tmp, ffmpeg):
                    pronunciation="native")
 
 
+def synth_piper(pending, tmp):
+    from piper import PiperVoice, SynthesisConfig
+    model = Path(os.environ["UT_PIPER_MODEL"])
+    voice = PiperVoice.load(str(model))
+    for job in pending:
+        if job["lang"] != "sq-AL":
+            raise RuntimeError(f"Piper ha solo la voce albanese: {job['file']}")
+        speed, _, ratio, *_ = STYLE[job["actor"]]
+        # La trasposizione cambia anche la durata: qui si compensa prima.
+        config = SynthesisConfig(length_scale=ratio*(1-.06*speed), noise_scale=.5, noise_w_scale=.333)
+        with wave.open(str(tmp / Path(job["file"]).name), "wb") as out:
+            voice.synthesize_wav(job["text"], out, syn_config=config)
+        job.update(engine="Piper", voice=model.stem, voiceLang="sq-AL", ratio=ratio, pronunciation="native")
+
+
 def shorten(x, count):
     """WSOLA: allinea le finestre alla forma d'onda, conserva attacco e fine."""
     if len(x) <= count:
@@ -231,7 +253,7 @@ def process(raw_path, job):
         raise ValueError("Sintesi vuota")
     x = x[max(0, active[0] - round(fs*.014)):active[-1] + round(fs*.022)]
     # Stringe solo le pause di fine frase, lasciando intatte le sillabe.
-    if job["actor"] in ("baal", "bunker_commander_boss"):
+    if job["actor"] in ("baal", "parliament_saliveriscia"):
         breaks = np.flatnonzero(np.diff(active) > round(.42 * fs))
         keep = .29 if job["actor"] == "baal" else .19
         start = max(0, active[0] - round(fs*.014))
@@ -331,7 +353,7 @@ def generate(engine="auto", force=False, check_only=False):
         with tempfile.TemporaryDirectory(prefix="ut_voice_") as folder:
             tmp = Path(folder)
             ffmpeg = ffmpeg_exe()
-            use_edge = engine != "sapi" and ffmpeg and importlib.util.find_spec("edge_tts")
+            use_edge = engine not in ("sapi", "piper") and ffmpeg and importlib.util.find_spec("edge_tts")
             if engine == "edge" and not use_edge:
                 raise RuntimeError("Servono edge-tts e FFmpeg")
             if use_edge:
@@ -342,7 +364,9 @@ def generate(engine="auto", force=False, check_only=False):
                         raise
                     print(f"Edge non disponibile ({type(err).__name__}), uso le voci SAPI locali.")
                     use_edge = False
-            if not use_edge:
+            if engine == "piper":
+                synth_piper(pending, tmp)
+            elif not use_edge:
                 synth_sapi(pending, tmp)
             staged = []
             for job in pending:
@@ -377,7 +401,7 @@ def generate(engine="auto", force=False, check_only=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engine", choices=["auto", "sapi", "edge"], default="auto")
+    parser.add_argument("--engine", choices=["auto", "sapi", "edge", "piper"], default="auto")
     parser.add_argument("--force", action="store_true", help="Rigenera solo le voci dei boss")
     parser.add_argument("--check-only", action="store_true")
     generate(**vars(parser.parse_args()))

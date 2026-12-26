@@ -16,9 +16,9 @@
   const HERO_SAVE = 'turno.hero';
   const HEROES_SAVE = 'turno.heroes';
   const HEROES = [
-   {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
+   {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto', kit:'edo', pantsColor:'#20232b'},
+   {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.10, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#cfc7b4', backEagle:true, goldChain:false, gait:'incerto', kit:'salo', pantsColor:'#3b3a33'},
+   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#1f262c', backEagle:true, goldChain:false, gait:'incerto', kit:'aaron', pantsColor:'#454a3d'},
    {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'},
    {id:'samurai',name:'Samurai',price:7000000,sword:true,style:1,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.02,widthScale:1.07,hair:0,hairColor:3,skin:1,shirt:0,face:2,shirtColor:'#2a1c1a',gait:'incerto'}
   ];
