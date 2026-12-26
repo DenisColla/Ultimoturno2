@@ -901,7 +901,8 @@
    }else if(kit==='salo'){
     if(bone==='spine'){
      // Colletto alzato e tesserino della Compagnia appeso al collo.
-     parts.push([at(band(.086,.05,.074,.92),0,1.515,.008,-.24),'#1c262e']);
+     parts.push([at(band(.086,.05,.074,.92),0,1.515,.008,-.24),'#1c262e'],
+      [at(new T.TorusGeometry(.098,.021,8,22,Math.PI*1.2).scale(1.12,.95,1),0,1.502,-.014,Math.PI/2+.2,0,Math.PI*.9),'#d96a14']);
      parts.push([at(box(.052,.07,.006),-.055,1.235,.158,-.1),'#ece8da'],[at(box(.052,.018,.008),-.055,1.262,.158,-.1),'#a3141a'],
       [at(box(.02,.024,.008),-.066,1.236,.159,-.1),'#7d6a58'],[at(box(.006,.2,.004),-.052,1.37,.142,-.17,0,-.05),'#a3141a']);
     }else{

@@ -46,7 +46,73 @@ window.UTRoster = {
       "source": "recording",
       "file": "audio-player/taunt_8.ogg"
     }
-  ],
+  ],  "heroLines": {
+    "salo": [
+      {
+        "id": 1,
+        "file": "audio-hero/salo_1.ogg",
+        "text": "Unë i firmosa këto kontrata!",
+        "caption": "Questi contratti li ho firmati io!"
+      },
+      {
+        "id": 2,
+        "file": "audio-hero/salo_2.ogg",
+        "text": "E njoh çmimin tënd!",
+        "caption": "Conosco il tuo prezzo!"
+      },
+      {
+        "id": 3,
+        "file": "audio-hero/salo_3.ogg",
+        "text": "Kompania më detyrohet!",
+        "caption": "La Compagnia è in debito con me!"
+      },
+      {
+        "id": 4,
+        "file": "audio-hero/salo_4.ogg",
+        "text": "Faturë e mbyllur!",
+        "caption": "Fattura chiusa!"
+      },
+      {
+        "id": 5,
+        "file": "audio-hero/salo_5.ogg",
+        "text": "Merre zarfin!",
+        "caption": "Prenditi la busta!"
+      }
+    ],
+    "aaron": [
+      {
+        "id": 1,
+        "file": "audio-hero/aaron_1.ogg",
+        "text": "Ku është vëllai im?",
+        "caption": "Dov’è mio fratello?"
+      },
+      {
+        "id": 2,
+        "file": "audio-hero/aaron_2.ogg",
+        "text": "Kam prova për të gjithë!",
+        "caption": "Ho le prove su tutti!"
+      },
+      {
+        "id": 3,
+        "file": "audio-hero/aaron_3.ogg",
+        "text": "Një emër më pak!",
+        "caption": "Un nome in meno!"
+      },
+      {
+        "id": 4,
+        "file": "audio-hero/aaron_4.ogg",
+        "text": "Po afrohem, vëlla!",
+        "caption": "Sto arrivando, fratello!"
+      },
+      {
+        "id": 5,
+        "file": "audio-hero/aaron_5.ogg",
+        "text": "Tani flasin faktet!",
+        "caption": "Adesso parlano i fatti!"
+      }
+    ]
+  },
+
   "regularEnemyArchetypes": [
     {
       "id": "z1",
@@ -807,36 +873,80 @@ window.UTRoster = {
     "audio-player/taunt_6.ogg": 1.894014,
     "audio-player/taunt_7.ogg": 1.954014,
     "audio-player/taunt_8.ogg": 4.467007,
-    "audio-boss/corrupt_cash_boss_1.ogg": 1.586712,
-    "audio-boss/corrupt_cash_boss_2.ogg": 1.177619,
-    "audio-boss/knife_assassin_boss_1.ogg": 1.180907,
-    "audio-boss/knife_assassin_boss_2.ogg": 1.221293,
-    "audio-boss/knife_assassin_boss_3.ogg": 1.039705,
-    "audio-boss/trump_1.ogg": 0.91229,
+    "audio-boss/corrupt_cash_boss_1.ogg": 1.586729,
+    "audio-boss/corrupt_cash_boss_2.ogg": 1.177625,
+    "audio-boss/knife_assassin_boss_1.ogg": 1.180917,
+    "audio-boss/knife_assassin_boss_2.ogg": 1.221313,
+    "audio-boss/knife_assassin_boss_3.ogg": 1.039708,
+    "audio-boss/trump_1.ogg": 0.912292,
     "audio-boss/trump_2.ogg": 0.928458,
-    "audio-boss/trump_3.ogg": 1.299796,
-    "audio-boss/incinerator_boss_1.ogg": 1.146757,
-    "audio-boss/incinerator_boss_2.ogg": 1.649365,
-    "audio-boss/desert_insurgent_boss_1.ogg": 1.645442,
-    "audio-boss/desert_insurgent_boss_2.ogg": 1.590839,
-    "audio-boss/candelabrum_boss_1.ogg": 1.187596,
-    "audio-boss/candelabrum_boss_2.ogg": 1.341315,
-    "audio-boss/baal_1.ogg": 3.781338,
-    "audio-boss/baal_2.ogg": 1.693084,
-    "audio-boss/bunker_commander_boss_1.ogg": 1.763515,
-    "audio-boss/bunker_commander_boss_2.ogg": 1.277959,
-    "audio-boss/blade_syndicate_boss_1.ogg": 1.614807,
-    "audio-boss/blade_syndicate_boss_2.ogg": 1.46619,
-    "audio-boss/final_boss_z8_1.ogg": 1.866259,
-    "audio-boss/final_boss_z8_2.ogg": 1.62737,
-    "audio-boss/final_boss_z8_3.ogg": 1.721905,
+    "audio-boss/trump_3.ogg": 1.299813,
+    "audio-boss/incinerator_boss_1.ogg": 1.146771,
+    "audio-boss/incinerator_boss_2.ogg": 1.649375,
+    "audio-boss/desert_insurgent_boss_1.ogg": 1.645458,
+    "audio-boss/desert_insurgent_boss_2.ogg": 1.590854,
+    "audio-boss/candelabrum_boss_1.ogg": 1.187604,
+    "audio-boss/candelabrum_boss_2.ogg": 1.341333,
+    "audio-boss/baal_1.ogg": 3.781354,
+    "audio-boss/baal_2.ogg": 1.693104,
+    "audio-boss/bunker_commander_boss_1.ogg": 1.328333,
+    "audio-boss/bunker_commander_boss_2.ogg": 1.335417,
+    "audio-boss/blade_syndicate_boss_1.ogg": 1.614812,
+    "audio-boss/blade_syndicate_boss_2.ogg": 1.466208,
+    "audio-boss/final_boss_z8_1.ogg": 1.866271,
+    "audio-boss/final_boss_z8_2.ogg": 1.627375,
+    "audio-boss/final_boss_z8_3.ogg": 1.721917,
     "audio-zombie/zombie_1.ogg": 5.489025,
     "audio-zombie/zombie_2.ogg": 6.48483,
     "audio-zombie/zombie_3.ogg": 4.503107,
     "audio-zombie/zombie_4.ogg": 6.17356,
     "audio-zombie/zombie_5.ogg": 6.761723,
-    "audio-boss/world_1.ogg": 7.147551,
-    "audio-boss/world_2.ogg": 6.904104,
-    "audio-boss/world_3.ogg": 9.392925
+    "audio-boss/world_1.ogg": 7.147563,
+    "audio-boss/world_2.ogg": 6.904125,
+    "audio-boss/world_3.ogg": 9.392938,
+    "audio-boss/bunker_commander_boss_3.ogg": 1.364271,
+    "audio-boss/bunker_commander_boss_4.ogg": 1.328437,
+    "audio-boss/bunker_commander_boss_5.ogg": 1.685979,
+    "audio-boss/bunker_commander_boss_6.ogg": 1.468542,
+    "audio-boss/parliament_clerk_1.ogg": 1.433104,
+    "audio-boss/parliament_clerk_2.ogg": 1.411333,
+    "audio-boss/parliament_clerk_3.ogg": 1.157896,
+    "audio-boss/parliament_clerk_4.ogg": 1.097917,
+    "audio-boss/parliament_clerk_5.ogg": 1.234958,
+    "audio-boss/parliament_clerk_6.ogg": 1.366271,
+    "audio-boss/parliament_idramo_1.ogg": 1.142458,
+    "audio-boss/parliament_idramo_2.ogg": 1.593,
+    "audio-boss/parliament_idramo_3.ogg": 1.671729,
+    "audio-boss/parliament_idramo_4.ogg": 1.700375,
+    "audio-boss/parliament_idramo_5.ogg": 1.671583,
+    "audio-boss/parliament_idramo_6.ogg": 1.507333,
+    "audio-boss/parliament_marshal_1.ogg": 1.401229,
+    "audio-boss/parliament_marshal_2.ogg": 1.445104,
+    "audio-boss/parliament_marshal_3.ogg": 1.1425,
+    "audio-boss/parliament_marshal_4.ogg": 1.418021,
+    "audio-boss/parliament_marshal_5.ogg": 1.394396,
+    "audio-boss/parliament_marshal_6.ogg": 1.219437,
+    "audio-boss/parliament_saliveriscia_1.ogg": 1.772292,
+    "audio-boss/parliament_saliveriscia_2.ogg": 1.118562,
+    "audio-boss/parliament_saliveriscia_3.ogg": 1.202958,
+    "audio-boss/parliament_saliveriscia_4.ogg": 1.345521,
+    "audio-boss/parliament_saliveriscia_5.ogg": 1.345479,
+    "audio-boss/parliament_saliveriscia_6.ogg": 1.46625,
+    "audio-boss/parliament_warden_1.ogg": 1.332229,
+    "audio-boss/parliament_warden_2.ogg": 1.511062,
+    "audio-boss/parliament_warden_3.ogg": 1.437458,
+    "audio-boss/parliament_warden_4.ogg": 1.40225,
+    "audio-boss/parliament_warden_5.ogg": 1.293521,
+    "audio-boss/parliament_warden_6.ogg": 1.1405,
+    "audio-hero/aaron_1.ogg": 0.861875,
+    "audio-hero/aaron_2.ogg": 1.305083,
+    "audio-hero/aaron_3.ogg": 1.009688,
+    "audio-hero/aaron_4.ogg": 1.227146,
+    "audio-hero/aaron_5.ogg": 1.188417,
+    "audio-hero/salo_1.ogg": 1.769333,
+    "audio-hero/salo_2.ogg": 1.268188,
+    "audio-hero/salo_3.ogg": 1.512271,
+    "audio-hero/salo_4.ogg": 1.216292,
+    "audio-hero/salo_5.ogg": 1.034063
   }
 };

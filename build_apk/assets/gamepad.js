@@ -96,6 +96,7 @@
   if(pressed('pause')){ui.back();return}
   if(pressed('roll'))ui.pad.roll();
   if(blade){for(const id of ['parry','dash','kunai','fury'])if(pressed(id))ui.swordAction(id)}
+  else if(pressed('fury'))ui.swordAction('fury');
   else{
    if(pressed('reload'))ui.pad.reload();
    if(pressed('next'))ui.pad.cycle(1);

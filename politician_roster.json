@@ -46,6 +46,72 @@
       "file": "audio-player/taunt_8.ogg"
     }
   ],
+  "heroLines": {
+    "salo": [
+      {
+        "id": 1,
+        "file": "audio-hero/salo_1.ogg",
+        "text": "Unë i firmosa këto kontrata!",
+        "caption": "Questi contratti li ho firmati io!"
+      },
+      {
+        "id": 2,
+        "file": "audio-hero/salo_2.ogg",
+        "text": "E njoh çmimin tënd!",
+        "caption": "Conosco il tuo prezzo!"
+      },
+      {
+        "id": 3,
+        "file": "audio-hero/salo_3.ogg",
+        "text": "Kompania më detyrohet!",
+        "caption": "La Compagnia è in debito con me!"
+      },
+      {
+        "id": 4,
+        "file": "audio-hero/salo_4.ogg",
+        "text": "Faturë e mbyllur!",
+        "caption": "Fattura chiusa!"
+      },
+      {
+        "id": 5,
+        "file": "audio-hero/salo_5.ogg",
+        "text": "Merre zarfin!",
+        "caption": "Prenditi la busta!"
+      }
+    ],
+    "aaron": [
+      {
+        "id": 1,
+        "file": "audio-hero/aaron_1.ogg",
+        "text": "Ku është vëllai im?",
+        "caption": "Dov’è mio fratello?"
+      },
+      {
+        "id": 2,
+        "file": "audio-hero/aaron_2.ogg",
+        "text": "Kam prova për të gjithë!",
+        "caption": "Ho le prove su tutti!"
+      },
+      {
+        "id": 3,
+        "file": "audio-hero/aaron_3.ogg",
+        "text": "Një emër më pak!",
+        "caption": "Un nome in meno!"
+      },
+      {
+        "id": 4,
+        "file": "audio-hero/aaron_4.ogg",
+        "text": "Po afrohem, vëlla!",
+        "caption": "Sto arrivando, fratello!"
+      },
+      {
+        "id": 5,
+        "file": "audio-hero/aaron_5.ogg",
+        "text": "Tani flasin faktet!",
+        "caption": "Adesso parlano i fatti!"
+      }
+    ]
+  },
   "regularEnemyArchetypes": [
     {
       "id": "z1",

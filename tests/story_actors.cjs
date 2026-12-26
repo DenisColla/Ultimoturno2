@@ -44,7 +44,7 @@ for(const look of [...heroes,null]){
  }else if(look.sword){
   assert(get('Spada').visible);
  }else{
-  assert(get('gold-chain')&&get('eagle-decal'));
+  assert.equal(!!get('gold-chain')&&!!get('eagle-decal'),look.id==='edo');
  }
  a.dispose();a.dispose();
  assert(!a.root.parent);

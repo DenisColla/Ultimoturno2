@@ -14,10 +14,13 @@
   const SWING=14,CUT=15,WAVE=16,PARRY=17,IMMUNE=18,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16,SHOCK=32,CHARGED=64,FURY=128;
   // 2.0 (docs/V2_0.md §5.4): POWER [0,19,who,kind,deciseconds] at a pickup,
   // KUNAI [0,20,fromGuest,x,y,z,yaw mrad,count]: visual blades on the guest.
-  const POWER=19,KUNAI=20,SLOGAN=21;
+  const POWER=19,KUNAI=20,SLOGAN=21,ABILITY=22,STAGE=23;
+  // ABILITY [0,22,fromGuest,1 Edo 2 Salo 3 Aaron,from x,y,z,to x,y,z]; STAGE [0,23,cue,slot,act,x,y,z]:
+  // a boss runs out of breath, changes act or gets its own briefcase back.
+  const STAGE_CUES=['bossOpen','bossAct','reflect'];
   // CUT ends with the launch impulse (0..100) of charged halves (docs §5).
   // SLOGAN [0,21,enemy,line]: the Capocorrente's balloon, text from the roster.
-  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8,4];
+  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8,4,10,8];
   const MOVE_LAST=21,NINJA_FIRST=8,TURBINE=11;
   // Samurai (style 1): moves 12-21 with the tier that unlocks each, plus the
   // shared dash (5) and parry (6). An unknown style accepts either set.
@@ -77,6 +80,10 @@
     }else if(type==='immune'&&p){
       // The golden shield flashes on both phones; the guest also hears it.
       a=[0,IMMUNE,d.targetId,q(p.x),q(p.y),q(p.z)];
+    }else if(type==='ability'&&p&&d.to){
+      a=[0,ABILITY,+!!d.partner,d.ability,q(p.x),q(p.y),q(p.z),q(d.to.x),q(d.to.y),q(d.to.z)];
+    }else if(p&&STAGE_CUES.includes(type)){
+      a=[0,STAGE,STAGE_CUES.indexOf(type),d.slot|0,type==='bossAct'?d.act:+!!d.partner,q(p.x),q(p.y),q(p.z)];
     }else if(type==='slogan'){
       a=[0,SLOGAN,d.targetId,d.line|0];
     }else if(type==='swordWave'&&p){
@@ -319,6 +326,8 @@
       }
       if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,MOVE_LAST)||!int(a[4],0,1)))return false;
       if(a[1]===SLOGAN&&(open||!foe(a[2])||!int(a[3],0,slogans().length-1)))return false;
+      if(a[1]===ABILITY&&(!int(a[2],0,1)||!int(a[3],1,3)||a.slice(4).some(v=>!int(v,-A,A))))return false;
+      if(a[1]===STAGE&&(!int(a[2],0,2)||!int(a[3],0,recipes.length-1)||!int(a[4],0,3)||!int(a[5],-A,A)||!int(a[6],-A,A)||!int(a[7],-A,A)))return false;
       if(a[1]===POWER&&(!open||!int(a[2],0,1)||!int(a[3],0,9)||!int(a[4],0,600)||a[3]===7&&a[4]!==0))return false;
       if(a[1]===KUNAI&&(!int(a[2],0,1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-3142,3142)||!int(a[7],1,8)))return false;
       if(a[1]===PARRY&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
@@ -392,6 +401,7 @@
     // Thrown blades (T1): a visual pool on the guest, fed by KUNAI events.
     const MOVES=host.UTSwordMoves,kunaiPool=cuts&&MOVES?.createKunai?MOVES.createKunai(16):null;
     const PW=host.UTPowerUps;
+    const skillShow=host.UTAbilities.createShow(scene);
     const seenProps=new Uint8Array((world._props?.length||0)+1);
     const exitMaterial=new T.MeshBasicMaterial({color:0x61eed0,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
     const marker=new T.Group(),ring=new T.Mesh(new T.RingGeometry(.76,.87,32),exitMaterial);
@@ -636,6 +646,23 @@
           if(target&&text){show?.say(target,text);effect('slogan',{at:target.p,targetId:a[2],line:a[3],text})}
           break;
         }
+        case ABILITY:{
+          at.set(a[4]/100,a[5]/100,a[6]/100);end.set(a[7]/100,a[8]/100,a[9]/100);
+          const spec=host.UTAbilities.LIST[a[3]];
+          skillShow.play(a[3],at,end);
+          effect('ability',{partner:!a[2],ability:a[3],id:spec.id,at,to:end});
+          if(a[2])effect('banner',{text:spec.name.toUpperCase()});
+          break;
+        }
+        case STAGE:{
+          const type=STAGE_CUES[a[2]],recipe=recipes[a[3]];
+          at.set(a[5]/100,a[6]/100,a[7]/100);
+          if(type==='bossAct'){
+            const line=recipe.actBanners?.[a[4]-2];if(line)effect('banner',{text:line});
+            effect(type,{at,slot:a[3],act:a[4],bossId:recipe.id});
+          }else effect(type,{at,slot:a[3],bossId:recipe.id,partner:type==='reflect'&&!a[4]});
+          break;
+        }
         case CUT:{
           if(!(a[4]&SPLIT))cut(a,false);
           effect('swordHit',{partner:!(a[4]&FROM_GUEST),targetId:a[2],wave:!!(a[4]&SHOCK),flaming:!!(a[4]&FIRE),killed:!!(a[4]&KILLED),
@@ -831,7 +858,7 @@
         let clerk=null;for(const e of live)if(e.shield&&e.kind===SENTINEL_KIND){clerk=e;break}
         show?.step(dt,clerk);
       }
-      bars.update(live);if(heavyBars)updateHeavyBars();cuts?.update(dt);fx.update(dt);
+      bars.update(live);if(heavyBars)updateHeavyBars();cuts?.update(dt);fx.update(dt);skillShow.update(dt);
     }
     function updateHeavyBars(){
       let n=0;
@@ -860,7 +887,7 @@
       for(const e of slots)if(e.seen)release(e);
       for(const m of all)m.dispose();
       for(const b of bosses)b.encounter?.dispose();
-      world.bindReplica(false);loot.dispose();bars.dispose();heavyBars?.dispose();show?.dispose?.();cuts?.dispose();waveFx?.dispose();fx.dispose();
+      world.bindReplica(false);loot.dispose();bars.dispose();heavyBars?.dispose();show?.dispose?.();skillShow.dispose();cuts?.dispose();waveFx?.dispose();fx.dispose();
       rods.dispose();rods.geometry.dispose();rods.material.dispose();
       boltGeo.dispose();boltMat.dispose();
       exitMaterial.dispose();ring.geometry.dispose();arrow.geometry.dispose();

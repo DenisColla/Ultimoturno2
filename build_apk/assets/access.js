@@ -233,7 +233,14 @@
    }
   }
  }
- host.UTAccess={bus,samples,controls,stopPreview,speak,finish,update,clear,
+ // Battute proprie di Salo e Aaron: il testo arriva dal roster, dopo le registrazioni di Edo.
+ function heroLine(id,text){words.hero[id]=[0,text]}
+ // Testo di racconto: si legge nel fumetto anche con i sottotitoli spenti.
+ function tell(owner,name,text,seconds){
+  finish(owner);const start=now();
+  cues.push({owner,kind:'hero',name,position:null,start,end:start+seconds,lines:[0,text]});
+ }
+ host.UTAccess={heroLine,tell,bus,samples,controls,stopPreview,speak,finish,update,clear,
   get bulletCam(){return prefs.bulletCam},get shake(){return prefs.shake===1?.38:prefs.shake/2},
   get captions(){return prefs.captions},
   get voicesAudible(){return gain('voices')>0}

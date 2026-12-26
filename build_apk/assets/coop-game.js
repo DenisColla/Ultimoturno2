@@ -235,7 +235,7 @@
   const mateTier=mateLook.sword&&mateStats?mateStats.tier:0;
   const localTier=player.sword&&Number.isInteger(player.stats?.tier)?player.stats.tier:0;
   const styleOf=look=>look?.sword&&look.style===1?1:0,mateStyle=styleOf(mateLook),localStyle=player.sword&&player.swordStyle===1?1:0;
-  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
+  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
    stats:mateStats||undefined};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);
@@ -263,7 +263,7 @@
   Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:3,slashProgress:-1,slashYaw:0,flaming:false,
    mateSlash:3,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false,
    swordCharge:-1,swordAura:0,mateSwordCharge:-1,mateSwordAura:0,
-   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,swordStyle:localStyle,powerMask:0,matePowerMask:0});
+   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,swordStyle:localStyle,ability:host.UTAbilities?.indexOf(player.hero)||0,powerMask:0,matePowerMask:0});
   if(player.sword)Object.assign(view,{weapon:'sword',weapons:['sword'],ammoTable:{},capacity:0,ammo:0,reserve:0});
   // Until the host's first status block the guest still shows the city HUD
   // (wave 1 of 6), not the campaign fallback "Liv. 1 · Rimasti 325".
@@ -300,7 +300,7 @@
     if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing'&&type!=='swordWave'&&
      type!=='swordParry'&&type!=='swordCharge'&&type!=='collapse'&&type!=='structureHit'&&type!=='kunai'&&
      type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova'&&
-     type!=='greed'&&type!=='papers'&&type!=='slogan'&&type!=='special'&&type!=='escape')return;
+     type!=='ability'&&type!=='reflect'&&type!=='greed'&&type!=='papers'&&type!=='slogan'&&type!=='special'&&type!=='escape')return;
    }
    effect(type,data);
   }
@@ -421,7 +421,10 @@
     remote.parry=remote.parry||!!p[13];remote.dash=remote.dash||!!p[14];
     // 2.0 edges: «Lame» and «Furia». The tier gates them in the simulation.
     if(p.length===17){remote.kunai=remote.kunai||!!(p[16]&1);remote.fury=remote.fury||!!(p[16]&2)}
-   }else{remote.fire=!!p[6];fireEdge=fireEdge||remote.fire}
+   }else{remote.fire=!!p[6];fireEdge=fireEdge||remote.fire;
+    // Per Edo, Salo e Aaron lo stesso bit è il pulsante dell'abilità.
+    if(p.length===17)remote.fury=remote.fury||!!(p[16]&2);
+   }
    if(!partner.sword&&p[12]&&arms[p[12]-1]!=='sword')game.equipPartner(arms[p[12]-1]);
    remote.roll=remote.roll||!!p[7];remote.reload=!partner.sword&&(remote.reload||!!p[8]);
    direct();
@@ -488,7 +491,7 @@
    // Sword controls: parry and dash edges, and the attack hold for the charge.
    requestedParry=requestedParry||!!(player.sword&&controls.parry);requestedDash=requestedDash||!!(player.sword&&controls.dash);
    controls.parry=controls.dash=false;
-   requestedKunai=requestedKunai||!!(player.sword&&controls.kunai);requestedFury=requestedFury||!!(player.sword&&controls.fury);
+   requestedKunai=requestedKunai||!!(player.sword&&controls.kunai);requestedFury=requestedFury||!!controls.fury;
    controls.kunai=controls.fury=false;
    holdTime=player.sword&&controls.fire?Math.min(HOLD,holdTime+dt):0;
    if(due(dt)){

@@ -2,7 +2,7 @@
  * in FIFO order and provide their own room code. No dependency on Three. */
 (function(host){
  'use strict';
- const VERSION='UT/2.0/6',MAX_BYTES=128*1024;
+ const VERSION='UT/2.0/5',MAX_BYTES=128*1024;
  // Standalone WebViews and tests can establish a link before loading Three.
  const quotas=[14,22,26,31,34,36,38,41,43,46,48,50,54];
  const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=quotas.length;

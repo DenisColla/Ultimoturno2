@@ -72,13 +72,18 @@ STYLE = {
     "parliament_marshal": (1, -4, .925, .42, .125),
     "parliament_idramo": (0, -2, .885, .30, .170),
     "parliament_saliveriscia": (1, +5, 1.035, .12, .165),
+    "salo": (0, -5, .955, .34, .045),
+    "aaron": (2, +5, 1.055, .08, .045),
     "blade_syndicate_boss": (1, +4, .925, .19, .063),
     "final_boss_z8": (-1, -4, .867, .39, .142),
 }
 
 
 def jobs():
-    """Solo i boss possono entrare nella coda di sintesi."""
+    """Boss e battute di Salo e Aaron: le esclamazioni di Edo restano registrazioni."""
+    for actor, lines in ROSTER.get("heroLines", {}).items():
+        for line in lines:
+            yield dict(actor=actor, line=line["id"], text=line["text"], lang="sq-AL", file=line["file"])
     for boss in [*ROSTER["levelBosses"], ROSTER["finalRival"]]:
         if boss.get("voiceId", boss["id"]) != boss["id"]:
             continue

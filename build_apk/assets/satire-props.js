@@ -180,14 +180,14 @@ const PLACES={
 const STAGE={
  1:[['podium',4.8,21.4,S],['propaganda',3.2,14.4,E,0,'Vota chi ti paga']],
  2:[['podium',4.6,11.6,S],['propaganda',-3.6,14.6,E,0,'Un coltello per amico']],
- 3:[['podium',16,6.4,S],['propaganda',13.4,10.4,E,0,'Tutto il Paese in saldo']],
+ 3:[['podium',17,5,S],['propaganda',13.4,10.4,E,0,'Tutto il Paese in saldo']],
  4:[['podium',-2.6,26,S],['propaganda',3.6,20,O,0,'Gara vinta prima di aprirla']],
- 5:[['podium',1.4,-22,N],['propaganda',-3.6,-20.4,E,0,'La merce non parla']],
+ 5:[['podium',1.4,-22,N],['propaganda',-5.9,-19.2,E,0,'La merce non parla']],
  6:[['podium',-1.6,14,S,1],['propaganda',4.4,14.6,O,1,'Chi crede paga due volte']],
  7:[['podium',0,17.4,S],['propaganda',4.6,21.8,O,0,'Ordine, appalti, silenzio']],
  8:[['podium',4.8,8.6,S,1],['propaganda',.8,12.6,E,1,'Tagliamo noi. Voi sanguinate']],
  9:[['podium',-6,2.2,N,2],['propaganda',3.2,-6.4,O,2,'Il conto è dei cittadini']],
- 10:[['podium',0,20,S],['propaganda',5.8,22.4,O,0,'La legge è mia, la firmo io']],
+ 10:[['podium',2.9,19.4,S],['propaganda',5.8,22.4,O,0,'La legge è mia, la firmo io']],
  11:[['podium',0,23,S],['propaganda',3.8,18.6,O,0,'I Sigilli sono al sicuro. Da voi']],
  12:[['podium',0,14.4,S],['propaganda',3,21.4,O,0,'Obbedire è partecipare']]
 };

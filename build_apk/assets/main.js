@@ -283,9 +283,19 @@
   }
   function ambienceRandom(){return (ambienceSeed=ambienceSeed*16807%2147483647)/2147483647}
   const TAUNT_URLS=window.UTRoster.protagonistTaunts.map(clip=>clip.file);
+  // Le registrazioni restano di Edo e dei due eroi con la spada; Salo e Aaron hanno
+  // le proprie battute, l'ultima di ogni lista accompagna l'abilità.
+  const TAUNT_BANKS={edo:{from:0,count:TAUNT_URLS.length,next:0,skill:-1}};
+  for(const id in window.UTRoster.heroLines){
+    const lines=window.UTRoster.heroLines[id];
+    TAUNT_BANKS[id]={from:TAUNT_URLS.length,count:lines.length-1,next:0,skill:TAUNT_URLS.length+lines.length-1};
+    for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text+' · '+line.caption)}
+  }
+  const tauntBank=mate=>TAUNT_BANKS[mate?mateHeroId:activeHero().id]||TAUNT_BANKS.edo;
+  let mateHeroId='edo',clue=null;
   // undefined while loading, null only after a failed fetch or both decoders failed.
   const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
-  let tauntIndex=0, tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
+  let tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
   function loadBinary(url){
     if(typeof fetch==='function'){
       return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>loadBinaryXHR(url));
@@ -676,7 +686,7 @@
     },()=>{clearTimeout(deadline);settleTaunt(i,null)});
   }
   const clips=new Map(),mechanisms=new Set();
-  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false;
+  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false,tauntSkill=false;
   const pendingTaunts=[];
   function decodeClip(entry){
     if(!audio||!entry.raw||entry.pending||entry.buffer)return;
@@ -711,7 +721,7 @@
     add(boss.voiceId||boss.id,boss.catchphrases);
     if(boss.levelGlobalIndex===LEVELS.length){
       const rival=window.UTRoster.finalRival;
-      add(rival.voiceId,rival.catchphrases);
+      add(rival.voiceId||rival.id,rival.catchphrases);
     }
     if(boss.phase2)add('baal',boss.phase2.catchphrases);
   }
@@ -788,7 +798,9 @@
     if(section!=='playing'||defeat)return;
     const url='audio-boss/'+voiceId+'_'+line+'.ogg',clip=clips.get(url);
     const buf=clip?.buffer,duration=buf?.duration||window.UTRoster.speechSeconds[url]||2;
-    window.UTAccess.speak(actor,'boss',text,actor.root.name,actor.root.position,duration+.23);
+    // Sotto la frase del boss c'è sempre la traduzione, su entrambi i telefoni.
+    const who=[...window.UTRoster.levelBosses,window.UTRoster.finalRival].find(b=>(b.voiceId||b.id)===voiceId),sense=who?.captions?.[line-1];
+    window.UTAccess.speak(actor,'boss',sense&&sense!==text?text+' · '+sense:text,actor.root.name,actor.root.position,duration+.23);
     bossActor=actor;
     if(buf&&audio?.state==='running'){
       const src=audio.createBufferSource();bossSource=src;src.buffer=buf;src.connect(soundBus('voices'));
@@ -804,8 +816,9 @@
     if(!pausing)pendingTaunts.length=0;
     else if(activeTauntSource&&audio.currentTime<activeTauntStart){
       // A pause during the head turn precedes the first audible sample.
-      tauntIndex=(tauntIndex+TAUNT_URLS.length-1)%TAUNT_URLS.length;
-      pendingTaunts.unshift(tauntFromMate);
+      const bank=tauntBank(tauntFromMate);
+      if(!tauntSkill)bank.next=(bank.next+bank.count-1)%bank.count;
+      pendingTaunts.unshift({mate:tauntFromMate,skill:tauntSkill});
     }
     if(activeTauntSource){try{activeTauntSource.onended=null;activeTauntSource.stop();activeTauntSource.disconnect();}catch(_){}activeTauntSource=null;}
     if(activeTauntGain){try{activeTauntGain.disconnect();}catch(_){}activeTauntGain=null;}
@@ -816,16 +829,18 @@
   function playTauntCue(){
     if(!pendingTaunts.length||activeTauntSource||tauntTimer||combat?.bulletCam.active||section!=='playing'||defeat||!hero)return;
     if(!TAUNT_URLS.length||(audio&&audio.state!=='running'&&audio.state!=='closed'))return;
-    let idx=tauntIndex;
+    const asked=pendingTaunts[0],bank=tauntBank(asked.mate&&!!combat?.mateActor),first=bank.from+bank.next;
+    const skill=asked.skill&&bank.skill>=0&&tauntBuffers[bank.skill]!==null;
+    let idx=skill?bank.skill:first;
     if(audio?.state==='running'){
       // A slower load cannot be overtaken by a later line. Skip only failed assets.
       while(tauntBuffers[idx]===null){
-        idx=(idx+1)%TAUNT_URLS.length;
-        if(idx===tauntIndex)break;
+        idx=bank.from+(idx-bank.from+1)%bank.count;
+        if(idx===first)break;
       }
       if(tauntBuffers[idx]===undefined)return;
     }
-    tauntFromMate=pendingTaunts.shift()&&!!combat?.mateActor;
+    pendingTaunts.shift();tauntFromMate=asked.mate&&!!combat?.mateActor;tauntSkill=skill;
     const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=tauntFromMate?combat.mateActor:hero;
     const next=()=>{
       if(generation!==tauntGeneration)return;
@@ -857,7 +872,7 @@
       window.UTAccess.speak(speaker,'hero',idx+1,tauntFromMate?partnerName:activeHero().name,tauntFromMate?combat.partner:null,duration,.14);
       tauntTimer=setTimeout(next,1000*duration+140);
     }
-    tauntIndex=(idx+1)%TAUNT_URLS.length;
+    if(!skill)bank.next=(idx-bank.from+1)%bank.count;
   }
   function enableAudio(gesture) {
     try {
@@ -962,7 +977,7 @@
       restoreShoulder();ui.setBulletCam(false);resetInput();aimLayoutDirty=true;hudClock=1;
       playTauntCue();return;
     }
-    if(type==='taunt'){pendingTaunts.push(!!data?.partner);playTauntCue();return;}
+    if(type==='taunt'){pendingTaunts.push({mate:!!data?.partner,skill:false});playTauntCue();return;}
     if(type==='bossSpeech'){speakBoss(data);return;}
     if(type==='bossSilence'){if(!data.actor||bossActor===data.actor)silenceBoss();return;}
     if(type==='reload'&&playMechanism(data.weapon,data.duration))return;
@@ -1016,6 +1031,18 @@
     }
     if(type==='gadget'){
       if(audio?.state==='running')gadgetSound(data);
+      return;
+    }
+    if(type==='ability'||type==='bossOpen'||type==='bossAct'||type==='reflect'){
+      const own=!data.partner;
+      if(type==='ability'){
+        // La battuta dell'abilità non aspetta: se qualcuno sta già parlando si salta.
+        if(!activeTauntSource&&!pendingTaunts.length)pendingTaunts.push({mate:!own,skill:true});
+        if(own&&data.ability===1&&(blastAge>=.9||blastPower<.42)){blastPower=.42;blastAge=0}
+        playTauntCue();
+      }else if(type==='reflect'&&own)hitStop('parry');
+      else if(type==='bossAct')rock(.3,data.at);
+      if(audio?.state==='running')heroicSound(type,data);
       return;
     }
     if(type==='greed'||type==='papers'||type==='slogan'||type==='escape'){
@@ -1107,6 +1134,29 @@
     tone.connect(band);band.connect(volume);volume.connect(soundBus('effects'));tone.start(t);tone.stop(t+end);
     tone.onended=()=>{tone.disconnect();band.disconnect();volume.disconnect()};
   }
+  // Urlo, pacco, scatto, boss scoperto, cambio d'atto e valigetta respinta: toni brevi, nessun file.
+  function heroicSound(type,data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):0,near=clamp(1.2-d/24,.1,1),t=audio.currentTime;
+    // [forma, filtro, frequenza del filtro, [inizio, durata, da, a, volume]…]
+    const S={
+      shout:['sawtooth','bandpass',880,[0,.5,210,120,.2],[.09,.42,318,176,.13]],
+      parcel:['triangle','highpass',500,[0,.07,900,1300,.05],[.1,.07,1100,1600,.05]],
+      sprint:['square','lowpass',1900,[0,.05,1500,900,.045],[.12,.05,1700,1000,.045],[.5,.16,620,1240,.05]],
+      bossOpen:['triangle','lowpass',3200,[0,.12,660,660,.07],[.12,.22,990,990,.07]],
+      bossAct:['sawtooth','lowpass',520,[0,.9,98,62,.17],[.05,.8,147,92,.09]],
+      reflect:['square','bandpass',2600,[0,.18,2350,1500,.12],[.02,.3,3300,2900,.06]]
+    }[type==='ability'?['','shout','parcel','sprint'][data.ability]:type];
+    if(type==='ability')noiseCue(data.ability===1?'wave':'swing',data);
+    const band=audio.createBiquadFilter();band.type=S[1];band.frequency.value=S[2];band.connect(soundBus('effects'));
+    let left=S.length-3;
+    for(let i=3;i<S.length;i++){
+      const [at,length,a,b,gain]=S[i],tone=audio.createOscillator(),volume=audio.createGain();
+      tone.type=S[0];tone.frequency.setValueAtTime(a,t+at);tone.frequency.exponentialRampToValueAtTime(b,t+at+length);
+      volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(gain*near,t+at+.014);volume.gain.exponentialRampToValueAtTime(.0001,t+at+length);
+      tone.connect(volume);volume.connect(band);tone.start(t+at);tone.stop(t+at+length+.02);
+      tone.onended=()=>{tone.disconnect();volume.disconnect();if(!--left)band.disconnect()};
+    }
+  }
   // Filtered noise: a claw whooshing through air, or plaster and wood giving way.
   function noiseCue(type,data){
     const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3;
@@ -1152,7 +1202,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
+    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1174,7 +1224,7 @@
   }
   function cleanCombat(){
     voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
-    const previous=combat;combat=null;previous?.dispose();
+    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;
   }
   function resetInput(){
     pendingYaw=pendingPitch=0;
@@ -1384,7 +1434,7 @@
       makeWorld(kind,level,mode);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
+    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
@@ -1406,7 +1456,7 @@
       // 2.0: the partner wears its own wardrobe and Skanderbeg tier from the hello kit.
       const mateBase=HEROES.find(h=>h.id===request.info.mateId),mateKit=request.info.mateKit;
       const mateLook=mateBase&&Array.isArray(mateKit)?dressed(mateBase,mateKit[5],mateBase.sword?mateKit[1]:0):mateBase;
-      partnerName=mateLook?.name||'Compagno';
+      partnerName=mateLook?.name||'Compagno';mateHeroId=mateLook?.id||'edo';
       combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
       Object.assign(prior,player);
     }else combat=window.ArcCombat.create(options);
@@ -1454,7 +1504,13 @@
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
     // Say where this place is and how it follows from the previous one.
-    if(world.journey)ui.banner?.(world.journey.enter);
+    if(world.journey){
+      ui.banner?.(world.journey.enter);
+      clue=window.UTStories?.create({scene,world,player,hero:activeHero().id,level:world.journey.level,tell(text,title){
+        ui.banner?.(title);window.UTAccess.tell('indizio',activeHero().name,text,Math.max(4,text.length*.062));
+        cue('mission',{phase:'start'});
+      }})||null;
+    }
   }
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
@@ -1678,6 +1734,7 @@
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
+    clue?.update(dt);
     if(section!=='playing')return;
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
