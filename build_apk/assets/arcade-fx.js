@@ -1775,7 +1775,11 @@
     // Fixture tubes: unlit, coloured per instance by the flicker.
     const tubeGeo=new T.BoxGeometry(.30,.023,1.13),tubeMat=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
     const tubeObj=new T.Object3D(),tubeColor=new T.Color(),warm=new T.Color(1.0,.88,.66),dead=new T.Color(.012,.011,.01);
-    let tubes=null,sites=[],storeyH=3.6,horror=false,clock=0,assignClock=0,rngSeed=7;
+    // A soft disc under every fixture. Far lamps have no real light: the pools draw the way ahead.
+    const poolGeo=new T.CircleGeometry(1,20).rotateX(-Math.PI/2),poolMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:'varying vec2 v;varying vec3 c;void main(){v=position.xz;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 v;varying vec3 c;void main(){float f=max(0.,1.-dot(v,v));gl_FragColor=vec4(c*f*f,1.);}'});
+    let tubes=null,pools=null,lampPower=1,sites=[],storeyH=3.6,horror=false,clock=0,assignClock=0,rngSeed=7;
     const rnd=()=>{rngSeed=(rngSeed*16807)%2147483647;return rngSeed/2147483647};
     // Sparks: a capped ring of tiny additive slivers falling from a dying tube.
     const sparkGeo=new T.BoxGeometry(.022,.022,.07),sparkMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
@@ -1813,6 +1817,9 @@
     }
     function setWorld(world){
       if(tubes){scene.remove(tubes);tubes.dispose();tubes=null}
+      if(pools){scene.remove(pools);pools.dispose();pools=null}
+      const mood=world?.journey?.light;lampPower=mood?.lamp||1;
+      for(const l of lamps){l.light.distance=mood?.reach||8.6;l.light.color.setHex(mood?.tint||0xffdcae)}
       sites=[];storeyH=world?.storeyHeight||3.6;rngSeed=7+Math.round((world?.lightSites?.length||0)*13);
       for(const L of (world?.lightSites||[]).slice(0,TUBES)){
         // A third of the tubes are faulty: deeper, faster flicker.
@@ -1823,6 +1830,15 @@
         for(let i=0;i<sites.length;i++){const s=sites[i];tubeObj.position.set(s.x,s.y,s.z);tubeObj.quaternion.identity();tubeObj.scale.set(1,1,1);tubeObj.updateMatrix();
           tubes.setMatrixAt(i,tubeObj.matrix);tubes.setColorAt(i,warm)}
         tubes.instanceMatrix.needsUpdate=true;tubes.instanceColor.needsUpdate=true;tubes.computeBoundingSphere();scene.add(tubes);
+        if(world?.journey){
+          pools=new T.InstancedMesh(poolGeo,poolMat,sites.length);pools.name='Pozze di luce';pools.renderOrder=3;
+          for(let i=0;i<sites.length;i++){
+            const s=sites[i],floor=s.k*storeyH,r=Math.min(3.4,(s.y-floor)*.95);
+            tubeObj.position.set(s.x,floor+.035,s.z);tubeObj.quaternion.identity();tubeObj.scale.set(r,1,r);tubeObj.updateMatrix();
+            pools.setMatrixAt(i,tubeObj.matrix);pools.setColorAt(i,dead);
+          }
+          pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();pools.visible=horror;scene.add(pools);
+        }
       }
       for(const l of lamps){l.site=l.next=null;l.fade=0;l.light.intensity=0;l.cone.visible=false}
       sl.fill(0);sparkMesh.count=0;clock=0;assignClock=0;
@@ -1847,7 +1863,7 @@
       if(low){sl.fill(0);sparkMesh.count=sparksAlive=0}
     }
     function setHorror(on){
-      horror=!!on;spot.castShadow=horror&&!low&&!medium;
+      horror=!!on;if(pools)pools.visible=horror;spot.castShadow=horror&&!low&&!medium;
       if(!horror){spot.intensity=0;for(const l of lamps){l.light.intensity=0;l.site=l.next=null;l.fade=0;l.cone.visible=false}sl.fill(0);sparkMesh.count=0;
         if(tubes){for(let i=0;i<sites.length;i++)tubes.setColorAt(i,warm);tubes.instanceColor.needsUpdate=true}}
     }
@@ -1893,9 +1909,11 @@
         if(tubes){
           if(s.level<=0)tubeColor.copy(dead);else tubeColor.copy(warm).multiplyScalar(.25+1.15*s.level);
           tubes.setColorAt(i,tubeColor);
+          if(pools)pools.setColorAt(i,tubeColor.copy(warm).multiplyScalar(.13*lampPower*s.level));
         }
       }
       if(tubes)tubes.instanceColor.needsUpdate=true;
+      if(pools)pools.instanceColor.needsUpdate=true;
       for(const l of lamps){
         if(!l.light.visible)continue;
         if(l.next!==null){l.fade-=dt*7;if(l.fade<=0){l.fade=0;l.site=l.next;l.next=null}}
@@ -1903,7 +1921,7 @@
         const s=l.site;
         if(!s){l.light.intensity=0;l.cone.visible=false;continue}
         l.light.position.set(s.x,s.y-.12,s.z);
-        l.light.intensity=LAMP_POWER*s.level*l.fade;
+        l.light.intensity=LAMP_POWER*lampPower*s.level*l.fade;
         if(!low&&s.level>.03&&l.fade>.03){
           l.cone.position.set(s.x,s.y-1.54,s.z);
           l.cone.material.uniforms.uOpacity.value=.065*s.level*l.fade;
@@ -1925,6 +1943,8 @@
       scene.remove(spot,spot.target,sparkMesh);for(const l of lamps){scene.remove(l.light,l.cone);l.cone.material.dispose()}
       coneGeo.dispose();
       if(tubes){scene.remove(tubes);tubes.dispose()}
+      if(pools){scene.remove(pools);pools.dispose()}
+      poolGeo.dispose();poolMat.dispose();
       tubeGeo.dispose();tubeMat.dispose();sparkGeo.dispose();sparkMat.dispose();sparkMesh.dispose();
     }
     return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,killLight,

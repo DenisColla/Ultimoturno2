@@ -140,7 +140,10 @@
   });
   const glCtx=renderer.getContext();
   let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities),nextQuality='';
-  const headroom=graphics.headroom(autoQuality);
+  const headroom=graphics.headroom(autoQuality),topQuality=autoQuality;
+  // Heat reported by Android (TurnoHeat), read every five seconds of play.
+  const pacer=graphics.pacer();
+  let frameMode='cool',heat=0,heatClock=0;
   const useHalfRefl=renderer.capabilities?.isWebGL2&&!!glCtx?.getExtension?.('EXT_color_buffer_half_float');
   const reflectionRT=new T.WebGLRenderTarget(512,512,{
     type:useHalfRefl?T.HalfFloatType:T.UnsignedByteType,
@@ -209,15 +212,19 @@
     sun.castShadow=!horror&&quality.high;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
-      scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,fogDensity(kind));
+      const mood=world?.journey?.light||{};
+      nightSky.set(mood.haze||NIGHT.fog);
+      scene.background=nightSky;scene.fog=new T.FogExp2(mood.haze||NIGHT.fog,fogDensity(kind));
       // The open training floor has no lamps; the city's streets read like the outdoor parliament.
-      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi;
+      hemisphere.intensity=mood.sky||(kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi);
       hemisphere.color.copy(nightHemi);hemisphere.groundColor.copy(nightGround);
-      sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=NIGHT.exposure;
+      sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=mood.exposure||NIGHT.exposure;
+      window.ArcActors?.setRim?.(1);
       world?.setGlow?.(.42);return;
     }
     hemisphere.intensity=DAY.hemi;hemisphere.color.copy(dayHemi);hemisphere.groundColor.copy(dayGround);
     sun.intensity=DAY.sun;sideLight.intensity=DAY.side;renderer.toneMappingExposure=DAY.exposure;world?.setGlow?.(1);
+    window.ArcActors?.setRim?.(0);
     if (!skyCache.has(kind)) {
       const strip = document.createElement('canvas');
       strip.width=16;strip.height=256;
@@ -1593,7 +1600,7 @@
     return false;
   }
   function scaleLimit(w,h){
-    return graphics.limit(quality.profile,w,h,window.devicePixelRatio);
+    return graphics.limit(quality.profile,w,h,window.devicePixelRatio)*graphics.heatScale(heat);
   }
   function applyQuality(mode){
     quality.mode=graphics.preference(mode);
@@ -1629,19 +1636,29 @@
     layoutFlag(w,h);
     if(quality.high)bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
   }
+  function readHeat(dt){
+    if((heatClock-=dt)>0)return;
+    heatClock=5;
+    let now=0;
+    try{now=Math.max(0,Number(window.TurnoHeat?.level?.())||0)}catch(_){}
+    if(now!==heat){heat=now;window.UTDiag?.setHeat?.(heat);const max=scaleLimit(viewWidth,viewHeight);if(heat<2||renderScale>max){renderScale=max;resize(true)}}
+  }
   function adaptive(dt){
     if(section!=='playing'||dt<=0||dt>.85)return;
+    readHeat(dt);
     frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;if(dt>.024)frameStat.slow++;
     if(frameStat.age<graphics.profiles[quality.profile].window)return;
     const ms=frameStat.sum*1000/frameStat.count,max=scaleLimit(viewWidth,viewHeight);
     const next=graphics.adapt(quality.profile,ms,renderScale,max);
-    if(quality.mode==='auto')nextQuality=headroom.feed(quality.profile,frameStat.age,ms,frameStat.slow/frameStat.count,renderScale>=max-.02)||nextQuality;
+    if(quality.mode==='auto')nextQuality=headroom.feed(quality.profile,frameStat.age,ms,frameStat.slow/frameStat.count,renderScale>=max-.02&&heat<2,renderScale<=Math.min(graphics.profiles[quality.profile].min,max)+.02&&heat<2)||nextQuality;
     if(Math.abs(next-renderScale)>.015){renderScale=next;resize(true);}
     frameStat={age:0,sum:0,count:0,slow:0};
   }
   // Textures, shadows and mirrors change size only behind the loading screen.
   function settleQuality(){
     if(!nextQuality||quality.mode!=='auto')return;
+    const lower=graphics.ORDER.indexOf(nextQuality)<graphics.ORDER.indexOf(autoQuality);
+    graphics.memory.write(nextQuality,lower?autoQuality:'');
     autoQuality=nextQuality;nextQuality='';applyQuality('auto');ui.setAutoQuality?.(autoQuality);
   }
   function processLook(dt){
@@ -1768,7 +1785,7 @@
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?coveredFog(world.kind):world.journey?.air||(world.kind==='ship'?.025:.039);
       scene.fog.density+=(density-scene.fog.density)*blend;
-      hemisphere.intensity+=((covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44)-hemisphere.intensity)*blend;
+      hemisphere.intensity+=((world.journey?.light?.sky||(covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44))-hemisphere.intensity)*blend;
     }
     if(!atmosphere)return;
     const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&
@@ -2128,7 +2145,7 @@
       const x=(shakenReticle.x-screenAim.x)*viewWidth*.5,y=(screenAim.y-shakenReticle.y)*viewHeight*.5;
       reticleNode.style.translate=x.toFixed(2)+'px '+y.toFixed(2)+'px';reticleShifted=true;
     }else if(reticleShifted){reticleNode.style.translate='';reticleShifted=false;}
-    const mirror=openView()?.reflections!==false;
+    const mirror=openView()?.reflections!==false&&!!world?.wet;
     if(quality.high&&mirror)renderFloorReflection();
     else if(quality.high)reflectionUniforms.uHasReflection.value=0;
     else if(quality.medium)reflectionUniforms.uWetTime.value=wetTime;
@@ -2223,6 +2240,7 @@
       return;
     }
     if(section!=='playing')return;
+    if(!pacer.due(t,frameMode,heat))return;
     const measured=clock>0,realDelta=measured?Math.max(0,(t-clock)/1000):STEP;clock=t;resize();
     const probe=window.UTDiag?.bench,probing=!!probe?.on;
     // Sum every pass of the frame while measuring; otherwise three.js resets at each pass.
@@ -2287,7 +2305,7 @@
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
       parliamentStage:world?.parliamentStage,hero:selectedHeroId,
-      quality:quality.profile,qualityMode:quality.mode,autoQuality,renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
+      quality:quality.profile,qualityMode:quality.mode,autoQuality,heat,frameMode,renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
       resources:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
@@ -2331,6 +2349,7 @@
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);
+      frameMode=options.frames==='max'?'max':'cool';
       applyQuality(options.quality);
     }});
   window.UTPad?.attach(ui);
@@ -2407,6 +2426,7 @@
     }
   }
   async function calibrateGraphics(){
+    const saved=graphics.memory.read();
     if(quality.mode!=='auto'||autoQuality==='low'||document.hidden||devicePaused)return;
     // Render the actual level behind the intro. No combat session, physics,
     // input or save writes. Warm textures and shaders before timing the frames.
@@ -2434,6 +2454,7 @@
       lightWorld(worldKind);
     }
     if(!available()||quality.mode!=='auto')return;
+    recommended=graphics.resume(topQuality,recommended,saved);headroom.bar(saved?.barred);
     if(recommended!==autoQuality){
       autoQuality=recommended;
       applyQuality('auto');

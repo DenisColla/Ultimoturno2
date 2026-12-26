@@ -41,6 +41,7 @@ ROLES = {
     "combat-ai.js": "Comparsa, inseguimento e attacchi dei nemici comuni",
     "combat-bosses.js": "Ingresso, barre e comportamento dei boss",
     "combat-politics.js": "Avidità, figure del potere e tattiche di gruppo",
+    "satire-posters.js": "Manifesti, striscioni e schermi della propaganda",
     "satire-props.js": "Oggetti politici distruttibili e loro posti",
     "paper-fx.js": "Banconote e fogli in volo",
     "combat.js": "Combattimento", "ragdoll.js": "Cadute e articolazioni",
