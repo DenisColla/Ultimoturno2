@@ -521,6 +521,8 @@
         e.nextVoiceAt=M.age+(audible&&playZombieVoice(e)?14+enemyVoices()*7:.27);
       }
       e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
+      // Boss senza fiato: fermo e scoperto finché dura la finestra.
+      if(e.isBoss&&e.exposed>0){e.swing=0;e.attackTimer=Math.max(e.attackTimer,.45);animate(e,dt,0,0,0);return}
       if(open&&!e.isBoss)openFar(e,dt);
       const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
       if(PO.active&&!e.isBoss){

@@ -5,7 +5,7 @@
  * field per actor and interest culling around the guest. */
 (function(host){
   'use strict';
-  const T=host.THREE,VERSION=5,MAX_EVENTS=96,STRIDE=32;
+  const T=host.THREE,VERSION=6,MAX_EVENTS=96,STRIDE=32;
   const LOCAL_PLAYER=-999,TEAMMATE=-998,HP10=1500;
   // STILL: a ragdoll whose joints match the last ones sent; the row omits them
   // and the guest keeps its last pose.
@@ -427,7 +427,7 @@
           const i=base?looks.findIndex(l=>'z'+l.archetypeId===base):(level-1)%looks.length;
           b.isBoss=true;b.slot=slot;b.duel=bosses.length===2;b.scale=2;b.recipe=recipe;b.phase=1;b.lookIndex=i;
           b.rig=build(i,recipe);b.bossName=b.rig.root.name=recipe.displayName;
-          b.encounter=host.UTEncounters.create(b,{world,player,group,fx,emit:()=>{},speed:.9});
+          b.encounter=host.UTEncounters.create(b,{world,player,group,fx,emit:()=>{},speed:.9,acts:!!world.journey&&!open});
           const {shots,visuals}=b.encounter;
           for(let j=0;j<shots.length;j++)projectiles[slot*STRIDE+j]={root:shots[j].root,goal:new T.Vector3(),q:new T.Quaternion(),seen:0};
           for(let j=0;j<visuals.length;j++)cues[slot*STRIDE+j]=visuals[j];

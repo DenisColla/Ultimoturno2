@@ -571,6 +571,7 @@
         bossHp:bossActive?boss.hp:0,bossMaxHp:bossActive?boss.maxHp:0,bossFalling:bossActive&&boss.falling,
         bossCharging:bossActive&&boss.charge>0,bossPosition:bossActive?boss.p:null,
         bossName:bossActive?bossCaption(boss):'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        bossNote:bossActive?bossNote(boss):'',rivalNote:rival?bossNote(rival):'',
         rivalName:rival?bossCaption(rival):'',rivalId:rival?.recipe.id||null,
         rivalHp:rival?.hp||0,rivalMaxHp:rival?.maxHp||0,rivalPosition:rival?.p||null,
         rivalFalling:!!rival?.falling,rivalCharging:!!rival&&rival.charge>0,
@@ -1332,7 +1333,7 @@
       item.e=e;item.power=power;item.factor=factor;item.source=source;copyContact(item.contact,contact);
       item.hasOpts=!!opts;
       if(opts){
-        item.opts.direct=opts.direct;item.opts.blast=opts.blast;
+        item.opts.direct=opts.direct;item.opts.blast=opts.blast;item.opts.backfire=!!opts.backfire;
         if(opts.at)item.opts.at.copy(opts.at);else item.opts.at.copy(contact.at).addScaledVector(contact.direction,-1.2);
       }
       e.pendingImpact=true;
@@ -1413,7 +1414,7 @@
         queueImpact(e,power,source,contact,opts,factor);return;
       }
       // Nei 13 livelli valigetta e timbri fermano o attenuano il colpo (combat-politics.js).
-      const cover=politics.defend(e,power,source,contact,opts,guest);
+      const cover=e.isBoss?e.encounter.guard(contact,opts):politics.defend(e,power,source,contact,opts,guest);
       if(!cover){immune(e,contact,source,guest);return}
       // Store raw power and the shooter's multiplier separately through flight
       // and slow motion. Scale health loss just once, independently of wounds.
@@ -1427,7 +1428,9 @@
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow&&!bladeHit?1.4:1);
-      const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
+      // Nei 13 livelli ogni atto ha la sua soglia: nessun colpo può saltarne uno.
+      const changes=e.isBoss&&e.phase===1&&!!e.recipe.phase2;
+      const phaseGate=changes?e.maxHp*e.recipe.phase2.triggerHpRatio:e.isBoss?e.encounter.gate():0;
       const protectedBody=e.isBoss||e.elite||!!e.heavy;
       const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&hitPower>=e.hp);
       const sever=!bladeHit&&canFinish&&(key==='head'?hitPower>=e.hp:limb&&after>=ZONE_LIMIT[kind]);
@@ -1445,7 +1448,8 @@
       // «Colpi congelanti»: every hit slows the target to ×0.3 for 3 s (not the shielded Sentinel).
       const shooter=guest?mate:host;
       if(shooter?.power&&PW.frost(shooter.power)&&!e.shielded&&e.hp>0)e.slowed=PW.catalog[PW.FROST].values.slowSeconds;
-      if(phaseGate&&e.hp<=phaseGate){
+      if(phaseGate&&e.hp<=phaseGate&&!changes)e.encounter.advance();
+      if(changes&&e.hp<=phaseGate){
         e.encounter.transform();
         // A change of deck before the transformation can leave a low slab above
         // the boss. Reuse the same selective breach as the entrance.
@@ -1680,7 +1684,8 @@
     const {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
       beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText}=window.UTCombatMissions.create(M);
     const {wake,ambushNear,pathBetween,waveAnchor,spawn,spawnExtra,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track}=window.UTCombatAI.create(M);
-    const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss}=window.UTCombatBosses.create(M);
+    const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss,bossNote,reflect,intercept}=window.UTCombatBosses.create(M);
+    const bossesIn=()=>bosses.length>0&&bosses[0].entered;
     if(open){
       // Wave 6: the level 13 parliamentarian and the final rival (docs §3).
       bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),0));
@@ -2867,11 +2872,14 @@
       }else{
         fx?.shot(id,start,ray);
         const hit=findAim(start,ray,id==='shotgun'?10:45,shotEnd);end=hit.end;
+        // Una valigetta in volo sulla linea di tiro riceve il colpo prima di chi le sta dietro.
+        const caught=bossesIn()&&id!=='launcher'?intercept(start,ray,start.distanceTo(end),guest):0;
         if(id==='launcher'){
           const bolt=bolts[nextBolt];nextBolt=(nextBolt+1)%bolts.length;
           bolt.dir.copy(ray);bolt.start.copy(start);bolt.distance=45;bolt.factor=factor;bolt.guest=guest;
           bolt.mesh.position.copy(start);bolt.mesh.visible=true;
         }else if(id==='shotgun')rays=shotgun(start,ray,factor,guest);
+        else if(caught){end=shotEnd.copy(start).addScaledVector(ray,caught);if(!bulletCam.active)fx?.trace(start,end,id)}
         else if(weapon.pellets)rays=pellets(start,ray,id,weapon,factor,guest);
         else if((weapon.pen||1)>1&&hit.npc)end=pierce(start,ray,id,weapon,hit,factor,guest);
         else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
@@ -2929,7 +2937,11 @@
         overdrive-=dt;if(overdrive<=1e-8)endOverdrive();
       }
       for(const gear of inventories){
-        if(gear.slashProgress>=0)stepSlash(gear,dt);
+        if(gear.slashProgress>=0){
+          // Fendente o parata: la valigetta davanti alla lama torna al mittente.
+          if(bossesIn())reflect(gear.owner,gear.slashYaw,2.9,false,gear.guest);
+          stepSlash(gear,dt);
+        }
         if(gear.pinCount&&(gear.slashProgress<0||gear.slash!==gear.pinMove))releasePins(gear);
       }
       for(const w of waves)if(w.active)stepWave(w,dt);
@@ -3035,7 +3047,7 @@
     // Wave 1 power-up sites (later waves refresh in beginWave).
     if(open)refreshPowers(1);
     const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
-    return {prepareStage,_npcs:npcs,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
+    return {prepareStage,_npcs:npcs,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_bosses:bosses,_enterBoss:()=>{enterBoss();return !arrivalPending},_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
       _ragdolls:()=>rags?rags.stats():null,_propsList:props,
       _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned).length,pinned:props.filter(e=>e.pinned).length,
         ambush:props.filter(e=>e.ambush).length,woken:ambushWoken,rebars:rebarCount,

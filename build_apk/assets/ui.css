@@ -250,6 +250,8 @@ body[data-screen="pause"] .drawerBody>*{flex:none}
 .bossRail{flex:1;height:6px;background:#49282a;overflow:hidden}
 #bossBar{display:block;height:100%;background:linear-gradient(90deg,#b71e26,#ff6043);transform-origin:left;transition:transform 90ms linear}
 #bossMeter.charging{border-color:#ffb653;box-shadow:0 0 14px #ff7d3459}
+#bossMeter.open #bossBar{background:linear-gradient(90deg,#2fae6a,#9dffc4)}
+#bossMeter.immune #bossBar{background:linear-gradient(90deg,#4d7f92,#a9e4f4)}
 #bossMeter.charging #bossBar{background:linear-gradient(90deg,#dc3d20,#ffb943)}
 @media(max-width:680px){.bossHeader{font-size:13px;gap:5px}#bossValue{font-size:11px}#bossPhase{font-size:10px}}
 #overdrive{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 12px 7px;border-radius:5px;background:#0f2521e6;border:1px solid #7cead4aa;color:#9ff3de;font:700 15px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.04em;white-space:nowrap;box-shadow:0 0 14px #7cead433}

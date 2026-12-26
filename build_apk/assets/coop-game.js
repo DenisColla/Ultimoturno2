@@ -62,7 +62,7 @@
  const DASH_COOLDOWN=host.UTSwordMoves?.moves[host.UTSwordMoves.DASH]?.cooldown??1.6;
  const FURY_SECONDS=host.UTSwordMoves?.FURY_SECONDS??8,FURY_LOCK=host.UTSwordMoves?.FURY_LOCK??12;
  const KUNAI_COOLDOWN=host.UTSwordMoves?.KUNAI_COOLDOWN??4,PW_MAX=60.01;
- const labels='zoneName objective sector lastPickup bossName bossId rivalName rivalId'.split(' ');
+ const labels='zoneName objective sector lastPickup bossName bossId rivalName rivalId bossNote rivalNote'.split(' ');
  const reserve=n=>n===Infinity?-1:n;
  // Open world block (docs §3): wave clock, mission, Twin Power and the
  // nearest zombie for this player. A fixed list of numbers, as above.

@@ -1483,7 +1483,7 @@
    }
    textIf('rivalName',game.rivalName);
    textIf('duelGold',game.bossName);textIf('duelSilver',game.rivalName);
-   textIf('rivalPhase',game.rivalFalling?'IN ARRIVO':game.rivalCharging?'CARICA':'');
+   textIf('rivalPhase',game.rivalFalling?'IN ARRIVO':game.rivalCharging&&!game.rivalNote?'CARICA':game.rivalNote||'');
    rival.classList.toggle('charging',game.rivalCharging);
   }
   if(bossActive){
@@ -1496,7 +1496,8 @@
    }
    textIf('bossValue',current+' / '+max);
    textIf('bossName',game.bossName||'Boss');
-   textIf('bossPhase',game.bossFalling?'IN ARRIVO':game.bossCharging?'CARICA':game.bossPhase===2?'FASE II':'');
+   textIf('bossPhase',game.bossFalling?'IN ARRIVO':game.bossCharging&&!game.bossNote?'CARICA':game.bossNote||(game.bossPhase===2?'FASE II':''));
+   bossMeter.classList.toggle('open',/SCOPERTO/.test(game.bossNote||''));bossMeter.classList.toggle('immune',/IMMUNE/.test(game.bossNote||''));
    bossMeter.classList.toggle('charging',game.bossCharging);
   }
   const hp=limit(Math.round(100*(Number(game.hp)||0)/(game.maxHp||100)),0,100);
