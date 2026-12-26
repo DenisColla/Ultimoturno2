@@ -9,7 +9,7 @@ assert(order.every((x,i)=>x>=0&&(!i||x>order[i-1])));
 // 1.9.0: the city before worlds.js, the samurai moves after the sword pose,
 // the wave rules before combat.js (docs/OPEN_WORLD.md §1).
 // 2.0.0: upgrades and wardrobe after the enemy rigs, the power-ups after the wave rules (docs/V2_0.md §7).
-for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','stages','worlds'],['stages','campaign'],['ow-waves','combat','coop-replica'],
+for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','stages','satire-props','worlds'],['stages','campaign'],['ow-waves','combat','coop-replica'],
  ['enemy-rigs','upgrades','wardrobe','sword-pose'],['ow-waves','powerups','combat']]){
  const at=chain.map(n=>html.indexOf('src="'+n+'.js"'));
  assert(at.every((x,i)=>x>=0&&(!i||x>at[i-1])),'ordine degli script: '+chain.join(' < '));

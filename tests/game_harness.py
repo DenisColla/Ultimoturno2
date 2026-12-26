@@ -85,7 +85,7 @@ def visit(source, device, binary, render=True, init_script=None):
             page.wait_for_function('window.ArcGame?.getSnapshot && window.ArcUI')
         else:
             # Load the same stage, materials, colliders and routing code in isolation.
-            read = """<!doctype html><meta charset="utf-8"><base href="/assets/"><script src="three.js"></script><script src="stages.js"></script><script src="worlds.js"></script>"""
+            read = """<!doctype html><meta charset="utf-8"><base href="/assets/"><script src="three.js"></script><script src="stages.js"></script><script src="satire-props.js"></script><script src="worlds.js"></script>"""
             page.route(base+'world-qa.html',lambda r:r.fulfill(status=200,content_type='text/html',body=read))
             page.goto(base+'world-qa.html',wait_until='load')
         try:

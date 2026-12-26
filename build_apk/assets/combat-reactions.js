@@ -10,7 +10,7 @@
   const TRIP_AGAIN=.3;
   const TWIST_FADE=5.2,SNAP_FADE=4.4,ATTACK_DELAY=.55,SHOULDER=.085;
   // Accessori satirici che saltano via con un colpo alla testa.
-  const GADGETS=['','occhiali','parrucchino','cappello','auricolare'];
+  const GADGETS=['','occhiali','parrucchino','cappello','auricolare','megafono'];
   const clamp=(x,a,b)=>x<a?a:x>b?b:x;
   const heavy=e=>!!(e.isBoss||e.heavy||e.isElite);
 

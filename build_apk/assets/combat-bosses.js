@@ -8,7 +8,7 @@
       emit,heavyBars,bosses,notify,hurtPlayer,applyWorldBreakFX}=M;
     // Two bosses share the finale: level 13's duel and the open world's wave 6.
     const pairBosses=duel||open;
-    const heavyList=[],heavyProxies=open?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
+    const heavyList=[],heavyProxies=heavyBars?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
     function updateHeavyBars(){
       let n=0;
       for(const e of npcs){
@@ -107,7 +107,9 @@
       e.falling=false;e.landedAt=M.age;
       e.navTimer=0;Object.assign(e.lastProgress,e.p);
       fx?.dust?.(e.target,14);
-      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor,bossId:e.recipe.id});e.encounter.land();notify();
+      emit('bossLand',{at:e.target,targetFloor:plan.targetFloor,bossId:e.recipe.id});e.encounter.land();
+      if(e.slot===0)M.politics.escort();
+      notify();
     }
     function stepBoss(e,dt){
       if(e.falling){stepBossFall(e,dt);return}

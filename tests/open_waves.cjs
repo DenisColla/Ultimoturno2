@@ -41,7 +41,7 @@ const near=(a,b,eps=1e-6)=>assert(Math.abs(a-b)<=eps,a+' != '+b);
  assert.deepEqual([OW.bosses(5),OW.bosses(6)],[0,2]);
  assert.deepEqual([OW.cap(false,false),OW.cap(true,false),OW.cap(false,true),OW.cap(true,true)],[12,16,10,14]);
  assert.equal(OW.total(false),20+30+40+50+60+69);
- assert.deepEqual(OW.KINDS,['normal','runner','elite','armored','hound','brute','sentinel','boss']);
+ assert.deepEqual(OW.KINDS,['normal','runner','elite','armored','hound','brute','sentinel','boss','spin']);
  // Mazzo: composizione esatta e Sentinella tra i primi tre ingressi.
  let x=7;const rng=()=>(x=(x*16807)%2147483647)/2147483647;
  for(let w=1;w<=6;w++)for(const coop of [false,true]){

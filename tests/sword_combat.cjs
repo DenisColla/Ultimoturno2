@@ -285,6 +285,9 @@ function campaign(level){
     const candidate=()=>game._npcs.find(e=>e.id===n&&e.hp>0);
     for(let i=0;i<120&&!candidate();i++)step(1,.1);
     const enemy=candidate();assert(enemy,'missing scheduled enemy '+n);
+    // Le figure del potere hanno la loro prova (politics.cjs): qui conta solo la lama.
+    enemy.leapRange=0;enemy.guard=0;enemy.guardAt=Infinity;
+    if(enemy.kind==='hound')enemy.model.setKind('normal',1);
     for(const other of game._npcs)if(other!==enemy)other.speedFactor=0;
     const distantElite=enemy.elite&&n%4===3;
     place(player,enemy,distantElite?4.8:1.28);step();

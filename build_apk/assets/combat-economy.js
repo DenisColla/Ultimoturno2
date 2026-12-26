@@ -11,7 +11,7 @@
   const pickupSeed=(world,level,training=false)=>level*29389+(training?401:0)+String(world.kind||'').length*213+19*(world.rooms?.length||1);
   const MAX_BOSSES=2,MAX_DROPS=coopQuota(levels.length)+MAX_BOSSES+MAX_PROPS/2;
   // Stable numeric kind for replication (same order as UTOpenWaves.KINDS).
-  const KIND_INDEX={normal:0,runner:1,elite:2,armored:3,hound:4,brute:5,sentinel:6,boss:7};
+  const KIND_INDEX={normal:0,runner:1,elite:2,armored:3,hound:4,brute:5,sentinel:6,boss:7,spin:8};
   // Open-world save: turno.openworld = {best:{wave,kills,seconds}, clears}.
   function openRecord(){
     try{

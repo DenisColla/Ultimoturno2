@@ -6,7 +6,8 @@
   function create(M){
     const {makeContact,world,player,partner,OW,PW,coop,capacity,lift,journey,tasks,quotas,openGrowth,openDeck,openSeed,
       deckRng,host,inventories,banner,npcs,fx,liveCount,emit,bosses,loot,notify,finish,damage,alive,powerFlat,worldOut,
-      applyWorldBreakFX}=M;
+      applyWorldBreakFX,hurtPlayer,training,scratchA}=M;
+    const {BLOW=.6}=globalThis.UTStages||{};
     const missionPlayers=[null,null],sealLevels=[-1,-1];
     function objective(){
       if(journey)return 'Vai: '+(journey.gates[M.stage]||journey.leave);
@@ -22,18 +23,26 @@
     function stepTasks(dt){
       if(!tasks||M.passage||M.cleared)return;
       const list=tasks[M.stage];if(!list)return;
+      stepConvoy(dt,list);
       for(let i=0;i<list.length;i++){
         const q=list[i];if(q.done)continue;
         const near=onTask(q,player)||coop&&onTask(q,partner);
         const old=q.progress;
         if(q.prop?.destroyed)q.progress=1;
-        else if(near)q.progress=Math.min(1,q.progress+dt/q.seconds);
+        else if(q.prop){
+          // Un impianto si sfascia: ogni sparo, fendente o spallata toglie vita all'oggetto.
+          q.blow=near?(q.blow||0)+dt:0;
+          if(q.blow>=BLOW){
+            q.blow-=BLOW;
+            const b=q.prop.bounds;scratchA.set(q.x,q.y+1,q.z);
+            applyWorldBreakFX(world.hitProp(q.prop.id,q.prop.maxHp*BLOW/q.seconds+.01),scratchA);
+            emit('crumble',{at:{x:(b.x1+b.x2)*.5,y:q.y+1,z:(b.z1+b.z2)*.5},count:10,wood:q.prop.materialType==='wood'});
+          }
+          q.progress=q.prop.destroyed?1:Math.min(.99,Math.max(0,1-q.prop.hp/q.prop.maxHp));
+        }else if(near)q.progress=Math.min(1,q.progress+dt/q.seconds);
         else if(q.kind!=='hold')q.progress=Math.max(0,q.progress-dt*.5);
         if(q.progress<1){if((old*20|0)!==(q.progress*20|0))notify();continue}
-        if(q.prop&&!q.prop.destroyed){
-          const debris=world.breakProp?.(q.prop.id);
-          if(debris)fx?.propDebris?.(debris.center,debris.materialType,debris.count,debris.origin,debris);
-        }
+        if(q.kind==='slam')slam(q);
         world.completeTask(M.stage,i);
         emit('task',{at:{x:q.x,y:q.y,z:q.z},left:tasksLeft(M.stage)});
         const left=tasksLeft(M.stage);
@@ -42,6 +51,72 @@
       }
       tryPassage();
     }
+    // L'imposta si chiude di colpo: chi sta entrando dalla finestra viene respinto.
+    function slam(q){
+      for(const e of npcs){
+        if(e.hp<=0||e.isBoss||e.falling||Math.abs(e.p.y-q.y)>1.2)continue;
+        const dx=e.p.x-q.x,dz=e.p.z-q.z,d=Math.hypot(dx,dz);if(d>2.6)continue;
+        e.impactDir={x:d>.01?dx/d:0,z:d>.01?dz/d:1};e.impulse=5;e.hitTime=1;e.swing=0;e.attackTimer=Math.max(e.attackTimer,1);
+      }
+      scratchA.set(q.x,q.y+1.2,q.z);fx?.dust?.(scratchA,6);
+      emit('crumble',{at:{x:q.x,y:q.y+1.2,z:q.z},count:30,wood:true,blast:true});
+    }
+    // Il carico corre tra i suoi punti. Se arriva in fondo passa, e ne parte subito un altro
+    // con i rinforzi: non si perde la partita, si perde il vantaggio.
+    function stepConvoy(dt,list){
+      const c=world.convoy;if(!c||c.prop.destroyed||!list.includes(c.q))return;
+      if(!c.told){c.told=true;banner('Carico in movimento: fermalo!')}
+      const s=c.s+c.speed*dt;
+      if(s>=c.length){
+        c.laps++;c.prop.hp=c.prop.maxHp;world.setConvoy(0);
+        banner('Il carico è passato: ne arriva un altro, scortato');
+        for(let i=0;i<2;i++)M.spawnExtra(i?'':'armored');
+      }else world.setConvoy(s);
+      shoveAside(player,c);
+      for(const e of npcs)if(e.hp>0&&!e.isBoss&&!e.falling)shoveAside(e.p,c);
+    }
+    function shoveAside(p,c){
+      const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),r=c.w*.5+.3;
+      if(d>=r||Math.abs(p.y-c.k*world.storeyHeight)>1)return;
+      const k=(r-d)/(d||1),moved=world.move(p,(d?dx:1)*k,(d?dz:0)*k,.27,false);
+      if(moved&&Number.isFinite(moved.x)){p.x=moved.x;p.z=moved.z}
+    }
+    // ---- Fuga a tempo sotto assedio. Scaduto il tempo il luogo brucia: ferite continue
+    // finché non si passa il varco, mai una sconfitta immediata.
+    let escape=null;
+    const blaze={isBoss:false,id:-1,hp:0,p:{x:0,y:0,z:0}},burn=M.makeContact();
+    function startEscape(stage){
+      const rule=journey?.escape;if(!rule||rule.stage!==stage||escape||training)return;
+      escape={rule,left:rule.seconds+(coop?6:0),siege:rule.siege??6,call:.4,boom:.9,burn:0,count:0,stage:M.stage};
+      banner(rule.text+' tra '+Math.ceil(escape.left)+' secondi: corri!');
+      emit('escape',{phase:'start',seconds:escape.left});notify();
+    }
+    function stepEscape(dt){
+      if(!escape)return;
+      const x=escape;
+      if(x.rule.stage!=='exit'&&M.stage!==x.stage){
+        banner(x.rule.done);emit('escape',{phase:'end',late:x.left<=0});escape=null;notify();return;
+      }
+      const before=Math.ceil(x.left);x.left=Math.max(0,x.left-dt);
+      if((x.call-=dt)<=0&&x.siege>0){x.call=2.4;x.siege--;M.spawnExtra(x.siege%3===1?'hound':'')}
+      if((x.boom-=dt)<=0){
+        // Scoppi alle spalle, sempre più fitti: solo scena, il danno arriva a tempo scaduto.
+        x.boom=x.left>0?1+x.left*.06:.75;const a=++x.count*2.4,o=alive(player)?player:partner,r=4.5+x.count%3;
+        scratchA.set(o.x+Math.sin(a)*r,o.y+.5,o.z+Math.cos(a)*r);
+        if(world.sectorAt(scratchA)===world.sectorAt(o)){fx?.dust?.(scratchA,9,0xff8a4a);fx?.light?.(scratchA,3.4,0xff7a30,5,7)}
+        emit('crumble',{at:{x:scratchA.x,y:scratchA.y,z:scratchA.z},count:50,blast:true});
+      }
+      if(x.left<=0&&(x.burn-=dt)<=0){
+        x.burn=.8;
+        for(const who of coop?[player,partner]:[player])if(alive(who)&&!M.finished){
+          blaze.p.x=who.x;blaze.p.y=who.y;blaze.p.z=who.z;
+          burn.at.set(who.x,who.y+1.1,who.z);burn.direction.set(0,1,0);burn.normal.set(0,-1,0);
+          hurtPlayer(blaze,burn,7,blaze.p,false,who);
+        }
+      }
+      if(Math.ceil(x.left)!==before){if(x.left<=5&&x.left>0||!x.left&&before)emit('escape',{phase:'tick',seconds:Math.ceil(x.left)});notify()}
+    }
+    const escapeText=()=>!escape?'':' · '+(escape.left>0?escape.rule.text+' '+Math.ceil(escape.left)+' s':'Brucia tutto, esci!');
     function tryPassage(){
       if(!M.passage&&M.stage<quotas.length-1&&M.kills>=quotas[M.stage]&&!tasksLeft(M.stage))openPassage();
     }
@@ -62,6 +137,7 @@
       if(lift)world.unlockLift(M.stage+1);else world.openSectorGate();
       M.squads=[];M.recentSites=[];M.previousAnchors=null;M.nextSpawn=.1;
       banner(lift?objective():'Obiettivo: '+objective());
+      startEscape(M.stage);
       notify();
     }
     // ---- Sigilli gemelli
@@ -298,7 +374,7 @@
       return out;
     }
     return {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
-      beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus};
+      beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText};
   }
   host.UTCombatMissions={create};
 })(typeof window==='undefined'?globalThis:window);

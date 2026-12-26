@@ -113,6 +113,47 @@ window.UTRoster = {
       "outfit": "presidential_dark_suit"
     }
   ],
+  "arcadeSpecials": [
+    {
+      "kind": "hound",
+      "name": "L’Esattore Segugio",
+      "hint": "balza da quattro metri, scansati e colpiscilo quando atterra",
+      "slogans": []
+    },
+    {
+      "kind": "armored",
+      "name": "Il Portaborse Corazzato",
+      "hint": "la valigetta para il primo fendente: usa parata, scatto o colpo caricato",
+      "slogans": []
+    },
+    {
+      "kind": "spin",
+      "name": "Il Capocorrente",
+      "hint": "aizza tutti finché ha il megafono, mira alla testa o al braccio",
+      "slogans": [
+        "Meno tasse, più tombe!",
+        "Un morso a testa, lo giuro!",
+        "Votatemi: sono già morto!",
+        "Il ponte? Domani. Sempre domani!",
+        "Trasparenza? Guardatemi le costole!",
+        "Tangenti eque per tutti!",
+        "Lavoro ai cugini, subito!",
+        "Onestà! Onestà! E il resto mancia!"
+      ]
+    },
+    {
+      "kind": "sentinel",
+      "name": "Il Burocrate Sentinella",
+      "hint": "spacca la timbratrice collegata, oppure usa due colpi pesanti",
+      "slogans": []
+    },
+    {
+      "kind": "brute",
+      "name": "La Guardia del Corpo",
+      "hint": "carica dritta e sfonda i ripari leggeri, spostati di lato",
+      "slogans": []
+    }
+  ],
   "levelBosses": [
     {
       "levelGlobalIndex": 1,

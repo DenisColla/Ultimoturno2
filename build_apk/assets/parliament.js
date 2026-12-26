@@ -500,7 +500,17 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
    cyl(0,color,x,y+h,z,w*r,.20,w*r);
   addSolid(x,y,z,r*1.1,height,r*1.1);
  }
- function lantern(x,y,z,drop,name){
+ // In the chamber a lantern is a trap: shot down, it lands on whoever stands below.
+ function lantern(x,y,z,drop,name,trap=false){
+  if(trap){
+   b('#45362c',x,y+drop/2+.5,z,.046,drop-1,.046);
+   registerProp(0,24,'glass',null,p=>{
+    p.tint='#ffe3a6';b('#45362c',x,y+.55,z,.046,.9,.046);
+    cyl(0,brass,x,y+.10,z,1.1,.10,1.1,'metal');cyl(0,lamp,x,y,z,.86,.16,.86,'beacon');
+    addSolid(x,y-.15,z,1.15,.42,1.15);
+   },'glass').satire='chandelier';
+   lightSites.push({x,y:y-.18,z,k:0,room:name});return;
+  }
   b('#45362c',x,y+drop/2,z,.046,drop,.046);
   cyl(0,brass,x,y+.10,z,.72,.10,.72,'metal');
   cyl(0,lamp,x,y,z,.58,.13,.58,'beacon');
@@ -525,7 +535,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
    piece(brass,1.20,-.47,.86,.036,.14);
    for(const side of [-.42,.42])piece(wood,.66,-.20,.085,.12,.58,'walnut',side);
    addSolid(x,y,z,1.02,1.18,1.03);
-  },'table');
+  },'table').satire='bench';
   seats++;
  }
  // Narrow, flat strips keep the normal physics and navigation grid valid.
@@ -682,7 +692,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
    for(const x of [3,11])column(s*x,upper,-12.4,H-upper-.22,.65);
   }
   for(const z of [-9,-3,3,9])for(const x of [-13,-5,5,13]){
-   lantern(x,4.65-z*.065,z,5.73+z*.065,'Aula plenaria');
+   lantern(x,4.65-z*.065,z,5.73+z*.065,'Aula plenaria',true);
   }
  }
  function hall(){
@@ -909,7 +919,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   }
   sign(0,'Galleria alta',0,4.90,-18.32,PI,4.42);
  }
- hall();if(wings)wing();if(outside)street();
+ hall();host.UTSatire?.chamber({H,shape,box,cyl,addSolid,registerProp,sign});if(wings)wing();if(outside)street();
  // Collision neighbourhoods include the widest boss radius. They reference
  // live solids, so broken furniture immediately stops blocking every route.
  const buckets=new Map(),key=(x,z)=>Math.floor(x/3)*128+Math.floor(z/3),empty=[];

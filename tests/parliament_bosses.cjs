@@ -34,7 +34,8 @@ function flatWorld(rejectFirst){
 }
 const labels=['Il Cancelliere','La Guardia dei Sigilli','Il Maresciallo','Idramo'];
 const contact={at:new T.Vector3(),normal:new T.Vector3(0,0,-1),direction:new T.Vector3(0,0,1),zone:'torso'};
-function hit(game,e,power=e.hp){
+function hit(game,e,power=e.kind==="armored"?e.maxHp*3:e.hp){
+  if(e.shielded)return e.sealId&&game._world.hitProp(e.sealId,999);
   contact.at.set(e.p.x,e.p.y+1,e.p.z);
   game._damage(e,power,contact,'pistol');
 }

@@ -5,7 +5,7 @@
  'use strict';
  const WAVES=6,INTERMISSION=12;
  // e.kindIndex: indice stabile per la replica co-op (non riordinare).
- const KINDS=['normal','runner','elite','armored','hound','brute','sentinel','boss'];
+ const KINDS=['normal','runner','elite','armored','hound','brute','sentinel','boss','spin'];
  const KIND_INDEX=Object.freeze(Object.fromEntries(KINDS.map((k,i)=>[k,i])));
  // Composizione per ondata in singolo (docs §3). Le chiavi seguono KINDS.
  const TABLE=Object.freeze([
@@ -27,7 +27,9 @@
   hound:{hp:.6,speed:2.4,dmg:1,scale:.85,anim:2.2,leap:4,crouch:1},
   brute:{hp:7,speed:.8,dmg:2.2,scale:1.5,anim:.86,heavy:true,push:true},
   sentinel:{hp:12,speed:1,dmg:1.2,scale:1.35,anim:.92,heavy:true,shield:true},
-  boss:{hp:1,speed:1,dmg:1,scale:2,anim:1,heavy:true}
+  boss:{hp:1,speed:1,dmg:1,scale:2,anim:1,heavy:true},
+  // Solo nei 13 livelli (combat-politics.js): qui serve per l'indice stabile.
+  spin:{hp:1.5,speed:.95,dmg:.9,scale:1.03,anim:1}
  });
  for(const k of KINDS)Object.freeze(TRAITS[k]);
  // Base del mondo aperto: equivale al livello 4 della campagna (tier 3),
