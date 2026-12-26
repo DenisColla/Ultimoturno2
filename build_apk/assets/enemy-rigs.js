@@ -168,34 +168,30 @@
   }
   if(level===5){
    mask(dark,flame);
-   const g=group('head','dune-wrap'),linen=plain('#eeeadc',.91);
-   for(let i=0;i<4;i++)put(g,ball,linen,0,.102+i*.023,-.01,.119-i*.003,.043,.135-i*.004,0,0,i%2?.17:-.13);
-   for(let i=-2;i<=2;i++)put(g,cone,linen,.02*i,-.118,.074,.035,.17-.018*Math.abs(i),.031,Math.PI-.09,0,i*.15);
+   // Smuggler: wool cap rolled at the brow and diving goggles pushed up.
+   const g=group('head','wool-cap'),wool=plain('#2f3b3a',.95);
+   put(g,ball,wool,0,.118,-.012,.122,.098,.134);
+   put(g,pipe,plain('#3d4b49',.95),0,.092,-.008,.128,.044,.139);
+   put(g,slab,black,0,.108,.118,.2,.012,.03);
+   for(const side of [-1,1])put(g,loop,brass,side*.045,.11,.133,.038,.034,.026);
    const vest=group('spine','dune-coat');
-   put(vest,ball,linen,0,.182,.129,.094,.27,.024);
+   put(vest,ball,plain('#d9c9a4',.9),0,.182,.129,.094,.27,.024);
    for(const k of [-1,1])put(vest,ball,plain('#515d37'),.124*k,.211,.093,.057,.225,.065,0,0,-k*.12);
   }
   if(level===6){
    mask(bronze,flame);
-   const cap=group('head','skullcap');
-   put(cap,ball,black,0,.144,-.045,.081,.033,.084,-.22);
-   const med=group('spine','hexagram');
-   for(const side of [-1,1]){
-    rod(med,brass,[side*.097,.445,.064],[0,.275,.178],.006);
-    const a=[0,.247+side*.046,.181],b=[.04,.247-side*.023,.181],c=[-.04,.247-side*.023,.181];
-    rod(med,brass,a,b,.005);rod(med,brass,b,c,.005);rod(med,brass,c,a,.005);
-   }
-   const lamp=group('handR','seven-branches');
-   put(lamp,pipe,brass,0,.109,.012,.021,.675,.021);
-   for(let i=-3;i<=3;i++){
-    const x=i*.078;
-    if(i){
-     rod(lamp,brass,[0,.314-.051*Math.abs(i),.012],[x,.346,.012],.012);
-     rod(lamp,brass,[x,.335,.012],[x,.452,.012],.012);
-    }
-    put(lamp,pipe,brass,x,.448,.012,.026,.034,.026);
-    put(lamp,cone,flame,x,.49,.012,.015,.064,.015);
-   }
+   const circlet=group('head','bronze-circlet');
+   put(circlet,pipe,brass,0,.098,-.012,.121,.026,.13);
+   const med=group('spine','round-medallion');
+   for(const side of [-1,1])rod(med,brass,[side*.097,.445,.064],[0,.29,.178],.006);
+   put(med,ball,brass,0,.247,.176,.044,.044,.011);
+   put(med,ball,flame,0,.247,.185,.021,.021,.009);
+   // Ceremonial brazier on a staff: an iron basket with one open flame.
+   const lamp=group('handR','brazier');
+   put(lamp,pipe,dark,0,.109,.012,.021,.675,.021);
+   put(lamp,cone,bronze,0,.44,.012,.105,.13,.105,Math.PI);
+   put(lamp,loop,brass,0,.5,.012,.108,.108,.03,Math.PI/2);
+   for(const [x,z,h] of [[0,0,.17],[.045,.02,.11],[-.04,-.02,.12]])put(lamp,cone,flame,x,.5+h/2,.012+z,.034,h,.034);
    const crown=group('head','baal-horns',2),chest=group('spine','baal-obsidian',2);
    for(const sign of [-1,1]){
     put(crown,cone,bronze,.135*sign,.126,-.035,.068,.247,.067,-.25,0,-sign*1.04);
@@ -214,8 +210,8 @@
    mask(dark,steel);
    const helm=group('head','sentinel-helm');
    put(helm,plate,bronze,0,.121,-.015,.134,.093,.144);
-   const band=group('armL','tricolor-band');
-   for(const [i,m] of [red,plain('#e8ddcb'),black].entries())put(band,pipe,m,0,-.097-.027*i,0,.082,.026,.079);
+   const band=group('armL','steel-band');
+   for(const [i,m] of [steel,brass,steel].entries())put(band,pipe,m,0,-.097-.027*i,0,.082,.026,.079);
    for(const side of ['L','R']){
     const boot=group('shin'+side,'boot-'+side);
     put(boot,pipe,black,0,-.275,0,.073,.308,.077);
@@ -263,26 +259,12 @@
     }
    }
   }
-  if(boss?.footwear==='white_adidas_3stripes'){
-   // Three diagonal stripes on both side panels of each standard shoe.
-   const stripes=geo('white_adidas_3stripes',()=>{
-    const p=[],ix=[];
-    for(const sign of [-1,1])for(let n=0;n<3;n++){
-     const base=p.length/3,z=.049+n*.029;
-     for(let j=0;j<=4;j++){
-      const u=j/4,at=z-.038*u,high=.052-.47*Math.max(0,at-.024);
-      const x=sign*(.0565+.014*at-.015*u),y=-.05+(high+.05)*u;
-      p.push(x,y,at-.008,x,y,at+.008);
-      if(j){const k=base+2*j;ix.push(k-2,k-1,k,k,k-1,k+1)}
-     }
-    }
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    g.setIndex(ix);g.computeVertexNormals();return g;
-   });
-   const trim=mat('sneaker-stripes',()=>new T.MeshStandardMaterial({color:0x09090a,side:T.DoubleSide,roughness:.65}));
+  if(boss?.footwear==='white_sneakers'){
+   // One dark band along both sides of each shoe.
+   const trim=mat('sneaker-band',()=>new T.MeshStandardMaterial({color:0x1c262e,roughness:.65}));
    for(const side of ['L','R']){
-    const g=group('foot'+side,'white_adidas_3stripes_'+side);
-    g.add(new T.Mesh(stripes,trim));
+    const g=group('foot'+side,'white_sneakers_'+side);
+    put(g,slab,trim,0,-.032,.062,.116,.014,.17);
    }
   }
   // Open-world kinds (docs/OPEN_WORLD.md §3). Built once per pooled body and

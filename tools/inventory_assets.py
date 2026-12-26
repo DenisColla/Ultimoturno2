@@ -17,6 +17,7 @@ ROLES = {
     "wave-hud.js": "Indicatori della sequenza al mirino e impulso tattile",
     "touch-layout.js": "Dimensioni e posizione dei comandi touch",
     "graphics.js": "Scelta automatica del profilo e risoluzione adattiva",
+    "stages.js": "Viaggio Arcade: i 13 ambienti, obiettivi, varchi e testi",
     "main.js": "Avvio, ciclo di gioco, audio", "actors.js": "Modelli, abiti, capelli e labiale",
     "actor-data.js": "Dati degli attori", "arcade-fx.js": "Effetti arcade",
     "damage-look.js": "Aspetto dei danni", "loose-hand.js": "Mano separata",

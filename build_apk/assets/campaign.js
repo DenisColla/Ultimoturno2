@@ -2,8 +2,8 @@
    Only the selected stage's WebP is attached; no second 3D world is built. */
 (function(host){
  'use strict';
- const titles=['La villa','Sala da pranzo','Giardino','Stiva','Ponte scoperto','Prua',
-  'Sala macchine','Server farm','Laboratorio attico','Emiciclo','Corridoi','Viale del Parlamento','Seduta finale'];
+ // Names, arrival and way out come from the journey itself (stages.js).
+ const titles=host.UTStages.titles;
  const number=new Intl.NumberFormat('it-IT',{maximumFractionDigits:0});
  // A textured plan stays usable even in a developer checkout without WebP stills.
  // One local SVG per selection, no network requests or WebGL context.
@@ -39,26 +39,20 @@
   document.getElementById('stageView')?.remove();
   document.getElementById('panelView').classList.remove('campaign');
  }
- function preview({level,index,start,end,worldName,locked,quota,duel,record,el,icon}){
+ function preview({level,index,start,end,worldName,locked,quota,duel,record,stars=0,el,icon}){
   const panel=document.getElementById('panelView'),body=document.getElementById('panelBody');
   panel.classList.add('campaign');
   const boss=host.UTRoster.levelBosses[level-1];
   const target=duel?boss.displayName+' e '+host.UTRoster.finalRival.displayName:boss.hudName||boss.displayName;
-  const goal=[
-   'Elimina '+Math.ceil(quota/2)+' zombie nella villa e raggiungi il giardino.',
-   'Elimina '+Math.ceil(quota/2)+' zombie nella stiva e sali sul ponte scoperto.',
-   'Sali in ascensore fino al laboratorio del terzo piano.',
-   ['Difendi l’aula tra i seggi e la tribuna.','Esplora le sale interne e i corridoi laterali.',
-    'Esci in strada e rientra da uno degli ingressi.','Sconfiggi entrambi i boss e raggiungi l’uscita.'][level-start]
-  ][index];
+  const goal=host.UTStages.get(level).goal;
   const info=el('div','stageBrief'),main=el('div','stageTargets');
   const total=el('div'),rival=el('div');
   total.append(el('small','','Zombie'),el('strong','',quota));
   rival.append(el('small','',duel?'Boss finali':'Boss'),el('strong','',target));
   main.append(total,rival);
   info.append(main,el('p','',goal));
-  const threat=el('small','stageThreat','Danno '+Math.round(10*Math.pow(1.12,level-1))+
-   (level>1?'  ·  Velocità +'+Math.round((Math.pow(1.09,level-1)-1)*100)+'%':'  ·  Velocità base')+
+  const threat=el('small','stageThreat','Danno '+Math.round(10*Math.pow(host.ArcCombat?.curve?.bite||1.076,level-1))+
+   (level>1?'  ·  Velocità +'+Math.round((Math.pow(host.ArcCombat?.curve?.pace||1.05,level-1)-1)*100)+'%':'  ·  Velocità base')+
    (host.ArcCombat?.hasElite?.(level)?'  ·  Élite':''));
   info.append(threat);
   body.append(info);
@@ -75,12 +69,32 @@
   const tag=el('div','stageBest');
   tag.append(icon(locked?'lock':'flag'),el('strong','',locked?'Livello bloccato':
    'Record  '+(Number.isFinite(record)&&record>0?number.format(record)+' pt':'—')));
+  if(!locked&&record>0)tag.append(starRow(stars,el));
   scene.append(img,tag,caption);
   if(host.UTCampaignStills?.includes(level)){
    img.alt='';img.onerror=fallback;img.decoding='async';img.src='ui-media/arcade-'+level+'.webp';
   }else fallback();
   document.getElementById('stageView')?.remove();
   panel.append(scene);
+ }
+ // One star for finishing, one for staying healthy, one for the time.
+ function starRow(n,el){
+  const row=el('span','stars','★'.repeat(n)+'☆'.repeat(3-n));
+  row.setAttribute('role','img');row.setAttribute('aria-label',n+' stelle su 3');
+  return row;
+ }
+ function summary(data,el){
+  const wrap=el('div','stageSummary'),list=[
+   ['Livello completato',true,data.time>0?Math.floor(data.time/60)+':'+String(Math.floor(data.time%60)).padStart(2,'0'):''],
+   ['Vita mai sotto il 35%',data.healthy,Math.round(100*(data.lowest||0))+'% minimo'],
+   ['Entro '+Math.floor(data.par/60)+':'+String(data.par%60).padStart(2,'0'),data.quick,data.headshots?data.headshots+' colpi alla testa':'']];
+  wrap.append(starRow(data.stars||1,el));
+  for(const [label,done,detail] of list){
+   const line=el('p',done?'done':'',(done?'★ ':'☆ ')+label);
+   if(detail)line.append(el('small','',detail));
+   wrap.append(line);
+  }
+  return wrap;
  }
  function reference(el,name,data,home){
   const row=el('div','shopCompare');
@@ -118,5 +132,5 @@
   }
   return group;
  }
- host.UTCampaign={preview,close,reference,comparison,offer};
+ host.UTCampaign={preview,summary,close,reference,comparison,offer};
 })(window);

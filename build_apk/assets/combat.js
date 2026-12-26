@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const MAX_PROPS=8, AMBUSH_RANGE=3.4, RISE=.45, WALL_RISE=.36, MUTATION=1.35;
-  const levels = [10, 20, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
+  const levels = [12, 18, 22, 26, 28, 30, 32, 34, 36, 38, 40, 42, 45];
   const coopQuota=level=>Math.round(levels[level-1]*1.2);
   // The guidance and the host's rescue timer must agree, including stairs
   // and solid objects. The caller supplies two reusable scratch points.
@@ -43,15 +43,17 @@
     launcher: {capacity: 3, wait: .75, reload: 1.8, power: 122, color: 0x7cead4},
     shotgun: {capacity:6, wait:.66, power:210, color:0xffe6a3},
     mp5: {name:'MP5-SD',capacity:30,wait:60/800,reload:1.65,power:22,spread:.015,pen:1,auto:true,reserve:120,maxReserve:240,price:1200,wall:'ak'},
-    m870: {name:'Remington M870',capacity:8,wait:60/72,reload:2.6,power:14,pellets:8,spread:.075,pen:1,reserve:32,maxReserve:64,price:1800,heavy:true,wall:'shotgun'},
+    m870: {name:'Remington M870',capacity:8,wait:60/72,reload:2.6,power:14,pellets:8,spread:.075,close:5,pen:1,reserve:32,maxReserve:64,price:1800,heavy:true,wall:'shotgun'},
     python: {name:'Colt Python .44',capacity:6,wait:60/140,reload:2.2,power:110,pen:2,reserve:24,maxReserve:60,price:2400,heavy:true,wall:'pistol'},
-    scar: {name:'FN SCAR-H',capacity:20,wait:60/580,reload:2.0,power:62,pen:2,auto:true,reserve:80,maxReserve:180,price:3200,wall:'pistol'},
+    scar: {name:'FN SCAR-H',capacity:20,wait:60/580,reload:2.0,power:48,pen:2,auto:true,reserve:80,maxReserve:180,price:3200,wall:'pistol'},
     barrett: {name:'Barrett M82 .50',capacity:5,wait:60/48,reload:3.1,power:285,pen:3,reserve:15,maxReserve:40,price:4500,heavy:true,obliterate:true,wall:'pistol'},
-    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:36,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,wall:'ak'}
+    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:42,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,walk:.8,wall:'ak'}
   };
   const SHOP_WEAPONS=['mp5','m870','python','scar','barrett','m249'];
   // Gore: how much a weapon tears (droplets, splatter size, zone damage) and the wound tier it leaves.
   const GORE={pistol:1,mp5:1.15,ak:1.55,m870:2.4,python:2.1,scar:1.85,barrett:3.8,m249:1.75,launcher:6,shotgun:2.4,sword:4.5};
+  // Campaign curve per level (pursuit speed, claw damage) and head multiplier.
+  const PACE=1.05,BITE=1.076,HEADSHOT=2.5;
   const WOUND_TIER={pistol:1,mp5:1,ak:2,m870:2,scar:2,m249:2,shotgun:2,python:3,barrett:3,launcher:3,sword:3};
   // Accumulated (gore-weighted) damage at which a zone gives way.
   const ZONE_LIMIT={head:95,arm:70,thigh:85,torso:260};
@@ -408,7 +410,7 @@
       }
       items.push({index:items.length,kind,food,p,root,icon,phase:siteRandom()*Math.PI*2});
     }
-    const candidates=(world.spawns||[]).filter(p=>validPoint(p)&&flat(p,start)>3.4)
+    const candidates=(world.allSpawns||world.spawns||[]).filter(p=>validPoint(p)&&flat(p,start)>3.4)
       .map(p=>({p,rank:siteRandom()})).sort((a,b)=>a.rank-b.rank).map(o=>o.p);
     const akCandidates=(world.akAmmoSpawns||[]).filter(p=>validPoint(p)&&flat(p,start)>2.8);
     function place(kind,count,pool,menu=null){
@@ -433,7 +435,9 @@
     const openMap=!!world.open;
     if(openMap)for(const p of world.open.supplySites||[])if(validPoint(p))add(p,'supply');
     // Keep the same ten portions, distributed across the playable stages.
-    const menus=world.kind==='parliament'?[[0,1,2,0,1,0,1,2,0,3]]:world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
+    // Ten portions, split over as many sectors as the level has.
+    const JOURNEY_MENUS={1:[[0,1,2,0,1,0,1,2,0,3]],2:[[0,1,2,0,1],[0,1,2,0,3]],3:[[0,1,2,0],[0,1,2],[0,1,3]]};
+    const menus=world.journey?JOURNEY_MENUS[world.journey.share.length]:world.kind==='parliament'?[[0,1,2,0,1,0,1,2,0,3]]:world.lift?[[0,1,2,0],[0,1,2],[0,1,3]]:[[0,1,2,0,1],[0,1,2,0,3]];
     for(const [sector,bank] of (openMap?[]:world.foodSites||[]).entries()){
       if(!menus[sector])continue;
       const sites=bank.filter(p=>flat(p,start)>3.4&&world.canSpawnAt(p));
@@ -650,12 +654,12 @@
     // Open world: 12 alive alone, 16 in co-op (10/14 on the Low preset).
     const openLow=open&&(openSettings?.low??!!window.UTQuality?.low);
     const capacity = training ? 6 : open ? clamp(Math.floor(openSettings?.cap)||OW.cap(coop,openLow),1,24) : Math.min(7, 3 + Math.floor(level/2));
-    // Level 1 keeps the original pace. Every further level compounds: +9% pursuit
-    // speed, +12% claw damage and a quicker swing, so level 9 is roughly twice as
-    // fast and two and a half times as lethal as level 1.
+    // Level 1 keeps the original pace. Every further level compounds: +5% pursuit
+    // speed and +7.6% claw damage, so a common zombie never outruns the player and
+    // level 13 hits 2.4 times as hard. The open world keeps its own curve.
     const tier = training ? 0 : open ? OW.BASE_TIER : level-1;
-    const pursuit = training ? 1.49 : 1.332*Math.pow(1.09,tier);
-    const clawDamage = training ? 10 : Math.round(10*Math.pow(1.12,tier));
+    const pursuit = training ? 1.49 : 1.332*Math.pow(open?1.09:PACE,tier);
+    const clawDamage = training ? 10 : Math.round(10*Math.pow(open?1.12:BITE,tier));
     const swingTime = .62/Math.pow(1.035,tier), swingRest = .78/Math.pow(1.04,tier), STRIKE = .55, CLAW_REACH = 1.22;
     // The open world draws far more bodies per frame (gear on the new kinds):
     // fewer resting corpses keep the zombie draw calls inside the §2 budget.
@@ -666,12 +670,14 @@
     const lift=world.lift;
     const riding=who=>!!(coop?(who===partner?lift?.partnerRiding:lift?.hostRiding):lift?.riding);
     // Parliament access is determined at load time. No mid-wave sector switch.
-    const parliament=world.kind==='parliament',duel=!training&&level===13;
+    // Campaign levels are separate places: ordered sectors, gates and missions.
+    const journey=!training&&!open&&world.journey||null,tasks=journey?world.tasks:null;
+    const parliament=world.kind==='parliament'&&!journey,duel=!training&&level===13;
     // Two bosses share the finale: level 13's duel and the open world's wave 6.
     const pairBosses=duel||open;
-    const quotas=training?[Infinity]:parliament||open?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
-    const sectors=['A','B','C'];
-    let stage=0;
+    const quotas=training?[Infinity]:journey?journey.share.map(f=>Math.ceil(total*f-1e-9)):parliament||open?[total]:lift?[Math.ceil(total*33/100),Math.ceil(total*66/100),total]:[Math.ceil(total/2),total];
+    const sectors=['A','B','C','D','E'];
+    let stage=0,passage=false;
     if(training)world.openSectorGate?.(true);
     // 2.0: the upgrades' maximum health (owner.stats from main.js, or from
     // the co-op kit in coop-game.js); without stats the 1.9 rules hold.
@@ -683,6 +689,8 @@
       player.hp=player.maxHp=statHp(player)||100;partner.hp=partner.maxHp=statHp(partner)||100;partner.invulnerable=false;
     }
     let reviveTime=0,mateGrace=0;
+    // Result card: lowest health ratio and head hits of the local survivor.
+    let lowest=1,headshots=0;
     let score=0, spawned=0, kills=0, tauntBatch=0, wave=1, waveStart=0, nextSpawn=.38;
     let previousAnchors=null,sites=[],squads=[],recentSites=[];
     let age=0, grace=0, finished=false, cleared=false, lastNotify=-1;
@@ -732,12 +740,56 @@
       return Math.min(waveEnd,quotas[stage]);
     }
     function objective(){
+      if(journey)return 'Vai: '+(journey.gates[stage]||journey.leave);
       if(lift)return "Prendi l'Ascensore -> Piano "+(stage+2);
       if(world.kind==='house')return 'Esci in Giardino!';
       if(world.kind==='ship')return 'Sali sul Ponte Scoperto!';
       return 'Attraversa il passaggio';
     }
+    // Missions: stay next to a point, hold an area or break an object. Any
+    // living survivor can do it; progress on a point fades, an area pauses.
+    const tasksLeft=n=>tasks?.[n]?tasks[n].reduce((sum,q)=>sum+(q.done?0:1),0):0;
+    const onTask=(q,who)=>!!who&&who.hp>0&&Math.abs(who.y-q.y)<1.2&&flat(who,q)<=q.radius;
+    function stepTasks(dt){
+      if(!tasks||passage||cleared)return;
+      const list=tasks[stage];if(!list)return;
+      for(let i=0;i<list.length;i++){
+        const q=list[i];if(q.done)continue;
+        const near=onTask(q,player)||coop&&onTask(q,partner);
+        const old=q.progress;
+        if(q.prop?.destroyed)q.progress=1;
+        else if(near)q.progress=Math.min(1,q.progress+dt/q.seconds);
+        else if(q.kind!=='hold')q.progress=Math.max(0,q.progress-dt*.5);
+        if(q.progress<1){if((old*20|0)!==(q.progress*20|0))notify();continue}
+        if(q.prop&&!q.prop.destroyed){
+          const debris=world.breakProp?.(q.prop.id);
+          if(debris)fx?.propDebris?.(debris.center,debris.materialType,debris.count,debris.origin,debris);
+        }
+        world.completeTask(stage,i);
+        emit('task',{at:{x:q.x,y:q.y,z:q.z},left:tasksLeft(stage)});
+        const left=tasksLeft(stage);
+        banner(left?q.label+': '+(list.length-left)+' / '+list.length:'Missione completata');
+        notify();
+      }
+      tryPassage();
+    }
+    function tryPassage(){
+      if(!passage&&stage<quotas.length-1&&kills>=quotas[stage]&&!tasksLeft(stage))openPassage();
+    }
+    function nextTask(who){
+      const list=!passage&&!cleared&&tasks?.[stage];if(!list)return null;
+      let best=null,range=Infinity;
+      for(const q of list){if(q.done)continue;const d=flat(q,who);if(d<range){range=d;best=q}}
+      return best;
+    }
+    function taskText(who){
+      const q=nextTask(who);if(!q)return '';
+      const list=tasks[stage],done=list.length-tasksLeft(stage);
+      const pct=q.progress>0?' · '+Math.floor(q.progress*100)+'%':'';
+      return q.label+(list.length>1?' '+done+'/'+list.length:'')+pct;
+    }
     function openPassage(){
+      passage=true;
       if(lift)world.unlockLift(stage+1);else world.openSectorGate();
       squads=[];recentSites=[];previousAnchors=null;nextSpawn=.1;
       banner(lift?objective():'Obiettivo: '+objective());
@@ -762,7 +814,7 @@
       let f=statFactor(gear.owner,'spd');
       if(gear.power&&PW.speed(gear.power)>1)f=Math.min(2,f*PW.speed(gear.power));
       if(samurai&&gear.moves.fury>0)f*=MOVES.furySpeed;
-      return f;
+      return f*(coop||gear.sword?1:kit[gear.activeWeapon]?.walk||1);
     }
     // The blade burns in the overdrive or with the «Lama ardente» power-up.
     const flameOn=gear=>overdrive>0||!!gear?.power&&PW.blade(gear.power);
@@ -999,7 +1051,7 @@
       marker.add(ring,arrow);marker.visible=false;group.add(marker);
     }
     const finalLevel=!training&&(level<=9?level%3===0:duel);
-    const finishAtExit=finalLevel&&!!exitPoint;
+    const finishAtExit=(finalLevel||!!journey)&&!!exitPoint;
     const groundFoot=(x,z,y)=>typeof world.footHeight==='function' ? world.footHeight(x,z,y) : world.support(x,z,y);
     const canSee=(a,b)=>world.clearLine(a,b);
     // The HUD, wave size and spawn cap only consider scheduled enemies.
@@ -1102,15 +1154,16 @@
       const mateMag=other?.magazines[other.activeWeapon];
       const sector=world.sectorAt(player),floor=sectors.indexOf(sector);
       const boss=focusedBoss(),rival=secondBoss(),bossActive=!!boss;
-      const next=stage<quotas.length-1,unlocked=next&&kills>=quotas[stage];
+      const next=stage<quotas.length-1,unlocked=next&&(journey?passage:kills>=quotas[stage]);
       const bossHere=bossActive&&(boss.falling?boss.plan.targetFloor===floor:world.sectorAt(boss.p)===sector);
       const recall=!!lift&&!training&&floor<stage&&!bossHere;
       const aboard=riding(player),crossing=unlocked||recall||aboard;
-      const target=!crossing||aboard?null:lift?world.liftTarget(player):world.sectorGate.targets[0];
+      const target=!crossing||aboard?null:journey?world.crossing:lift?world.liftTarget(player):world.sectorGate.targets[0];
       const hint=aboard?'In salita · Piano '+(lift.to+1):
        recall?(lift.floor===floor&&lift.phase==='open'?"Prendi l'Ascensore -> Piano "+(lift.top+1):
         lift.phase==='open'||lift.phase==='locked'?'Richiama l’ascensore':'Ascensore in arrivo'):crossing?objective():'';
-      const zoneName=lift?'Piano '+(floor+1):world.kind==='ship'?(sector==='A'?'Stiva':sector==='B'?'Ponte scoperto':'Scala'):
+      const mission=crossing||bossActive?null:nextTask(player);
+      const zoneName=journey?journey.names[floor]||journey.title:lift?'Piano '+(floor+1):world.kind==='ship'?(sector==='A'?'Stiva':sector==='B'?'Ponte scoperto':'Scala'):
        world.kind==='house'?(sector==='A'?'Villa':'Giardino'):parliament?'Parlamento':sector==='B'?'Zona 2':'Zona 1';
       const waitingMate=coop&&(cleared&&atExit(player)&&!atExit(partner)||!!lift?.waitingMate);
       const mag=magazines[activeWeapon],od=overdriving(gear),endless=od||!finiteGun(activeWeapon);
@@ -1141,11 +1194,12 @@
         rivalName:rival?bossCaption(rival):'',rivalId:rival?.recipe.id||null,
         rivalHp:rival?.hp||0,rivalMaxHp:rival?.maxHp||0,rivalPosition:rival?.p||null,
         rivalFalling:!!rival?.falling,rivalCharging:!!rival&&rival.charge>0,
-        sectorHalf:next?quotas[stage]:null,sector,zoneName,waitingMate,objective:waitingMate?(cleared?'Aspetta il compagno all’uscita':'Entrate entrambi in ascensore'):hint,
+        sectorHalf:next?quotas[stage]:null,sector,zoneName,waitingMate,objective:waitingMate?(cleared?'Aspetta il compagno all’uscita':'Entrate entrambi in ascensore'):hint||(mission?taskText(player):cleared&&journey?journey.leave:''),
+        tasking:!!mission,
         waves:training?1:Math.ceil(total/waveSize),weapon:activeWeapon,
         weapons:gear.sword?['sword']:specialAmmo>0?[...available,'shotgun']:available.slice(),mode,
         exitRequired:cleared&&!crossing, exitDistance:cleared ? Math.round(Math.hypot(player.x-exitPoint.x,player.y-exitPoint.y,player.z-exitPoint.z)) : 0,
-        targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:null};
+        targetsOn:targets.length>0, targetHits, destination:crossing?target:cleared?exitPoint:mission?world.taskPoint(mission,player):null};
       heroStatus(out,gear);
       return open?openStatus(out,gear):out;
     }
@@ -1194,6 +1248,12 @@
         s.won=!!won;s.seconds=seconds;s.result={won:!!won,kills,wave,seconds,mode:'open'};
         s.record=saveOpenRecord(!!won,wave,kills,seconds);
       }
+      else if(won&&!training&&!coop){
+        // Stars: finished, health never under 35%, and inside the level's time.
+        const par=90+Math.round(total*4.5/30)*30+(tasks?tasks.flat().length*10:0);
+        s.time=age;s.par=par;s.lowest=lowest;s.headshots=headshots;s.healthy=lowest>=.35;s.quick=age<=par;
+        s.stars=1+s.healthy+s.quick;
+      }
       if(onFinish)onFinish(won,s);
     }
     let coopCredit=-1;
@@ -1210,14 +1270,18 @@
     function checkEnd() {
       // The open world ends from its own wave clock (stepOpen).
       if(open)return;
-      if(training || finished || bulletCam.active || kills<total || stage<quotas.length-1)return;
+      if(training || finished || bulletCam.active || kills<total || stage<quotas.length-1 || tasksLeft(stage))return;
       if(arrivalPending){
         if(!lift?.riding&&!waveAnchor().vy&&age>=retryArrival)enterBoss();
         return;
       }
       if(focusedBoss())return;
       if(finishAtExit) {
-        if(!cleared){cleared=true;marker.visible=true;notify();emit('exit',exitPoint)}
+        if(!cleared){
+          cleared=true;marker.visible=true;if(journey?.exitGate)world.openSectorGate();
+          if(journey)banner(journey.leave);
+          notify();emit('exit',exitPoint);
+        }
         if(!atExit(player)||coop&&!atExit(partner))return;
       }
       if(!finishAtExit&&age<lastFallUntil)return;
@@ -1985,7 +2049,7 @@
       const settings={...library[i],sex:'Uomo',build:1,archetypeId:library[i].archetypeId};
       const model=ArcActors.create(settings,true,BOSS_SCALE,{boss:recipe});
       model.damageLook?.prepare?.();
-      const fortitude=open?OW.BOSS_FORTITUDE:duel?125:parliament?85+(level-10)*10:finalLevel?110:65;
+      const fortitude=open?OW.BOSS_FORTITUDE:duel?116:60+(level-1)*6;
       const bossMaxHp=Math.round(pistolBaseDamage*fortitude*(coop?1.2:1));
       const e=enemyRecord(model,i,{x:0,y:0,z:0},[],bossMaxHp,total+slot);
       model.root.name=recipe.displayName;model.root.visible=false;group.add(model.root);
@@ -2268,6 +2332,13 @@
       if(!c.active){checkEnd();notify()}
       return simulated;
     }
+    // Head hits count two and a half times on common zombies. The .44 pierces
+    // armoured bodies and the .50 is made for bosses.
+    function weaponEdge(source,e,head){
+      if(e.isBoss)return source==='barrett'?2:1;
+      if(e.isElite||e.heavy)return source==='python'?1.5:1;
+      return head?HEADSHOT:1;
+    }
     function damage(e,power,source,contact,opts,muzzle,factor=damageFactor(host),guest=false) {
       if(e.hp<=0||e.falling||e.pendingImpact)return;
       // The Sentinel's golden shield cancels every hit until the Twin Power.
@@ -2281,7 +2352,8 @@
       // Heavy bodies take a blade hit as raw power: callers pass the base
       // (122) and opts.mult (charged ×3, counter ×2.5); the Twin Power is ×3 on everyone.
       const swordMult=bladeHit&&heavyBody(e)?(Number.isFinite(opts.mult)?opts.mult:opts.charged?3:1):1;
-      const hitPower=power*factor*swordMult*(twinPower>0?3:1);
+      const headHit=!bladeHit&&source!=='launcher'&&zoneGroup(contact.zone)==='head';
+      const hitPower=power*factor*swordMult*(twinPower>0?3:1)*weaponEdge(source,e,headHit);
       // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
@@ -2289,11 +2361,11 @@
       const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
       const protectedBody=e.isBoss||e.elite||!!e.heavy;
       const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&hitPower>=e.hp);
-      const sever=!bladeHit&&canFinish&&(key==='head'||limb&&after>=ZONE_LIMIT[kind]);
+      const sever=!bladeHit&&canFinish&&(key==='head'?hitPower>=e.hp:limb&&after>=ZONE_LIMIT[kind]);
       const torsoBurst=!bladeHit&&canFinish&&kind==='torso'&&after>=ZONE_LIMIT.torso&&source!=='launcher';
       // These arcade finishers end the enemy's pursuit on the same tick that
       // its head or a severed leg is removed from the animated rig.
-      const knockout=!bladeHit&&!protectedBody&&(key==='head'||kind==='thigh'&&sever||torsoBurst);
+      const knockout=!bladeHit&&!protectedBody&&(kind==='thigh'&&sever||torsoBurst);
       const lost=knockout?e.hp:Math.min(e.hp-phaseGate,hitPower);
       if(!e.isExtra&&lost===e.hp&&muzzle&&!training&&!coop&&!finished&&!bulletCam.active&&!bosses[0]?.falling&&!bosses[1]?.falling&&
          (e.isBoss||(kills+1)%bulletCam.interval===0)&&window.UTAccess?.bulletCam!==false){
@@ -2364,12 +2436,13 @@
           const killer=guest?mate:host;
           if(killer?.moves&&killer.sword)MOVES.gain(killer.moves,heavyBody(e));
           if(open&&e.shielded)sentinelDown(e);
-          if(stage<quotas.length-1&&kills===quotas[stage])openPassage();
+          tryPassage();
         }
-        if(!coop)score+=100+level*5;
+        // Points reward how a zombie falls, not how many rounds it took.
+        if(!coop)score+=e.isBoss?2500:e.isElite?300+level*5:100+level*5+(contact.zone==='head'?50:0);
         // A banknote bundle is counted once, at pickup or when the level is won.
-        const head=contact.zone==='head';
-        pointsGain=coop?0:((head?150:100)+(head&&!bladeHit&&economy.has('laser')?50:0))*LEK;
+        const head=contact.zone==='head';if(head&&!e.isExtra&&!guest)headshots++;
+        pointsGain=coop?0:((e.isBoss&&!open?1000:e.isElite&&!open?200:head?150:100)+(head&&!bladeHit&&economy.has('laser')?50:0))*LEK;
         loot?.drop(e,pointsGain);
         if(!e.isExtra&&!e.isBoss&&source==='pistol'&&!ak47UnlockedInStage){
           stagePistolKills++;
@@ -2390,7 +2463,7 @@
           if(detail.cinematic)tearEffect(at,direction,e.p.y,12,false,true);
         }
       }
-      else {if(!coop)score+=12;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at})}
+      else {if(!coop)score+=2;maybeBoom(e,source,at,guest,opts,false);emit('hit',{...detail,at:{...e.p},impactAt:at})}
     }
     // Bodies pressing together stop the walk. Damage only comes from a landed claw.
     function touch(e,player) {
@@ -2437,7 +2510,7 @@
       if(taken<1)raw=Math.max(1,Math.round(raw*taken));
       if(vg?.moves&&vg.sword&&vg.moves.fury>0)raw=Math.max(1,Math.round(raw*MOVES.furyTaken));
       if(!guest&&armor>0){const absorbed=Math.min(armor,Math.round(raw*.8));armor-=absorbed;raw-=absorbed}
-      const lost=Math.min(raw,victim.hp);victim.hp-=lost;
+      const lost=Math.min(raw,victim.hp);victim.hp-=lost;if(victim===player)lowest=Math.min(lowest,Math.max(0,victim.hp)/victim.maxHp);
       if(guest)mateGrace=age+(e.isBoss?.5:.32);else grace=age+(e.isBoss?.5:.32);
       const detail=bodyImpact(null,claw?'touch':'bossOrb',contact,lost,victim.hp,{partner:guest});
       emit('hurt',{...detail,at:{...origin},impactAt:detail.at,amount:lost,claw});
@@ -2999,6 +3072,16 @@
         const displaced=flat(e.lastProgress,e.p)+Math.abs(e.lastProgress.y-e.p.y);
         e.stuck=displaced>.24?0:e.stuck+e.progressClock;
         e.progressClock=0;e.lastProgress={...e.p};
+        // A boss is wider than some doorways: pacing in front of one is not
+        // progress. Ten seconds out of sight without getting any closer along
+        // its route, and it finds another way in.
+        if(e.isBoss){
+          const seen=canSee(scratchA.set(player.x,player.y+1.4,player.z),scratchB.set(e.p.x,e.p.y+.9,e.p.z));
+          let left=0,from=e.p;
+          for(let i=0;i<=e.path.length;i++){const q=i<e.path.length?e.path[i]:player;left+=Math.hypot(q.x-from.x,q.y-from.y,q.z-from.z);from=q}
+          if(seen||!(left>e.nearestYet-.4)){e.blind=0;e.nearestYet=left}else e.blind++;
+          if(e.blind>=10){e.stuck=10;e.blind=0;e.nearestYet=Infinity}
+        }
         if(e.stuck>3.5 && e.progressClock===0){e.path=[];e.navTimer=0;}
         const stranded=lift&&!training&&world.sectorAt(e.p)!==sectors[stage]&&world.sectorAt(player)===sectors[stage];
         if(!e.isExtra&&(stranded||e.stuck>9 && (!canSee(scratchA.set(player.x,player.y+1.4,player.z),
@@ -4038,9 +4121,11 @@
         ends.push(slot.end);
         if(body||aim.npc){
           const batch=body?dead:hits,actor=body?body.e:aim.npc,rec=batch.get(actor);
-          if(rec)rec.power+=weapon.power;
+          // Buckshot is a close weapon: half as strong again inside its short range.
+          const pellet=weapon.power*(weapon.close&&start.distanceTo(slot.end)<weapon.close?1.5:1);
+          if(rec)rec.power+=pellet;
           else{
-            slot.power=weapon.power;
+            slot.power=pellet;
             surfaceContact((body||aim).capsule,slot.end,dir,slot.contact);
             batch.set(actor,slot);
           }
@@ -4134,7 +4219,10 @@
       const freeBlast=overdriving(gear);
       if(id==='launcher'&&!freeBlast)return false;
       gear.shotWait=freeBlast?.55:weapon.wait;
-      if(!weapon.pellets)scatter(ray,(weapon.spread||0)*spreadFactor());
+      // The AK climbs after eight rounds without a pause: fire in bursts.
+      gear.burst=age-(gear.lastShot??-9)<.3?(gear.burst||0)+1:1;gear.lastShot=age;
+      const climb=id==='ak'?Math.min(.05,Math.max(0,gear.burst-8)*.007):0;
+      if(!weapon.pellets)scatter(ray,((weapon.spread||0)+climb)*spreadFactor());
       // «Munizioni infinite» (open world): no round is spent.
       const endless=!!gear.power&&PW.infinite(gear.power);
       if(id==='shotgun'){if(!endless)gear.specialAmmo--}
@@ -4200,9 +4288,11 @@
       const wdt=bulletTime>0&&!bulletCam.active?dt*.75:dt;
       bodyPieces?.update(wdt);cuts?.update(wdt);
       if(finished){rags?.update(wdt);fx?.update(wdt);return}
-      if(stage<quotas.length-1&&kills>=quotas[stage]&&(lift?world.activeStage>stage:world.sectorAt(player)==='B'||coop&&world.sectorAt(partner)==='B')){
-        stage++;nextSpawn=Math.min(nextSpawn,.1);notify();
+      const past=who=>who.hp>0&&sectors.indexOf(world.sectorAt(who))>stage;
+      if(passage&&stage<quotas.length-1&&(lift?world.activeStage>stage:past(player)||coop&&past(partner))){
+        stage++;passage=false;nextSpawn=Math.min(nextSpawn,.1);notify();
       }
+      stepTasks(dt);
       age+=dt;for(const gear of inventories)gear.shotWait=Math.max(0,gear.shotWait-dt);
       if(coop){updateTeam(dt);if(finished)return}
       loot.update(dt,age,player,partner);
@@ -4386,6 +4476,6 @@
       targets:()=>targets.filter(t=>t.cooldown<=0).map(t=>t.p),dispose};
   }
   window.ArcEconomy=economy;
-  window.ArcCombat={create,coopQuota,coopLek,openRecord,saveOpenRecord,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
+  window.ArcCombat={create,curve:{pace:PACE,bite:BITE},coopQuota,coopLek,openRecord,saveOpenRecord,reviveStatus,hasElite,createPickupReplica,levels:levels.slice(),catalog,order:ORDER.slice(),names:Object.fromEntries(SHOP_WEAPONS.map(id=>[id,kit[id].name])),
     menuStore:{status:()=>storeStatus(),buy:id=>purchase(id)}};
 })();

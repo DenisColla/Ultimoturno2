@@ -167,7 +167,7 @@ assert.deepEqual([...kindsOfWake].sort(),['floor','wall']);
       tick();
       for(const e of game._npcs)if(e.hp>0&&!e.isExtra&&!e.isBoss)removeEnemy(game,e);
       if(!crossed&&world.sectorGate.open){
-        assert.equal(game.state().kills,5);
+        assert.equal(game.state().kills,6);
         Object.assign(player,world.sectorGate.targets[0]);
         crossed=true;
       }
@@ -175,12 +175,12 @@ assert.deepEqual([...kindsOfWake].sort(),['floor','wall']);
     assert(crossed&&sleeper.hp>0);
     assert(game.liveBoss?.isBoss);
     assert.equal(game.state().bossName,'Il Collettore di Mazzette');
-    assert.equal(game.state().kills,10);
+    assert.equal(game.state().kills,12);
     assert(!events.some(e=>e.type==='spawn'&&e.data.elite),'no elite on first Villa stage');
-    assert.equal(events.filter(e=>e.type==='spawn').length,10);
+    assert.equal(events.filter(e=>e.type==='spawn').length,12);
     assert.equal(events.filter(e=>e.type==='bossEnter').length,1);
     assert.equal(game.state().wave,2);
-    assert.deepEqual(events.filter(e=>e.type==='taunt').map(e=>e.data.kills),[3,6,9]);
+    assert.deepEqual(events.filter(e=>e.type==='taunt').map(e=>e.data.kills),[3,6,9,12]);
   }finally{f.dispose()}
 }
 

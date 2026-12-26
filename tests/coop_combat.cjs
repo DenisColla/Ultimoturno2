@@ -52,7 +52,7 @@ function hit(game,e){
  const f=fixture(),{game,player,partner,tick,find}=f;
  try{
   const a=game.state();
-  assert.equal(a.mode,'coop');assert.deepEqual(a.weapons,['pistol']);assert.deepEqual(game.pickups().map(x=>x.kind),['shotgun']);assert.equal(a.total,12);
+  assert.equal(a.mode,'coop');assert.deepEqual(a.weapons,['pistol']);assert.deepEqual(game.pickups().map(x=>x.kind),['shotgun']);assert.equal(a.total,14);
   assert.equal(a.mateHp,100);assert.equal(a.mateAmmo,12);assert.equal(a.mateReload,-1);
   assert(!a.laser&&!a.points&&!a.adrenaline&&!game.useAdrenaline());
   assert(!game.buy('kevlar').ok&&!game.equip('mp5')&&!game.equip('launcher'));
@@ -184,11 +184,11 @@ for(const guest of [true,false]){
    tick();
    for(const e of game._npcs)if(e.hp>0&&!e.isBoss&&!e.isExtra)hit(game,e);
    if(world.sectorGate.open&&!crossed){
-    assert.equal(game.state().kills,6);player.hp=0;
+    assert.equal(game.state().kills,7);player.hp=0;
     Object.assign(partner,world.sectorGate.targets[0]);crossed=true;
    }
   }
-  assert(crossed&&game.liveBoss);assert.equal(game.state().kills,12);
+  assert(crossed&&game.liveBoss);assert.equal(game.state().kills,14);
   assert.equal(find('bossEnter').length,1);assert(!game.bulletCam.active);
   tick(170);const b=game.liveBoss;
   assert.equal(b.prey,partner);assert(b.encounter.shots.length>0);
@@ -203,15 +203,15 @@ for(const guest of [true,false]){
   assert.equal(game.state().weapon,'pistol');assert(game.state().akUnlocked);
   assert.deepEqual(game.state().ammoTable.ak,[25,25]);assert.deepEqual(game.partnerState().ammoTable.ak,[25,25]);
   assert(game.equipPartner('ak'));assert.equal(game.mateWeapon,'ak');assert.equal(game.weapon,'pistol');
-  assert.equal(game.state().bossMaxHp,Math.round(34*65*1.2));
+  assert.equal(game.state().bossMaxHp,Math.round(34*60*1.2));
   assert.deepEqual(find('taunt').map(e=>[e.partner,e.kills]),[[false,3],[false,6],[false,9],[false,12]]);
   assert.equal(find('eliteMutation').length,0);
   assert.equal(find('bulletCamStart').length,0);
-  hit(game,b);tick(100);assert.deepEqual(results,[[true,12]]);
+  hit(game,b);tick(100);assert.deepEqual(results,[[true,14]]);
  }finally{f.dispose()}
 }
 // 2.0 (docs/V2_0.md D4, §2.6): co-op Lek credited once at the end, host personal kills × 50
 // (the lost match had 0 kills, the won one 12). Nothing else is written.
-assert.equal(ArcEconomy.points,2000000+ArcCombat.coopLek(12,0,false));assert.equal(ArcEconomy.adrenaline,2);
+assert.equal(ArcEconomy.points,2000000+ArcCombat.coopLek(14,0,false));assert.equal(ArcEconomy.adrenaline,2);
 assert.deepEqual([...new Set(writes)].filter(k=>k!=='turno.points'&&k!=='turno.lek'),[]);
 console.log('OK · independent input, damage and reload, revive, team defeat, guest ambush, gate, boss and isolated rewards');

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 global.window=globalThis;
 const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
-for(const name of ['roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
+for(const name of ['stages','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
   require('../build_apk/assets/'+name+'.js');
 const actorFactory=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -19,14 +19,14 @@ function hit(game,e){
   contact.at.set(e.p.x,e.p.y+1,e.p.z);
   game._damage(e,e.maxHp,contact,'pistol');
 }
-const totals=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+const totals=[14,22,26,31,34,36,38,41,43,46,48,50,54];
 const elites=[2,3,5,6,8,9,11,12];
 const gear=['mp5','m870','python','scar','barrett','m249'];
 function exercise(level,mode){
-  const coop=mode==='coop',duel=level===13,final=[3,6,9,13].includes(level);
+  const coop=mode==='coop',duel=level===13;
   const number=coop?totals[level-1]:ArcCombat.levels[level-1];
   const kind=level<=3?'house':level<=6?'ship':level<=9?'office':'parliament';
-  const scene=new T.Scene(),world=ArcWorld.create(kind,scene,{stage:level-9});
+  const scene=new T.Scene(),world=ArcWorld.create(kind,scene,{level});
   const player={...world.spawn,vy:0},partner=coop?{...player,x:player.x+.7}:null;
   const results=[],waves=[],bosses=[];
   const game=ArcCombat.create({scene,world,player,partner,mode,level,ambushSeed:18,
@@ -55,40 +55,29 @@ function exercise(level,mode){
       for(const id of ids){assert(game.equipPartner(id));assert.equal(game.mateWeapon,id);assert.equal(game.weapon,'pistol')}
       assert(game.equipPartner('pistol'));
     }
-    const {lift,sectorGate}=world;
+    // Every level is a journey: missions, then the gate of the next sector.
+    const {share,gates:names}=world.journey;
     let gates=0;
-    for(let i=0;i<2000&&!game.liveBoss;i++){
+    for(let i=0;i<3000&&!game.liveBoss;i++){
       step();
       for(const e of game._npcs)if(e.hp>0&&!e.isBoss&&!e.isExtra)hit(game,e);
-      if(lift&&lift.phase==='open'&&!lift.riding){
-        const {call,entry}=lift.stops[lift.floor];
-        if(lift.floor<lift.top){
-          assert(game.state().crossing);
-          if(coop){
-            Object.assign(partner,entry);step(3);
-            assert(game.partnerState().waitingMate);assert(!lift.riding);
-            assert.equal(game.state().kills,Math.ceil(number*(gates+1)*33/100));
-          }
-          Object.assign(player,entry);step();
-          assert(lift.riding);gates++;
-          if(coop){
-            assert.equal(game.movePlayer(.1,{y:1},0).vz,0);
-            assert.equal(game.movePartner(.1,{y:1},0).vz,0);
-            player.invulnerable=partner.invulnerable=true;
-          }
-        }else for(const p of people)Object.assign(p,call);
-      }else if(!lift&&kind!=='parliament'&&!gates&&sectorGate.open){
-        assert.equal(game.state().kills,Math.ceil(number/2));assert(game.state().crossing);
-        for(const p of people)Object.assign(p,sectorGate.targets[0]);
-        gates++;
+      const s=game.state();
+      if(s.tasking){assert(s.destination&&s.objective);const q=s.destination;for(const p of people)Object.assign(p,{x:q.x,y:q.y,z:q.z})}
+      if(s.crossing){
+        assert.equal(world.gatesOpen,gates+1);
+        assert(s.kills<=Math.ceil(number*share[gates]-1e-9));
+        assert(world.tasks[gates].every(q=>q.done));
+        assert.equal(s.objective,'Vai: '+names[gates]);
+        for(const p of people)Object.assign(p,{x:s.destination.x,y:s.destination.y,z:s.destination.z});
+        gates++;step();
       }
     }
-    assert.equal(gates,lift?2:kind==='parliament'?0:1);
+    assert.equal(gates,share.length-1);
     assert.equal(waves.length,number,mode+' '+level+' '+JSON.stringify(game.state()));
     assert.equal(game.state().kills,number);assert(game.state().akUnlocked);
     for(let i=0;i<number;i++)assert.equal(waves[i],elites.includes(level)&&(i+1)%10===0);
-    const base=34*(duel?125:level>=10?85+10*(level-10):final?110:65);
-    const hp=coop?base*1.2:base;
+    const base=34*(duel?116:60+(level-1)*6);
+    const hp=coop?Math.round(base*1.2):base;
     assert.deepEqual(bosses,duel?[hp,hp]:[hp]);
     step(24);
     const a=game.liveBoss,b=game.liveRival;
@@ -100,7 +89,7 @@ function exercise(level,mode){
       assert.equal(game.state().bossPhase,2);hit(game,a);
     }
     step(18);
-    if(final){
+    {
       assert.equal(results.length,0);assert(game.state().exitRequired);
       if(coop){
         Object.assign(partner,world.exit);step(4);

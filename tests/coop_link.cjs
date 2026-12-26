@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
 const script=fs.readFileSync(path.join(__dirname,'../build_apk/assets/coop-link.js'),'utf8');
 const ip='192.168.17.7',code='00307261';
-const quota=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+const quota=[14,22,26,31,34,36,38,41,43,46,48,50,54];
 const outcome=(level,won=true)=>({level,score:90,kills:won?quota[level-1]:1,mode:'coop'});
 const controls=x=>[x,0,0,0,0,0,0,0,0,0,1,4,0];
 const copy=obj=>JSON.parse(JSON.stringify(obj));

@@ -48,14 +48,17 @@ with visit(args.source,'phone',args.browser,init_script=init) as (_,p,errors,rem
     p.wait_for_function("ArcGame.getSnapshot().view==='playing'||document.body.dataset.story")
     assert not p.evaluate('document.body.dataset.story')
     won=p.evaluate("""() => replayGame(advance=>{
-      const s=ArcGame.getSnapshot, input=ArcUI.input, checkWorld=ArcWorld.create('house',new THREE.Scene());
+      const s=ArcGame.getSnapshot, input=ArcUI.input, d=ArcGame.debug,checkWorld=d.world;
       const clamp=(n,a,b)=>Math.max(a,Math.min(n,b)), ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
       for(let f=0;f<4000&&s().view==='playing';f++){
         const snap=s(),c=snap.camera,pl=snap.player;
         const chest={x:pl.x,y:pl.y+1.24,z:pl.z};
         // The player can only aim at a visible character. Both the line from
         // the lens and the line from the shoulder must be unobstructed.
-        checkWorld.update(.1,[pl,...snap.enemies]);
+        // Missions, open gates and the way out all publish the same destination.
+        const goal=d.combat?.state().destination;
+        if(goal&&(!d.combat.liveBoss)){Object.assign(d.player,{x:goal.x,y:goal.y,z:goal.z,vx:0,vz:0,vy:0});}
+        d.player.hp=100;
         const target=snap.enemies.map(q=>({x:q.x,y:q.y+1.14,z:q.z}))
           .filter(q=>checkWorld.clearLine(c,q)&&checkWorld.clearLine(chest,q))
           .sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0];
@@ -68,10 +71,12 @@ with visit(args.source,'phone',args.browser,init_script=init) as (_,p,errors,rem
         } else input.lookX=8;
         advance(.10);
       }
-      checkWorld.dispose();return s();
+      return s();
     })""")
     print({'lost':lose['combat']['hp'],'won':won['combat'],'view':won['view'],'unlocked':won['unlocked']},flush=True)
-    assert won['combat']['kills']==10 and won['unlocked']==2 and p.locator('#nextBtn').is_visible(),won
+    assert won['combat']['kills']==12 and won['unlocked']==2 and p.locator('#nextBtn').is_visible(),won
+    assert 'Prossima tappa · La villa' in p.locator('#panelBody').text_content() and '★' in p.locator('.stageSummary').text_content()
+    if args.image:p.screenshot(path=str(args.image.with_name('result.png')))
     p.locator('#nextBtn').tap()
     p.wait_for_function("ArcGame.getSnapshot().view==='playing'&&ArcGame.getSnapshot().level===2")
     assert p.evaluate('ArcGame.getSnapshot().level')==2

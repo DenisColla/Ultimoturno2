@@ -10,7 +10,7 @@
     thrown_cash_and_gold_bricks:          ['gold','cashFan','goldFan'],
     explosive_money_briefcase:            ['case','casePair'],
     timed_explosive_packs_and_burst:       ['timed','burst','timedPair'],
-    menorah_candelabrum_fire:             ['fireFan','fire'],
+    ceremonial_brazier_fire:             ['fireFan','fire'],
     baal_fire_pillars_and_infernal_ring:  ['pillars','inferno'],
     rapid_pistol_and_gas_canisters:       ['burst','gas','burst','gas'],
     dual_knives_dash_and_fan_throw:       ['blades','dash','blades'],

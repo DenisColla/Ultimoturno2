@@ -102,3 +102,9 @@ body[data-screen=store] .shopInfo>small{font-size:clamp(12px,1.3vw,16px)}
  repeating-linear-gradient(90deg,transparent 0 23px,#fffc 23px 24px),
  repeating-linear-gradient(0deg,transparent 0 23px,#fffc 23px 24px),
  url(world-media/plaster-albedo.webp) center/cover}
+.stars{color:#ffce5c;letter-spacing:.08em;font-size:clamp(15px,1.7vw,22px)}
+.stageSummary{display:grid;gap:4px;margin:6px 0}
+.stageSummary .stars{font-size:30px;line-height:1}
+.stageSummary p{margin:0;display:flex;gap:10px;align-items:baseline;color:#b9bdc4}
+.stageSummary p.done{color:#fff4db}
+.stageSummary small{color:#edbb76}
