@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'native' / 'AndroidManifest.xml'
 BASE_PACKAGE = 'it.atelier.ultimoturno'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
+VIBRATE = 'android.permission.VIBRATE'
 VARIANTS = {
     'standard': (BASE_PACKAGE, 'Ultimo Turno'),
     'test': (BASE_PACKAGE + '.assettest', 'Ultimo Turno Test'),
@@ -64,7 +65,7 @@ def variant_manifest(variant, destination, relay_url='', site_url=''):
     if app.get('package') != BASE_PACKAGE:
         raise ValueError('Package sorgente inatteso')
     package, label = VARIANTS[variant]
-    if app.findall('uses-permission'):
+    if [e.get(ANDROID + 'name') for e in app.findall('uses-permission')] != [VIBRATE]:
         raise ValueError('Il manifest di base deve restare offline')
     if relay_url and variant not in NETWORK_VARIANTS:
         raise ValueError('Il relay richiede la variante coop oppure online')
@@ -130,7 +131,7 @@ def verify(apk, args):
     assert {"sdkVersion:'29'", "minSdkVersion:'29'"}.intersection(badging.splitlines()), badging
     assert "targetSdkVersion:'35'" in badging, badging
     permissions = re.findall(r"^uses-permission[^:]*: name='([^']+)'", badging, re.MULTILINE)
-    assert permissions == (['android.permission.INTERNET'] if args.variant in NETWORK_VARIANTS else []), badging
+    assert sorted(permissions) == sorted([VIBRATE] + (['android.permission.INTERNET'] if args.variant in NETWORK_VARIANTS else [])), badging
     print(identity)
     with zipfile.ZipFile(apk) as archive, apk.open('rb') as binary:
         assert archive.testzip() is None

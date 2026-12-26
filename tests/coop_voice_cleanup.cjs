@@ -36,8 +36,8 @@ const replica=UTReplica.create({scene,world,player,level:1,playZombieVoice:voice
  releaseZombieVoice:voices.releaseZombieVoice});
 let serial=0;
 function snapshot(id){
- const a=id===null?[]:[[id,0,id,0,440,440,0,0,0,0,0,0,0,0,-1,0,0,0]];
- assert(replica.apply({v:3,l:1,t:++serial,w:world.sceneFrame(),p:[[],[],[]],a,b:[],s:[],c:[],o:[],e:[],g:0,x:0}));
+ const a=id===null?[]:[[id,0,id,0,440,440,0,0,0,0,0,0,0,0,-1,0,0,0,0,0]];
+ assert(replica.apply({v:4,l:1,t:++serial,w:world.sceneFrame(),p:[[],[],[]],a,b:[],s:[],c:[],o:[],e:[],g:0,x:0}));
 }
 try{
  global.document={createElement:()=>({getContext:()=>({

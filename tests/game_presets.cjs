@@ -34,7 +34,7 @@ Object.assign(global,{
 });
 let save={unlocked:9,completed:true,best:{9:11111}};
 global.localStorage={getItem:k=>k==='ultimo-turno.progress.1'?JSON.stringify(save):null,setItem:noop};
-require(path.join(root,'audio-decode.js'));
+require(path.join(root,'audio-decode.js'));require(path.join(root,'camera-feel.js'));
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const run=source.replace('  boot();',`
   window.testLoop={coopProgress,progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,

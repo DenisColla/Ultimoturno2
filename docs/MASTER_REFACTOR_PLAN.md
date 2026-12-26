@@ -6,7 +6,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 |---|---|---|
 | 0 | Ricognizione e test | Fatta, 26 dicembre 2026 |
 | 1 | Firma, salvataggi, diagnostica, audio, `combat.js` | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
-| 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Da iniziare |
+| 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Da iniziare |
 | 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Da iniziare |
 | 5 | Luce, materiali, ambienti, musica a tre strati | Da iniziare |
@@ -27,9 +27,10 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | `claude/samurai` | Samurai | PR 2 verso il ramo 2.0.0 |
 | `claude/viaggio-arcade` | Arcade in 13 luoghi | PR 3 verso `claude/samurai` |
 | `claude/fase-1-infrastruttura` | Fasi 0 e 1 | PR in bozza verso `claude/viaggio-arcade` |
+| `claude/fase-2-sensazione` | Fase 2 | PR in bozza verso `claude/fase-1-infrastruttura` |
 | `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
 
-Le PR sono impilate: vanno unite nell’ordine 1, 2, 3 e poi questa.
+Le PR sono impilate: vanno unite nell’ordine della tabella.
 
 ## Fase 0
 
@@ -61,7 +62,27 @@ Le PR sono impilate: vanno unite nell’ordine 1, 2, 3 e poi questa.
 | Test Node | 71 | 74 |
 | Test nel browser verdi | 15 su 35 | 37 su 37 |
 
-`combat.js` contiene ancora armi, spada, esplosioni e corpi. La spada è il prossimo blocco da estrarre, insieme al lavoro della Fase 2 che la tocca.
+`combat.js` contiene ancora armi, spada, esplosioni e corpi. La spada è il prossimo blocco da estrarre, quando una fase la toccherà a fondo. La Fase 2 ha aggiunto moduli nuovi senza spostarla.
+
+## Fase 2
+
+Regole e numeri in [SENSAZIONE.md](SENSAZIONE.md).
+
+- [x] **Reazioni localizzate.** Gambe, spalle, testa. Accessori satirici che volano via, anche in co-op.
+- [x] **Corpi in caduta.** Tono muscolare breve prima dell’abbandono.
+- [x] **Telecamera.** Campo visivo dinamico, scossa direzionale, micro hit-stop da 38 a 50 ms, Bullet Cam più rara e più breve.
+- [x] **Vibrazione.** 17 andamenti, per arma ed evento, tramite `VibrationEffect` oppure sul controller.
+- [x] **Controller.** Gioco, menu, rimappatura, simboli Xbox e PlayStation, pausa se si scollega.
+- [x] **Giroscopio.** Spento, quando spari, sempre. Sensibilità e inversione.
+- [ ] **Telefono vero.** Forza della vibrazione, verso e sensibilità del giroscopio, un DualSense e un controller Xbox. Finora i sensori e i controller sono stati simulati.
+
+| Misura | Fase 1 | Fase 2 |
+|---|---:|---:|
+| Test Node | 74 | 78 |
+| Test nel browser | 37 | 38 |
+| APK | 45,9 MB | 45,9 MB |
+
+`pickup_walk.py` è fallito una volta su 69 esecuzioni: 20 punti di vita persi dopo aver liberato la scena. Causa non trovata, non si è più ripetuto. Da riguardare se ricompare.
 
 ## Domande aperte
 

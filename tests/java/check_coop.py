@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as work:
         else:
             assert relay is None
         permissions = [e.get(key + "name") for e in manifest.findall("uses-permission")]
-        assert permissions == (["android.permission.INTERNET"] if variant in ("coop", "online") else [])
+        assert sorted(permissions) == (["android.permission.INTERNET"] if variant in ("coop", "online") else []) + ["android.permission.VIBRATE"]
         assert manifest.find("application").get(key + "usesCleartextTraffic") == "false"
     for suffix in ("", "/"):
         android.variant_manifest("coop", descriptor, "https://turno-123.onrender.com" + suffix)
@@ -66,3 +66,8 @@ with tempfile.TemporaryDirectory() as work:
                     root / "native/src/it/atelier/ultimoturno/LanTransport.java",
                     root / "tests/java/TestLanTransport.java"], check=True)
     subprocess.run(["java", "-cp", temp, "it.atelier.ultimoturno.TestLanTransport"], timeout=25, check=True)
+    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8",
+                    "-source", "8", "-target", "8", "-Xlint:-options", "-d", temp,
+                    root / "native/src/it/atelier/ultimoturno/HapticPatterns.java",
+                    root / "tests/java/TestHaptics.java"], check=True)
+    subprocess.run(["java", "-cp", temp, "it.atelier.ultimoturno.TestHaptics"], timeout=25, check=True)

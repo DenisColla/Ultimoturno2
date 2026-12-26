@@ -255,6 +255,16 @@
   let hurtAge=HURT_TIME,hurtSide=0,hurtFront=0,shakeSide=0,shakeAngle=0,reticleShifted=false;
   let lastImpact=null,hitCount=0,heroHP=100,defeat=null;
   let blastAge=9,blastPower=0;
+  // The lens itself (camera-feel.js): field of view, boom length, directional kick, hit-stop.
+  const feel=window.UTCameraFeel.create({strength:()=>window.UTAccess?.shake??1,still:()=>reducedMotion.matches});
+  const feelState={aiming:false,firing:false,running:false,cutting:false,wide:false};
+  // A shock with a place in the world pushes the lens away from it.
+  function rock(power,at){
+    blastPower=power;blastAge=0;
+    if(at)feel.force(player.x-at.x,player.z-at.z,yaw,power*1.15,.45);
+  }
+  // Time stands still for a few frames. The partner's phone cannot wait: never in co-op.
+  function hitStop(kind){if(session?.mode!=='coop'&&!combat?.bulletCam.active)feel.stop(kind)}
   const reticleLayout=new ResizeObserver(()=>{aimLayoutDirty=true;});
   let aimLayoutDirty=true, lastShot=null, lastStepTime=-1;
   reticleLayout.observe(reticleNode.parentElement);
@@ -882,6 +892,7 @@
     }
   });
   function cue(type, data={}) {
+    window.UTHaptics?.cue(type,data,player);
     if(type==='swordWave'){
       if(!data.partner){blastPower=.30;blastAge=0}
       if(audio?.state==='running')noiseCue('wave',data);
@@ -893,7 +904,11 @@
     }
     if(type==='swordHit'){
       if(!data.wave&&section==='playing'&&audio?.state==='running')menuAudio?.play('contact',data.partner);
-      if(!data.partner&&(blastAge>=.9||blastPower<.21)){blastPower=.21;blastAge=0}
+      if(!data.partner){
+        if(blastAge>=.9||blastPower<.21){blastPower=.21;blastAge=0}
+        const d=data.direction;if(d&&!data.wave)feel.force(d.x,d.z,yaw,data.killed?.62:.4,-(d.y||0));
+        if(data.still)hitStop('delayed');
+      }
       return;
     }
     if(type==='mateShot'){
@@ -908,7 +923,7 @@
     if(type==='powerEnd'||type==='powerSites'||type==='structureHit')return;
     if(type==='collapse'){
       const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):30;
-      const power=clamp(1.1-d/40,0,.95);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.1-d/40,0,.95);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
       if(audio?.state==='running')noiseCue('crumble',{...data,blast:true});
       return;
     }
@@ -984,22 +999,27 @@
     if(type==='eliteMutation'){playScare(type,data.at);return}
     if(type==='ambush'){
       playScare(type,data.at);
-      if(data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z);const power=clamp(.75-d/12,.15,.6);if(power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}}
+      if(data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z);const power=clamp(.75-d/12,.15,.6);if(power>=blastPower*(1-blastAge/.9))rock(power,data.at);}
       return;
     }
     if(type==='gore'&&data.at){
       // A body bursting nearby shakes the lens like a small blast.
       const d=Math.hypot(data.at.x-player.x,data.at.y-player.y-1,data.at.z-player.z);
-      const power=clamp(1.05-d/8,0,.8);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.05-d/8,0,.8);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
       return;
     }
     if(type==='burst'&&data.at){
       // Nearby detonations rock the lens, scaled by distance.
       const d=Math.hypot(data.at.x-player.x,data.at.y-player.y-1,data.at.z-player.z);
-      const power=clamp(1.25-d/9,0,1);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.25-d/9,0,1);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
     }
+    if(type==='gadget'){
+      if(audio?.state==='running')gadgetSound(data);
+      return;
+    }
+    if(type==='kill'&&data.headshot&&!data.partner&&data.source!=='sword')hitStop('critical');
     if(type==='shot'){
-      hero?.cycleShot?.(data.weapon);
+      hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
       if(data.weapon==='shotgun')playMechanism(data.weapon,.66);
       const amplitude={pistol:.71,ak:.57,launcher:.90,shotgun:1,mp5:.38,m870:1,python:.95,scar:.72,barrett:1,m249:.55};
       kick=Math.min(1,Math.max(kick,amplitude[data.weapon]||.71));
@@ -1008,10 +1028,11 @@
     // Open world and samurai moves (docs §5, §7) reuse the existing tones:
     // a wave or the Twin Power is a stage chime, a Sentinel shield a hit.
     if(type==='shove'||type==='leap'){
-      if(data.at&&!data.partner){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.5-d/14,0,.35);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0}}
+      if(data.at&&!data.partner){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.5-d/14,0,.35);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at)}
       return;
     }
-    if(type==='swordParry'&&!data.partner){blastPower=Math.max(blastPower*(1-Math.min(1,blastAge/.9)),data.perfect?.24:.14);blastAge=0}
+    if(type==='swordParry'&&!data.partner){blastPower=Math.max(blastPower*(1-Math.min(1,blastAge/.9)),data.perfect?.24:.14);blastAge=0;
+      if(data.at)feel.force(player.x-data.at.x,player.z-data.at.z,yaw,data.perfect?.7:.4,.5);if(data.perfect)hitStop('parry')}
     if(!audio||audio.state!=='running')return;
     if(type==='swordParry'||type==='swordCharge'&&data.phase==='release'){noiseCue('sword',data);return;}
     if(type==='wave'||type==='waveClear'||type==='twinPower'&&data.on||type==='mission'&&data.phase!=='end')type='stage';
@@ -1038,6 +1059,19 @@
     source.onended=()=>{source.disconnect();volume.disconnect();};
   }
 
+  // Something light leaves the head: a rising chirp, with two taps where it lands.
+  function gadgetSound(data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3,near=clamp(1.15-d/18,.1,1),t=audio.currentTime;
+    const volume=audio.createGain(),chirp=audio.createOscillator();
+    chirp.type='triangle';chirp.frequency.setValueAtTime(620,t);chirp.frequency.exponentialRampToValueAtTime(1650,t+.11);
+    volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(.05*near,t+.012);volume.gain.exponentialRampToValueAtTime(.0001,t+.14);
+    for(const [at,g] of [[.74,.022],[.96,.011]]){
+      chirp.frequency.setValueAtTime(data.kind===1||data.kind===4?1250:340,t+at);
+      volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(g*near,t+at+.004);volume.gain.exponentialRampToValueAtTime(.0001,t+at+.05);
+    }
+    chirp.connect(volume);volume.connect(soundBus('effects'));chirp.start(t);chirp.stop(t+1.05);
+    chirp.onended=()=>{chirp.disconnect();volume.disconnect()};
+  }
   // Filtered noise: a claw whooshing through air, or plaster and wood giving way.
   function noiseCue(type,data){
     const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3;
@@ -1100,6 +1134,7 @@
     Object.assign(prior,player);
     yaw=player.yaw;pitch=-.085;cameraDistance=2.65;shoulderOffset=1.16;kick=0;lastShot=null;lastStepTime=-1;
     hurtAge=HURT_TIME;hurtSide=hurtFront=shakeSide=shakeAngle=hitCount=0;defeat=lastImpact=null;blastAge=9;blastPower=0;
+    feel.reset();camera.fov=feel.fov;camera.updateProjectionMatrix();
     reticleNode.style.translate='';reticleShifted=false;
   }
   function cleanCombat(){
@@ -1513,8 +1548,10 @@
     frameStat={age:0,sum:0,count:0};
   }
   function processLook(dt){
-    pendingYaw-=(ui.input.lookX||0)*.0042*sensitivity;
-    pendingPitch=clamp(pendingPitch-(ui.input.lookY||0)*.0037*sensitivity,-.78-pitch,.66-pitch);
+    // Aiming down the lens turns more slowly, in step with the narrower view.
+    const fine=feelState.aiming?.62:1;
+    pendingYaw-=(ui.input.lookX||0)*.0042*sensitivity*fine;
+    pendingPitch=clamp(pendingPitch-(ui.input.lookY||0)*.0037*sensitivity*fine,-.78-pitch,.66-pitch);
     ui.input.lookX=0;ui.input.lookY=0;
     // Ordinary drags arrive in full. If Android batches a very fast swipe,
     // carry the excess to subsequent frames instead of teleporting the orbit.
@@ -1666,6 +1703,15 @@
   let lensRise=0;
   const lensContact={x:0,y:0,z:0,depth:0};
   const lensPrevious=new T.Vector3();
+  // Pick the shot for what the hero is doing and let the lens drift there.
+  function updateLens(dt){
+    const cutting=player.sword&&(combat.slashProgress??-1)>=0&&combat.slashProgress<.78,moves=window.UTSwordMoves?.moves;
+    feelState.cutting=cutting;feelState.wide=cutting&&!!moves?.[combat.slash]?.spin;
+    feelState.aiming=!!ui.input.aim&&!player.sword&&!combat.motion.rolling;
+    feelState.firing=!player.sword&&(ui.input.fire||kick>.2);feelState.running=!!combat.motion.sprinting&&player.speed>2;
+    feel.step(dt,feelState);
+    if(Math.abs(camera.fov-feel.fov)>.01){camera.fov=feel.fov;camera.updateProjectionMatrix()}
+  }
   function updateCamera(dt,snap=false,pose=player,preparing=false) {
     if((section!=='playing'&&!preparing)||defeat||combat?.bulletCam.active)return;
     const sn=Math.sin(yaw),cs=Math.cos(yaw),cp=Math.cos(pitch);
@@ -1675,7 +1721,7 @@
       const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=onLift(),falling=player.vy<0;
       const scale=activeHero().scaleY||1;
       pivot.set(pose.x,pose.y+1.31*(.3+.7*scale),pose.z);
-      const reach=aspect<1?3.1:2.78;
+      const reach=(aspect<1?3.1:2.78)*(riding?1:feel.reach);
       const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360);
       const radius=Math.max(.105,Math.hypot(camera.near,halfHeight,aspect*halfHeight)+.017);
       // The Samurai stands further aside: his cuts happen right in front of him.
@@ -1822,6 +1868,8 @@
     const ray=aimRay.ray;
     const wall=world.rayDistance(ray.origin,ray.direction,45);
     const entity=combat.aimDistance(ray.origin,ray.direction,wall);
+    // The controller's stick turns more slowly across a body, so the sight can rest on it.
+    if(window.UTPad)window.UTPad.friction=entity==null?1:.6;
     // A wall between lens and elbow must not twist the wrists backwards.
     // Combat still clips the shot against the obstacle beside the player.
     const shoulderDepth=forward.set(player.x,player.y+1.38*(.3+.7*(activeHero().scaleY||1)),player.z).sub(ray.origin).dot(ray.direction);
@@ -1968,13 +2016,13 @@
   function drawScene(){
     const blasting=blastAge<.9&&blastPower>0;
     const intensity=reducedMotion.matches?0:window.UTAccess.shake;
-    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting)&&intensity>0;
+    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting||feel.x||feel.y||feel.z)&&intensity>0;
     shakeAngle=0;
     if(active){
       const t=hurtAge, envelope=hurtAge<HURT_TIME?intensity*(1-t/HURT_TIME)**2:0;
       const b=blasting?intensity*blastPower*(1-blastAge/.9)**2:0;
-      shakeEuler.set((.049+.010*hurtFront)*Math.cos(30*t)*envelope+.075*b*Math.sin(41*blastAge),
-        -.047*shakeSide*Math.cos(23*t)*envelope+.05*b*Math.sin(33*blastAge+1.3),-.072*shakeSide*Math.cos(27*t)*envelope+.06*b*Math.sin(29*blastAge+.4),'YXZ');
+      shakeEuler.set(feel.x+(.049+.010*hurtFront)*Math.cos(30*t)*envelope+.044*b*Math.sin(41*blastAge),
+        feel.y-.047*shakeSide*Math.cos(23*t)*envelope+.028*b*Math.sin(33*blastAge+1.3),feel.z-.072*shakeSide*Math.cos(27*t)*envelope+.034*b*Math.sin(29*blastAge+.4),'YXZ');
       cleanRotation.copy(camera.quaternion);
       hitRotation.setFromEuler(shakeEuler);shakeAngle=hitRotation.angleTo(identityRotation);
       camera.quaternion.multiply(hitRotation);camera.updateMatrixWorld();
@@ -2086,14 +2134,16 @@
     // Slow motion of the delayed cuts: ticks stay at 60 a second, each one
     // advances less, so blades and bodies move smoothly.
     const pace=cine.active?1:combat.stepSlow?.(realDelta)??1;
-    let dt=Math.min(realDelta,.4);
+    let dt=Math.min(realDelta,.4),live=dt;
     if(filmWeight&&!cine.active)restoreShoulder();
     adaptive(dt);
     if(cine.active){
       dt=combat.advanceBulletCam(realDelta,tick);
       acc=0;
     }else{
-      if(!defeat)processLook(dt);acc=Math.min(.14,acc+dt);
+      if(!defeat)processLook(dt);
+      // The hit-stop holds the simulation, never the player's own aim.
+      live=feel.freeze(dt);acc=Math.min(.14,acc+live);
       if(netSuspended&&session?.mode==='coop')acc=0;
       while(acc>=STEP&&section==='playing'){
         tick(STEP*pace);acc-=STEP;
@@ -2109,14 +2159,14 @@
     ui.setFilm(pace<1);
     const lens=1+.09*(filmTop<1?0:filmWeight);
     if(Math.abs(camera.zoom-lens)>1e-4){camera.zoom=lens;camera.updateProjectionMatrix()}
-    const flow=dt*pace;wetTime+=flow;
+    const flow=(cine.active?dt:live)*pace;wetTime+=flow;
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;
       smooth.x=prior.x+(player.x-prior.x)*blend;
       smooth.y=onLift()||player.vy<0?player.y:prior.y+(player.y-prior.y)*blend;
       smooth.z=prior.z+(player.z-prior.z)*blend;
       smooth.yaw=prior.yaw+shortest(player.yaw-prior.yaw)*blend;
-      if(cine.active)restoreShoulder();
+      if(cine.active)restoreShoulder();else updateLens(dt);
       updateCamera(dt,false,smooth);
       if(!cine.active)resolveAim();
       updateActor(Math.min(flow,.14),smooth);updateLaser();updateAtmosphere(flow);
@@ -2160,6 +2210,7 @@
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
   ui.setAutoQuality?.(autoQuality);
+  window.UTGyro?.attach(ui.input,()=>section==='playing'&&!combat?.bulletCam.active);
   ui.init({start,selectHero,buyHero,
     // 2.0: the wardrobe preview dresses a copy of the hero (start() rebuilds the actor on a new look).
     lookFor(id,look){const h=HEROES.find(v=>v.id===id);return h?dressed(h,look):null},
@@ -2184,6 +2235,7 @@
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);
       applyQuality(options.quality);
     }});
+  window.UTPad?.attach(ui);
   ui.setHeroes?.(heroStates());
   ui.setProgress(progress.unlocked);ui.setCoopProgress?.(coopProgress.unlocked);resize(true);
   async function startVideo(){

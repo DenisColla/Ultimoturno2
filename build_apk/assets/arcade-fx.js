@@ -1018,6 +1018,66 @@
     }
     return {add,step,get count(){return total},dispose};
   }
+  // Hats, toupees, glasses and earpieces knocked off a head: a few reused meshes
+  // that tumble, bounce and stay on the floor until they are needed again.
+  function flyingGadgets(group,world,random){
+    const COUNT=8,LIFE=9,items=[];
+    const spin=new T.Quaternion(),flat=new T.Vector3();
+    const blank=new T.BufferGeometry(),idle=new T.MeshBasicMaterial();
+    for(let i=0;i<COUNT;i++){
+      const mesh=new T.Mesh(blank,idle);mesh.name='accessorio in volo';mesh.visible=false;group.add(mesh);
+      items.push({mesh,v:new T.Vector3(),axis:new T.Vector3(),age:LIFE,rest:true,spin:0,clear:0,floor:0,bounces:0});
+    }
+    let serial=0,live=0;
+    function add(source,dir,floor){
+      const g=items[serial];
+      serial=(serial+1)%COUNT;
+      if(g.age>=LIFE)live++;
+      const m=g.mesh;
+      m.geometry=source.geometry;m.material=source.material;
+      source.updateWorldMatrix(true,false);source.matrixWorld.decompose(m.position,m.quaternion,m.scale);
+      const h=Math.hypot(dir.x,dir.z)||1,speed=1.5+random()*1.1;
+      g.v.set(dir.x/h*speed+(random()-.5)*.9,2.9+random()*1.1,dir.z/h*speed+(random()-.5)*.9);
+      g.axis.set(random()-.5,random()-.5,random()-.5).normalize();g.spin=8+random()*8;
+      g.age=0;g.rest=false;g.bounces=0;g.floor=Number.isFinite(floor)?floor:m.position.y-1.6;g.clear=Infinity;
+      m.geometry.boundingBox||m.geometry.computeBoundingBox();
+      // The origin is the neck joint, so the mesh lies on its own lowest point.
+      const hs=Math.hypot(g.v.x,g.v.z);
+      if(world?.bloodDistance&&hs>.01){
+        flat.set(g.v.x/hs,0,g.v.z/hs);const r=hs*1.4,d=world.bloodDistance(m.position,flat,r);
+        if(Number.isFinite(d)&&d<r-.01)g.clear=Math.max(0,d-.14);
+      }
+      m.visible=true;
+    }
+    // Lowest corner of the turned bounding box, relative to the mesh origin.
+    function lowest(m){
+      const b=m.geometry.boundingBox,q=m.quaternion,x=2*(q.x*q.y+q.w*q.z),y=1-2*(q.x*q.x+q.z*q.z),z=2*(q.y*q.z-q.w*q.x);
+      return (Math.min(x*b.min.x,x*b.max.x)+Math.min(y*b.min.y,y*b.max.y)+Math.min(z*b.min.z,z*b.max.z))*m.scale.y;
+    }
+    function step(dt){
+      if(!live)return;
+      for(let i=0;i<items.length;i++){
+        const g=items[i],m=g.mesh;
+        if(g.age>=LIFE)continue;
+        g.age+=dt;
+        if(g.age>=LIFE){m.visible=false;live--;continue}
+        if(g.rest)continue;
+        g.v.y-=9.8*dt;
+        const h=Math.hypot(g.v.x,g.v.z)*dt;
+        if(h>0){const f=Math.min(1,g.clear/h);m.position.x+=g.v.x*dt*f;m.position.z+=g.v.z*dt*f;g.clear=Math.max(0,g.clear-h);if(f<1){g.v.x*=-.25;g.v.z*=-.25;g.clear=.06}}
+        m.position.y+=g.v.y*dt;
+        spin.setFromAxisAngle(g.axis,g.spin*dt);m.quaternion.premultiply(spin);
+        const base=world?.bloodFloor?.(m.position.x,m.position.z,g.floor)??g.floor,ground=(Number.isFinite(base)?base:g.floor)-lowest(m);
+        if(m.position.y<=ground&&g.v.y<0){
+          m.position.y=ground;g.bounces++;
+          if(g.bounces>=4||Math.abs(g.v.y)<.8){g.rest=true;m.position.y=ground+.004}
+          else{g.v.y*=-.38;g.v.x*=.55;g.v.z*=.55;g.spin*=.45}
+        }
+      }
+    }
+    function dispose(){for(const g of items)g.mesh.removeFromParent();blank.dispose();idle.dispose();live=0}
+    return {add,step,dispose,get count(){return live}};
+  }
   // The effects' flash light (shots, impacts, blasts) lives in the scene for the whole
   // session: created with the atmosphere at startup and shared by every level, so the
   // light count, and with it every lit shader program, never changes between levels.
@@ -1309,6 +1369,14 @@
     const puff=createImpactMist(haze,world);
     const liquid=liquidSplashes(group,world,haze,random);
     const drops=bloodDroplets(group,world,liquid.material,random);
+    const gadgets=flyingGadgets(group,world,fxRandom(0x6a09e6));
+    const gadgetAt=new T.Vector3();
+    function gadget(mesh,dir,floor){
+      gadgets.add(mesh,dir,floor);mesh.getWorldPosition(gadgetAt);gadgetAt.y+=.09;
+      // A pale puff and a wink of light set the comic beat apart from the blood.
+      velocity.set(dir.x*.7,.8,dir.z*.7);cloud(gadgetAt,velocity,.2,.34,0xf4ead2,.62,.5);
+      light(gadgetAt,2.2,0xfff0cf,2.6,16);
+    }
     function impactMist(at,incoming,normal){
       puff(at,incoming,normal);
       drops.impact(at,incoming,normal);
@@ -1644,7 +1712,7 @@
       light(at,34,0xffa050,9,6.5);
     }
     function update(dt){
-      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);stepRubble(dt);stepPools(dt);
+      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);gadgets.step(dt);stepRubble(dt);stepPools(dt);
       flashLight.intensity*=Math.exp(-dt*flashDecay)*(flashDecay<30?.93+cosmetic()*.1:1);
       if(flashLight.intensity<.016){flashLight.intensity=0;flashDecay=30;flashLight.distance=3.8}
       for(const m of muzzlePool.slots){
@@ -1670,11 +1738,11 @@
     function dispose(){
       flashLight.intensity=0;for(const m of muzzlePool.slots){m.active=false;m.light.intensity=0}
       brass.geometry.dispose();brass.material.dispose();wake.geometry.dispose();wake.material.dispose();
-      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
+      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();gadgets.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
-      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
+    return {shot,trace,impact,impactMist,gadget,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
+      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,gadgets:gadgets.count,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
   // scene for the whole session: a warm flashlight and LAMPS ceiling lights that are

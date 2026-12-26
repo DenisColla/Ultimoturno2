@@ -51,7 +51,8 @@ with tempfile.TemporaryDirectory() as work:
         app = ElementTree.parse(descriptor).getroot()
         tags = {e.get(key + "name"): e.get(key + "value") for e in app.iter("meta-data")}
         assert tags[android.BASE_PACKAGE + ".SITE"] == "https://example.org/gioco/"
-        assert bool(app.findall("uses-permission")) == (variant in android.NETWORK_VARIANTS)
+        assert {e.get(android.ANDROID + "name") for e in app.findall("uses-permission")} == {android.VIBRATE} | (
+                {"android.permission.INTERNET"} if variant in android.NETWORK_VARIANTS else set())
     print("OK · indirizzo del sito fissato in compilazione, nessun permesso in più", flush=True)
 
     java = root / "native/src/it/atelier/ultimoturno"
