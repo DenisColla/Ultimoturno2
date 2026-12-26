@@ -177,7 +177,7 @@
   if(screen==='settings'&&s!=='settings')window.UTAccess?.stopPreview();
   if(screen!==s)clearInput();
   // The HUD itself is hidden during pause. Preserve the scene across its submenus.
-  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings'&&s!=='privacy'&&s!=='touchLayout')setBulletCam(false);
+  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings'&&s!=='privacy'&&s!=='touchLayout'&&s!=='save'&&s!=='diagnostics')setBulletCam(false);
   if(s==='play'&&(screen==='home'||screen==='setup'||screen==='result'||screen==='loading')){
    shownHp=100;seenPickup=0;
    game.revive=game.mateRevive=0;game.down=game.mateDown=false;
@@ -718,14 +718,26 @@
    help.append(el('p','hint','Raccogli le mazzette di Lek e spendile nell’Armeria. In ogni livello 5 eliminazioni con la pistola sbloccano l’AK-47 con 50 colpi. Il lanciagranate si attiva automaticamente per 15 s ogni minuto.'));
    if(window.matchMedia('(pointer:fine)').matches){help.append(el('p','hint','WASD o frecce per muoverti, Maiusc per correre, C per rotolare, spazio per sparare, 1–0 per cambiare arma, R per ricaricare, B per l’Armeria e F per l’adrenalina.'))}
   }
+  if(window.UTSave)body().append(optsRow('Salvataggio','lock',savePanel,'saveBtn'));
+  if(window.UTDiag)body().append(optsRow('Diagnostica','settings',diagnosticsPanel,'diagBtn'));
   body().append(optsRow('Informativa sulla privacy','lock',privacyPanel,'privacyBtn'));
   footer('Fatto',back)
+ }
+ const panelKit=()=>({el,button,section,playing:settingsFrom==='pause'});
+ function savePanel(){
+  panel('save','Salvataggio');window.UTSave.panel(body(),panelKit());
+  footer('Indietro',back,'saveDone')
+ }
+ function diagnosticsPanel(){
+  panel('diagnostics','Diagnostica');window.UTDiag.panel(body(),panelKit());
+  footer('Indietro',back,'diagDone')
  }
  function privacyPanel(){
   panel('privacy','Informativa sulla privacy');
   const sections=[
    ["Titolare e contatti", "Ultimo Turno Online · 14 dicembre 2026. Il titolare del trattamento è Denis Collaku. Per assistenza, privacy e richieste sui dati puoi scrivere a collaku.denis95@gmail.com."],
-   ["Cosa resta sul telefono", "Puoi giocare da solo senza account e senza connessione. Progressi, personaggi, Lek virtuali e preferenze restano sul dispositivo fino a quando cancelli i dati dell’app dalle impostazioni di Android o la disinstalli. Questa operazione elimina anche i progressi. Non offriamo il recupero dei salvataggi da un server."],
+   ["Cosa resta sul telefono", "Puoi giocare da solo senza account e senza connessione. Progressi, personaggi, Lek virtuali e preferenze restano sul dispositivo fino a quando cancelli i dati dell’app dalle impostazioni di Android o la disinstalli. Questa operazione elimina anche i progressi. Il gioco tiene anche una copia interna dei salvataggi, che segue la stessa sorte. In Impostazioni puoi esportarli in un file che conservi tu. Il registro degli errori e le misure delle prestazioni restano sul telefono e non vengono inviati: li condividi solo se esporti il rapporto, che contiene anche il modello del dispositivo. Se premi Cerca una versione nuova, il telefono contatta il nostro sito ufficiale. "+
+    "Non offriamo il recupero dei salvataggi da un server."],
    ["Partita a due", "Se scegli la co-op, i due dispositivi si scambiano i dati necessari per giocare insieme. Questi includono identificativi temporanei della stanza, personaggio, livello, comandi, posizione nel mondo virtuale, salute, punteggi ed eventi della partita. L’altro giocatore vede lo stato della partita. Comunica il codice solo alla persona con cui vuoi giocare."],
    ["Wi-Fi locale", "I telefoni comunicano direttamente usando indirizzi IP locali e un codice di accesso. I messaggi di gioco nella rete locale non sono cifrati. Usa una rete fidata. La partita locale non passa dal server Internet del gioco."],
    ["Co-op Internet", "Il servizio ospitato da Render inoltra i messaggi tra i due telefoni. La connessione fra ciascun telefono e il server è cifrata con TLS (WSS). La cifratura termina sul server. L’infrastruttura tratta indirizzi IP e informazioni tecniche sulla connessione per collegare i giocatori, limitare abusi e mantenere il servizio operativo."],
@@ -1190,7 +1202,7 @@
   }
   if(screen==='pause'){resume();return true}
   if(screen==='store'){if(storeFrom==='hud')resume();else if(storeFrom==='home')openMenu();else openPause();return true}
-  if(screen==='privacy'||screen==='touchLayout'){settingsPanel(settingsFrom);return true}
+  if(screen==='privacy'||screen==='touchLayout'||screen==='save'||screen==='diagnostics'){settingsPanel(settingsFrom);return true}
   if(screen==='settings'){if(settingsFrom==='pause')openPause();else openMenu();return true}
   if(screen==='result'){exitToMenu();return true}
   if(screen==='upgrades'||screen==='wardrobe'){if((screen==='upgrades'?upgradeFrom:wardrobeFrom)==='heroes')heroPanel();else openMenu();return true}

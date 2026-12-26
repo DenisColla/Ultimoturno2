@@ -9,42 +9,42 @@ window.UTRoster = {
     {
       "id": 1,
       "source": "recording",
-      "file": "audio-player/taunt_1.wav"
+      "file": "audio-player/taunt_1.ogg"
     },
     {
       "id": 2,
       "source": "recording",
-      "file": "audio-player/taunt_2.wav"
+      "file": "audio-player/taunt_2.ogg"
     },
     {
       "id": 3,
       "source": "recording",
-      "file": "audio-player/taunt_3.wav"
+      "file": "audio-player/taunt_3.ogg"
     },
     {
       "id": 4,
       "source": "recording",
-      "file": "audio-player/taunt_4.wav"
+      "file": "audio-player/taunt_4.ogg"
     },
     {
       "id": 5,
       "source": "recording",
-      "file": "audio-player/taunt_5.wav"
+      "file": "audio-player/taunt_5.ogg"
     },
     {
       "id": 6,
       "source": "recording",
-      "file": "audio-player/taunt_6.wav"
+      "file": "audio-player/taunt_6.ogg"
     },
     {
       "id": 7,
       "source": "recording",
-      "file": "audio-player/taunt_7.wav"
+      "file": "audio-player/taunt_7.ogg"
     },
     {
       "id": 8,
       "source": "recording",
-      "file": "audio-player/taunt_8.wav"
+      "file": "audio-player/taunt_8.ogg"
     }
   ],
   "regularEnemyArchetypes": [
@@ -168,7 +168,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 3,
-      "worldVoice": "audio-boss/world_1.wav",
+      "worldVoice": "audio-boss/world_1.ogg",
       "id": "trump",
       "displayName": "Il Magnate",
       "hudName": "Il Magnate",
@@ -249,7 +249,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 6,
-      "worldVoice": "audio-boss/world_2.wav",
+      "worldVoice": "audio-boss/world_2.ogg",
       "id": "candelabrum_boss",
       "displayName": "Il Cerimoniere",
       "hudName": "Il Cerimoniere",
@@ -340,7 +340,7 @@ window.UTRoster = {
     },
     {
       "levelGlobalIndex": 9,
-      "worldVoice": "audio-boss/world_3.wav",
+      "worldVoice": "audio-boss/world_3.ogg",
       "id": "final_boss_z8",
       "displayName": "L’Architetto",
       "hudName": "L’Architetto",
@@ -508,44 +508,44 @@ window.UTRoster = {
     "voiceId": "knife_assassin_boss"
   },
   "speechSeconds": {
-    "audio-player/taunt_1.wav": 1.793016,
-    "audio-player/taunt_2.wav": 1.619002,
-    "audio-player/taunt_3.wav": 1.88,
-    "audio-player/taunt_4.wav": 1.506009,
-    "audio-player/taunt_5.wav": 2.55102,
-    "audio-player/taunt_6.wav": 1.894014,
-    "audio-player/taunt_7.wav": 1.954014,
-    "audio-player/taunt_8.wav": 4.467007,
-    "audio-boss/corrupt_cash_boss_1.wav": 1.586712,
-    "audio-boss/corrupt_cash_boss_2.wav": 1.177619,
-    "audio-boss/knife_assassin_boss_1.wav": 1.180907,
-    "audio-boss/knife_assassin_boss_2.wav": 1.221293,
-    "audio-boss/knife_assassin_boss_3.wav": 1.039705,
-    "audio-boss/trump_1.wav": 0.91229,
-    "audio-boss/trump_2.wav": 0.928458,
-    "audio-boss/trump_3.wav": 1.299796,
-    "audio-boss/incinerator_boss_1.wav": 1.146757,
-    "audio-boss/incinerator_boss_2.wav": 1.649365,
-    "audio-boss/desert_insurgent_boss_1.wav": 1.645442,
-    "audio-boss/desert_insurgent_boss_2.wav": 1.590839,
-    "audio-boss/candelabrum_boss_1.wav": 1.187596,
-    "audio-boss/candelabrum_boss_2.wav": 1.341315,
-    "audio-boss/baal_1.wav": 3.781338,
-    "audio-boss/baal_2.wav": 1.693084,
-    "audio-boss/bunker_commander_boss_1.wav": 1.763515,
-    "audio-boss/bunker_commander_boss_2.wav": 1.277959,
-    "audio-boss/blade_syndicate_boss_1.wav": 1.614807,
-    "audio-boss/blade_syndicate_boss_2.wav": 1.46619,
-    "audio-boss/final_boss_z8_1.wav": 1.866259,
-    "audio-boss/final_boss_z8_2.wav": 1.62737,
-    "audio-boss/final_boss_z8_3.wav": 1.721905,
-    "audio-zombie/zombie_1.wav": 5.489025,
-    "audio-zombie/zombie_2.wav": 6.48483,
-    "audio-zombie/zombie_3.wav": 4.503107,
-    "audio-zombie/zombie_4.wav": 6.17356,
-    "audio-zombie/zombie_5.wav": 6.761723,
-    "audio-boss/world_1.wav": 7.147551,
-    "audio-boss/world_2.wav": 6.904104,
-    "audio-boss/world_3.wav": 9.392925
+    "audio-player/taunt_1.ogg": 1.793016,
+    "audio-player/taunt_2.ogg": 1.619002,
+    "audio-player/taunt_3.ogg": 1.88,
+    "audio-player/taunt_4.ogg": 1.506009,
+    "audio-player/taunt_5.ogg": 2.55102,
+    "audio-player/taunt_6.ogg": 1.894014,
+    "audio-player/taunt_7.ogg": 1.954014,
+    "audio-player/taunt_8.ogg": 4.467007,
+    "audio-boss/corrupt_cash_boss_1.ogg": 1.586712,
+    "audio-boss/corrupt_cash_boss_2.ogg": 1.177619,
+    "audio-boss/knife_assassin_boss_1.ogg": 1.180907,
+    "audio-boss/knife_assassin_boss_2.ogg": 1.221293,
+    "audio-boss/knife_assassin_boss_3.ogg": 1.039705,
+    "audio-boss/trump_1.ogg": 0.91229,
+    "audio-boss/trump_2.ogg": 0.928458,
+    "audio-boss/trump_3.ogg": 1.299796,
+    "audio-boss/incinerator_boss_1.ogg": 1.146757,
+    "audio-boss/incinerator_boss_2.ogg": 1.649365,
+    "audio-boss/desert_insurgent_boss_1.ogg": 1.645442,
+    "audio-boss/desert_insurgent_boss_2.ogg": 1.590839,
+    "audio-boss/candelabrum_boss_1.ogg": 1.187596,
+    "audio-boss/candelabrum_boss_2.ogg": 1.341315,
+    "audio-boss/baal_1.ogg": 3.781338,
+    "audio-boss/baal_2.ogg": 1.693084,
+    "audio-boss/bunker_commander_boss_1.ogg": 1.763515,
+    "audio-boss/bunker_commander_boss_2.ogg": 1.277959,
+    "audio-boss/blade_syndicate_boss_1.ogg": 1.614807,
+    "audio-boss/blade_syndicate_boss_2.ogg": 1.46619,
+    "audio-boss/final_boss_z8_1.ogg": 1.866259,
+    "audio-boss/final_boss_z8_2.ogg": 1.62737,
+    "audio-boss/final_boss_z8_3.ogg": 1.721905,
+    "audio-zombie/zombie_1.ogg": 5.489025,
+    "audio-zombie/zombie_2.ogg": 6.48483,
+    "audio-zombie/zombie_3.ogg": 4.503107,
+    "audio-zombie/zombie_4.ogg": 6.17356,
+    "audio-zombie/zombie_5.ogg": 6.761723,
+    "audio-boss/world_1.ogg": 7.147551,
+    "audio-boss/world_2.ogg": 6.904104,
+    "audio-boss/world_3.ogg": 9.392925
   }
 };

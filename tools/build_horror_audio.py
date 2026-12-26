@@ -15,6 +15,7 @@ from pathlib import Path
 import wave
 
 import numpy as np
+import compress_audio
 from scipy import fft, signal
 from scipy.interpolate import PchipInterpolator
 
@@ -366,6 +367,11 @@ def generate(assets=ASSETS, check_only=False):
     paths = []
     for rel, fs, fn, args in jobs():
         path = Path(assets) / rel
+        packed = path.with_suffix(".ogg")
+        if packed.is_file():  # Already compressed. Delete it to render a new master.
+            compress_audio.inspect(packed)
+            paths.append(packed)
+            continue
         action = "OK"
         try:
             report = inspect(path, fs, fn)

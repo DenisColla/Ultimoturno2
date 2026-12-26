@@ -1,13 +1,14 @@
 """Restart every training map and suspend the active game via the native lifecycle bridge."""
 from argparse import ArgumentParser
 from pathlib import Path
-from game_harness import visit
+from game_harness import ARCHETYPE_MAPS, visit
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
 parser.add_argument('--browser')
 args = parser.parse_args()
 with visit(args.source, 'phone', args.browser) as (_, page, failures, remote):
+    page.evaluate(ARCHETYPE_MAPS)
     footprint = {}
     maps = ['empty', 'house', 'ship', 'office']
     for batch in range(3):
@@ -20,6 +21,9 @@ with visit(args.source, 'phone', args.browser) as (_, page, failures, remote):
             state = page.evaluate('ArcGame.getSnapshot()')
             assert state['world'] == kind and state['view'] == 'playing', state
             resources = state['resources']
+            archetypes = page.evaluate('archetypeMaps.size')
+            assert archetypes <= 8*5, archetypes
+            resources['textures'] -= archetypes
             # Include all warm cached templates, shaders and skies in the baseline.
             if batch == 1: footprint[kind] = resources
             if batch == 2:

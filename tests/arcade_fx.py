@@ -2,7 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import json
-from game_harness import visit
+from game_harness import add_modules, visit
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
@@ -10,7 +10,7 @@ parser.add_argument('--browser')
 parser.add_argument('--images', type=Path)
 args = parser.parse_args()
 with visit(args.source, 'tablet', args.browser, render=False) as (_, page, errors, remote):
-    page.add_script_tag(url='https://appassets.androidplatform.net/assets/arcade-fx.js')
+    add_modules(page)
     table = page.evaluate("""() => {
       const T=THREE;
       const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -31,7 +31,7 @@ with visit(args.source, 'tablet', args.browser, render=False) as (_, page, error
         cam.position.set(-1.5,.57,.45);cam.lookAt(0,0,.065);cam.updateMatrixWorld();
         const fx=ArcFX.createWorldFX(scene);
         systems.push(fx);scenes.push(scene);views.push(cam);
-        results.push({id,triangles:gun.children.reduce((sum,m)=>sum+m.geometry.attributes.position.count/3,0)});
+        results.push({id,triangles:(()=>{let sum=0;gun.traverse(m=>{if(m.isMesh&&m.visible)sum+=(m.geometry.index||m.geometry.attributes.position).count/3});return sum})()});
       });
       const draw=(dt,show)=>{
         render.setScissorTest(true);

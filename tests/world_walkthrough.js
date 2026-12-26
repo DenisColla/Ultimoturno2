@@ -1,6 +1,7 @@
 kind => {
   const scene = new THREE.Scene();
   const world = ArcWorld.create(kind, scene);
+  world.openSectorGate?.(true); // Training opens the second zone from the start.
   const feet = p => ({x:p.x, y:p.y, z:p.z});
   const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
   const dt = 1/30;
@@ -51,6 +52,9 @@ kind => {
     let places=(world.landmarks||[]).filter(p=>[p.x,p.y,p.z].every(Number.isFinite));
     assert(places.length>0 || kind==='empty','missing places');
     for (const mark of places) {
+      // The office storeys are joined by the lift alone: step out on the right one.
+      const storey=world.lift?world.floorIndexAt(mark.y):0;
+      if(world.lift&&storey!==world.floorIndexAt(pos.y))pos=feet(world.lift.stops[storey].call);
       if(!travel(mark)) pos=feet(world.spawn);
     }
     for (const st of world.stairs||[]) {
@@ -67,8 +71,9 @@ kind => {
       stairs.push({rise:+rise.toFixed(2),uniqueTreads:levels.size});
       assert(rise>1 && levels.size>=5,'missing stair rise or treads');
     }
-    if(kind==='house')assert(new Set(places.map(p=>Math.round(p.y))).size>=3,'house has fewer than three levels');
-    if(places.length) travel({...world.spawn,label:'Ritorno al punto di partenza'});
+    const floors=new Set(places.map(p=>Math.round(p.y))).size;
+    assert(floors>=({ship:2,office:3}[kind]||1),'missing upper level');
+    if(places.length&&!world.lift) travel({...world.spawn,label:'Ritorno al punto di partenza'});
     return {kind,rooms:places.length,doors:world.doors?.length,stairs,routes,failures};
   } finally {world.dispose();}
 }

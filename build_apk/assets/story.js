@@ -105,7 +105,7 @@
   const buffers=await Promise.all(sheet.cues.map(async(_,i)=>{
    if(!audio)return null;
    try{
-    const raw=await loadBinary('audio-story/'+world+'-'+(i+1)+'.wav');
+    const raw=await loadBinary('audio-story/'+world+'-'+(i+1)+'.ogg');
     if(!valid())return null;
     return await (decode?decode(audio,raw):audio.decodeAudioData(raw))
    }catch(_){return null}

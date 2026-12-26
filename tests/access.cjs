@@ -53,7 +53,7 @@ access.speak(hero,'hero',1,'Edo Ramo',null,2,.15);access.update(p,0);
 assert.equal(nodes.speechName.textContent,'Zombie 1');
 ctx.currentTime=1.56;access.update(p,0);assert.equal(nodes.speechName.textContent,'Edo Ramo');
 assert(nodes.speechDirection.hidden);
-access.speak(world,'world','audio-boss/world_1.wav','Boss',z,7);
+access.speak(world,'world','audio-boss/world_1.ogg','Boss',z,7);
 ctx.currentTime=4;access.update(p,0);assert.match(nodes.speechText.textContent,/artist/);
 access.finish(world);access.update(p,0);assert.equal(nodes.speechName.textContent,'Zombie 1');
 z.x=42;access.update(p,0);assert(nodes.bossSpeech.hidden);
@@ -62,7 +62,7 @@ access.update(p,0);assert(nodes.bossSpeech.hidden);
 nodes['captions-all'].click();
 for(const [kind,count,pattern] of [['hero',8,'audio-player/taunt_'],['zombie',5,'audio-zombie/zombie_'],['world',3,'audio-boss/world_']]){
  for(let i=1;i<=count;i++){
-  const id=kind==='world'?pattern+i+'.wav':i;
+  const id=kind==='world'?pattern+i+'.ogg':i;
   access.speak(hero,kind,id,'Speaker',null,1);access.update(p,0);
   assert(!nodes.bossSpeech.hidden&&nodes.speechText.textContent,kind+' '+i);access.finish(hero);
  }

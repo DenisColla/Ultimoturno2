@@ -9,7 +9,7 @@ La base storica è Ultimo-Turno-V4-Fix.apk. Per una nuova estrazione isolata il 
 ## Sezione 2 · Risorse e audio
 
 - Aquila nera bicipite ad alta risoluzione e bandiera rossa con mappe PBR.
-- Otto esclamazioni registrate del protagonista in `audio-player/taunt_1.wav` fino a `taunt_8.wav`. Usare i file in ordine, senza annunci numerati. Al cambio di livello proseguire dalla battuta successiva. Dopo l’ottava tornare alla prima. I file sono sorgenti PCM mono 44,1 kHz a 16 bit e restano esclusi dalla sintesi vocale.
+- Otto esclamazioni registrate del protagonista in `audio-player/taunt_1.ogg` fino a `taunt_8.ogg`. Usare i file in ordine, senza annunci numerati. Al cambio di livello proseguire dalla battuta successiva. Dopo l’ottava tornare alla prima. I file sono sorgenti PCM mono 44,1 kHz a 16 bit e restano esclusi dalla sintesi vocale.
 - Ritratti caricaturali nitidi 512 × 512 e atlanti dei costumi. Includere il boss finale z8 con scarpe bianche e tre strisce nere.
 - Battute dei nove boss e seconda fase di Baal, suoni horror, squarto, ricarica e brano Dark Minor Pad con limite di 850 Hz.
 - Gli script e il manifesto permettono di verificare le 151 risorse censite. Conservare i file validi.

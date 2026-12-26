@@ -17,10 +17,10 @@ function mock(state){
 }
 (async()=>{
  const a=mock('running');
- a.bank.menu(true);a.bank.menu(false);a.finish();await Promise.resolve();
+ a.bank.menu(true);a.bank.menu(false);a.finish();await new Promise(setImmediate);
  assert.equal(a.sources.length,0,'late decode must not leak into a level');
  const b=mock('suspended');
- b.finish();await Promise.resolve();b.bank.menu(true);
+ b.finish();await new Promise(setImmediate);b.bank.menu(true);
  assert.equal(b.sources.length,0);
  b.ready();b.ready();b.bank.menu(true);
  assert.equal(b.sources.length,1);const opening=b.sources[0];

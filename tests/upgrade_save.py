@@ -30,10 +30,7 @@ def check(previous, update, browser):
         install_assets(previous, installed)
         install_assets(update, root / 'update')
         with visit(installed, 'tablet', browser) as (_, page, errors, remote):
-            page.locator('#homeEditor').tap()
-            page.locator('#profileName').fill('Nuvola')
-            page.locator('#saveLook').tap()
-            page.locator('#backBtn').tap()
+            page.evaluate('() => ArcEconomy.setPoints(4321000)')
             page.locator('#homeSettings').tap()
             page.locator('#southpaw').check()
             slider = page.locator('#sensitivity')
@@ -45,8 +42,8 @@ def check(previous, update, browser):
             # A pre-existing campaign fixture from the old progress format.
             progress = {'unlocked': 5, 'best': {'1': 1140, '2': 2210}, 'completed': False}
             page.evaluate("p => localStorage.setItem('ultimo-turno.progress.1', JSON.stringify(p))", progress)
-            before = page.evaluate('() => ({profiles: ArcUI.profiles(), settings: ArcUI.settings})')
-            assert any(p['name'] == 'Nuvola' for p in before['profiles'])
+            before = page.evaluate('() => ({settings: ArcUI.settings, wallet: ArcEconomy.points})')
+            assert before['wallet'] == 4321000
             assert before['settings']['leftHanded'] and abs(before['settings']['sensitivity']-1.6) < 1e-8
 
             # Preserve the WebView's origin and user profile during replacement.
@@ -55,14 +52,14 @@ def check(previous, update, browser):
             (root / 'update').rename(installed)
             page.goto('https://appassets.androidplatform.net/assets/index.html', wait_until='domcontentloaded')
             page.wait_for_function('window.ArcGame?.getSnapshot && window.ArcUI')
-            after = page.evaluate('() => ({profiles: ArcUI.profiles(), settings: ArcUI.settings})')
+            after = page.evaluate('() => ({settings: ArcUI.settings, wallet: ArcEconomy.points})')
             assert after == before, after
             assert page.evaluate('ArcGame.getSnapshot().unlocked') == 5
             assert page.evaluate("JSON.parse(localStorage.getItem('ultimo-turno.progress.1'))") == progress
             page.locator('#homeArcade').tap()
             assert page.locator('[data-level="5"]').is_enabled() and not page.locator('[data-level="6"]').is_enabled()
             assert not errors and not remote, (errors, remote)
-            print('Conservati profilo zombie, comandi mancini, sensibilità, punteggi e livello sbloccato.')
+            print('Conservati portafoglio, comandi mancini, sensibilità, punteggi e livello sbloccato.')
 
 
 if __name__ == '__main__':

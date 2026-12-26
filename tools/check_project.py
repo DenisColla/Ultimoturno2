@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import wave
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
+
+from compress_audio import inspect
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "build_apk" / "assets"
@@ -31,17 +32,21 @@ def asset(name):
     return p
 
 
+def recording(name, rate, channels=1):
+    """Un file Ogg/Opus integro. Opus riproduce a 48 kHz i master a 44,1 kHz."""
+    found = inspect(asset(name))
+    if (found["hz"], found["channels"]) != (rate, channels):
+        raise ValueError(f"Formato audio errato: {name}")
+
+
 def story_recordings():
     folder = ASSETS / "audio-story"
-    expected = [f"{world}-{i}.wav" for world in ("house", "ship", "office", "parliament")
+    expected = [f"{world}-{i}.ogg" for world in ("house", "ship", "office", "parliament")
                 for i in range(1, 4 if world == "house" else 3)]
     if {p.name for p in folder.iterdir()} != set(expected):
         raise ValueError("In audio-story sono ammesse solo le nove battute montate")
     for name in expected:
-        p = asset("audio-story/" + name)
-        with wave.open(str(p), "rb") as wav:
-            if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (24000, 1, 2, "NONE"):
-                raise ValueError(f"Formato audio errato {name}")
+        recording("audio-story/" + name, 24000)
     return [folder / name for name in expected]
 
 
@@ -50,7 +55,7 @@ def enemy_recordings(roster):
     banks = json.loads(asset("audio-zombie/voices.json").read_bytes())
     paths = []
     for i in range(1, 9):
-        names = [f"zombie_{i}.wav"] if i <= 5 else []
+        names = [f"zombie_{i}.ogg"] if i <= 5 else []
         if banks.get(str(i)) != names:
             raise ValueError(f"Abbinamento vocale errato per z{i}")
         paths.extend(asset("audio-zombie/" + name) for name in names)
@@ -61,7 +66,7 @@ def enemy_recordings(roster):
 
     snapshot = asset("roster.js").read_text(encoding="utf-8-sig")
     runtime = json.loads(snapshot.partition("window.UTRoster =")[2].strip().removesuffix(";"))
-    worlds = {i * 3: f"audio-boss/world_{i}.wav" for i in range(1, 4)}
+    worlds = {i * 3: f"audio-boss/world_{i}.ogg" for i in range(1, 4)}
     for source in (roster, runtime):
         bosses = source["levelBosses"]
         if [b["levelGlobalIndex"] for b in bosses] != list(range(1, 14)):
@@ -73,7 +78,7 @@ def enemy_recordings(roster):
             for path in [f"actor-media/face_{boss['faceId']}.webp",
                          *(f"actor-media/outfit_{boss['outfitId']}{suffix}.webp"
                            for suffix in ("", "-normal", "-roughness", "-ao")),
-                         *(f"audio-boss/{boss['voiceId']}_{i+1}.wav"
+                         *(f"audio-boss/{boss['voiceId']}_{i+1}.ogg"
                            for i in range(len(boss["catchphrases"])))]:
                 asset(path)
         if bosses[9:] != runtime["levelBosses"][9:] or rival != runtime["finalRival"]:
@@ -85,16 +90,17 @@ def enemy_recordings(roster):
                 raise ValueError(f"Abbinamento vocale errato per il boss del livello {level}")
     paths.extend(asset(name) for name in worlds.values())
     for path in paths:
-        with wave.open(str(path), "rb") as wav:
-            fmt = wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()
-            frames = wav.getnframes()
-            if fmt != (44100, 1, 2, "NONE") or not frames or len(wav.readframes(frames)) != 2 * frames:
-                raise ValueError(f"Registrazione incompleta o formato non valido: {path.name}")
+        recording(path.relative_to(ASSETS).as_posix(), 48000)
     return paths
 
 
 def check():
     files = [p for p in ASSETS.rglob("*") if p.is_file()]
+    if any(p.suffix.lower() == ".wav" for p in files):
+        raise ValueError("WAV negli asset: esegui python3 tools/compress_audio.py")
+    for p in files:
+        if p.suffix == ".ogg":
+            inspect(p)
     for p in files:
         asset(p.relative_to(ASSETS))
     for p in [ROOT / "politician_roster.json", *ASSETS.rglob("*.json")]:
@@ -120,16 +126,14 @@ def check():
         if path.relative_to(ASSETS).as_posix() not in found:
             raise ValueError(f"Registrazione assente dal manifesto: {path.name}")
     taunts = roster["protagonistTaunts"]
-    expected = [f"audio-player/taunt_{i}.wav" for i in range(1, len(taunts) + 1)]
-    recorded = {p.relative_to(ASSETS).as_posix() for p in (ASSETS / "audio-player").glob("taunt_*.wav")}
+    expected = [f"audio-player/taunt_{i}.ogg" for i in range(1, len(taunts) + 1)]
+    recorded = {p.relative_to(ASSETS).as_posix() for p in (ASSETS / "audio-player").glob("taunt_*.ogg")}
     if not expected or recorded != set(expected) or not recorded.issubset(found):
         raise ValueError("Le esclamazioni del protagonista devono corrispondere al roster e al manifesto")
     for i, (clip, name) in enumerate(zip(taunts, expected), 1):
         if clip.get("source") != "recording" or clip["id"] != i or clip["file"] != name:
             raise ValueError(f"Registrazione fuori sequenza nel roster: {name}")
-        with wave.open(str(asset(name)), "rb") as wav:
-            if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getcomptype()) != (44100, 1, 2, "NONE"):
-                raise ValueError(f"Formato audio errato: {name}")
+        recording(name, 48000)
     index = ASSETS / "audio-boss/voices.json"
     clips = json.loads(index.read_bytes())["clips"] if index.is_file() else []
     for clip in clips:

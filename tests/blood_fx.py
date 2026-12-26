@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 opts = argparse.ArgumentParser(description=__doc__)
 opts.add_argument('source', type=Path)
@@ -11,8 +11,7 @@ opts.add_argument('--images', type=Path)
 args = opts.parse_args()
 base = 'https://appassets.androidplatform.net/assets/'
 with visit(args.source, 'phone', args.browser, render=False) as (_, page, errors, remote):
-    for src in ['actor-data.js', 'arcade-fx.js', 'actors.js']:
-        page.add_script_tag(url=base + src)
+    add_modules(page)
     page.evaluate("""() => {
       const T=THREE;
       const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -27,7 +26,7 @@ with visit(args.source, 'phone', args.browser, render=False) as (_, page, errors
       const actor=ArcActors.create({sex:'Uomo',hair:1,skin:2,shirt:1},true);
       scene.add(actor.root);actor.update(0,{x:0,y:0,z:0,yaw:0,footHeight:()=>0});
       let limit=Infinity;
-      const fx=ArcFX.createWorldFX(scene,{rayDistance:(p,dir,r)=>Math.min(limit,r),footHeight:()=>0});
+      const fx=ArcFX.createWorldFX(scene,{bloodDistance:(p,dir,r)=>Math.min(limit,r),footHeight:()=>0});
       const drops=scene.getObjectByName('Spruzzi'),out=new T.Vector3(.84,.05,.54).normalize();
       const shape=actor.contactBody().find(p=>p.zone==='armL');
       const at=shape.a.clone().lerp(shape.b,.40).addScaledVector(out,shape.r);

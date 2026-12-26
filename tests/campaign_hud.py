@@ -1,5 +1,6 @@
 """Verify the mobile campaign, real touch thresholds and pause without WebGL."""
 from pathlib import Path
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -87,6 +88,6 @@ def check(page):
     assert page.evaluate("ArcUI.screen==='coop'")
     print('OK 13 campaign entries and pending co-op exit')
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(args=['--no-sandbox','--disable-dev-shm-usage'])
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--no-sandbox','--disable-dev-shm-usage'])
     try: check(browser.new_page(has_touch=True,is_mobile=True))
     finally: browser.close()
