@@ -14,7 +14,7 @@ Le nove battute locali in `build_apk/assets/audio-story/` seguono il volume Voci
 
 **Inizia la campagna** apre il primo livello. **Continua** parte dall’inizio del livello più alto raggiunto in singolo. Per rigiocare un’altra tappa, apri **Scegli livello**. Ogni mondo ha un’anteprima e le sue tappe. La co-op ha un salvataggio distinto.
 
-Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
+Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. Puoi giocare anche con un controller Bluetooth, DualSense o Xbox, e correggere la mira con il giroscopio: tasti e regolazioni sono in **Impostazioni → Vibrazione, giroscopio e controller** e in [Colpi, telecamera e comandi](docs/SENSAZIONE.md). In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
 
 In **Personaggio** puoi vedere gli eroi prima dello sblocco. Con qualità bassa viene mostrato un ritratto statico. In armeria puoi confrontare le opzioni e leggere quanti Lek mancano. In **Impostazioni** puoi personalizzare i comandi e regolare separatamente musica, voci, effetti e ambiente. Puoi anche regolare le scosse, disattivare la Bullet Cam in singolo e usare sottotitoli e indicazioni direzionali.
 

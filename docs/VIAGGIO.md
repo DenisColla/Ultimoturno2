@@ -28,7 +28,7 @@ I 13 livelli sono 13 luoghi diversi e consecutivi. Ogni livello comincia dove fi
 - Testa: danno ×2,5 sugli zombie comuni, non più morte automatica. M870 +50% entro 5 m, SCAR-H 48, M249 42 ma passo ×0,8 (non in co-op), Barrett ×2 sui boss, Python ×1,5 su Élite e corazzati, AK impreciso dopo 8 colpi di fila.
 - Lek: 100.000 comune, 150.000 alla testa, 200.000 Élite, 1.000.000 boss. Punti: contano le eliminazioni, non i colpi.
 - Stelle (solo Arcade in solitaria): livello finito, vita mai sotto il 35%, tempo.
-- Co-op: l’host decide. Il fotogramma porta varchi aperti (`g`) e missioni compiute (`k`, un bit ciascuna); `VERSION` della replica è 3, quindi i due telefoni devono avere la stessa versione.
+- Co-op: l’host decide. Il fotogramma porta varchi aperti (`g`) e missioni compiute (`k`, un bit ciascuna); `VERSION` della replica è 4 dalla Fase 2, quindi i due telefoni devono avere la stessa versione.
 
 ## Verifiche
 
