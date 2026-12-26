@@ -517,23 +517,11 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   lightSites.push({x,y:y-.10,z,k:0,room:name});
  }
  // A row of raised desks follows the shallow bow of the chamber. Position the
- // backrests, lecterns, screens and reading lights in each seat's local frame.
+ // photographic seat model in its local frame: one instance for each deputy.
  let seats=0;
  function bench(x,y,z,yaw){
-  const co=Math.cos(yaw),si=Math.sin(yaw);
-  const piece=(c,h,d,w,th,depth,m='matte',dx=0)=>
-   shape(0,'box',m,c,x+co*dx+si*d,y+h,z+co*d-si*dx,w,th,depth,0,yaw);
   registerProp(0,56,'wood',null,()=>{
-   piece(wood,.79,.27,1.06,.105,.48,'walnut');
-   piece(mahogany,.39,.45,.99,.73,.11,'walnut');
-   piece(brass,.855,.49,1.02,.04,.04);
-   piece('#271f27',.865,.32,.4,.06,.22);
-   piece(seats%5?'#7fb5af':'#ffc667',.90,.32,.34,.015,.15,'glow');
-   piece(leather,.45,-.22,.82,.16,.51);
-   piece(mahogany,.23,-.22,.57,.45,.42,'walnut');
-   piece(leather,.78,-.47,.84,.83,.135);
-   piece(brass,1.20,-.47,.86,.036,.14);
-   for(const side of [-.42,.42])piece(wood,.66,-.20,.085,.12,.58,'walnut',side);
+   kit(0,'bench',leather,x,y,z,yaw);
    addSolid(x,y,z,1.02,1.18,1.03);
   },'table').satire='bench';
   seats++;
@@ -628,14 +616,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   }
   addSolid(0,.83,11,8.5,1.1,1.6);
   registerProp(0,94,'wood',null,()=>{
-   block(mahogany,0,0,7.3,1.55,1.15,.84,'walnut');
-   b(wood,0,1.15,7.3,1.86,.13,1.12,'walnut');
-   b(brass,0,1.05,6.85,1.56,.04,.04);
-   for(const s of [-1,1])b('#ec934b',s*.69,.51,6.865,.032,.88,.036,'glow');
-   for(const x of [-.45,.45]){
-    shape(0,'cyl','metal',dark,x,1.43,7.31,.04,.55,.04,.49);
-    b('#ffb52e',x,1.66,7.43,.07,.07,.12,'beacon');
-   }
+   kit(0,'tribune','#ffffff',0,0,7.3,PI);addSolid(0,0,7.3,1.7,1.24,.9);
   },'table');
   // Warm inset light below each platform. These are colour strips and
   // pooled light impressions, with no extra real-time shadow maps.
@@ -745,8 +726,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   }else{
    plant(0,x+1.7*s,mid+length/2-.94);
    for(const dz of [-1.7,1.7]){
-    block(leather,x+1.7*s,0,mid+dz,1.15,.51,2.3);
-    b(wood,x+2.17*s,.76,mid+dz,.26,.56,2.42,'walnut');
+    kit(0,'sofa','#a8323f',x+1.7*s,0,mid+dz,-s*PI/2,.69,1,1.1);addSolid(x+1.7*s,0,mid+dz,1.08,.8,2.35);
    }
   }
   lantern(x,y+3.66,mid,7.24-y-3.66,name);

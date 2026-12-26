@@ -34,7 +34,7 @@
   const K_HIT=.32,K_BODY=.011,K_BLAST=.055;
   const ok=n=>n===n&&n!==Infinity&&n!==-Infinity;
 
-  function createSystem(world,floorAt){
+  function createSystem(world,floorAt,onSplash=null){
     const list=[];let clock=0,nanCount=0,steps=0,tiltSeed=1729;
     const storey=(Number(world.storeyHeight)||3.5)-.45;
     const o={x:0,y:0,z:0},from={x:0,y:0,z:0};
@@ -213,6 +213,14 @@
         }else r.ground[i]=0;
         const sp=Math.hypot(pos[k]-prev[k],pos[k+1]-prev[k+1],pos[k+2]-prev[k+2])/H;
         if(sp>fastest)fastest=sp;
+      }
+      // Un corpo che cade in acqua: un tonfo solo, poi l'acqua frena quel che resta sotto il pelo.
+      if(world.basins?.length){
+        const level=pos[1]<r.floor[0]+.75?world.waterAt(pos[0],pos[2],r.floor[0]):null;
+        if(level!=null){
+          if(!r.wet){r.wet=true;onSplash?.(pos[0],pos[2])}
+          for(let i=0;i<N;i++){const k=i*3;if(!off[i]&&pos[k+1]<level+.05)for(let a=0;a<3;a++)prev[k+a]+=(pos[k+a]-prev[k+a])*.12}
+        }
       }
       // Severed limbs ride along with their stump so the hidden bones stay put.
       for(let j=0;j<LIMBS.length;j++){

@@ -16,7 +16,6 @@ const RULES=Object.freeze({
  stamp:{hp:110,burst:'stamp',seal:true},
  bench:{burst:'bench'},
  desk:{burst:'contracts'},
- panel:{burst:'contracts'},
  cargo:{burst:'stamp'},
  chandelier:{hp:24,drop:true},
  // Palco dei boss: finché restano in piedi li potenziano o li rendono intoccabili (boss-stage.js).
@@ -80,7 +79,7 @@ const make={
   });
  },
  podium(t,k,x,z,facing){
-  const y=k*t.H,w=wide(facing);
+  const y=t.groundAt?.(x,z,k*t.H)??k*t.H,w=wide(facing);
   return put(t,'podium',k,'fabric',p=>{
    p.tint='#6b2f22';
    t.box(k,'#8e1420',x,y+.03,z,w?1.5:1.1,.06,w?1.1:1.5,'velvet');model(t,k,'podium','#6b2f22',x,y+.02,z,facing);
@@ -88,7 +87,7 @@ const make={
   });
  },
  propaganda(t,k,x,z,facing,text='Promesso ieri, rimandato domani'){
-  const y=k*t.H,w=wide(facing),[fx,fz]=front(x,z,facing,.108);
+  const y=t.groundAt?.(x,z,k*t.H)??k*t.H,w=wide(facing),[fx,fz]=front(x,z,facing,.108);
   const prop=put(t,'propaganda',k,'glass_tech',p=>{
    p.tint='#a01d2c';model(t,k,'totem','#ffffff',x,y,z,facing);
    t.addSolid(x,y,z,w?1.7:.5,2.3,w?.5:1.7);
@@ -137,7 +136,7 @@ const PLACES={
 };
 // Palco dell'ultimo settore: [oggetto, x, z, verso, piano, scritta dello schermo].
 const STAGE={
- 1:[['podium',4.8,21.4,S],['propaganda',3.2,14.4,E,0,'Vota chi ti paga']],
+ 1:[['podium',4.8,21.4,S],['propaganda',4.3,14.4,E,0,'Vota chi ti paga']],
  2:[['podium',4.6,11.6,S],['propaganda',-3.6,14.6,E,0,'Un coltello per amico']],
  3:[['podium',17,5,S],['propaganda',13.4,10.4,E,0,'Tutto il Paese in saldo']],
  4:[['podium',-2.6,26,S],['propaganda',3.6,20,O,0,'Gara vinta prima di aprirla']],

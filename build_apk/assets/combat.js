@@ -455,7 +455,10 @@
     }
     const bodyPieces=window.ArcLooseHands?.create(scene,world,p=>fx?.pool?.(p.x,p.y,p.z,.26+cosmetic()*.12,4));
     // The fallen are ragdolls: they drop with the blow, and later shots or blasts move them again.
-    const rags=window.ArcRagdoll?.createSystem(world,(x,z,y)=>groundFoot(x,z,y));
+    const rags=window.ArcRagdoll?.createSystem(world,(x,z,y)=>groundFoot(x,z,y),(x,z)=>{
+      for(let i=0;i<3;i++)world.splash(x+(i-1)*.32,z+(i%2-.5)*.3,1.5);
+      emit('wade',{at:{x,y:0,z},near:Math.max(.12,1.25-Math.hypot(x-player.x,z-player.z)/14)});
+    });
     const RAG_FORCE=window.ArcRagdoll?.IMPULSE||{};
     const geometry = {
       orb:new THREE.IcosahedronGeometry(1,1),

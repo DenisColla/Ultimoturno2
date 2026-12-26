@@ -458,8 +458,16 @@ def cart(ballots, seed):
                     continue
                 w, d, h = .58, .47, .4
                 if ballots:
-                    k.box(x, y0 + lv * .41, z, w, h, d, 'plastic', bevel=.012, mat=(.1, .6), shade=1.2, rot=ry((R.random() - .5) * .08))
-                    k.box(x, y0 + lv * .41 + h, z, .26, .012, .05, 'rubber', bevel=.003, mat=(0, .8))
+                    # Urne di plastica opaca: coperchio scuro con feritoia, fascette, schede che spuntano.
+                    r, y = ry((R.random() - .5) * .08), y0 + lv * .41
+                    k.box(x, y, z, w * .94, h * .84, d * .94, 'plastic', bevel=.02, mat=(0, .55), shade=.72, rot=r)
+                    k.box(x, y + h * .82, z, w, h * .16, d, 'paint', bevel=.014, tint=0, mat=(.1, .55), shade=.3, rot=r)
+                    k.box(x, y + h * .975, z, .26, .008, .04, 'rubber', bevel=0, mat=(0, .8), shade=.4)
+                    k.box(x + .03, y + h * .95, z, .2, .09, .005, (1024 + 372, 860, 60, 50), bevel=0, rot=rz(.2), mat=CLOTH, shade=1.1)
+                    for s in (-1, 1):
+                        k.box(x, y + .1, z + s * d * .474, .26, .13, .006, (1024 + 372, 860, 60, 50), bevel=0, rot=r, mat=CLOTH)
+                        k.box(x + s * w * .474, y + .1, z, .006, .13, .22, (1024 + 372, 860, 60, 50), bevel=0, rot=r, mat=CLOTH)
+                        k.box(x + s * .18, y + h * .7, z, .03, .09, d * 1.02, 'steel', bevel=.004, mat=STEEL, rot=r)
                 else:
                     i = int(R.integers(6))
                     t = (1024 + i * 170.6 + 2, 770, 167, 252)
@@ -1179,6 +1187,104 @@ def totem(seed):
     return k.done(rays=32, reach=.25)
 
 
+def bench(seed):
+    """Banco da deputato: leggio di noce con cornici, schermo, microfono; poltrona di pelle imbottita. Fronte +z."""
+    k = Kit(seed)
+    w = dict(mat=(0, .5), grain=.9)
+    leather = dict(surf='plastic', tint=1, mat=(0, .38), grain=.7)
+    k.box(0, .02, .45, 1.02, .72, .08, 'walnut', bevel=.008, shade=1.05, **w)
+    for s in (-1, 0, 1):
+        k.box(s * .325, .12, .494, .27, .5, .022, 'walnut', bevel=.012, shade=1.5, **w)
+    k.box(0, 0, .46, 1.04, .09, .12, 'walnut', bevel=.012, shade=.8, **w)
+    for s in (-1, 1):
+        k.box(s * .5, .02, .24, .045, .74, .42, 'walnut', bevel=.008, shade=.95, **w)
+    k.box(0, .74, .27, 1.07, .045, .5, 'walnut', bevel=.014, shade=1.25, **w)
+    k.box(0, .785, .5, 1.03, .06, .025, 'gold', bevel=.006, mat=(.9, .35), shade=.75)
+    rot = rx(-.28)
+    k.box(0, .8, .36, .36, .025, .2, 'plastic', bevel=.008, rot=rot, mat=(.2, .4), shade=.25)
+    k.box(0, .828, .352, .31, .004, .15, sub(K.SCREEN, .1, .1, .9, .8), bevel=0, rot=rot, mat=(0, .2), lit=.55)
+    k.sweep([(-.33, .785, .4), (-.33, .95, .39), (-.31, 1.05, .33), (-.27, 1.09, .26)], .008, 'steel', seg=5, mat=(.6, .4), shade=.4)
+    k.tube((-.27, 1.09, .26), (-.245, 1.1, .21), .017, 'rubber', seg=8, mat=(0, .9))
+    k.box(.33, .787, .27, .21, .008, .28, (1024 + 372, 860, 60, 50), bevel=0, skip='y-', mat=CLOTH, rot=ry(.12))
+    # Poltrona: seduta bombata, schienale a tre cannelli, braccioli di noce.
+    k.box(0, .02, -.22, .16, .34, .16, 'iron', bevel=.01, mat=(.6, .5), shade=.8)
+    k.box(0, .33, -.2, .78, .14, .5, bevel=.055, shade=.95, **leather)
+    k.box(0, .28, -.2, .8, .07, .5, 'walnut', bevel=.01, shade=.8, **w)
+    lean = rx(-.12)
+    for i in (-1, 0, 1):
+        c = np.array([i * .26, 0, 0])
+        k.box(c[0], .47, -.47, .262, .72, .13, bevel=.05, rot=lean, **leather)
+    k.box(0, .4, -.55, .84, .8, .05, 'walnut', bevel=.02, rot=lean, shade=.9, **w)
+    k.tube((-.42, 1.2, -.585), (.42, 1.2, -.585), .03, 'walnut', seg=8, mat=(0, .45), shade=1.3)
+    for s in (-1, 1):
+        k.box(s * .43, .58, -.24, .07, .05, .46, 'walnut', bevel=.018, shade=1.3, **w)
+        k.box(s * .43, .32, -.08, .05, .27, .05, 'walnut', bevel=.01, shade=1.1, **w)
+    return k.done(rays=32, reach=.3)
+
+
+def tribune(seed):
+    """Tribuna dell'aula: corpo di noce a specchi, sigillo, piano inclinato, due microfoni."""
+    k = Kit(seed)
+    w = dict(mat=(0, .5), grain=1.)
+    k.box(0, 0, 0, 1.62, .12, .9, 'walnut', bevel=.02, shade=.8, **w)
+    k.box(0, .1, 0, 1.5, 1.05, .78, 'walnut', bevel=.012, **w)
+    for z in (-1, 1):
+        for i in (-1, 0, 1):
+            k.box(i * .48, .24, z * .395, .42, .76, .03, 'walnut', bevel=.016, shade=1.5, **w)
+            k.box(i * .48, .3, z * .41, .33, .64, .02, 'walnut', bevel=.006, shade=1.05, **w)
+        k.tube((0, .64, z * .42), (0, .64, z * .445), .17, SEAL, seg=24, cap=SEAL, mat=(.85, .35), lit=.25)
+    for y, t, g in ((1.12, 1.62, .05), (1.17, 1.78, .035)):
+        k.box(0, y, 0, t, g, t * .5 + .1, 'walnut', bevel=.014, shade=1.25, **w)
+    k.box(0, 1.1, 0, 1.56, .02, .84, 'gold', bevel=.004, mat=(.9, .35), shade=.75)
+    k.box(0, 1.22, .05, .7, .03, .46, 'walnut', bevel=.008, rot=rx(.16), shade=1.4, **w)
+    k.box(0, 1.262, .04, .42, .006, .3, (1024 + 372, 860, 60, 50), bevel=0, skip='y-', mat=CLOTH, rot=rx(.16))
+    for s in (-1, 1):
+        k.tube((s * .45, 1.2, .1), (s * .45, 1.225, .1), .06, 'iron', seg=16, mat=(.5, .5))
+        k.sweep([(s * .45, 1.22, .1), (s * .44, 1.4, .1), (s * .36, 1.56, .16), (s * .27, 1.61, .24)], .011, 'steel', seg=8, mat=(.6, .4), shade=.45)
+        k.tube((s * .27, 1.61, .24), (s * .23, 1.625, .29), .026, 'rubber', seg=12, mat=(0, .9))
+        k.ring((s * .285, 1.605, .222), .02, .004, axis='x', seg=10, side=4, surf='gold', mat=(.9, .3), lit=.6)
+    k.tube((.62, 1.205, .12), (.62, 1.33, .12), .036, K.GLASS, seg=14, mat=(.1, .1), shade=1.4)
+    return k.done(rays=40, reach=.35)
+
+
+def sofa(seed):
+    """Divano di velluto per le sale d'attesa: lungo 3.4 m, schienale verso -z."""
+    k = Kit(seed)
+    q = dict(surf='fabric', tint=1, mat=(0, .7), grain=.8)
+    k.box(0, .1, 0, 3.4, .16, .95, 'walnut', bevel=.02, mat=(0, .5))
+    for s in (-1, 1):
+        for z in (-.38, .38):
+            k.tube((s * 1.58, 0, z), (s * 1.58, .11, z), .025, 'walnut', r2=.045, seg=10, mat=(0, .5))
+        k.box(s * 1.6, .24, .0, .22, .4, .95, bevel=.08, **q)
+        k.tube((s * 1.6, .64, -.47), (s * 1.6, .64, .5), .12, 'fabric', seg=14, tint=1, mat=(0, .7), shade=.95)
+    for i in range(3):
+        k.box(-.98 + i * .98, .25, .08, .965, .23, .78, bevel=.075, **q)
+        for j in range(2):
+            k.box(-1.225 + i * .98 + j * .49, .4, -.36, .485, .62, .22, bevel=.08, rot=rx(-.14), **q)
+            for y in (.62, .84):
+                k.tube((-1.225 + i * .98 + j * .49, y, -.215 - (y - .5) * .14), (-1.225 + i * .98 + j * .49, y, -.2 - (y - .5) * .14), .018, 'gold', seg=8, mat=(.8, .4))
+    k.box(0, .25, -.47, 3.36, .78, .06, 'walnut', bevel=.02, mat=(0, .5), shade=.9)
+    return k.done(rays=32, reach=.35)
+
+
+def detector(seed):
+    """Metà di un varco metal detector: pannello laterale con quadro e spia. Il passaggio sta verso -x."""
+    k = Kit(seed)
+    k.box(0, 0, 0, .62, .05, 1.0, 'iron', bevel=.012, mat=(.5, .6))
+    k.box(0, .05, 0, .2, 2.05, .84, 'plastic', bevel=.05, mat=(.05, .5), shade=.62)
+    for s in (-1, 1):
+        k.box(s * .1, .22, 0, .02, 1.7, .6, 'plastic', bevel=.008, mat=(.05, .4), shade=.4)
+        for i in range(6):
+            k.box(s * .113, .32 + i * .26, 0, .006, .02, .5, 'steel', bevel=.002, mat=STEEL, shade=.9)
+    for z in (-1, 1):
+        k.box(0, .3, z * .425, .1, 1.5, .012, 'rubber', bevel=.004, mat=(0, .8))
+        for i in range(8):
+            k.box(0, .42 + i * .16, z * .433, .035, .07, .006, (1024 + 940, 2048 + 150, 24, 20), bevel=0, mat=(0, .3), lit=.35 if i > 2 else .75)
+        k.box(0, 1.86, z * .43, .13, .16, .03, 'plastic', bevel=.006, front=sub(K.SCREEN, .1, .1, .9, .8), back=sub(K.SCREEN, .1, .1, .9, .8), mat=(.1, .3), lit=.45)
+    k.box(0, 2.09, 0, .3, .06, .9, 'plastic', bevel=.02, mat=(.05, .5), shade=.5)
+    return k.done(rays=32, reach=.25)
+
+
 def beacon(seed):
     """Lampada di servizio con gabbia: la luce, separata, cambia colore a lavoro finito."""
     k = Kit(seed)
@@ -1229,6 +1335,7 @@ def build(folder):
     m['chair'] = chair(36)
     m['engine'], m['porthole'], m['windlass'], m['beacon'] = engine(37), porthole(38), windlass(39), beacon(40)
     m['totem'] = totem(41)
+    m['bench'], m['tribune'], m['sofa'], m['detector'] = bench(42), tribune(43), sofa(44), detector(45)
     for name in ('car', 'wreck'):
         if os.path.exists(f'{folder}/{name}.npz'):
             m[name] = scanned(f'{folder}/{name}.npz', name == 'car')

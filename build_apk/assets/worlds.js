@@ -151,11 +151,19 @@ function create(kind,scene,options={}){
   indexBounds(bloodGrid,{box,seen:0},{x1:x-u,x2:x+u,z1:z-v,z2:z+v,y1:box.y1,y2:box.y2},.002,.002);
   prop.bloodParts=true;
  }
+ // Parti piane dei modelli fotografici che reggono una macchia: centro e misure, nello spazio del modello.
+ const FLAT={bench:[[0,.41,.45,1.02,.78,.12],[0,.765,.27,1.07,.05,.5],[0,.4,-.2,.78,.14,.5],[0,.85,-.53,.84,.78,.14]],
+  desk:[[0,.77,0,2.4,.04,.99],[.78,.38,.02,.46,.64,.8]],tribune:[[0,.63,0,1.5,1.05,.84],[0,1.19,0,1.78,.05,.99]]};
  function indexBloodParts(prop){
   if(prop.kind==='glass')return; // Glass already has its exact box.
   for(const ref of prop.instanceRefs){
    const m=batches[ref.k].get(ref.key)[ref.index][0].elements;
-   const w=Math.hypot(m[0],m[2]),h=m[5],d=Math.hypot(m[8],m[10]);
+   const w=Math.hypot(m[0],m[2]),h=m[5],d=Math.hypot(m[8],m[10]),flat=FLAT[ref.key.split(':')[0]];
+   if(flat){
+    const c=m[0]/w,s=-m[2]/w;
+    for(const [x,y,z,a,b,e] of flat)bloodPart(prop,m[12]+c*x*w+s*z*d,m[13]+y*h,m[14]+c*z*d-s*x*w,a*w,b*h,e*d,c,s);
+    continue;
+   }
    if(h<.015||Math.abs(m[4])+Math.abs(m[6])>.001||Math.max(w,h,d)<.18)continue;
    if(ref.key.startsWith('box:')&&w>.001&&d>.001){
     bloodPart(prop,m[12],m[13],m[14],w,h,d,m[0]/w,-m[2]/w);
@@ -2289,7 +2297,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   journey.build({T,H,STONE,DECK,ROOM,layers,resources,lightSites,akAmmoSpawns,point,paint,boundaries,zone,
    sites(k,sector,label,points){for(const [x,z] of points){const p=location(label,x,k*H,z,false);spawnBanks[sector].push(p);foodSites[sector].push(p)}},
    shape,box,cyl,kit,stack,wheel,screen,basin,addSolid,solidBox,wall,gate,registerProp,sign,lightFixture,plant,cabinet,desk,engine,dyn,task,cart,vapour,fire:bonfire,rug,flag,streamer});
-  host.UTSatire?.decorate({T,H,shape,box,cyl,kit,addSolid,registerProp,sign,posters},journey.level);
+  host.UTSatire?.decorate({T,H,shape,box,cyl,kit,addSolid,registerProp,sign,posters,
+   groundAt:(x,z,y)=>y<.1?basins.reduce((g,b)=>x>b.x1&&x<b.x2&&z>b.z1&&z<b.z2?-b.depth:g,y):y},journey.level);
   // The walking floor cannot collapse: the storey below is not part of the level.
   if(floorStage)protect(floorStage,-W,W,-D,D+4);
  }

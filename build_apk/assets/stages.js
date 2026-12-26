@@ -406,7 +406,7 @@ L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
   t.rug(0,0,-25.5,3.2,18);
   for(const x of [-9,-4.6,4.6,9])for(const z of [-31,-25,-19.4]){t.cyl(0,'#dccaa2',x,t.H/2,z,.72,t.H,.72,'plaster');for(const y of [.2,t.H-.3])t.box(0,brass,x,y,z,1,.3,1,'metal');t.addSolid(x,0,z,.72,t.H,.72)}
   t.solidBox(0,wood,-10.6,0,-28,1.1,1.1,5,'walnut');t.solidBox(0,wood,10.6,0,-28,1.1,1.1,5,'walnut');
-  for(const s of [-1,1]){t.solidBox(0,'#59656b',s*2.7,0,-20.2,.5,2.1,.9,'metal');t.box(0,'#5cd08a',s*2.7,1.9,-20.68,.3,.08,.03,'glow')}
+  for(const s of [-1,1]){t.kit(0,'detector','#ffffff',s*2.7,0,-20.2,s>0?0:PI);t.addSolid(s*2.7,0,-20.2,.5,2.15,.96)}
   barrier(t,0,'x',-14,14,-16,0,2.8,'Corridoi','#8a6f4c',0,'plaster');
   t.box(0,'#8a6f4c',-16,t.H/2,-16,4,t.H,.24,'plaster');
   // Tre file di uffici sfalsate: il corridoio piega a S invece di tirare dritto.
@@ -429,10 +429,14 @@ L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
   barrier(t,0,'x',-18,18,13,0,2.8,'Passi perduti','#8a6f4c',0,'plaster');
   t.rug(0,0,24,4,20);
   for(const x of [-8.4,8.4])for(const z of [17,23,29]){t.cyl(0,'#dccaa2',x,t.H/2,z,.86,t.H,.86,'plaster');for(const y of [.25,t.H-.3])t.box(0,brass,x,y,z,1.16,.36,1.16,'metal');t.addSolid(x,0,z,.86,t.H,.86)}
-  for(const s of [-1,1])for(const z of [18,25.4]){t.solidBox(0,'#7e2531',s*13.6,0,z,1.1,.5,3.4,'matte');t.box(0,'#93303d',s*14.1,.8,z,.22,.7,3.4)}
+  for(const s of [-1,1])for(const z of [18,25.4]){t.kit(0,'sofa','#8f2a37',s*13.7,0,z,-s*PI/2);t.addSolid(s*13.7,0,z,.98,.8,3.4)}
   for(const x of [-11,0,11])for(const z of [16.6,24,31])t.lightFixture(0,x,z,t.H-.3,'Passi perduti');
   for(const x of [-10,10]){flags(t,x,-34.7,0);t.plant(0,x*1.25,14.6)}
-  t.box(0,'#17120e',-11.6,.012,33.6,3.4,.02,2);for(const s of [-1,1])t.solidBox(0,brass,-11.6+s*1.85,0,33.6,.1,1,2.2,'metal');
+  t.box(0,'#17120e',-11.6,.012,33.6,3.4,.02,2);for(const s of [-1,1]){
+   // Balaustra d'ottone ai lati della scala.
+   t.addSolid(-11.6+s*1.85,0,33.6,.12,1.05,2.2);t.box(0,brass,-11.6+s*1.85,1.02,33.6,.09,.06,2.26,'metal');t.box(0,brass,-11.6+s*1.85,.08,33.6,.07,.05,2.2,'metal');
+   for(let i=0;i<9;i++)t.cyl(0,i%8?'#5d4a2c':brass,-11.6+s*1.85,.53,32.56+i*.26,i%8?.03:.075,1,i%8?.03:.075,'metal');
+  }
   t.sign(0,'Archivi',-11.6,2.9,34.86,PI,2.1);t.box(0,'#ffcf87',-11.6,3.4,34.8,3,.1,.1,'beacon');
   t.zone(0,'Atrio',-14,14,-35,-16);t.zone(0,'Corridoi',-18,18,-16,13);t.zone(0,'Sala dei passi perduti',-15,15,13,35);
   t.sites(0,0,'Atrio',[[-12.6,-33],[12.6,-33],[-12.6,-18],[12.6,-18],[0,-22],[-7,-28],[7,-22]]);
