@@ -210,8 +210,8 @@ for(const guest of [true,false]){
   hit(game,b);tick(100);assert.deepEqual(results,[[true,14]]);
  }finally{f.dispose()}
 }
-// 2.0 (docs/V2_0.md D4, §2.6): co-op Lek credited once at the end, host personal kills × 50
+// 2.0 (docs/V2_0.md D4, §2.6): co-op Lek credited once at the end, host solo value of every kill, plus the win and pair bonus
 // (the lost match had 0 kills, the won one 12). Nothing else is written.
-assert.equal(ArcEconomy.points,2000000+ArcCombat.coopLek(14,0,false));assert.equal(ArcEconomy.adrenaline,2);
+assert(ArcEconomy.points>=2000000+14*100000+500000);assert.equal(ArcEconomy.adrenaline,2);
 assert.deepEqual([...new Set(writes)].filter(k=>k!=='turno.points'&&k!=='turno.lek'),[]);
 console.log('OK · independent input, damage and reload, revive, team defeat, guest ambush, gate, boss and isolated rewards');

@@ -1614,7 +1614,9 @@
   const hint=waiting?'':game.crossing?game.objective:tasking?(due?'Zombie da eliminare: '+due:''):
    game.exitRequired&&game.objective?game.objective:game.exitRequired&&['Sali','Scendi'].includes(game.exitFloorHint)?game.exitFloorHint:'';
   floor.hidden=!hint;
-  if(hint)textIf('exitFloor',hint)
+  if(hint)textIf('exitFloor',hint);
+  const side=game.toast>0?'Brindisi di Rakia · '+Math.ceil(game.toast)+' s':game.sideNote&&!bossActive&&!open?game.sideNote:'';
+  $('sideNote').hidden=!side;if(side)textIf('sideNote',side)
  }
  function equip(id){
   if(swordReady()||id==='sword'||game.mode==='coop'&&$('armsBtn').hidden)return;

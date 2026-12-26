@@ -112,12 +112,14 @@ near(blast(top),blast(null)*1.4,1e-6);
   g.game.dispose();
 }
 
-// ---- 5. Co-op Lek: kills × 50 and, in the open world, 750·w per wave cleared.
-assert.equal(ArcCombat.coopLek(10,3,true),(10*50+750+1500+2250)*LEK);
-assert.equal(ArcCombat.coopLek(10,3,false),500*LEK);
-assert.equal(ArcCombat.coopLek(0,6,true),750*21*LEK);
-assert.equal(ArcCombat.coopLek(4,9,true),ArcCombat.coopLek(4,6,true),'at most six waves');
-assert.equal(ArcCombat.coopLek(-3,-1,true),0);
+// ---- 5. Co-op Lek: the solo value of every kill, 1500·w per wave cleared, and the pair bonus on a win.
+assert.equal(ArcCombat.coopLek({earned:900*LEK,waves:3,open:true}),(900+1500+3000+4500)*LEK);
+assert.equal(ArcCombat.coopLek({earned:900*LEK,waves:3}),900*LEK);
+assert.equal(ArcCombat.coopLek({waves:6,open:true}),1500*21*LEK);
+assert.equal(ArcCombat.coopLek({waves:9,open:true}),ArcCombat.coopLek({waves:6,open:true}),'at most six waves');
+assert.equal(ArcCombat.coopLek({won:true,pairs:3}),(500+3*250)*LEK);
+assert.equal(ArcCombat.coopLek({won:true,pairs:99}),(500+6*250)*LEK);
+assert.equal(ArcCombat.coopLek({earned:-3,waves:-1,open:true}),0);
 {
   ArcEconomy.setPoints(0);
   const f=fixture(null,{partnerStats:null,mode:'coop'}),{game,tick}=f;
@@ -126,8 +128,8 @@ assert.equal(ArcCombat.coopLek(-3,-1,true),0);
   npc.zones={};game._damage(npc,npc.hp+10,{...contact,at:vec(npc.p.x,npc.p.y+1,npc.p.z)},'pistol');
   assert(npc.hp<=0);
   const credit=game.creditCoopLek(false);
-  assert.equal(credit,50*LEK);assert.equal(ArcEconomy.points,50*LEK);
-  assert.equal(game.creditCoopLek(true),credit,'credited once');assert.equal(ArcEconomy.points,50*LEK);
+  assert.equal(credit,100*LEK);assert.equal(ArcEconomy.points,100*LEK);
+  assert.equal(game.creditCoopLek(true),credit,'credited once');assert.equal(ArcEconomy.points,100*LEK);
   game.dispose();
   // Single player: nothing from this path.
   const g=fixture(null);assert.equal(g.game.creditCoopLek(true),0);g.game.dispose();

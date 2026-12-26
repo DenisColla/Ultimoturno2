@@ -722,3 +722,4 @@ body:not([data-screen=play]) #diagOverlay{display:none}
 .saveConfirm[hidden]{display:none}
 .dataBtn{margin:8px 7px 0 0}
 .saveConfirm .dataBtn{margin:0}
+#sideNote{color:#8fdde6!important;font-weight:550}#sideNote[hidden]{display:none}

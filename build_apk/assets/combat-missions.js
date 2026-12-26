@@ -220,7 +220,7 @@
     }
     function waveCleared(){
       if(M.wave>=OW.WAVES){if(M.age>=M.lastFallUntil)finish(true);return}
-      const bonus=coop?0:OW.bonus(M.wave)*LEK;
+      const bonus=coop?0:OW.bonus(M.wave)*LEK; // In coppia si riscuote alla fine.
       if(bonus)economy.addPoints(bonus);
       M.intermission=OW.INTERMISSION;
       const crates=loot.restock?.('supply')||0;

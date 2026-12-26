@@ -1039,7 +1039,7 @@
       if(audio?.state==='running')satireSound(type,data);
       return;
     }
-    if(type==='special')type='stage';
+    if(type==='special'||type==='team')type='stage';
     if(type==='kill'&&data.headshot&&!data.partner&&data.source!=='sword')hitStop('critical');
     if(type==='shot'){
       hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
@@ -1332,7 +1332,7 @@
       if(combat.guest){
         const s=combat.state(),open=!!session.open,w=Math.trunc(Number(s.wave)||1);
         const cleared=open?(won?(window.UTOpenWaves?.WAVES||6):Math.max(0,w-1)):0;
-        lek=window.ArcCombat?.coopLek?.(s.personalKills,cleared,open)||0;
+        lek=window.ArcCombat?.coopLek?.({earned:s.earned,waves:cleared,open,won,pairs:s.pairs})||0;
         if(lek)economy?.addPoints(lek);
       }else lek=combat.simulation?.creditCoopLek?.(!!won)||0;
     }catch(_){lek=0}
@@ -1515,7 +1515,11 @@
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
       save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,session.level+1));
-      if(!pair&&stats?.stars)save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      if(!pair&&stats?.stars){
+        stats.starLek=window.UTTeam.starLek(save.stars[session.level],stats.stars);
+        if(stats.starLek)economy.addPoints(stats.starLek);
+        save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      }
       if(session.level===LEVELS.length)save.completed=true;
       try{localStorage.setItem(pair?COOP_SAVE:SAVE,JSON.stringify(save));}catch(_){}
       syncHeroUnlocks(true);

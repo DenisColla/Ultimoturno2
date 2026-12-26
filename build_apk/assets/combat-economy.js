@@ -509,15 +509,8 @@
       list:loot.list,ammo:boxes.list,dispose(){loot.dispose();boxes.dispose()}};
   }
 
-  // Co-op Lek (docs/V2_0.md §2.6, D4): each phone credits its own at the end
-  // of the match: personal kills × 50 Lek and, in the open world, 750·w Lek
-  // for every wave w cleared. Returns internal units (×LEK).
-  function coopLek(kills,wavesCleared,open){
-    const k=Math.max(0,Math.floor(+kills||0)),w=open?clamp(Math.floor(+wavesCleared||0),0,6):0;
-    return (k*50+375*w*(w+1))*LEK;
-  }
   host.UTCombatEconomy={MAX_PROPS,levels,coopQuota,hasElite,seeded,pickupSeed,MAX_BOSSES,openRecord,saveOpenRecord,kit,SHOP_WEAPONS,GORE,
     PACE,BITE,HEADSHOT,WOUND_TIER,ZONE_LIMIT,zoneGroup,ORDER,finiteGun,ACCESSORIES,LEK,SUPPLY_LEK,economy,catalog,
-    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek,
+    storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,
     AMBUSH_RANGE,RISE,WALL_RISE,MUTATION,KIND_INDEX,pistolBaseDamage,BOSS_SCALE,BOSS_SPEED_FACTOR};
 })(typeof window==='undefined'?globalThis:window);
