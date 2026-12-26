@@ -556,14 +556,14 @@ Caveau: serve anche il compagno	Kasaforta: duhet edhe shoku	Vault: you need your
 Distruggi le casse di sigilli	Shkatërro arkat e vulave	Destroy the crates of seals
 Strada	Rruga	Street
 Le fogne	Kanalizimet	The sewers
-Percorri il collettore, spacca le due valvole della cisterna e raggiungi la scala.	Përshko kolektorin, thyej dy valvulat e cisternës dhe shko te shkallët.	Follow the collector, smash the two cistern valves and reach the stairs.
+Percorri il collettore, gira le due valvole della cisterna e raggiungi la scala.	Ndiq kolektorin, rrotullo dy valvulat e cisternës dhe arri te shkalla.	Follow the main sewer, turn the two cistern valves and reach the ladder.
 La tua casa è circondata. Passa dalle fogne.	Shtëpia jote është e rrethuar. Kalo nga kanalizimet.	Your house is surrounded. Go through the sewers.
 Sali la scala	Ngjit shkallët	Climb the stairs
 Cisterna	Cisterna	Cistern
 Condotto nord	Tubacioni verior	North duct
 Collettore	Kolektori	Collector
 Fogne	Kanalizime	Sewers
-Spacca le valvole	Thyej valvulat	Smash the valves
+Gira le valvole	Rrotullo valvulat	Turn the valves
 Collettore B	Kolektori B	Collector B
 Uscita villa	Dalja e vilës	Villa exit
 Condotto	Tubacioni	Duct
@@ -577,15 +577,15 @@ Salone e cucina	Salloni dhe kuzhina	Living room and kitchen
 Veranda	Veranda	Veranda
 Sbarra le finestre	Mbyll dritaret	Bar the windows
 Il giardino	Kopshti	The garden
-Sfascia gli argani del frutteto, manda in corto il portone e raggiungi la strada.	Thyej vinçat e pemishtes, digj portën elektrike dhe dil në rrugë.	Smash the orchard winches, short-circuit the gate and reach the street.
+Gira gli argani del frutteto, digita il codice del portone e raggiungi la strada.	Rrotullo vinçat e pemishtes, shkruaj kodin e portës dhe dil në rrugë.	Turn the orchard winches, type the gate code and reach the road.
 Raggiungi la strada oltre il frutteto.	Shko në rrugën përtej pemishtes.	Reach the street beyond the orchard.
 Esci in strada, verso il porto	Dil në rrugë, drejt portit	Go out to the street, towards the port
 Frutteto	Pemishtja	Orchard
-Sfascia gli argani del cancello	Thyej vinçat e portës	Smash the gate winches
-Manda in corto il portone	Digj portën elektrike	Short-circuit the gate
+Gira gli argani del cancello	Rrotullo vinçat e portës	Turn the gate winches
+Digita il codice del portone	Shkruaj kodin e portës	Type the gate code
 Via del porto	Rruga e portit	Port Road
 Il porto	Porti	The port
-Svuota gli schedari tra i container, sblocca le gru e ferma il carrello dei Sigilli prima che salga a bordo.	Zbraz dosjet mes kontejnerëve, zhblloko vinçat dhe ndal karrocën e Vulave para se të hipë në anije.	Empty the filing cabinets among the containers, free the cranes and stop the cart of Seals before it gets on board.
+Leggi i registri tra i container, sblocca le gru e ferma il carrello dei Sigilli prima che salga a bordo.	Lexo regjistrat mes kontejnerëve, zhblloko vinçat dhe ndal karrocën e Vulave para se të hipë në anije.	Read the records among the containers, release the cranes and stop the Seal cart before it goes aboard.
 La nave è ormeggiata in fondo al porto.	Anija është ankoruar në fund të portit.	The ship is moored at the far end of the port.
 Sali a bordo dal portellone	Hip në anije nga porta e ngarkesës	Board through the cargo door
 Banchina	Skela	Quay
@@ -593,28 +593,28 @@ Molo	Moli	Pier
 Deposito container	Depoja e kontejnerëve	Container depot
 Banchina delle gru	Skela e vinçave	Crane quay
 Prora 7	Bashi 7	Bow 7
-Svuota gli schedari del carico	Zbraz dosjet e ngarkesës	Empty the cargo files
-Sblocca le gru a spallate	Zhblloko vinçat me supe	Shoulder the cranes free
+Leggi i registri del carico	Lexo regjistrat e ngarkesës	Read the cargo records
+Sblocca le gru dal terminale	Zhblloko vinçat nga terminali	Release the cranes from the terminal
 Distruggi il carrello dei Sigilli	Shkatërro karrocën e Vulave	Destroy the cart of Seals
 Deposito	Depoja	Depot
 La stiva	Hambari	The hold
-Sabota i generatori della bolla, distruggi le casse di sigilli e sali in coperta.	Sabotoji gjeneratorët e flluskës, shkatërro arkat e vulave dhe ngjitu në kuvertë.	Sabotage the bubble generators, destroy the crates of seals and climb to the deck.
+Spegni i generatori della bolla, distruggi le casse di sigilli e sali in coperta.	Fike gjeneratorët e flluskës, shkatërro arkat e vulave dhe ngjitu në kuvertë.	Shut down the bubble generators, destroy the crates of seals and go up on deck.
 Il portellone si chiude. Attraversa la nave dall’interno.	Porta e ngarkesës mbyllet. Përshko anijen nga brenda.	The cargo door closes. Cross the ship from the inside.
 Sali la scala, in coperta	Ngjit shkallët, në kuvertë	Climb the stairs to the deck
 Corridoi	Korridoret	Corridors
 Stiva centrale	Hambari qendror	Central hold
 Sala macchine	Salla e makinave	Engine room
 Corridoi di servizio	Korridoret e shërbimit	Service corridors
-Sabota i generatori	Sabotoji gjeneratorët	Sabotage the generators
+Spegni i generatori	Fike gjeneratorët	Shut down the generators
 Ponte e prua	Ura dhe bashi	Bridge and bow
-Trasmetti l’SOS dalla plancia, distruggi l’ultimo carico e arriva a prua.	Dërgo SOS nga ura e komandës, shkatërro ngarkesën e fundit dhe arri te bashi.	Send the SOS from the bridge, destroy the last cargo and reach the bow.
+Trasmetti l’SOS dalla plancia, gira i tre argani della scialuppa e arriva a prua.	Transmeto SOS-in nga ura, rrotullo tre vinçat e varkës dhe arri te bashi.	Send the SOS from the bridge, turn the three lifeboat winches and reach the bow.
 Sei in coperta. Arriva fino a prua.	Je në kuvertë. Shko deri te bashi.	You are on deck. Make it to the bow.
 Cala la scialuppa a prua	Ul varkën te bashi	Lower the lifeboat at the bow
 Prua	Bashi	Bow
 Trasmetti l’SOS dalla plancia	Dërgo SOS nga ura e komandës	Send the SOS from the bridge
 Ponte	Kuverta	Deck
 Il garage	Garazhi	The garage
-Attraversa il parcheggio, spacca le valvole e scappa prima che la caldaia esploda.	Përshko parkingun, thyej valvulat dhe ik para se të shpërthejë kaldaja.	Cross the car park, smash the valves and escape before the boiler blows.
+Attraversa il parcheggio, chiudi le valvole e scappa prima che la caldaia esploda.	Kalo parkingun, mbyll valvulat dhe ik para se të shpërthejë kaldaja.	Cross the car park, close the valves and escape before the boiler blows.
 Le bolle portano alla Compagnia. Entra dal garage.	Faturat të çojnë te Kompania. Hyr nga garazhi.	The paperwork leads to the Company. Go in through the garage.
 Prendi l’ascensore, sali al CED	Merr ashensorin, ngjitu te serverat	Take the lift up to the data centre
 Locale pompe	Dhoma e pompave	Pump room
@@ -622,17 +622,18 @@ Parcheggio	Parkingu	Car park
 La caldaia esplode	Kaldaja shpërthen	The boiler explodes
 Salvo per un soffio	Shpëtove për një fije	Saved by a whisker
 Compagnia P-1	Kompania P-1	Company P-1
-Spacca le valvole del vapore	Thyej valvulat e avullit	Smash the steam valves
+Gira gli argani della scialuppa	Rrotullo vinçat e varkës	Turn the lifeboat winches
+Chiudi le valvole del vapore	Mbyll valvulat e avullit	Close the steam valves
 Pompe	Pompat	Pumps
 Ascensore	Ashensori	Lift
 La server farm	Salla e serverave	The server farm
-Manda in corto il CED e difendi la copia delle prove tra i server.	Digj qendrën e të dhënave dhe mbro kopjen e provave mes serverave.	Short-circuit the data centre and defend the copy of the evidence among the servers.
+Entra nel CED dal terminale e difendi la copia delle prove tra i server.	Hyr në qendrën e të dhënave nga terminali dhe mbro kopjen e provave mes serverave.	Enter the data centre from the terminal and defend the copy of the evidence among the servers.
 Qui ci sono le prove. Copiale.	Provat janë këtu. Kopjoji.	The evidence is here. Copy it.
 Raggiungi le scale del laboratorio	Shko te shkallët e laboratorit	Reach the laboratory stairs
 CED	Qendra e të dhënave	Data centre
 Ingresso CED	Hyrja e serverave	Data centre entrance
 Server farm	Salla e serverave	Server farm
-Manda in corto il CED	Digj qendrën e të dhënave	Short-circuit the data centre
+Entra nel CED dal terminale	Hyr në qendrën e të dhënave nga terminali	Enter the data centre from the terminal
 Copia le prove, resta vicino ai server	Kopjo provat, qëndro pranë serverave	Copy the evidence, stay near the servers
 Laboratorio	Laboratori	Laboratory
 Laboratorio attico	Laboratori në çati	Rooftop laboratory
@@ -656,23 +657,23 @@ Piazza del Parlamento	Sheshi i Parlamentit	Parliament square
 Zittisci gli altoparlanti	Hesht altoparlantët	Silence the loudspeakers
 Viale	Bulevardi	Avenue
 Atrio e corridoi	Holli dhe korridoret	Atrium and corridors
-Sabota le porte dei corridoi e ferma il carrello delle schede false.	Sabotoji dyert e korridoreve dhe ndal karrocën e votave false.	Sabotage the corridor doors and stop the cart of fake ballots.
+Sblocca le porte dei corridoi e ferma il carrello delle schede false.	Zhblloko dyert e korridoreve dhe ndal karrocën e votave false.	Unlock the corridor doors and stop the cart of fake ballots.
 Sei dentro. Attraversa i corridoi del potere.	Je brenda. Përshko korridoret e pushtetit.	You are in. Cross the corridors of power.
 Scendi negli archivi	Zbrit në arkiva	Go down to the archives
 Passi perduti	Hapat e humbur	Lost steps
 Atrio	Holli	Atrium
 Sala dei passi perduti	Salla e hapave të humbur	Hall of lost steps
 Ufficio	Zyra	Office
-Sabota le porte di sicurezza	Sabotoji dyert e sigurisë	Sabotage the security doors
+Sblocca le porte di sicurezza	Zhblloko dyert e sigurisë	Unlock the security doors
 Ferma il carrello delle schede false	Ndal karrocën e votave false	Stop the cart of fake ballots
 Archivi	Arkivat	Archives
 Archivi dei Sigilli	Arkivat e Vulave	Archives of the Seals
-Forza le cassette delle chiavi e distruggi i Sigilli nel caveau.	Thyej kutitë e çelësave dhe shkatërro Vulat në kasafortë.	Force the key boxes and destroy the Seals in the vault.
+Apri le cassette delle chiavi e distruggi i Sigilli nel caveau.	Hap kutitë e çelësave dhe shkatërro Vulat në kasafortë.	Open the key boxes and destroy the Seals in the vault.
 I contratti sono qui sotto. Distruggi i Sigilli.	Kontratat janë këtu poshtë. Shkatërro Vulat.	The contracts are down here. Destroy the Seals.
 Montacarichi: porta dritto in aula	Ashensori i mallrave: të çon drejt në sallë	Goods lift: it goes straight to the chamber
 Caveau	Kasaforta	Vault
 Archivio	Arkivi	Archive
-Forza le cassette delle chiavi	Thyej kutitë e çelësave	Force the key boxes
+Apri le cassette delle chiavi	Hap kutitë e çelësave	Open the key boxes
 Distruggi i Sigilli originali	Shkatërro Vulat origjinale	Destroy the original Seals
 Aula	Salla	Chamber
 Emiciclo	Salla e Kuvendit	The Chamber

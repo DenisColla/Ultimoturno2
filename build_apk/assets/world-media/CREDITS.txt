@@ -287,3 +287,6 @@ Guanti da lavoro — "Garden Gloves 01" by Satyaki Mandal — https://polyhaven.
 Maschera antigas — "Old Gas Mask" by Michał Wiśniewski — https://polyhaven.com/a/old_gas_mask
 Accendino — "Vintage Lighter" by Slinc — https://polyhaven.com/a/vintage_lighter
 Pacchetto di sigarette — "Cigarette Pack" by Ulrich Büch — https://polyhaven.com/a/cigarette_pack
+
+kit.webp — oggetti di scena: fotografie generate con ChatGPT (gpt-image-1) per questo progetto, elaborate da tools/prop_kit.
+prop-kit.js — modelli scritti in tools/prop_kit; auto e relitto da TripoSG (licenza MIT) sulle stesse immagini.

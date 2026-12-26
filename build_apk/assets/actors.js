@@ -1431,6 +1431,51 @@
    contactsFresh=false;
    return true;
   }
+  // Mani sul volante o sulla tastiera (hands.js): si sovrappone alla posa delle armi, che spariscono
+  // un momento. Chi porta la spada lavora con la sinistra e tiene la lama bassa nella destra.
+  const workQ={L:[new T.Quaternion(),new T.Quaternion(),new T.Quaternion()],R:[new T.Quaternion(),new T.Quaternion(),new T.Quaternion()]};
+  const workHand=v(),workFrom=v(),workEnd=new T.Quaternion(),workEuler=new T.Euler(),workAt={};
+  let workFingers='';
+  function workFist(kind){
+   if(workFingers===kind)return;
+   workFingers=kind;
+   const free=kind==='type',held=!!(weapon||knight);
+   for(const side of SIDES)if(side==='L'||!knight)shapeHand(side,kind?(free?restHand:gripHand):held?gripHand:restHand);
+   lastRelax=0;
+  }
+  function workPose(work){
+   if(!work||!(work.weight>0)){workFist('');return}
+   const w=smooth(work.weight),H=window.UTHands,turning=work.kind==='turn',chest=bones.spine;
+   if(w>.45){if(device)device.visible=false;workFist(work.kind)}else workFist('');
+   const sway=turning?Math.sin(work.turned*H.TURNS*2*Math.PI):Math.sin(work.turned*41)*.25;
+   chest.rotation.x+=w*(turning?.15:.10);chest.rotation.y+=w*sway*.085;chest.rotation.z+=w*sway*-.03;
+   bones.neck.rotation.x+=w*.07;bones.head.rotation.x+=w*(turning?.12:.22);bones.head.rotation.y-=w*sway*.06;
+   chest.updateWorldMatrix(true,false);
+   const fx=Math.sin(work.yaw),fz=Math.cos(work.yaw);
+   for(const side of SIDES){
+    if(knight&&side==='R')continue;
+    const chain=arms[side],keep=workQ[side],sign=side==='L'?1:-1;
+    keep[0].copy(chain.first.quaternion);keep[1].copy(chain.mid.quaternion);keep[2].copy(chain.end.quaternion);
+    let roll;
+    if(turning){
+     const g=H.grip(side,work.turned,workAt),a=knight?work.turned*H.TURNS*2*Math.PI-1.2:g.angle,lift=.045+(knight?0:g.lift);
+     const r=H.RIM*Math.sin(a),up=H.RIM*Math.cos(a);
+     // A destra di chi guarda il volante è -X del suo corpo.
+     workHand.set(work.x-fz*r-fx*lift,work.y+up+.02,work.z+fx*r-fz*lift);roll=sign*1.15-Math.sin(a)*.55;
+    }else{
+     const g=H.keys(side,work.turned,workAt);
+     workHand.set(work.x+fz*g.x-fx*(.09-g.z),work.y+.075-g.press,work.z-fx*g.x-fz*(.09-g.z));roll=sign*1.45;
+    }
+    // Il polso sta dietro le dita: si arretra di un palmo verso il corpo.
+    workHand.x-=fx*.075;workHand.z-=fz*.075;
+    chest.worldToLocal(workHand);
+    normalPole.set(sign*.62,-.80,-.16);
+    workEnd.setFromEuler(workEuler.set(turning?-1.35:-1.18,0,roll,'ZYX'));
+    solve(chain,workHand,normalPole,workEnd);
+    chain.first.quaternion.slerp(keep[0],1-w);chain.mid.quaternion.slerp(keep[1],1-w);chain.end.quaternion.slerp(keep[2],1-w);
+   }
+   contactsFresh=false;
+  }
   function pointAt(point){
    if(rolling)return false;
    if(!point||!Number.isFinite(point.x+point.y+point.z))return false;
@@ -1910,11 +1955,11 @@
    lastUpper=upper;
    reloadRig?.step(dt,state);
    if(regalia){
-    regalia.pose(upper,applyHeadTaunt);
+    regalia.pose(upper,applyHeadTaunt);workPose(state.work);
    }else if(weapon){
     if(state.aimTarget&&Number.isFinite(state.aimTarget.x+state.aimTarget.y+state.aimTarget.z))aimPoint.copy(state.aimTarget);
     else defaultAim(state,aimPoint);
-    placeArms(aimPoint,deviceKick);
+    placeArms(aimPoint,deviceKick);workPose(state.work);
    }else{
     const high=clamp(Number.isFinite(state.impactHeight)?state.impactHeight:.62,0,1);
     const bend=flinch*(.13+.16*high);
