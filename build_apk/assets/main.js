@@ -24,7 +24,7 @@
   ];
   const clamp = (v,lo,hi) => Math.min(hi, Math.max(lo,v));
   const shortest = a => Math.atan2(Math.sin(a),Math.cos(a));
-  const progress = {unlocked:1, best:{}, completed:false};
+  const progress = {unlocked:1, best:{}, stars:{}, completed:false};
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE) || '{}');
     progress.unlocked = clamp(Math.floor(Number(saved.unlocked)||1),1,LEVELS.length);
@@ -32,6 +32,7 @@
     if(saved.completed===true&&progress.unlocked===9)progress.unlocked=10;
     progress.completed = saved.completed===true&&progress.unlocked===LEVELS.length;
     if (saved.best && typeof saved.best === 'object') progress.best = saved.best;
+    if (saved.stars && typeof saved.stars === 'object') progress.stars = saved.stars;
   } catch (_) { /* A fresh profile can always start the first encounter. */ }
   const COOP_SAVE = 'ultimo-turno.coop.progress.1';
   const coopProgress = {unlocked:1,best:{},completed:false};
@@ -199,7 +200,8 @@
   };
   // The city sets its own view (docs §2): far plane, fog density and no floor mirror.
   const openView=()=>world?.open?.view||null;
-  const fogDensity=kind=>kind==='openworld'?openView()?.fogDensity||NIGHT.density.openworld:NIGHT.density[kind]||.085;
+  const coveredFog=kind=>world?.journey?.fog||NIGHT.density[kind]||.085;
+  const fogDensity=kind=>kind==='openworld'?openView()?.fogDensity||NIGHT.density.openworld:coveredFog(kind);
   function lightWorld(kind) {
     const [top,bottom,fog] = climates[kind];
     sun.castShadow=!horror&&quality.high;
@@ -971,6 +973,7 @@
     if(type==='bossSilence'){if(!data.actor||bossActor===data.actor)silenceBoss();return;}
     if(type==='reload'&&playMechanism(data.weapon,data.duration))return;
     if(type==='banner'){ui.banner?.(data.text);return;}
+    if(type==='task')type='lift';
     if(type==='bodyImpact'){
       const {victim,source,at,direction,normal,zone,killed,damage}=data;
       lastImpact={victim,source,zone,targetId:data.targetId,at:{...at},direction:{...direction},
@@ -1085,10 +1088,12 @@
     src.connect(band);band.connect(volume);volume.connect(soundBus(type==='crumble'?'ambient':'effects'));
     src.start(t);src.stop(t+length+.02);src.onended=()=>{src.disconnect();band.disconnect();volume.disconnect();};
   }
-  function makeWorld(kind,level) {
+  // Arcade levels are the stops of one journey (stages.js); Training keeps the old maps.
+  const journeyLevel=(kind,level,mode)=>mode==='training'||kind==='empty'||kind==='openworld'?0:level|0;
+  function makeWorld(kind,level,mode='arcade') {
     if(world){ world.dispose();world=null; }
     worldKind=kind;
-    world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level),
+    world=window.ArcWorld.create(kind,scene,{stage:parliamentStage(level),level:journeyLevel(kind,level,mode),
       onPropBreak:prop=>{environmentAudio?.broken(prop);if(prop?.light>=0)atmosphere?.killLight?.(prop.light);}});
     world.setLowQuality(quality.low,quality.profile);
     atmosphere?.setWorld(world);atmosphere?.setHorror(horror);
@@ -1327,8 +1332,8 @@
     session={mode,world:kind,level,open:openWorld};exitPath=[];exitPathTime=-Infinity;routeTarget=null;
     horror=true;
     // Only a pristine world prepared under the intro may be reused.
-    if(!preparedHero||worldKind!==kind||kind==='parliament'&&world.parliamentStage!==parliamentStage(level)){
-      makeWorld(kind,level);
+    if(!preparedHero||worldKind!==kind||(world.journey?.level||0)!==journeyLevel(kind,level,mode)||!world.journey&&kind==='parliament'&&world.parliamentStage!==parliamentStage(level)){
+      makeWorld(kind,level,mode);
     }
     placeAtSpawn();
     player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
@@ -1395,6 +1400,8 @@
     ui.showGame();startAmbience();
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
+    // Say where this place is and how it follows from the previous one.
+    if(world.journey)ui.banner?.(world.journey.enter);
   }
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
@@ -1405,6 +1412,7 @@
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
       save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,session.level+1));
+      if(!pair&&stats?.stars)save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
       if(session.level===LEVELS.length)save.completed=true;
       try{localStorage.setItem(pair?COOP_SAVE:SAVE,JSON.stringify(save));}catch(_){}
       syncHeroUnlocks(true);
@@ -1640,7 +1648,7 @@
       hemisphere.intensity+=((inside?NIGHT.hemi:1.44)-hemisphere.intensity)*blend;
     }else if(world&&world.kind!=='empty'){
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
-      const density=covered?NIGHT.density[world.kind]:world.kind==='ship'?.025:.039;
+      const density=covered?coveredFog(world.kind):world.journey?.air||(world.kind==='ship'?.025:.039);
       scene.fog.density+=(density-scene.fog.density)*blend;
       hemisphere.intensity+=((covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44)-hemisphere.intensity)*blend;
     }
@@ -2178,6 +2186,7 @@
     equip(id){const ok=combat?.equip(id);sendHUD();return ok;},
     buy(id){const r=combat?combat.buy(id):window.ArcCombat.menuStore.buy(id);sendHUD();return r;},
     shopStatus(){return combat?.shopStatus()||window.ArcCombat.menuStore.status();},
+    stageStars(level){return clamp(progress.stars[level]|0,0,3);},
     stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},

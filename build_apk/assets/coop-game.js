@@ -58,7 +58,7 @@
   // 2.0, append only (docs/V2_0.md §5.4): fury, kunai and power-up seconds.
   'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9').split(' ');
  // dashCooldown and counterReady drive the samurai buttons on the guest (ui.js samuraiHUD).
- const flags='akUnlocked crossing waitingMate exitRequired bossFalling bossCharging rivalFalling rivalCharging counterReady'.split(' ');
+ const flags='akUnlocked crossing waitingMate exitRequired bossFalling bossCharging rivalFalling rivalCharging counterReady tasking'.split(' ');
  const DASH_COOLDOWN=host.UTSwordMoves?.moves[host.UTSwordMoves.DASH]?.cooldown??1.6;
  const FURY_SECONDS=host.UTSwordMoves?.FURY_SECONDS??8,FURY_LOCK=host.UTSwordMoves?.FURY_LOCK??12;
  const KUNAI_COOLDOWN=host.UTSwordMoves?.KUNAI_COOLDOWN??4,PW_MAX=60.01;

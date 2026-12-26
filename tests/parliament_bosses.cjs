@@ -64,7 +64,7 @@ function scenario(level,rivalFirst){
       const {count,ambush,woken}=game._props();
       assert.equal(count,8);assert.equal(ambush,4);assert.equal(woken,0);
     }
-    const total=65+(level-10)*5;
+    const total=ArcCombat.levels[level-1];
     player.invulnerable=true;
     assert.equal(game.state().total,total);
     assert.equal(game.state().sectorHalf,null);
@@ -85,7 +85,7 @@ function scenario(level,rivalFirst){
     assert.equal(state.bossName,labels[level-10]);
     assert(state.bossFalling);
     assert.equal(game.liveBoss.model.root.name,state.bossName);
-    assert.equal(state.bossHp,(final?125:85+10*(level-10))*34);
+    assert.equal(state.bossHp,(final?116:60+(level-1)*6)*34);
     if(final){
       assert.equal(entrants[0].frame,entrants[1].frame);
       assert.equal(state.rivalName,'Saliveriscia');

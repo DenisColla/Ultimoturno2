@@ -131,12 +131,12 @@ async function run(){
   assert(a.link.setPaused(false));
   await until(()=>!b.link.paused,'host resume');
   assert.deepEqual(a.pauses,[true,false]);assert.deepEqual(b.pauses,a.pauses);
-  const stats={kills:12,score:0,level:1,mode:'coop'};
+  const stats={kills:14,score:0,level:1,mode:'coop'};
   assert(!b.link.end(true,stats));assert(a.link.end(true,stats));
   await until(()=>b.results.length,'shared result');
   assert.deepEqual(a.results,[[true,stats]]);assert.deepEqual(a.results,b.results);
   const players=[a,b];
-  const quotas=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+  const quotas=[14,22,26,31,34,36,38,41,43,46,48,50,54];
   // Defeat, then retry aboard the ship. Keep the same two sockets throughout.
   const stages=[2,3,4,5,6,6,7,8,9,10,11,12,13];
   for(const [i,stage] of stages.entries()){

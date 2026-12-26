@@ -138,7 +138,7 @@ class Painter:
 
 
 def footwear(p, sneaker, boot, bronze):
-    # Due fianchi distinti, entrambi con tre strisce intere nel caso presidenziale.
+    # Due fianchi distinti; la scarpa chiara ha una sola fascia laterale continua.
     for y, side in ((327, 1), (387, -1)):
         def path(points):
             return [q for x, dy in zip(points[::2], points[1::2])
@@ -161,9 +161,7 @@ def footwear(p, sneaker, boot, bronze):
             p.dot(256+side*(d-11),y+9+3*i,1.35,seam,125)
             p.line(path([d+38, 9+i*3,d+44,9+i*3]), mix(leather, 15), 1.8, 151)
         if sneaker:
-            for i in range(3):
-                x = 26+10*i
-                p.poly(path([x,38,x+10,15+i*4,x+16,16+i*4,x+6,38]),(8,8,10),151,97)
+            p.poly(path([8,29,60,33,88,36,88,40,60,38,8,35]),(28,38,46),151,97)
             for x in range(5,91,3):
                 p.line(path([x,45,x,47]),mix(sole,-30),.55,144)
         if boot:
@@ -191,8 +189,7 @@ def scalp(p, color, hair, key, rng):
                 p.line([center-51,y-6,center,y,center+52,y-8],mix(hair,-29),7,133)
                 p.line([center-51,y-7,center,y-1,center+52,y-9],hair,5,142)
         if key == "candelabrum_boss":
-            p.dot(center, 12, 19, (21,24,29),128,188,.64)
-            p.line([center-14,18,center,21,center+14,18], (81,84,89),.9,135)
+            p.line([center-18,14,center,18,center+18,14], GOLD,2,150)
         p.line([center-21,55,center-19,68,center,81,center+19,68,center+21,55],
                mix(color,-33),4,99,148)
 
@@ -298,9 +295,8 @@ def tailor(identifier, recipe):
             p.dot(l+27,257,7,(32,31,31),155,46)
             p.line([l+23,253,l+27,257,l+32,254],GOLD,1,168)
         if dictator and onleft:
-            p.box(l,123,55.8,33,(159,30,24),139,179)
-            p.dot(l+27,139,13,(234,222,199),141,173)
-            p.poly([l+27,131,l+34,139,l+27,147,l+20,139],INK,147)
+            p.box(l,123,55.8,33,(74,82,88),139,179)
+            p.box(l,136,55.8,7,(201,154,62),145,120)
     if olive:
         p.poly([101,69,128,79,155,69,158,111,135,222,137,281,119,281,121,222,98,111],
                shirt,125,179)
@@ -400,13 +396,8 @@ def tailor(identifier, recipe):
             for t in np.linspace(0,1,34):
                 p.dot(128+s*(1-t)*29,80+73*t-.9*math.sin(math.pi*t),1.43,
                       GOLD if int(34*t)%2 else mix(GOLD,47),182,54)
-        for s in (-1,1):
-            p.line([128,166+s*12,138,166-s*6,118,166-s*6,128,166+s*12],GOLD,2.3,192,48)
-        p.line([179,100,179,119],GOLD,1.4,164,52)
-        p.line([174,119,184,119],GOLD,1.4,164,52)
-        for dx in (3,6,9):
-            p.line([179-dx,100,179-dx,103+dx,179,106+dx,179+dx,103+dx,179+dx,100],
-                   GOLD,1.2,163,54)
+        p.dot(128,164,12,GOLD,192,48)
+        p.dot(128,164,7,(150,44,22),182,64)
     if dictator or coat:
         p.box(56,212,144,14,(31,28,28),158,112)
         p.box(115,211,26,16,metal,167,71)
@@ -435,7 +426,7 @@ def tailor(identifier, recipe):
             p.line([cx,94,cx+23,145,cx,204,cx-23,145,cx,94],GOLD,2,182,52)
             p.poly([cx,120,cx+9,148,cx,180,cx-9,148],(244,81,22),183,61)
             p.line([cx,136,cx,167],(255,211,103),3,191,56)
-    footwear(p, recipe.get("footwear") == "white_adidas_3stripes", dictator, bronze)
+    footwear(p, recipe.get("footwear") == "white_sneakers", dictator, bronze)
     return p.finish(seed)
 
 

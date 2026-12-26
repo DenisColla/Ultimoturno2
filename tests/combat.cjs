@@ -79,7 +79,7 @@ game.dispose();
 // boss dal tetto, uscita) richiede le mappe vere: la coprono coop_levels.cjs --solo,
 // game_presets.cjs e parliament_bosses.cjs. Qui resta la prima fase su un settore solo.
 const totals=ArcCombat.levels;
-assert.deepEqual(totals,[10,20,30,35,40,45,50,55,60,65,70,75,80]);
+assert.deepEqual(totals,[12,18,22,26,28,30,32,34,36,38,40,42,45]);
 for(let lv=1;lv<=totals.length;lv++){
  const f=fixture('arcade',lv),g=f.game;
  assert.equal(g.toggleTargets(),false);assert.equal(g.state().total,totals[lv-1]);

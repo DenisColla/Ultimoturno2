@@ -51,7 +51,7 @@ Il quarto personaggio si acquista dal menu Personaggio con 7.000.000 Lek della p
 - All’atterraggio dei boss dei livelli 3, 6 e 9 riprodurre le registrazioni 1, 2 e 3 dei boss tramite `worldVoice`. Mantenere l’urlo ben udibile da lontano e aumentare il riverbero con la distanza. Conservare la frase in corso durante la trasformazione di Baal.
 - Nei primi tre mondi ci sono nove boss parlanti. Entrata dall'alto sul piano del giocatore e velocità ridotta del 10%. Seconda fase Baal al livello 6. Il boss z8 chiude il terzo mondo al livello 9.
 - Ogni impatto su un nemico vivo aggiunge una nube rossa alla ferita. Durata massima di 0,32 s, quattro particelle in Alta, tre in Media e due in Bassa. Riutilizzare il gruppo di effetti esistente.
-- Il nome sulla barra della vita segue la testa del boss quando è visibile e c’è spazio. Il campo testuale `hudName` in entrambi i roster indica Donald Trump al livello 3, Benjamin Netanyahu al 6 ed Edi Rama al 9. Gli altri sei conservano il nome di `roster.js`. In fase due prevale il nome di Baal. I modelli, gli identificatori e le voci restano invariati.
+- Il nome sulla barra della vita segue la testa del boss quando è visibile e c’è spazio. I nomi sono di fantasia: `hudName` indica Il Magnate al livello 3, Il Cerimoniere al 6 e L’Architetto al 9. Gli altri conservano `displayName` di `roster.js`. In fase due prevale il nome di Baal. I modelli, gli identificatori e le voci restano invariati.
 
 ## Quarto mondo e co-op
 

@@ -9,7 +9,7 @@ assert(order.every((x,i)=>x>=0&&(!i||x>order[i-1])));
 // 1.9.0: the city before worlds.js, the samurai moves after the sword pose,
 // the wave rules before combat.js (docs/OPEN_WORLD.md §1).
 // 2.0.0: upgrades and wardrobe after the enemy rigs, the power-ups after the wave rules (docs/V2_0.md §7).
-for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','worlds'],['ow-waves','combat','coop-replica'],
+for(const chain of [['sword-pose','sword-moves','skanderbeg'],['openworld','stages','worlds'],['stages','campaign'],['ow-waves','combat','coop-replica'],
  ['enemy-rigs','upgrades','wardrobe','sword-pose'],['ow-waves','powerups','combat']]){
  const at=chain.map(n=>html.indexOf('src="'+n+'.js"'));
  assert(at.every((x,i)=>x>=0&&(!i||x>at[i-1])),'ordine degli script: '+chain.join(' < '));
@@ -40,7 +40,8 @@ function start(lan,online=false,heroes={},globals={}){
  const $=document.getElementById=id=>body.find(id);
  document.createElement=()=>new Element();
  document.querySelectorAll=()=>[];
- const window=Object.assign(new EventTarget(),{ArcEconomy:{format:String},matchMedia:()=>({matches:false})},globals);
+ const stages={};vm.runInNewContext(load('stages.js'),{window:stages});
+ const window=Object.assign(new EventTarget(),{UTStages:stages.UTStages,ArcEconomy:{format:String},matchMedia:()=>({matches:false})},globals);
  if(lan)window.TurnoLAN={};
  window.UTRelay={available:()=>online};
  const events=[];
@@ -213,7 +214,7 @@ for(const online of [true,false]){
  if(online)$('cancelCoopLoad').click();else ui.back();
  assert.equal(ui.screen,'coop');assert.equal(events.pop(),'leave');
 }
-const stages=[12,24,36,42,48,54,60,66,72,78,84,90,96];
+const stages=[14,22,26,31,34,36,38,41,43,46,48,50,54];
 for(const online of [true,false]){
  const {$,ui,events,key}=start(true,online);
  ui.setProgress(13);ui.openCoop();$('coopStage').click();
@@ -290,14 +291,14 @@ for(const online of [true,false]){
  }
  ui.back();ui.setCoopProgress(2);ui.openCoop();
  $('coopJoin').click();ui.coopStatus('connected',{level:13,host:false});ui.showLoading('parliament',13,1500);ui.showGame();
- assert.equal($('countValue').textContent,'96');
+ assert.equal($('countValue').textContent,'54');
  ui.finish(true,{mode:'coop',level:13,kills:96});$('coopRetry').click();
  assert.match(text($('coopStage')),/Livello 2/);
  ui.coopStatus('connected',{level:2,host:true});ui.showLoading('house',2,1500);ui.showGame();
- ui.setCoopProgress(3);ui.finish(true,{mode:'coop',level:2,kills:24});$('coopNext').click();
+ ui.setCoopProgress(3);ui.finish(true,{mode:'coop',level:2,kills:22});$('coopNext').click();
  ui.coopStatus('ready',{local:true,peer:true});
  ui.coopStatus('connected',{level:3,host:true});ui.showLoading('house',3,1500);ui.showGame();
- assert.equal($('countValue').textContent,'36');
+ assert.equal($('countValue').textContent,'26');
  ui.updateHUD({mateName:'Aaron Velai',mateWeapon:'mp5'});ui.openPause();
  assert.match(text($('panelBody')),/Aaron Velai · MP5-SD/);$('leaveBtn').click();
  assert.match(text($('coopStage')),/Livello 3/);
