@@ -464,7 +464,7 @@ function boulevard(T,parent,resources,clock){
 }
 
 function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,stairs,stairZones,akAmmoSpawns,
- lightSites,registerProp,shape,box,cyl,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
+ lightSites,registerProp,shape,box,cyl,kit,stack,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
  const wings=stage>=2,outside=stage>=3,PI=Math.PI,rise=.24,upper=rise*6;
  const cream='#dfc7a2',ivory='#fff0cc',wood='#87482f',mahogany='#653328',leather='#9e2335',
   red='#941e31',brass='#dda956',lamp='#ffc06a',dark='#292433',stone='#918b84',blue='#537685';
@@ -729,26 +729,16 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   portals('z',s*22,mid-length/2,mid+length/2,[[mid,y]],true,cream,7.3,3.24);
   sign(0,name,s*21.78,y+3.44,mid,-s*PI/2,2.65);
   if(high){
-   for(const end of [-1,1]){
-    for(let i=0;i<5;i++){
-     b(mahogany,x,y+.10+.51*i,mid+end*(length*.5-.51),4.4,.09,.65,'walnut');
-     for(let j=0;j<12;j++){
-      const tag=j+3*i;
-      b([leather,blue,brass,cream][tag%4],x-1.94+.355*j,y+.38+.51*i,mid+end*(length*.5-.51),.31,.45,.53);
-     }
-    }
-    block(wood,x,y,mid+end*(length*.5-.58),4.55,.20,.74,'walnut');
-    addSolid(x,y,mid+end*(length*.5-.58),4.55,2.72,.72);
-   }
+   // Librerie a moduli: si spacca il ripiano colpito, poi viene giù il resto.
+   for(const end of [-1,1])stack(0,{x,y,z:mid+end*(length*.5-.58),yaw:end>0?PI:0,cols:4,rows:5,w:1.13,h:.53,d:.6,
+    names:s<0?['bind0','old1','cart0','bind1']:['old0','new0','old1','new1','old2','new2'],seed:end+s*3+9,hp:42,matter:'wood',tint:'#8a5a34'});
    writingTable(x+.45*s,y,mid,1.3,3.3);
   }else if(mid>5){
    writingTable(x+.3*s,y,mid,1.28,4.3);
    for(const side of [-1,1])for(const offset of [-1.4,0,1.4]){
     const cx=x+.30*s+1.1*side,cz=mid+offset;
     registerProp(0,40,'fabric',null,()=>{
-     b(leather,cx,.45,cz,.69,.14,.67);
-     b(leather,cx+.31*side,.78,cz,.11,.73,.68);
-     cyl(0,dark,cx,.20,cz,.31,.40,.31,'metal');
+     kit(0,'chair',leather,cx,0,cz,-side*PI/2);
      addSolid(cx,0,cz,.69,1.12,.68);
     });
    }

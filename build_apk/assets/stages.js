@@ -7,9 +7,10 @@
 const PI=Math.PI;
 // Missioni: 'use' ferma il giocatore accanto a un punto, 'hold' presidia una zona,
 // 'break' distrugge un oggetto (o lo si smonta restandogli accanto).
-// 'slam' chiude un'imposta al volo, 'sabotage' è un impianto da fare a pezzi: spari, lama
-// o quattro spallate restandogli addosso (un colpo ogni BLOW secondi, combat-missions.js).
-const KINDS={slam:{radius:1.55,seconds:.32},hold:{radius:3.4,seconds:25},break:{radius:1.45,seconds:2.4},sabotage:{radius:1.6,seconds:2.4}};
+// 'slam' chiude un'imposta al volo. 'turn' gira un volante e 'type' digita su una tastiera, con le
+// mani: basta fermarsi davanti, il lavoro fatto non si perde (world.workAt, actors.js).
+// Un oggetto da rompere cede a spari, lama o spallate, un colpo ogni BLOW secondi (combat-missions.js).
+const KINDS={slam:{radius:1.55,seconds:.32},hold:{radius:3.4,seconds:25},break:{radius:1.45,seconds:2.4},turn:{radius:1.25,seconds:2.2},type:{radius:1.25,seconds:2.6}};
 const BLOW=.6;
 
 // ---- Pezzi comuni -----------------------------------------------------------
@@ -18,26 +19,22 @@ function lamp(t,k,x,y,z,facing=0){
  return t.dyn(k,[['#ffc53a',x+Math.sin(facing)*.09,y,z+Math.cos(facing)*.09,.17,.17,.17]]);
 }
 function lit(t,g){return ()=>{for(const m of g.children)m.material.color.setHex(0x4fe3ff)}}
+// Volante su colonna: gira davvero, sotto le mani di chi lo prende.
 function valve(t,s,k,x,z,facing,label){
- const y=k*t.H,sx=Math.sin(facing),sz=Math.cos(facing);
- t.cyl(k,'#4a2a20',x-sx*.32,y+1.0,z-sz*.32,.2,2.0,.2,'metal');
- const prop=t.registerProp(k,72,'metal',null,p=>{
- p.tint='#8a3a2a';t.cyl(k,'#6d3a2a',x-sx*.32,y+1.0,z-sz*.32,.34,1.9,.34,'metal');
- t.shape(k,'ring','metal','#e8b23a',x-sx*.08,y+1.18,z-sz*.08,.72,.72,.72,0,facing);
- for(let i=0;i<3;i++)t.shape(k,'box','metal','#e8b23a',x-sx*.08,y+1.18,z-sz*.08,.06,.62,.05,0,facing,i*PI/3);
- t.addSolid(x-sx*.32,y,z-sz*.32,.42,2.0,.42);
- });
- t.task(s,'sabotage',x+sx*.75,y,z+sz*.75,label,lit(t,lamp(t,k,x-sx*.32,y+2.12,z-sz*.32,facing)),prop);
+ const y=k*t.H,sx=Math.sin(facing),sz=Math.cos(facing),bx=x-sx*.32,bz=z-sz*.32;
+ t.kit(k,'valve','#8a3a2a',bx,y,bz,facing);t.addSolid(bx,y,bz,.42,2.1,.42);
+ const q=t.task(s,'turn',x+sx*.3,y,z+sz*.3,label,lit(t,lamp(t,k,bx,y+2.18,bz,facing)));
+ q.yaw=facing+PI;q.hand={x:bx+sx*.07,y:y+1.18,z:bz+sz*.07};q.wheel=t.wheel?.(k,bx+sx*.05,y+1.18,bz+sz*.05,facing);
+ return q;
 }
+// Terminale con tastiera: si digita in piedi, lo schermo risponde.
 function panel(t,s,k,x,z,facing,label){
  const y=k*t.H,sx=Math.sin(facing),sz=Math.cos(facing),along=Math.abs(sz)>.5;
- t.box(k,'#1d272e',x,y+.95,z,.1,1.9,.1,'metal');
- const prop=t.registerProp(k,72,'glass_tech',null,p=>{
- p.tint='#486873';t.solidBox(k,'#2b3b47',x,y,z,along?1.2:.5,1.9,along?.5:1.2,'metal');
- for(let i=0;i<4;i++)t.box(k,i%2?'#e2b04a':'#5f7887',x+sx*.27,y+.62+i*.26,z+sz*.27,along?.8:.03,.09,along?.03:.8,'metal');
- });
- prop.satire='panel';
- t.task(s,'sabotage',x+sx*1.1,y,z+sz*1.1,label,lit(t,lamp(t,k,x,y+1.98,z,facing)),prop);
+ t.kit(k,'console','#486873',x,y,z,facing);t.addSolid(x,y,z,along?.96:.62,1.45,along?.62:.96);
+ const q=t.task(s,'type',x+sx*.68,y,z+sz*.68,label,lit(t,lamp(t,k,x-sx*.13,y+1.56,z-sz*.13,facing)));
+ q.yaw=facing+PI;q.hand={x:x-.1*sz+sx*.17,y:y+.93,z:z+.1*sx+sz*.17};
+ q.screen=t.screen?.(k,x-.16*sz+sx*.072,y+1.165,z+.16*sx+sz*.072,facing);
+ return q;
 }
 function breakable(t,s,k,x,z,label,draw,w=.9,h=1.1,hp=70,matter='wood'){
  const y=k*t.H;
@@ -46,82 +43,34 @@ function breakable(t,s,k,x,z,label,draw,w=.9,h=1.1,hp=70,matter='wood'){
  return prop;
 }
 function sealCrate(t,s,k,x,z){
- breakable(t,s,k,x,z,'Distruggi le casse di sigilli',y=>{
-  t.box(k,'#7a4b2b',x,y+.45,z,.92,.9,.92,'walnut');
-  for(const d of [-.36,.36])t.box(k,'#2c2320',x+d,y+.45,z,.09,.94,.96,'metal');
-  t.cyl(k,'#ffc53a',x,y+.93,z,.5,.07,.5,'glow');
-  t.box(k,'#fff0b0',x,y+.98,z,.1,.05,.34,'glow');t.box(k,'#fff0b0',x,y+.98,z,.34,.05,.1,'glow');
- });
+ breakable(t,s,k,x,z,'Distruggi le casse di sigilli',y=>t.kit(k,'seals','#7a4b2b',x,y,z));
 }
 // Il carico in movimento: un carrello a motore che gira tra i suoi punti finché qualcuno non lo ferma.
 function sealCart(t,s,k,points,label,hp,speed,ballots=false){
- t.cart(s,k,points,label,hp,speed,[
-  ['#2a3136',0,.34,0,1.36,.2,1.9],['#d59a2b',0,.5,1.02,1.4,.34,.16],['#12161a',-.6,.2,.62,.2,.4,.4],['#12161a',.6,.2,.62,.2,.4,.4],
-  ['#12161a',-.6,.2,-.62,.2,.4,.4],['#12161a',.6,.2,-.62,.2,.4,.4],[ballots?'#e9e0c8':'#7a4b2b',0,.86,-.12,1.14,.82,1.32],
-  ['#ffc53a',0,1.32,-.12,.62,.12,.62],['#4fe3ff',0,1.42,.74,.18,.18,.18]]);
+ t.cart(s,k,points,label,hp,speed,ballots?'ballots':'cargo');
 }
 function crate(t,k,x,z,s=.95,col='#80593a'){
  const y=k*t.H;
  t.registerProp(k,55,'wood',{kind:'floor',k,x1:x-s/2,x2:x+s/2,z1:z-s/2,z2:z+s/2},p=>{
-  p.tint=col;t.box(k,col,x,y+s/2,z,s,s,s,'teak');
-  for(const d of [-1,1]){t.box(k,'#4d3422',x+d*s*.44,y+s/2,z,.07,s*1.02,s*1.03,'walnut');t.box(k,'#4d3422',x,y+s/2+d*s*.44,z,s*1.03,.07,s*1.03,'walnut')}
+  p.tint=col;t.kit(k,'crate',col,x,y,z,Math.round((x*3+z*5)%4)*PI/2,s);
   t.addSolid(x,y,z,s,s,s);
  });
 }
 function barrel(t,k,x,z,col='#8a4a2c'){
  const y=k*t.H;
  t.registerProp(k,45,'metal',{kind:'floor',k,x1:x-.3,x2:x+.3,z1:z-.3,z2:z+.3},p=>{
-  p.tint=col;t.cyl(k,col,x,y+.45,z,.6,.9,.6,'metal');
-  for(const h of [.06,.45,.86])t.cyl(k,'#2d3336',x,y+h,z,.64,.05,.64,'metal');
+  p.tint=col;t.kit(k,'barrel',col,x,y,z,x*7+z*3);
   t.addSolid(x,y,z,.56,.9,.56);
  });
 }
-// Auto ferma: muso inclinato, abitacolo rastremato, paraurti, cerchi, specchietti e targa.
+// Auto ferma, dal modello scolpito: la vernice prende il colore, le bruciate sono spente e nere.
 function car(t,k,x,z,alongZ=true,col='#44525e',burnt=false){
- const y=k*t.H,b=(c,dx,dy,dz,w,h,d,m='matte')=>t.box(k,c,x+(alongZ?dx:dz),y+dy,z+(alongZ?dz:dx),alongZ?w:d,h,alongZ?d:w,m);
- const slope=(c,dx,dy,dz,w,h,d,tilt,m='metal')=>t.shape(k,'box',m,c,x+(alongZ?dx:dz),y+dy,z+(alongZ?dz:dx),alongZ?w:d,h,alongZ?d:w,alongZ?tilt:0,0,alongZ?0:-tilt);
- const body=burnt?'#3a322c':col,glass=burnt?'#14110f':'#31505c',dark='#15191c';
- slope(body,0,.56,0,1.78,.42,4.0,0);slope(body,0,.8,1.42,1.64,.1,1.3,.09);slope(body,0,.82,-1.6,1.64,.1,.9,-.06);
- slope(dark,0,.36,0,1.82,.12,3.5,0,'matte');
- for(const e of [-1,1]){slope(burnt?dark:'#8d979b',0,.46,e*2.04,1.8,.2,.16,0);slope(dark,0,.63,e*2.015,e>0?1.0:.5,.13,.03,0,'matte')}
- // Abitacolo: vetri inclinati davanti e dietro, montanti e tetto più stretto della cintura.
- slope(glass,0,1.08,.72,1.42,.62,.05,-.72,'metal');slope(glass,0,1.08,-1.22,1.42,.56,.05,.62,'metal');
- slope(glass,0,1.08,-.24,1.5,.44,1.62,0,'metal');slope(body,0,1.36,-.26,1.36,.07,1.42,0);
- for(const s of [-1,1]){
-  slope(body,s*.735,1.08,-.2,.05,.5,.09,0);slope(body,s*.70,1.09,.73,.07,.66,.07,-.72);slope(body,s*.70,1.09,-1.22,.07,.6,.07,.62);
-  slope(dark,s*.895,.6,.28,.012,.4,.02,0,'matte');slope(dark,s*.895,.6,-.78,.012,.4,.02,0,'matte');slope('#aeb6b8',s*.9,.74,-.02,.02,.03,.16,0);
-  slope(body,s*.96,.98,.62,.16,.11,.09,0);
-  if(!burnt){b('#ffe7b0',s*.62,.66,2.03,.34,.14,.04,'glow');b('#6d1a14',s*.64,.68,-2.03,.34,.12,.04)}
-  for(const e of [-1.28,1.28]){
-   const wx=x+(alongZ?s*.84:e),wz=z+(alongZ?e:s*.84),hx=x+(alongZ?s*.955:e),hz=z+(alongZ?e:s*.955);
-   slope(dark,s*.86,.62,e,.1,.3,.82,0,'matte');
-   t.shape(k,'cyl','matte','#101214',wx,y+.33,wz,.66,.22,.66,alongZ?0:PI/2,0,alongZ?PI/2:0);
-   t.shape(k,'hex','metal',burnt?'#4a3a30':'#a9b1b4',hx,y+.33,hz,.38,.03,.38,alongZ?0:PI/2,0,alongZ?PI/2:0);
-  }
- }
- b('#e8e4d2',0,.5,2.13,.5,.11,.02);b('#e8e4d2',0,.5,-2.13,.5,.11,.02);
+ const y=k*t.H,flip=Math.round(Math.abs(x*3+z))%2?PI:0;
+ t.kit(k,burnt?'wreck':'car',burnt?'#4a3f37':col,x,y,z,(alongZ?0:PI/2)+flip);
  t.addSolid(x,y,z,alongZ?1.8:4.24,1.42,alongZ?4.24:1.8);
 }
 function container(t,x,z,alongZ,col,floors=1,length=6){
- for(let i=0;i<floors;i++){
-  const y=i*2.6,w=alongZ?2.44:length,d=alongZ?length:2.44,tone=i%2?'#59646b':col;
-  t.box(0,tone,x,y+1.29,z,w,2.56,d,'metal');
-  for(let j=0;j<=length/.5;j++){
-   const u=-length/2+j*.5;
-   for(const s of [-1,1])t.box(0,j%12===0?'#20292f':tone,x+(alongZ?s*1.235:u),y+1.29,z+(alongZ?u:s*1.235),alongZ?.06:.2,2.36,alongZ?.2:.06,'metal');
-  }
-  for(const e of [-1,1])for(const q of [-1,1]){
-   const ex=e*(length/2-.02),qx=q*1.17;
-   t.box(0,'#20292f',x+(alongZ?qx:ex),y+1.29,z+(alongZ?ex:qx),.18,2.58,.18,'metal');
-   for(const h of [.07,2.52])t.box(0,'#8b9498',x+(alongZ?qx:ex),y+h,z+(alongZ?ex:qx),.24,.15,.24,'metal');
-   for(const r of [.38,.82]){
-    const px=q*r,pz=e*(length/2+.045);
-    t.cyl(0,'#b9c0c2',x+(alongZ?px:pz),y+1.28,z+(alongZ?pz:px),.045,2.36,.045,'metal');
-    t.box(0,'#d8a63c',x+(alongZ?px-q*.1:pz),y+1.12,z+(alongZ?pz:px-q*.1),alongZ?.24:.05,.05,alongZ?.05:.24,'metal');
-   }
-  }
-  for(const e of [-1,1])t.box(0,'#c9ced0',x+(alongZ?0:e*(length/2+.01)),y+1.29,z+(alongZ?e*(length/2+.01):0),alongZ?.07:.03,2.3,alongZ?.03:.07,'metal');
- }
+ for(let i=0;i<floors;i++)t.kit(0,'container',i%2?'#59646b':col,x,i*2.6,z,(alongZ?PI/2:0)+(i%2?PI:0),length/6,1,1);
  t.addSolid(x,0,z,alongZ?2.5:length+.05,2.6*floors,alongZ?length+.05:2.5);
 }
 // Barriera non distruttibile tra due settori, con il varco al posto giusto.
@@ -146,8 +95,7 @@ function ladder(t,k,x,z,h){
  for(let i=0;i<h/.32;i++)t.box(k,'#d9b257',x,k*t.H+.2+i*.32,z,.6,.05,.05,'metal');
 }
 function streetLamp(t,x,z,side){
- t.cyl(0,'#2c3135',x,2.3,z,.13,4.6,.13,'metal');t.box(0,'#2c3135',x+side*.55,4.58,z,1.2,.09,.09,'metal');
- t.box(0,'#ffd59a',x+side*1.05,4.5,z,.42,.09,.24,'beacon');
+ t.kit(0,'lamppost','#2c3135',x,0,z,side>0?0:PI);
  t.cyl(0,'#ffc06a',x+side*1.05,.03,z,4.4,.03,4.4,'lampPool');
  t.addSolid(x,0,z,.2,4.6,.2);t.lightSites.push({x:x+side*1.05,y:4.2,z,k:0,room:'Strada'});
 }
@@ -165,7 +113,7 @@ const flags=(t,x,z,yaw)=>t.flag?.(x,3.4,z,1.7,yaw);
 const L=[];
 L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.05,
  wet:true,light:{haze:0x1d2721,sky:3,lamp:1.7,reach:10.5,tint:0xffe2b4},
- goal:'Percorri il collettore, spacca le due valvole della cisterna e raggiungi la scala.',
+ goal:'Percorri il collettore, gira le due valvole della cisterna e raggiungi la scala.',
  enter:'La tua casa è circondata. Passa dalle fogne.',leave:'Sali la scala',
  spawn:{x:0,z:-38,yaw:0},exit:{x:5,z:38.2},gates:['Cisterna','Condotto nord'],share:[.34,.66,1],
  names:['Collettore','Cisterna','Condotto nord'],
@@ -185,12 +133,11 @@ L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.05,
     t.box(0,'#6c7263',cx,t.H-.3,z,6,.2,.5,'plaster');
    }
    pipes(t,0,cx-2.62,z1,z2,[2.55,2.95]);pipes(t,0,cx+2.7,z1,z2,[2.75]);
-   t.water(cx,(z1+z2)/2,2.1,z2-z1);
-   for(const s of [-1,1])t.box(0,'#3b4239',cx+s*1.12,.02,(z1+z2)/2,.16,.05,z2-z1,'plaster');
+   t.basin(cx-1.5,cx+1.5,z1<0?z1:z1+1.5,z1<0?z2-1.5:z2-3,.34,z1<0?2:3);
    for(let z=z1+5;z<z2;z+=8)t.lightFixture(0,cx+1.2,z,t.H-.52,'Fogne');
   };
   tunnel(0,-40,-7);tunnel(5,9,40);
-  t.water(0,1,8.6,9.6);
+  t.basin(-4.5,4.5,-4,6,.34,3);
   for(const [s,z] of niches.concat(north.map(([a,b])=>[a,b]))){
    const cx=z<0?0:5,x=cx+s*5.4;
    t.shape(0,'ring','metal','#3a3f3c',cx+s*5.92,1.35,z,2.3,2.3,2.3,0,PI/2);
@@ -200,7 +147,7 @@ L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.05,
   }
   for(const x of [-5.6,5.6])for(const z of [-3.4,5.4])column(t,0,x,z,.9,'#6c7263');
   for(const [x,z] of [[-7,1],[7,1],[0,-4]])t.lightFixture(0,x,z,t.H-.3,'Cisterna');
-  valve(t,1,0,-9.35,1,PI/2,'Spacca le valvole');valve(t,1,0,9.35,3,-PI/2,'Spacca le valvole');
+  valve(t,1,0,-9.35,1,PI/2,'Gira le valvole');valve(t,1,0,9.35,3,-PI/2,'Gira le valvole');
   t.sign(0,'Collettore B',-2.86,2.0,-35.4,PI/2,1.6);t.sign(0,'Uscita villa',5,2.75,39.86,PI,1.9);
   ladder(t,0,5,39.7,t.H);t.box(0,'#ffe2a8',5,t.H-.24,39.2,1.2,.04,1.2,'beacon');
   t.zone(0,'Collettore',-6,6,-40,-7);t.zone(0,'Cisterna',-10,10,-7,9);t.zone(0,'Condotto nord',-1,11,9,40);
@@ -233,15 +180,15 @@ L[2]={title:'La villa',base:'villa',fog:.064,
  }};
 L[3]={title:'Il giardino',base:'villa',fog:.05,
  light:{haze:0x1a2430,sky:2.3,lamp:1.4,reach:10},
- goal:'Sfascia gli argani del frutteto, manda in corto il portone e raggiungi la strada.',
+ goal:'Gira gli argani del frutteto, digita il codice del portone e raggiungi la strada.',
  enter:'Raggiungi la strada oltre il frutteto.',leave:'Esci in strada, verso il porto',
  spawn:{x:0,z:3.7,yaw:0},exit:{x:16.5,z:-12},gates:['Frutteto'],share:[.45,1],
  names:['Giardino','Frutteto'],
  sector:(x,z)=>x<8&&z>2||x<13&&z<8?0:1,
  build(t){
   barrier(t,0,'z',8,21,8,13.5,3,'Frutteto','#3a5140',2.6);
-  valve(t,0,0,-12.6,13.5,PI/2,'Sfascia gli argani del cancello');valve(t,0,0,2.6,20.2,PI,'Sfascia gli argani del cancello');
-  panel(t,1,0,20.9,-6,-PI/2,'Manda in corto il portone');panel(t,1,0,20.9,17,-PI/2,'Manda in corto il portone');
+  valve(t,0,0,-12.6,13.5,PI/2,'Gira gli argani del cancello');valve(t,0,0,2.6,20.2,PI,'Gira gli argani del cancello');
+  panel(t,1,0,20.9,-6,-PI/2,'Digita il codice del portone');panel(t,1,0,20.9,17,-PI/2,'Digita il codice del portone');
   for(const s of [-1,1])t.solidBox(0,'#8d7a63',16.5+s*2.1,0,-12.7,.8,3.1,.6,'plaster');
   t.box(0,'#33211a',16.5,1.35,-12.86,3.5,2.7,.12,'walnut');t.box(0,'#ffcc7c',16.5,3.05,-12.7,3.6,.12,.3,'beacon');
   t.sign(0,'Via del porto',16.5,3.45,-12.6,0,2.2);
@@ -252,7 +199,7 @@ L[3]={title:'Il giardino',base:'villa',fog:.05,
 const dock=['#92382c','#265e77','#a56a23','#34695f','#6a4a72'];
 L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
  wet:true,light:{haze:0x202c38,sky:2.5,lamp:1.6,reach:11},
- goal:'Svuota gli schedari tra i container, sblocca le gru e ferma il carrello dei Sigilli prima che salga a bordo.',
+ goal:'Leggi i registri tra i container, sblocca le gru e ferma il carrello dei Sigilli prima che salga a bordo.',
  enter:'La nave è ormeggiata in fondo al porto.',leave:'Sali a bordo dal portellone',
  spawn:{x:-14,z:-33,yaw:0},exit:{x:0,z:33.4},gates:['Banchina','Molo'],share:[.36,.7,1],
  names:['Deposito container','Banchina delle gru','Molo'],
@@ -268,12 +215,12 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
   container(t,-12,-7.6,false,dock[1],1);container(t,-15.6,8.6,true,dock[2],2);container(t,14,6,false,dock[3],1);container(t,2,8.4,false,dock[0],2);
   for(const s of [-1,1]){
    // Gru a cavalletto: gambe solide, trave alta e spie.
-   for(const z of [-4,3]){t.solidBox(0,'#d59a2b',s*8.5,0,z,.7,9,.7,'metal');t.box(0,'#2b3135',s*8.5,.4,z,1.3,.8,1.3,'metal')}
+   for(const z of [-4,3]){t.kit(0,'craneleg','#d59a2b',s*8.5,0,z);t.addSolid(s*8.5,0,z,1,9,1)}
    t.box(0,'#d59a2b',s*8.5,8.9,-.5,.9,.8,8.4,'metal');
   }
   t.box(0,'#d59a2b',0,9.5,-.5,24,.9,1.1,'metal');t.box(0,'#23323b',4,8.6,-.5,2,1.3,1.8,'metal');
   t.box(0,'#ffc53a',12,10.1,-.5,.3,.3,.3,'beacon');t.box(0,'#ffc53a',-12,10.1,-.5,.3,.3,.3,'beacon');
-  t.box(0,'#20272b',4,6,-.5,.06,4.2,.06,'metal');t.box(0,dock[0],4,4.9,-.5,2.4,1.2,5.6,'metal');
+  t.box(0,'#20272b',4,6,-.5,.06,4.2,.06,'metal');t.kit(0,'container',dock[0],4,3.9,-.5,PI/2);
   barrier(t,0,'x',-20,20,13,-9,3.2,'Molo','#4a565e',2.9);
   for(const [x,z] of [[-16,20],[-15,21.1],[14,19],[15.2,19.4],[8,25],[-6.5,28]])crate(t,0,x,z,1.05);
   for(const [x,z] of [[-18,-1],[-17.3,-.4],[17.6,-7],[18,17],[-3,17.6],[4.4,28.4],[17.8,-13]])barrel(t,0,x,z,'#34606e');
@@ -284,8 +231,8 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
   for(let x=-20;x<=20;x+=4)if(x)t.shape(1,'cyl','beacon','#c8a25a',x,5.8,36.18,.8,.08,.8,PI/2);
   t.box(1,'#05080a',0,1.7,36.14,3.8,3.5,.1);t.box(1,'#ffcf87',0,3.6,36.05,4.2,.16,.22,'beacon');
   t.box(0,'#56656c',0,.04,34.2,3.4,.08,2.4,'metal');t.sign(0,'Prora 7',0,4.35,36,PI,3.2);
-  panel(t,0,0,-19.3,-18,PI/2,'Svuota gli schedari del carico');panel(t,0,0,.4,-34.2,0,'Svuota gli schedari del carico');panel(t,0,0,19.3,-13,-PI/2,'Svuota gli schedari del carico');
-  panel(t,1,0,-19.3,3,PI/2,'Sblocca le gru a spallate');panel(t,1,0,19.3,-3,-PI/2,'Sblocca le gru a spallate');
+  panel(t,0,0,-19.3,-18,PI/2,'Leggi i registri del carico');panel(t,0,0,.4,-34.2,0,'Leggi i registri del carico');panel(t,0,0,19.3,-13,-PI/2,'Leggi i registri del carico');
+  panel(t,1,0,-19.3,3,PI/2,'Sblocca le gru dal terminale');panel(t,1,0,19.3,-3,-PI/2,'Sblocca le gru dal terminale');
   sealCart(t,2,0,[[15,16.6],[-10.6,16.6],[-10.6,22.4],[11,22.4],[11,29.6],[1,29.6]],'Distruggi il carrello dei Sigilli',240,1.55);
   for(const [x,z,s] of [[-19,-28,1],[19,-20,-1],[0,-13,1],[-19,-5,1],[19,2,-1],[-12,16,1],[12,16,-1],[-12,31,1],[12,31,-1],[-6,-32,1]])streetLamp(t,x,z,s);
   t.zone(0,'Deposito container',-20,20,-35,-10,false);t.zone(0,'Banchina delle gru',-20,20,-10,13,false);t.zone(0,'Molo',-20,20,13,35,false);
@@ -296,14 +243,14 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
  }};
 L[5]={title:'La stiva',base:'vessel',fog:.056,
  light:{haze:0x1b2831,sky:2.5,lamp:1.8,reach:10.5,tint:0xffd9a0},
- goal:'Sabota i generatori della bolla, distruggi le casse di sigilli e sali in coperta.',
+ goal:'Spegni i generatori della bolla, distruggi le casse di sigilli e sali in coperta.',
  enter:'Il portellone si chiude. Attraversa la nave dall’interno.',leave:'Sali la scala, in coperta',
  spawn:{x:0,z:23,yaw:PI},exit:{x:6.5,y:1,z:-15},gates:['Corridoi','Stiva centrale','Ponte scoperto'],exitGate:true,share:[.34,.62,1],
  names:['Sala macchine','Corridoi di servizio','Stiva centrale','Scala'],
  sector:(x,z,y)=>y>.1||x>-5&&x<5&&z>-17&&z<-13?3:z>4.4?0:z>-11.5?1:2,
  build(t){
   barrier(t,0,'x',-10,10,4.4,0,2.6,'Corridoi','#4b616d');barrier(t,0,'x',-10,10,-11.5,-7.4,2.6,'Stiva centrale','#4b616d');
-  panel(t,1,0,-9.5,-1,PI/2,'Sabota i generatori');panel(t,1,0,9.5,-1,-PI/2,'Sabota i generatori');
+  panel(t,1,0,-9.5,-1,PI/2,'Spegni i generatori');panel(t,1,0,9.5,-1,-PI/2,'Spegni i generatori');
   sealCrate(t,2,0,-7,-24.4);sealCrate(t,2,0,7.6,-23.6);sealCrate(t,2,0,1,-19.6);sealCrate(t,2,0,8.2,-14.4);
   for(const [x,z] of [[-3,-24.6],[-1.9,-25],[4.2,-25.2],[9,-19],[-9,-20]])crate(t,0,x,z,1);
   t.sites(0,0,'Sala macchine',[[-2,12],[3,16],[-6.4,13.4],[6.4,13.4],[-8.8,9.8],[8.8,9.8],[0,7]]);
@@ -313,7 +260,7 @@ L[5]={title:'La stiva',base:'vessel',fog:.056,
  }};
 L[6]={title:'Ponte e prua',base:'vessel',storey:1,fog:.025,
  wet:true,light:{haze:0x22303c,sky:2.4,lamp:1.5,reach:10},
- goal:'Trasmetti l’SOS dalla plancia, distruggi l’ultimo carico e arriva a prua.',
+ goal:'Trasmetti l’SOS dalla plancia, gira i tre argani della scialuppa e arriva a prua.',
  enter:'Sei in coperta. Arriva fino a prua.',leave:'Cala la scialuppa a prua',
  spawn:{x:6.7,z:-15,yaw:0},exit:{x:0,z:24},gates:['Prua'],share:[.5,1],
  names:['Ponte scoperto','Prua'],
@@ -321,14 +268,14 @@ L[6]={title:'Ponte e prua',base:'vessel',storey:1,fog:.025,
  build(t){
   barrier(t,1,'x',-10,10,3.7,0,2.8,'Prua','#51626b',2.8);
   t.task(0,'hold',0,t.H,-18,'Trasmetti l’SOS dalla plancia',lit(t,lamp(t,1,0,t.H+2.95,-19.05)));
-  sealCrate(t,1,1,-3.4,16.4);sealCrate(t,1,1,3.4,16.4);sealCrate(t,1,1,2.6,20.6);
+  for(const [x,z,f] of [[-3.4,16.4,PI],[3.4,16.4,PI],[2.6,20.6,PI]])valve(t,1,1,x,z,f,'Gira gli argani della scialuppa');
   t.sites(1,0,'Ponte',[[8,-23],[-8,-22],[-8,-11],[8.6,-5],[-8,1.4],[0,-10],[8.6,-9.4],[0,-24.8]]);
   t.sites(1,1,'Prua',[[8,7],[5.7,10.6],[-5,11.6],[0,20],[0,12],[-8.6,10],[2.4,6]]);
   t.akAmmoSpawns.push(t.point(-7,t.H,-15),t.point(0,t.H,16));
  }};
 L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.045,
  light:{haze:0x282e32,sky:3.3,lamp:1.8,reach:11.5,tint:0xf2f3e6},
- goal:'Attraversa il parcheggio, spacca le valvole e scappa prima che la caldaia esploda.',
+ goal:'Attraversa il parcheggio, chiudi le valvole e scappa prima che la caldaia esploda.',
  enter:'Le bolle portano alla Compagnia. Entra dal garage.',leave:'Prendi l’ascensore, sali al CED',
  spawn:{x:-12,z:-29.4,yaw:0},exit:{x:0,z:29.6},gates:['Locale pompe','Sala macchine'],share:[.36,.68,1],
  names:['Parcheggio','Locale pompe','Sala macchine'],
@@ -351,13 +298,13 @@ L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.045,
   t.engine(0,-6.4,1.6);t.engine(0,5.6,1.4);
   for(const s of [-1,1])pipes(t,0,s*12.4,-6,9,[2.2,2.7,3.1],'#a4512f');
   for(const x of [-9,-3,3,9])t.shape(0,'cyl','metal',x%2?'#8b5a35':'#6b787c',x,t.H-.5,1.5,.3,14.6,.3,PI/2);
-  valve(t,1,0,-12.3,-2.6,PI/2,'Spacca le valvole del vapore');valve(t,1,0,12.3,5.4,-PI/2,'Spacca le valvole del vapore');valve(t,1,0,0,8.3,PI,'Spacca le valvole del vapore');
+  valve(t,1,0,-12.3,-2.6,PI/2,'Chiudi le valvole del vapore');valve(t,1,0,12.3,5.4,-PI/2,'Chiudi le valvole del vapore');valve(t,1,0,0,8.3,PI,'Chiudi le valvole del vapore');
   t.vapour(0,[[-6.4,1.6],[5.6,1.4],[-12,-2.6],[12,5.4],[0,6.6]]);
   for(const [x,z] of [[-8,-3.6],[8,-3.6],[0,0],[-8,6],[8,6]])t.lightFixture(0,x,z,t.H-.8,'Pompe');
   // Quadri elettrici, trasformatori e porta dell'ascensore.
   for(const s of [-1,1]){
-   for(let j=0;j<5;j++){t.solidBox(0,'#33454f',s*9.3,0,12.6+j*2.7,1,2.3,1.6,'metal');for(let r=0;r<4;r++)t.box(0,r===1?'#ffc444':'#5fdae3',s*8.77,.9+r*.3,12.6+j*2.7,.03,.06,.9,'glow')}
-   t.solidBox(0,'#3e4b45',s*4.2,0,17.2,2.2,2.1,2.2,'metal');for(let j=0;j<4;j++)t.box(0,'#5b6a62',s*4.2,.35+j*.46,17.2,2.32,.12,2.32,'metal');
+   for(let j=0;j<5;j++)t.stack(0,{x:s*9.3,z:12.6+j*2.7,yaw:-s*PI/2,cols:2,rows:3,w:.8,h:.77,d:.9,names:['elec0','elec1'],seed:j*7+s+3,hp:58,matter:'glass_tech',tint:'#4a5a60'});
+   t.kit(0,'transformer','#5b6a62',s*4.2,0,17.2,s>0?0:PI);t.addSolid(s*4.2,0,17.2,2.2,2.2,2.0);
    t.solidBox(0,'#24323a',s*1.62,0,30.6,.6,t.H,.4,'metal');
   }
   t.box(0,'#75868d',-.66,1.45,30.75,1.3,2.9,.12,'metal');t.box(0,'#75868d',.66,1.45,30.75,1.3,2.9,.12,'metal');
@@ -371,14 +318,14 @@ L[7]={title:'Il garage',W:19,D:32,H:3.8,indoor:true,fog:.045,
  }};
 L[8]={title:'La server farm',base:'tower',storey:1,fog:.056,
  light:{haze:0x18262f,sky:1.9,lamp:1.35,reach:10,tint:0xd8ecff},
- goal:'Manda in corto il CED e difendi la copia delle prove tra i server.',
+ goal:'Entra nel CED dal terminale e difendi la copia delle prove tra i server.',
  enter:'Qui ci sono le prove. Copiale.',leave:'Raggiungi le scale del laboratorio',
  spawn:{x:0,z:-9.4,yaw:PI/2},exit:{x:0,z:15.9},gates:['CED'],share:[.28,1],
  names:['Ingresso CED','Server farm'],
  sector:(x,z)=>z<-7.72?0:1,
  build(t){
   barrier(t,1,'x',-14,14,-7.72,0,2.6,'CED','#33485a');
-  panel(t,0,1,-12.4,-12.4,PI/2,'Manda in corto il CED');panel(t,0,1,12.4,-12.4,-PI/2,'Manda in corto il CED');
+  panel(t,0,1,-12.4,-12.4,PI/2,'Entra nel CED dal terminale');panel(t,0,1,12.4,-12.4,-PI/2,'Entra nel CED dal terminale');
   t.task(1,'hold',2.5,t.H,1.1,'Copia le prove, resta vicino ai server',lit(t,lamp(t,1,2.5,t.H+2.7,1.1)));
   t.box(1,'#ffcf87',0,t.H+2.95,16.84,2.6,.12,.12,'beacon');t.sign(1,'Laboratorio',0,t.H+3.25,16.8,PI,2.2);
   t.box(1,'#6f8290',0,t.H+1.4,16.86,2.4,2.8,.08,'metal');
@@ -398,7 +345,7 @@ L[9]={title:'Laboratorio attico',base:'tower',storey:2,fog:.056,
   barrier(t,2,'x',-13,13,8.6,0,2.6,'Laboratorio','#33485a');
   const y=2*t.H;
   for(const [x,z] of [[-4.6,5.9],[4.6,5.9],[-4.6,-5.9],[4.6,-5.9]])breakable(t,1,2,x,z,'Distruggi le capsule d’inchiostro',()=>{
-   t.cyl(2,'#2a3a44',x,y+.18,z,1.15,.36,1.15,'metal');t.cyl(2,'#2a3a44',x,y+2.35,z,1.15,.3,1.15,'metal');
+   t.kit(2,'capsule','#2a3a44',x,y,z,x>0?-PI/2:PI/2);
    t.cyl(2,'#d99a1e',x,y+1.25,z,.72,1.7,.72,'glow');t.cyl(2,'#9fd6de',x,y+1.27,z,.98,1.85,.98,'glass');
   },1.05,2.5,85,'glass_tech');
   t.sites(2,0,'Uffici',[[-10,14.4],[10,14.4],[-8,10.6],[8.4,10.6],[-11.6,11.6]]);
@@ -422,11 +369,10 @@ L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.024,
   for(const [x,z,a,b] of [[-5,-33,1,1],[6,-27,0,0],[-6.6,-20,1,0],[4.4,-18.6,0,1],[7,-6,1,1],[-4,-3,0,1],[-7.4,8,1,0]])car(t,0,x,z,!!a,'#5d2d29',!!b);
   // Barricate: new jersey, transenne e fuochi nei bidoni.
   barrier(t,0,'x',-14,14,-14,-5,3,'Prima barricata','#57524b',2.9,'plaster');barrier(t,0,'x',-14,14,14,4,3.2,'Piazza','#57524b',2.9,'plaster');
-  for(const [x,z] of [[2,-30],[-2.4,-24],[1.4,-8],[-1.4,3],[5.6,4.4],[-9.6,-9.6]]){t.solidBox(0,'#9a958a',x,0,z,2.3,.95,.55,'plaster');t.box(0,'#b3352c',x,.7,z,2.32,.16,.57)}
+  for(const [x,z] of [[2,-30],[-2.4,-24],[1.4,-8],[-1.4,3],[5.6,4.4],[-9.6,-9.6]]){t.kit(0,'jersey','#b3352c',x,0,z,PI/2);t.addSolid(x,0,z,2.3,.98,.55)}
   for(const [x,z] of [[-8,-36],[8,-21],[-3,-11],[8,9],[-8,1]]){barrel(t,0,x,z,'#3a2a22');t.fire(0,x,.95,z)}
   for(const [x,z] of [[-10.6,-4],[10.6,-9],[10.6,7]])breakable(t,1,0,x,z,'Zittisci gli altoparlanti',y=>{
-   t.cyl(0,'#30363a',x,y+1.2,z,.14,2.4,.14,'metal');
-   for(const s of [-1,1]){t.shape(0,'hex','metal','#5a666b',x+s*.26,y+2.2,z,.62,.5,.62,0,0,PI/2);t.box(0,'#ffc53a',x+s*.54,y+2.2,z,.04,.16,.16,'glow')}
+   t.kit(0,'horn','#5a666b',x,y,z,x>0?-PI/2:PI/2);
   },.6,2.5,55,'metal');
   for(let z=-38;z<13;z+=9){streetLamp(t,-9.6,z,1);streetLamp(t,9.6,z+4.5,-1)}
   // Facciata del Parlamento in fondo, sempre visibile come meta.
@@ -446,7 +392,7 @@ L[10]={title:'Il viale',W:25,D:44,H:4.6,indoor:false,fog:.024,
  }};
 L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
  light:{haze:0x2c241c,sky:2.0,lamp:1.6,reach:12.5},
- goal:'Sabota le porte dei corridoi e ferma il carrello delle schede false.',
+ goal:'Sblocca le porte dei corridoi e ferma il carrello delle schede false.',
  enter:'Sei dentro. Attraversa i corridoi del potere.',leave:'Scendi negli archivi',
  spawn:{x:0,z:-33,yaw:0},exit:{x:-11.6,z:32.6},gates:['Corridoi','Passi perduti'],share:[.3,.68,1],
  names:['Atrio','Corridoi','Sala dei passi perduti'],
@@ -476,7 +422,7 @@ L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
   office(-14,-3,6.6,11,-1);office(3,14.4,6.6,11,-1);
   for(const [x,z] of [[0,-14],[-12,-14],[12,-14],[0,-9],[-12,-4.8],[0,-4.8],[12,-4.8],[13,0],[-6.2,0],[-12,5],[0,5],[12,5],[0,9]]){t.lightFixture(0,x,z,t.H-.3,'Corridoi')}
   t.rug(0,0,-14.1,30,1.8);t.rug(0,0,-4.7,32,1.6);t.rug(0,0,5,32,1.6);
-  panel(t,1,0,17.4,0,-PI/2,'Sabota le porte di sicurezza');panel(t,1,0,-17.4,-9,PI/2,'Sabota le porte di sicurezza');panel(t,1,0,17.4,9,-PI/2,'Sabota le porte di sicurezza');
+  panel(t,1,0,17.4,0,-PI/2,'Sblocca le porte di sicurezza');panel(t,1,0,-17.4,-9,PI/2,'Sblocca le porte di sicurezza');panel(t,1,0,17.4,9,-PI/2,'Sblocca le porte di sicurezza');
   sealCart(t,2,0,[[-4.4,16],[-4.4,31],[4.4,31],[4.4,16]],'Ferma il carrello delle schede false',300,1.35,true);
   barrier(t,0,'x',-18,18,13,0,2.8,'Passi perduti','#8a6f4c',0,'plaster');
   t.rug(0,0,24,4,20);
@@ -494,7 +440,7 @@ L[11]={title:'Atrio e corridoi',W:21,D:36,H:4.8,indoor:true,fog:.036,
  }};
 L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.054,
  light:{haze:0x24221f,sky:2.2,lamp:1.6,reach:10.5},
- goal:'Forza le cassette delle chiavi e distruggi i Sigilli nel caveau.',
+ goal:'Apri le cassette delle chiavi e distruggi i Sigilli nel caveau.',
  enter:'I contratti sono qui sotto. Distruggi i Sigilli.',leave:'Montacarichi: porta dritto in aula',
  spawn:{x:-12,z:-26.4,yaw:0},exit:{x:0,z:26.4},gates:['Caveau'],share:[.45,1],
  names:['Archivio','Caveau'],
@@ -502,26 +448,19 @@ L[12]={title:'Archivi dei Sigilli',W:17,D:29,H:4,indoor:true,fog:.054,
  floor:{1:['#4d5150','plaster']},ceiling:'#3b3f40',edge:{col:'#5c6263',type:'plaster'},
  build(t){
   t.paint(0,-15,15,-28,0);t.paint(0,-12,12,0,28);t.boundaries(0);
-  const shelf=(x,z,len)=>{
-   t.solidBox(0,'#4b3a2a',x,0,z,len,2.5,.72,'walnut');
-   for(let r=0;r<4;r++)for(let j=0;j<len/.42-1;j++){
-    const c=['#8a7652','#6d4a3a','#5b6a68','#94866a','#7a2f2b'][Math.abs(j*3+r*7+Math.round(x+z))%5];
-    for(const s of [-1,1])t.box(0,c,x-len/2+.36+j*.42,.42+r*.58,z+s*.34,.34,.4+.06*((j+r)%2),.1);
-   }
-  };
+  const shelf=(x,z,len)=>t.stack(0,{x,z,cols:Math.round(len/1.35),rows:4,sides:2,w:len/Math.round(len/1.35),h:.62,d:.36,
+   names:['bind0','bind1','cart0','old0','bind1','old2'],seed:x*17+z*5,hp:42,matter:'wood',tint:'#8a7652'});
   // Scaffali sfalsati: corsie strette, visuale corta.
   for(const [x,z,l] of [[-5.4,-24,11],[9.6,-24,8],[-9.8,-20,9],[4.4,-20,13],[-4.6,-16,13],[10.6,-16,7],[-10,-12,8],[3.6,-12,12],[-5.2,-8,12],[9.4,-8,9],[-10.4,-4,7],[4.8,-4,8]])shelf(x,z,l);
   for(const x of [-12,-4,4,12])for(const z of [-26,-18,-10,-2])t.lightFixture(0,x,z,t.H-.4,'Archivio');
-  panel(t,0,0,14.3,-20,-PI/2,'Forza le cassette delle chiavi');panel(t,0,0,-14.3,-8,PI/2,'Forza le cassette delle chiavi');panel(t,0,0,13.2,-.7,PI,'Forza le cassette delle chiavi');
+  panel(t,0,0,14.3,-20,-PI/2,'Apri le cassette delle chiavi');panel(t,0,0,-14.3,-8,PI/2,'Apri le cassette delle chiavi');panel(t,0,0,13.2,-.7,PI,'Apri le cassette delle chiavi');
   barrier(t,0,'x',-15,15,0,0,2.8,'Caveau','#535d61');
   for(const x of [-6.4,6.4])for(const z of [6,14,22])column(t,0,x,z,1,'#6c7375');
   for(let i=0;i<9;i++)for(const s of [-1,1]){
-   t.solidBox(0,'#4d585d',s*11.4,0,2.4+i*2.7,1,2.6,2.2,'metal');
-   for(let r=0;r<4;r++)for(const d of [-.52,.52]){t.box(0,'#6f7b80',s*10.87,.5+r*.56,2.4+i*2.7+d,.03,.46,.92,'metal');t.box(0,'#c79a48',s*10.84,.5+r*.56,2.4+i*2.7+d,.03,.08,.08,'metal')}
+   t.stack(0,{x:s*11.4,z:2.4+i*2.7,yaw:-s*PI/2,cols:2,rows:4,w:1.12,h:.65,d:1,names:['vault'],seed:i,hp:70,matter:'metal',tint:'#6f7b80'});
   }
   for(const [x,z] of [[-3.4,8],[3.4,8],[-3.4,18],[3.4,18]])breakable(t,1,0,x,z,'Distruggi i Sigilli originali',y=>{
-   t.box(0,'#777d7c',x,y+.5,z,.9,1,.9,'plaster');t.box(0,'#c79a48',x,y+1.02,z,1,.06,1,'metal');
-   t.cyl(0,'#ffb82e',x,y+1.34,z,.52,.5,.52,'glow');t.shape(0,'ring','metal','#e8bb5c',x,y+1.36,z,.8,.8,.8,PI/2);
+   t.kit(0,'relic','#c79a48',x,y,z,z>12?PI:0);
   },.95,1.6,90,'wood');
   t.rug(0,0,13,3,24);
   for(const z of [4,11,18,25])for(const x of [-4,4])t.lightFixture(0,x,z,t.H-.4,'Caveau');

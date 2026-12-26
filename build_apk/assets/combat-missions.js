@@ -20,13 +20,15 @@
     // living survivor can do it; progress on a point fades, an area pauses.
     const tasksLeft=n=>tasks?.[n]?tasks[n].reduce((sum,q)=>sum+(q.done?0:1),0):0;
     const onTask=(q,who)=>!!who&&who.hp>0&&Math.abs(who.y-q.y)<1.2&&flat(who,q)<=q.radius;
+    // Volanti e tastiere: si lavora da fermi, con le mani libere, e il lavoro fatto resta.
+    const atWork=(q,who)=>!!who&&world.workAt(who)===q;
     function stepTasks(dt){
       if(!tasks||M.passage||M.cleared)return;
       const list=tasks[M.stage];if(!list)return;
       stepConvoy(dt,list);
       for(let i=0;i<list.length;i++){
         const q=list[i];if(q.done)continue;
-        const near=onTask(q,player)||coop&&onTask(q,partner);
+        const near=q.hand?atWork(q,player)||coop&&atWork(q,partner):onTask(q,player)||coop&&onTask(q,partner);
         const old=q.progress;
         if(q.prop?.destroyed)q.progress=1;
         else if(q.prop){
@@ -40,7 +42,7 @@
           }
           q.progress=q.prop.destroyed?1:Math.min(.99,Math.max(0,1-q.prop.hp/q.prop.maxHp));
         }else if(near)q.progress=Math.min(1,q.progress+dt/q.seconds);
-        else if(q.kind!=='hold')q.progress=Math.max(0,q.progress-dt*.5);
+        else if(q.kind!=='hold'&&!q.hand)q.progress=Math.max(0,q.progress-dt*.5);
         if(q.progress<1){if((old*20|0)!==(q.progress*20|0))notify();continue}
         if(q.kind==='slam')slam(q);
         world.completeTask(M.stage,i);

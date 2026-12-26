@@ -421,6 +421,8 @@
         m.regenDelay=Math.max(m.regenDelay,.3);
       }else{
         m.iframe=false;
+        // Davanti a una valvola o a una tastiera i piedi si accostano da soli.
+        const work=!directed&&canMove&&!attacking?world.workAt?.(owner):null;
         if(sprint&&(freeRun||!m.exhausted&&m.stamina>0)){
           // «Super velocità»: the sprint costs no stamina.
           m.sprinting=true;
@@ -442,6 +444,10 @@
         const dvx=dx*speed-owner.vx,dvz=dz*speed-owner.vz;
         const change=Math.min(1,dt*factor*(speed?8.8:12.5)/Math.max(.00001,Math.hypot(dvx,dvz)));
         m.vx=owner.vx+dvx*change;m.vz=owner.vz+dvz*change;
+        if(work){
+          const ex=work.x-owner.x,ez=work.z-owner.z,d=Math.hypot(ex,ez),v=d>.06?Math.min(.8,d*3)/d:0;
+          m.vx=ex*v;m.vz=ez*v;
+        }
       }
       owner.invulnerable=bulletCam.active||m.iframe||!!gear.power&&PW.invulnerable(gear.power)||
         samurai&&gear.slashProgress>=0&&MOVES.invulnerable(gear.slash,gear.slashProgress);
@@ -2895,6 +2901,7 @@
     function shootAs(origin,direction,guest){
       if(!(guest?canFirePartner():canFire())||!validPoint(origin)||!validPoint(direction))return false;
       const gear=guest?mate:host,owner=gear.owner,factor=damageFactor(gear);
+      world.takeHands?.(owner);
       if(gear.sword)return startSlash(gear,direction);
       const id=gear.activeWeapon,weapon=kit[id],ray=shotRay.copy(direction);
       if(ray.lengthSq()<.0001)return false;
@@ -2978,6 +2985,8 @@
       if(passage&&stage<quotas.length-1&&(lift?world.activeStage>stage:past(player)||coop&&past(partner))){
         stage++;passage=false;nextSpawn=Math.min(nextSpawn,.1);notify();
       }
+      // Scaffali e armadi feriti che cedono: pochi pezzi per passo, con rumore e macerie.
+      if(world.stepFalls?.(dt,worldOut))flushWorldOut(null,false);
       stepTasks(dt);
       age+=dt;for(const gear of inventories)gear.shotWait=Math.max(0,gear.shotWait-dt);
       if(coop){updateTeam(dt);if(finished)return}

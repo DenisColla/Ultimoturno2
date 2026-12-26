@@ -384,17 +384,19 @@
    }
    out.powers=list;return out;
   }
+  const mateHands=host.UTHands?.create();
   function animateMate(dt){
    const p=partner;
    const health=percent(p);
    if(health!==otherHp){other.damageLook.health(health);otherHp=health}
    flash*=Math.exp(-dt*12.5);
    listener.x=player.x;listener.y=player.y+1.55;listener.z=player.z;
+   const work=mateHands?.step(dt,world,p,flash>.15||allyRoll>0||p.speed>.9)||null;
    const state=game||view,slashProgress=p.hp<=0?-1:game?game.mateSlashProgress:interpolated(view.mateSlashProgress,view.mateSlash,mateTier);
    const mateFury=p.hp>0&&!!(game?game.mateFury:view.mateFury);
    mateAura?.update(dt,p.x,p.y,p.z,p.hp>0?(game?game.matePowerMask:view.matePowerMask):0);
-   const swing=p.sword&&slashProgress>=0,heading=swing?state.mateSlashYaw:aimYaw;
-   other.update(dt,{x:p.x,y:p.y,z:p.z,yaw:swing?heading:p.yaw,vx:p.vx,vz:p.vz,speed:p.speed,moving:p.speed>.035,
+   const swing=p.sword&&slashProgress>=0,heading=swing?state.mateSlashYaw:work?aimYaw+Math.atan2(Math.sin(work.yaw-aimYaw),Math.cos(work.yaw-aimYaw))*work.weight:aimYaw;
+   other.update(dt,{x:p.x,y:p.y,z:p.z,yaw:swing||work?heading:p.yaw,work,vx:p.vx,vz:p.vz,speed:p.speed,moving:p.speed>.035,
     slash:state.mateSlash,slashProgress,flaming:p.hp>0&&state.mateFlaming,
     charge:p.hp>0?state.mateSwordCharge:-1,power:p.hp>0?state.mateSwordAura:0,fury:mateFury?1:0,
     aiming:!p.sword&&p.hp>0&&!allyRoll,aimYaw:heading,aimPitch,aimTarget:p.sword?null:aim,cameraPos:listener,footHeight:foot,reloadProgress:allyReload,
