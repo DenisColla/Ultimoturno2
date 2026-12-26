@@ -66,7 +66,7 @@ function barrel(t,k,x,z,col='#8a4a2c'){
 // Auto ferma, dal modello scolpito: la vernice prende il colore, le bruciate sono spente e nere.
 function car(t,k,x,z,alongZ=true,col='#44525e',burnt=false){
  const y=k*t.H,flip=Math.round(Math.abs(x*3+z))%2?PI:0;
- t.kit(k,burnt?'wreck':'car',burnt?'#4a3f37':col,x,y,z,(alongZ?0:PI/2)+flip);
+ t.kit(k,burnt?'wreck':'car',burnt?'#7a5236':col,x,y,z,(alongZ?0:PI/2)+flip);
  t.addSolid(x,y,z,alongZ?1.8:4.24,1.42,alongZ?4.24:1.8);
 }
 function container(t,x,z,alongZ,col,floors=1,length=6){
@@ -133,11 +133,11 @@ L[1]={title:'Le fogne',W:11,D:41,H:3.7,indoor:true,fog:.05,
     t.box(0,'#6c7263',cx,t.H-.3,z,6,.2,.5,'plaster');
    }
    pipes(t,0,cx-2.62,z1,z2,[2.55,2.95]);pipes(t,0,cx+2.7,z1,z2,[2.75]);
-   t.basin(cx-1.5,cx+1.5,z1<0?z1:z1+1.5,z1<0?z2-1.5:z2-3,.34,z1<0?2:3);
+   t.basin(cx-1.5,cx+1.5,z1<0?z1:z1+1.5,z1<0?z2-1.5:z2-3,.3,z1<0?2:3);
    for(let z=z1+5;z<z2;z+=8)t.lightFixture(0,cx+1.2,z,t.H-.52,'Fogne');
   };
   tunnel(0,-40,-7);tunnel(5,9,40);
-  t.basin(-4.5,4.5,-4,6,.34,3);
+  t.basin(-4.5,4.5,-4,6,.3,3);
   for(const [s,z] of niches.concat(north.map(([a,b])=>[a,b]))){
    const cx=z<0?0:5,x=cx+s*5.4;
    t.shape(0,'ring','metal','#3a3f3c',cx+s*5.92,1.35,z,2.3,2.3,2.3,0,PI/2);

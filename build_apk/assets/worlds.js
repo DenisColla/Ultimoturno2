@@ -1941,10 +1941,10 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  // Acqua vera: una vasca più bassa del pavimento, con il fondo, le sponde inclinate e i gradini in
  // testa (`ends`: 1 a sud, 2 a nord, 3 entrambi). Chi ci entra scende, i corpi restano a mezz'acqua.
- const basins=[],WATER=-.09,RINGS=8,rings=Array.from({length:RINGS},()=>new T.Vector4(0,0,-99,0));
+ const basins=[],WATER=-.075,RINGS=8,rings=Array.from({length:RINGS},()=>new T.Vector4(0,0,-99,0));
  const lampAt=Array.from({length:6},()=>new T.Vector4(0,0,0,0));
  let waterMat=null,nextRing=0,nextWader=0,wadeClock=0;
- function basin(x1,x2,z1,z2,depth=.34,ends=3){
+ function basin(x1,x2,z1,z2,depth=.3,ends=3){
   const lip=.5,tread=.3,steps=3,mid=(z1+z2)/2,len=z2-z1,cx=(x1+x2)/2,wide=x2-x1-2*lip,mud='#3d4438';
   const south=ends&1?steps*tread:0,north=ends&2?steps*tread:0;
   basins.push({x1,x2,z1,z2,depth,level:WATER});
@@ -1991,8 +1991,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
       float a=rings[i].w*exp(-age*1.7)*exp(-abs(front)*7.);
       slope+=d/max(r,.02)*cos(front*34.)*a*.55;foam+=a*smoothstep(.55,1.,sin(front*34.))*.35+rings[i].w*exp(-age*5.)*exp(-r*r*16.)*.8;
      }
-     float bank=min(min(p.x-vShore.x,vShore.y-p.x)/.5*.34,min(p.z-vShore.z,vShore.w-p.z)/.9*.30);
-     float deep=clamp(bank-.09,0.,.25)/.25,lap=smoothstep(.0,.16,deep+(h-.45)*.12);
+     float bank=min(min(p.x-vShore.x,vShore.y-p.x)/.5*.30,min(p.z-vShore.z,vShore.w-p.z)/.9*.27);
+     float deep=clamp(bank-.075,0.,.22)/.22,lap=smoothstep(.0,.16,deep+(h-.45)*.12);
      vec3 N=normalize(vec3(-slope.x,1.,-slope.y)),V=normalize(cameraPosition-p),R=reflect(-V,N);
      float fres=.035+.965*pow(1.-max(dot(N,V),0.),4.2);
      vec3 lit=haze*.55,glint=vec3(0.);
@@ -2000,14 +2000,14 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
       if(lamps[i].w<=0.)continue;
       vec3 L=lamps[i].xyz-p;float d2=dot(L,L);L*=inversesqrt(d2);float fall=lamps[i].w/(1.+d2*.16);
       lit+=lampColor*fall*max(L.y,0.)*.55;
-      float s=max(dot(R,L),0.);glint+=lampColor*(pow(s,340.)*9.+pow(s,48.)*.42)*fall;
+      float s=max(dot(R,L),0.);glint+=lampColor*(pow(s,340.)*9.+pow(s,48.)*.26)*fall;
      }
      // Acqua di fogna: verde bruno torbido, più scura dove è fonda, con chiazze di schiuma che scorrono.
      float silt=wetVNoise(p.xz*.8+vec2(.0,-time*.16)),drift=wetVNoise(p.xz*vec2(3.4,1.5)+vec2(sin(time*.12),-time*.42));
      vec3 body=mix(vec3(.135,.125,.066),vec3(.046,.058,.028),deep)*(.7+.6*silt)*lit;
      vec3 sky=haze*.35+lampColor*.02;
      if(uHasReflection>.5){vec2 uv=clamp(mirror.xy/max(mirror.w,.0001)+slope*.16,vec2(.003),vec2(.997));sky=texture2D(uReflectionMap,uv).rgb;}
-     float scum=smoothstep(.60,.80,drift*.72+silt*.34)*.38+(1.-smoothstep(.0,.13,deep))*smoothstep(.40,.62,h)*.55+foam;
+     float scum=smoothstep(.60,.80,drift*.72+silt*.34)*.38+(1.-smoothstep(.0,.13,deep))*smoothstep(.40,.62,h)*.30+foam;
      vec3 c=mix(body,sky,clamp(fres*1.15,0.,1.))+glint*(1.-min(scum,1.)*.8);
      c=mix(c,vec3(.36,.36,.27)*lit*1.15,clamp(scum,0.,.72));
      float fog=exp(-far*far*.0011);
@@ -2179,6 +2179,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   }
   if(base)buildJourney();
   horizon();buildFloors();postBills();posters?.build();
+  // Chi nasce o aspetta in una vasca sta sul fondo, non a pelo d'acqua.
+  if(basins.length)for(const p of [...landmarks,...akAmmoSpawns])p.y=support(p.x,p.z,p.y);
   for(const prop of destructibleProps){
    const sr=prop.supportRef;
    if(sr?.kind==='floor'&&prop.k>=1)sr.cells=floorCells.filter(c=>c.k===sr.k&&sr.x1<c.x2&&sr.x2>c.x1&&sr.z1<c.z2&&sr.z2>c.z1);
@@ -3628,6 +3630,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  // Room lamps and screens are dimmed in the horror lighting (they glow but cast nothing).
  function setGlow(f){const m=solidMat.glow;if(m)m.color.setScalar(f)}
  const spawn=chamber?.spawn||(journey?{x:journey.spawn.x,y:floorStage*H,z:journey.spawn.z,yaw:journey.spawn.yaw}:null)||{x:0,y:0,z:bare?-3:ship?-7.5:-8,yaw:0};
+ if(basins.length)spawn.y=support(spawn.x,spawn.z,spawn.y);
  update(0,[spawn]);
  // The finale ends where it began: out through the main doors.
  const exit=(journey&&chamber?.spawn?point(chamber.spawn.x,chamber.spawn.y||0,chamber.spawn.z):chamber?.exit)||(journey?point(journey.exit.x,(floorStage+(journey.exit.y||0))*H,journey.exit.z):null)||point(0,(count-1)*H,bare?60:house?18:ship?24:13);

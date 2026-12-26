@@ -12,10 +12,13 @@ import json
 import math
 import sys
 
-import bpy  # noqa: F401  (inizializza mathutils)
-import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
+try:
+    import bpy  # noqa: F401  (inizializza mathutils)
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+except ImportError:  # scan.py usa solo la mappa dell'atlante
+    BVHTree = Vector = None
 
 W, H = 2048, 3456
 

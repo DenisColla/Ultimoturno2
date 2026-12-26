@@ -968,11 +968,61 @@ def tray(seed):
 
 
 # ---- Modelli dalla pipeline fotografica -----------------------------------------------------------
+def chair(seed):
+    """Sedia da ufficio: cinque razze con rotelle, pistone, sedile e schienale imbottiti e curvi."""
+    k = Kit(seed)
+    pl = dict(mat=(0, .55), shade=.3)
+    for i in range(5):
+        a = .3 + i * 2 * PI / 5
+        c, s = math.cos(a), math.sin(a)
+        k.sweep([(c * .03, .13, s * .03), (c * .17, .115, s * .17), (c * .3, .085, s * .3)], [.034, .027, .02], 'plastic', seg=8, caps=True, **pl)
+        for d in (-.014, .014):
+            k.tube((c * .3 - s * d - s * .009, .03, s * .3 + c * d + c * .009), (c * .3 - s * d + s * .009, .03, s * .3 + c * d - c * .009), .03, 'rubber', seg=12, mat=(0, .8), shade=.5)
+    k.tube((0, .12, 0), (0, .3, 0), .032, 'plastic', seg=12, **pl)
+    k.tube((0, .28, 0), (0, .43, 0), .017, 'steel', seg=12, mat=(.9, .2))
+    k.box(0, .41, 0, .24, .035, .22, 'plastic', bevel=.01, **pl)
+
+    def cushion(w, h, t, bend, at, rot):
+        """Superellisse gonfia, curvata lungo x: cuscino con la sua cucitura."""
+        n, r = 13, 9
+        g = K.SURF['fabric']
+        P, U, F = [], [], []
+        for side in (1, -1):
+            b = len(P)
+            for j in range(r):
+                for i in range(n):
+                    u, v = i / (n - 1) * 2 - 1, j / (r - 1) * 2 - 1
+                    q = max(0, (1 - abs(u) ** 5) * (1 - abs(v) ** 5)) ** .42
+                    x = u * w / 2 * (1 - .10 * abs(v) ** 6)
+                    y = v * h / 2 * (1 - .10 * abs(u) ** 6)
+                    P.append((x, y, side * q * t / 2 + bend * u * u + .02 * bend / .05 * v))
+                    U.append((g[0] + g[2] * (.03 + .94 * i / (n - 1) * min(1, w / .7)), g[1] + g[3] * (.03 + .94 * j / (r - 1) * min(1, h / .7))))
+            for j in range(r - 1):
+                for i in range(n - 1):
+                    a = b + j * n + i
+                    F += [[a, a + 1, a + n + 1], [a, a + n + 1, a + n]] if side > 0 else [[a, a + n + 1, a + 1], [a, a + n, a + n + 1]]
+        P = np.array(P) @ rot.T + at
+        N = np.zeros_like(P)
+        for f in F:
+            c = np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]])
+            N[f] += c
+        N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+        k.add(P, N, U, F, mat=(0, .95), shade=.95)
+
+    cushion(.5, .48, .085, .0, (0, .475, .02), rx(-PI / 2 - .04))
+    cushion(.46, .56, .075, .05, (0, .86, -.25), rx(-.13))
+    k.sweep([(0, .42, -.08), (0, .41, -.26), (0, .47, -.33), (0, .72, -.32)], [.022, .024, .024, .02], 'plastic', seg=8, caps=True, **pl)
+    for s in (-1, 1):
+        k.sweep([(s * .2, .42, .02), (s * .285, .45, .02), (s * .3, .62, -.01)], .015, 'plastic', seg=8, **pl)
+        k.box(s * .3, .62, .0, .055, .03, .25, 'plastic', bevel=.012, **pl)
+    return k.done(rays=32, reach=.25)
+
+
 def scanned(path, paint):
     """Mesh ridotta da scan.py: porta già coordinate, tinta e materia."""
     d = np.load(path)
     k = Kit(1)
-    k.add(d['p'], d['n'], d['uv'], d['f'], tint=0)
+    k.add(d['p'], d['n'], d['uv'], d['f'], tint=0, shade=float(d['shade']) if 'shade' in d else 1.)
     if 'k' in d:
         k.k[0][:, 1:] = d['k']
     return k.done(rays=40, reach=.4)
@@ -1003,7 +1053,8 @@ def build(folder):
     m['podium'], m['urn'], m['press'], m['briefcase'] = podium(30), urn(31), press(32), briefcase(33)
     m['chandelier'], m['sink'] = chandelier(34), sink(35)
     m['tome'], m['carton'], m['blade'], m['tray'] = tome(1), carton(1), blade(1), tray(1)
-    for name in ('car', 'engine', 'chair'):
+    m['chair'] = chair(36)
+    for name in ('car', 'wreck', 'engine'):
         if os.path.exists(f'{folder}/{name}.npz'):
             m[name] = scanned(f'{folder}/{name}.npz', name == 'car')
     return m
