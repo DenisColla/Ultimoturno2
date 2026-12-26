@@ -53,7 +53,8 @@ def check(previous, update, browser):
             page.goto('https://appassets.androidplatform.net/assets/index.html', wait_until='domcontentloaded')
             page.wait_for_function('window.ArcGame?.getSnapshot && window.ArcUI')
             after = page.evaluate('() => ({settings: ArcUI.settings, wallet: ArcEconomy.points})')
-            assert after == before, after
+            # A new option arrives with its default, everything chosen before stays.
+            assert after == {**before, 'settings': {'frames': 'cool', **before['settings']}}, after
             assert page.evaluate('ArcGame.getSnapshot().unlocked') == 5
             assert page.evaluate("JSON.parse(localStorage.getItem('ultimo-turno.progress.1'))") == progress
             page.locator('#homeArcade').tap()
