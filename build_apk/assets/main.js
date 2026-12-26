@@ -139,7 +139,8 @@
     uWetTime:{value:0}
   });
   const glCtx=renderer.getContext();
-  let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities);
+  let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities),nextQuality='';
+  const headroom=graphics.headroom(autoQuality);
   const useHalfRefl=renderer.capabilities?.isWebGL2&&!!glCtx?.getExtension?.('EXT_color_buffer_half_float');
   const reflectionRT=new T.WebGLRenderTarget(512,512,{
     type:useHalfRefl?T.HalfFloatType:T.UnsignedByteType,
@@ -237,7 +238,7 @@
   let sensitivity=1, carried='', kick=0, hudClock=0;
   let pendingYaw=0,pendingPitch=0;
   let renderScale=Math.min(window.devicePixelRatio || 1,2.25);
-  let frameStat={age:0,sum:0,count:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
+  let frameStat={age:0,sum:0,count:0,slow:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
   let heroTime=0;
   const player={x:0,y:0,z:0,currentFloorIndex:0,vy:0,yaw:0,vx:0,vz:0,speed:0,hp:100,maxHp:100,invulnerable:false};
   const prior={x:0,y:0,z:0,yaw:0};
@@ -1372,7 +1373,7 @@
       await nextFrame();await nextFrame();
       if(id!==loadingId)return;
     }
-    cleanCombat();
+    cleanCombat();settleQuality();
     splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
     // The city's wave 6 brings the final pair: warm the level-13 lines (and the rival's).
     warmLines(openWorld?window.UTRoster.levelBosses[LEVELS.length-1]:arcade?window.UTRoster.levelBosses[level-1]:null);
@@ -1556,7 +1557,7 @@
       reflectionRT.dispose();bloomPass?.setSize(16,16);
       if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
     }
-    frameStat={age:0,sum:0,count:0};
+    frameStat={age:0,sum:0,count:0,slow:0};
     renderScale=scaleLimit(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight);
     resize(true);
     // Refresh the frozen backdrop while still paused. Never advance the simulation here.
@@ -1574,12 +1575,18 @@
   }
   function adaptive(dt){
     if(section!=='playing'||dt<=0||dt>.85)return;
-    frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;
+    frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;if(dt>.024)frameStat.slow++;
     if(frameStat.age<graphics.profiles[quality.profile].window)return;
     const ms=frameStat.sum*1000/frameStat.count,max=scaleLimit(viewWidth,viewHeight);
     const next=graphics.adapt(quality.profile,ms,renderScale,max);
+    if(quality.mode==='auto')nextQuality=headroom.feed(quality.profile,frameStat.age,ms,frameStat.slow/frameStat.count,renderScale>=max-.02)||nextQuality;
     if(Math.abs(next-renderScale)>.015){renderScale=next;resize(true);}
-    frameStat={age:0,sum:0,count:0};
+    frameStat={age:0,sum:0,count:0,slow:0};
+  }
+  // Textures, shadows and mirrors change size only behind the loading screen.
+  function settleQuality(){
+    if(!nextQuality||quality.mode!=='auto')return;
+    autoQuality=nextQuality;nextQuality='';applyQuality('auto');ui.setAutoQuality?.(autoQuality);
   }
   function processLook(dt){
     // Aiming down the lens turns more slowly, in step with the narrower view.
