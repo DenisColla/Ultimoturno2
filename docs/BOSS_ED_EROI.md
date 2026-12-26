@@ -47,7 +47,7 @@ Sintesi locale con Piper, modello `sq_AL-edon-medium`. Rigenerazione: `UT_PIPER_
 
 ## Co-op
 
-Replica `VERSION` 6, `GAME` 5: i due telefoni devono avere la stessa versione. Il protocollo di trasporto resta `UT/2.0/5`, quindi il relay non va ripubblicato. Il pulsante dell’ospite usa il bit della Furia. Due eventi nuovi: 22, abilità con partenza e arrivo; 23, boss scoperto, cambio d’atto, valigetta respinta.
+Dalla Fase 6 `GAME` è 6 ([ECONOMIA_E_STORIA.md](ECONOMIA_E_STORIA.md)). In questa fase replica `VERSION` 6, `GAME` 5: i due telefoni devono avere la stessa versione. Il protocollo di trasporto resta `UT/2.0/5`, quindi il relay non va ripubblicato. Il pulsante dell’ospite usa il bit della Furia. Due eventi nuovi: 22, abilità con partenza e arrivo; 23, boss scoperto, cambio d’atto, valigetta respinta.
 
 ## Verifiche
 

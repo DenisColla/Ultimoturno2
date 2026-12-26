@@ -2379,7 +2379,7 @@
     stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
-    pause,resume,menu,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
+    pause,resume,menu,playRadio,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);

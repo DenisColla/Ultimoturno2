@@ -74,7 +74,7 @@ def visit(source, device, binary, render=True, init_script=None, full_menu=True)
         if init_script:
             context.add_init_script(script=init_script)
         if full_menu:  # il menu ridotto della prima partita lo prova languages.py
-            context.add_init_script(script="localStorage.setItem('turno.menu','tutto')")
+            context.add_init_script(script="try{localStorage.setItem('turno.menu','tutto')}catch(_){}")
         page = context.new_page()
         page.set_default_timeout(60000)
         failures, remote = [], []
