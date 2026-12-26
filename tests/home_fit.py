@@ -31,9 +31,9 @@ def check(page, label):
         assert inside or scrollable, (label, 'voce tagliata e non raggiungibile', it, m)
         assert x1 >= -1 and x2 <= m['W'] + 1, (label, 'voce fuori in larghezza', it, m)
     # The last destination can always be brought into view and tapped.
-    page.locator('#homeStore').scroll_into_view_if_needed()
-    y = page.evaluate("() => { const r = document.getElementById('homeStore').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
-    assert y[0] >= -1 and y[1] <= y[2] + 1, (label, 'Armeria non raggiungibile', y)
+    page.locator('#homeArchive').scroll_into_view_if_needed()
+    y = page.evaluate("() => { const r = document.getElementById('homeArchive').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
+    assert y[0] >= -1 and y[1] <= y[2] + 1, (label, 'Archivio non raggiungibile', y)
     page.evaluate("() => { document.querySelector('#homeView .homeWrap').scrollTop = 0; }")
     return m
 
@@ -48,6 +48,14 @@ for size in SIZES:
             p.wait_for_timeout(300)
             label = f'{size[0]}x{size[1]} co-op={coop}'
             m = check(p, label)
+            # Prima partita: le voci principali e la lingua stanno tutte nello schermo o si raggiungono scorrendo.
+            p.evaluate("localStorage.removeItem('turno.menu');ArcUI.openMenu()")
+            assert p.locator('#homeStore').is_hidden() and p.locator('#homeMore').is_visible(), label
+            for item in ('#homeMore', '#homeLang-it', '#homeLang-en'):
+                p.locator(item).scroll_into_view_if_needed()
+                r = p.locator(item).bounding_box()
+                assert r['height'] >= 43.8 and r['y'] >= -1 and r['y'] + r['height'] <= size[1] + 1, (label, item, r)
+                assert r['x'] >= -1 and r['x'] + r['width'] <= size[0] + 1, (label, item, r)
             assert not errors, errors
             results.append(f"{label}: menu {m['wrap'][1]}..{m['wrap'][3]} scorrimento {m['scroll']}")
 print('\n'.join(results))

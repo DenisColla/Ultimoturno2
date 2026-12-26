@@ -723,3 +723,17 @@ body:not([data-screen=play]) #diagOverlay{display:none}
 .dataBtn{margin:8px 7px 0 0}
 .saveConfirm .dataBtn{margin:0}
 #sideNote{color:#8fdde6!important;font-weight:550}#sideNote[hidden]{display:none}
+/* Menu della prima partita, lingua, archivio e suggerimenti (docs/ECONOMIA_E_STORIA.md) */
+.homeLinks.first .later{display:none}
+#homeMore{opacity:.85}
+#archiveCount{margin-left:auto;color:#e8c983;font-size:.62em;letter-spacing:.03em}#archiveCount+i{margin-left:6px!important}
+#homeLang{display:flex;gap:4px;margin-top:8px}#homeLang[hidden]{display:none}
+#homeLang .choice{min-height:44px;padding:0 11px;font-size:14px;background:#101116b8;border:1px solid #ffffff2b;border-radius:4px;flex:1;justify-content:center}
+#homeLang .choice[aria-pressed=true]{border-color:#d9202b;background:#3a1317d9}
+.langChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dossierList{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px}
+.dossierCard{display:grid;gap:5px;align-content:start;padding:12px 13px;background:#1b1c22;border-left:3px solid #e8c983;border-radius:3px}
+.dossierCard small{color:#c3c3ca}.dossierCard strong{font:700 19px/1.1 'Barlow Condensed',sans-serif}.dossierCard p{margin:0;line-height:1.4}
+.dossierCard .original{font-style:italic;color:#ffe2a8}.dossierCard.missing{border-color:#4a4b53;opacity:.7}.dossierCard .soft{justify-self:start;min-height:44px}
+#coach{max-width:min(420px,60vw);padding:7px 14px;border-radius:5px;background:#14151be0;border-left:3px solid #f4c864;color:#fff;font:600 16px/1.2 'Barlow Condensed',Impact,sans-serif;text-align:center;pointer-events:none}#coach[hidden]{display:none}
+#banner:not([hidden])+#coach{display:none}

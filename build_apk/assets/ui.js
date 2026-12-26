@@ -43,6 +43,7 @@
   shout:'<path d="M4 10v4h3l6 4V6L7 10ZM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   parcel:'<path d="M4 8l8-4 8 4v9l-8 4-8-4ZM4 8l8 4 8-4M12 12v9M8 6l8 4"/>',
   focus:'<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  folder:'<path d="M3 6h6l2 3h10v10H3ZM7 13h10m-10 3h6"/>',radio:'<path d="M4 9h16v11H4ZM7 9l10-6M14 13h3m-3 3h3"/><circle cx="9" cy="14.5" r="2.6"/>',
   fury:'<path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12h9M17 3l4 4-4 4"/>',
   pwBoom:'<circle cx="11" cy="14" r="6"/><path d="m15.5 9.5 3-3M18.5 6.5l2 .5m-2-.5-.5-2"/>',
   pwSpeed:'<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
@@ -568,12 +569,33 @@
   setupMode='arcade';level=maxLevel;world=campaignWorld(level);
   startSession({mode:setupMode,world,level})
  }
+ /** Alla prima partita restano in vista le modalità principali; il resto si apre con «Altro» o dopo il livello 1. */
+ function homeMenu(){
+  let open=maxLevel>1||coopUnlocked>1;
+  try{open=open||localStorage.getItem('turno.menu')==='tutto'}catch(_){}
+  $('homeLinks').classList.toggle('first',!open);$('homeMore').hidden=open;
+  if(window.UTDossier)textIf('archiveCount',window.UTDossier.found().length+' / '+window.UTDossier.ITEMS.length);
+  languageRow($('homeLang'));$('homeLang').hidden=open;
+ }
+ function languageRow(box){
+  if(!window.UTLang)return;
+  box.replaceChildren();
+  for(const [code,name] of Object.entries(window.UTLang.LANGS)){
+   const b=button(name,'choice',()=>{window.UTLang.set(code);for(const o of box.children)selected(o,o===b)},(box.id||'lang')+'-'+code);
+   b.lang=code;selected(b,window.UTLang.lang===code);box.append(b);
+  }
+ }
+ function archivePanel(){
+  panel('archive','Archivio');window.UTDossier.panel(body(),{el,play:cb.playRadio});
+  footer('Indietro',back,'archiveDone')
+ }
  function openMenu(){
   campaignLabel();
   if(game.mode==='coop')game.mode='training';
   const online=internetAvailable();
   $('homeCoop').hidden=!window.TurnoLAN&&!online;
   textIf('coopBadge',online?'Online':'Wi-Fi');
+  homeMenu();
   setScreen('home')
  }
  async function fadeBoot(black){
@@ -715,6 +737,11 @@
    },'frames'+key[0].toUpperCase()+key.slice(1));
    const text=el('span');text.append(el('strong','',title),el('small','',detail));
    b.append(text,icon('check'));selected(b,config.frames===key);paces.append(b)
+  }
+  if(window.UTLang){const row=el('div','choiceGrid langChoices');row.id='langChoices';row.dataset.raw='';row.setAttribute('role','group');section('Lingua').append(row);languageRow(row)}
+  if(window.UTCoach){
+   const line=el('label','checkRow'),ck=el('input');line.append(el('span','','Suggerimenti in partita'),ck);ck.id='coachToggle';ck.type='checkbox';ck.checked=window.UTCoach.enabled();
+   ck.onchange=()=>{if(ck.checked)window.UTCoach.reset();else window.UTCoach.setEnabled(false)};body().append(line);
   }
   window.UTAccess?.controls(body(),{el,button,selected,section});
   const aim=section('Sensibilità della visuale'),ln=el('div','range-line'),slide=el('input'),out=el('output');
@@ -1231,10 +1258,13 @@
   if(screen==='settings'){if(settingsFrom==='pause')openPause();else openMenu();return true}
   if(screen==='result'){exitToMenu();return true}
   if(screen==='upgrades'||screen==='wardrobe'){if((screen==='upgrades'?upgradeFrom:wardrobeFrom)==='heroes')heroPanel();else openMenu();return true}
-  if(screen==='setup'||screen==='heroes'||screen==='openSetup'){openMenu();return true}
+  if(screen==='archive')cb.playRadio?.(0);
+  if(screen==='setup'||screen==='heroes'||screen==='openSetup'||screen==='archive'){openMenu();return true}
   return false
  }
- function textIf(id,value){const n=$(id),s=String(value);if(n.textContent!==s)n.textContent=s}
+ // Con un'altra lingua il nodo mostra la traduzione: si confronta il testo sorgente.
+ function textIf(id,value){const n=$(id),s=String(value);if((window.UTLang?.source(n)??n.textContent)!==s)n.textContent=s}
+ function coach(text){const n=$('coach');n.hidden=!text;if(text)n.textContent=text}
  function pulse(node,frames,ms){
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||!node.animate)return;
   for(const old of node.getAnimations())old.cancel();
@@ -1758,7 +1788,9 @@
   $('homeUpgrades').onclick=()=>{if(screen==='home')upgradesPanel(selectedHero()?.id,'home')};
   $('homeWardrobe').onclick=()=>{if(screen==='home')wardrobePanel(selectedHero()?.id,'home')};
   $('homeUpgrades').hidden=!window.UTUpgrades;$('homeWardrobe').hidden=!window.UTWardrobe;
-  $('homeSettings').onclick=()=>settingsPanel('home')
+  $('homeSettings').onclick=()=>settingsPanel('home');
+  $('homeArchive').hidden=!window.UTDossier;$('homeArchive').onclick=()=>{if(screen==='home')archivePanel()};
+  $('homeMore').onclick=()=>{try{localStorage.setItem('turno.menu','tutto')}catch(_){}homeMenu();$('homeOpenWorld').focus?.()};
  }
  function init(callbacks){cb=callbacks||{};if(!persistControls){bindControls();persistControls=true}renderHeroes();syncSettings();setScreen('boot')}
  function setProgress(value){
@@ -1768,6 +1800,6 @@
  }
  const pad={state:padState,move:movement,neutral(){padNeutral();movement()},free:()=>!bulletCam&&!(game.mode==='coop'&&game.down),blade:swordReady,
   roll:startRoll,reload:reloadGun,store:openStore,adrenaline:takeAdrenaline,cycle:cycleGun};
- window.ArcUI={init,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,banner,coach,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

@@ -5,7 +5,7 @@
  'use strict';
  const T=host.THREE,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const short=a=>Math.atan2(Math.sin(a),Math.cos(a));
- const packet=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6);
+ const packet=(p,n,top=1e6)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<top);
  const scale=n=>Math.round(n*1000)/1000;
  const arms=host.ArcCombat.order;
  const bit=n=>n===0||n===1,MOVE_LAST=23,HOLD=1.5;
@@ -59,6 +59,7 @@
   'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9 '+
   // Fase 6 (combat-team.js): Lek propri e del compagno, intese riuscite, secondi di brindisi.
   'earned mateEarned pairs toast').split(' ');
+ const LEK=new Set(['earned','mateEarned']); // gli incassi superano il milione
  // dashCooldown and counterReady drive the samurai buttons on the guest (ui.js samuraiHUD).
  const flags='akUnlocked crossing waitingMate exitRequired bossFalling bossCharging rivalFalling rivalCharging counterReady tasking'.split(' ');
  const DASH_COOLDOWN=host.UTSwordMoves?.moves[host.UTSwordMoves.DASH]?.cooldown??1.6;
@@ -127,7 +128,7 @@
  // mode 'open': level 1, the six-wave quota and the extra block are required.
  function validStatus(s,level=s?.n?.[0],mode='levels'){
   const open=mode==='open',reach=open?OPEN_REACH:64;
-  if(!s||!packet(s.n,numbers.length)||!packet(s.f,flags.length)||!s.f.every(i=>i===0||i===1)||
+  if(!s||!packet(s.n,numbers.length,1e9)||!s.n.every((v,i)=>v<1e6||LEK.has(numbers[i]))||!packet(s.f,flags.length)||!s.f.every(i=>i===0||i===1)||
    !Array.isArray(s.l)||s.l.length!==labels.length+1||!s.l.every(labelOK)||
    (open?!validOpen(s.o):s.o!==undefined)||
    !(s.d===null||packet(s.d,3)&&s.d.every(n=>Math.abs(n)<reach))||

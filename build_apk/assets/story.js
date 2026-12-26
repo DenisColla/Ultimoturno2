@@ -8,22 +8,31 @@
    [0,'Perché noi promettiamo miglioramenti,',3.13,'miglioramenti, tasse in meno,',5.57,'e vogliamo un Paese libero,',7.83,'libero!'],
    [0,'Ça mutin po thotë bythqiri?',3.06,'Gli strappo la bocca, gli strappo,',4.93,'figlio di puttana!']
   ]},
-  ship:{level:4,lead:1.65,gaps:[.65],tail:1.20,lengths:[7.90,6.46],cues:[
+  ship:{level:5,lead:1.65,gaps:[.65],tail:1.20,lengths:[7.90,6.46],cues:[
    [0,'Bene, adesso che ho raggiunto la nave,',3.08,'piano piano andiamo verso il Parlamento,',5.48,'che gli strappiamo la bocca, gli strappiamo.'],
    [0,'Eh! Non ti lascerò mai andare!',2.20,'L’Albania è tutta mia!',3.46,'L’Albania è mia, è mia,',5.18,'non è tua, schifoso!']
   ]},
-  office:{level:7,lead:1.20,gaps:[.65],tail:1.10,lengths:[5.44,4.86],cues:[
+  office:{level:8,lead:1.20,gaps:[.65],tail:1.10,lengths:[5.44,4.86],cues:[
    [0,'Manca poco che li ho raggiunti,',1.96,'’sti figli di puttana,',3.05,'che gli strappo la bocca, gli strappo.'],
    [0,'[Risata]']
   ]},
-  parliament:{level:10,lead:1.85,gaps:[.90],tail:1.50,lengths:[7.27,12.47],cues:[
+  parliament:{level:13,lead:1.85,gaps:[.90],tail:1.50,lengths:[7.27,12.47],cues:[
    [0,'Vi ho raggiunto, merde!',1.65,'E adesso facciamo i conti.',3.60,'Questa è una cosa tra me e voi.',5.72,'Bythqirat e mutit!'],
    [0,'No, no, no, non ti lascerò passare.',2.86,'Il Parlamento è nostro.',4.95,'Lo proteggeremo fino alla morte.',7.09,'Il Parlamento,',8.22,'l’Albania e la vostra anima',10.27,'è nostra!',11.20,'[Risata]']
+  ]},
+  // Dopo la vittoria del livello 13, sempre con Edo: vedi story-epilogue.js.
+  epilogue:{level:0,lead:4.20,gaps:[1.10,5.40,3.80],tail:9.20,title:3.6,lengths:[5.370667,4.385833,2.2855,3.283375],heroes:[false,true,false,true],cues:[
+   [0,'Aspetta, Edo!',1.73,'Ti offro il Paese intero.',4.04,'Basta una firma.'],
+   [0,'Mio padre non sapeva scrivere.',2.78,'E non ha mai venduto niente.'],
+   [0,'Ripensaci! Tutti hanno un prezzo!'],
+   [0,'Il turno è finito.',1.75,'Adesso parla il Paese.']
   ]}
  };
  function eligible(world,level,mode,retry){
   return !retry&&(mode==='arcade'||mode==='coop')&&Number.isInteger(level)&&chapters[world]?.level===level;
  }
+ /** Il finale segue la vittoria dell'ultimo livello, da soli e in co-op. */
+ const epilogue=(level,mode,won)=>!!won&&level===13&&(mode==='arcade'||mode==='coop');
  const clip=x=>Math.max(0,Math.min(1,x));
  function envelope(buffer){
   if(!buffer)return null;
@@ -43,7 +52,7 @@
   const lines=sheet.cues.map((words,i)=>{
    const buffer=buffers[i],start=next,end=start+(buffer?.duration||sheet.lengths[i]);
    next=end+(sheet.gaps[i]||0);
-   return {hero:i!==1,start,end,words,buffer,lip:envelope(buffer)}
+   return {hero:sheet.heroes?sheet.heroes[i]:i!==1,start,end,words,buffer,lip:envelope(buffer)}
   });
   return {lines,duration:next+sheet.tail};
  }
@@ -64,7 +73,7 @@
    out.connect(gain);gain.connect(bus.voices);
    if(!l.hero){
     const delay=audio.createDelay(.4),wet=audio.createGain(),lp=audio.createBiquadFilter();
-    delay.delayTime.value={house:.027,ship:.117,office:.075,parliament:.093}[world];
+    delay.delayTime.value={house:.027,ship:.117,office:.075,parliament:.093,epilogue:.093}[world];
     wet.gain.value=world==='house'?.076:world==='ship'?.23:.155;
     lp.frequency.value=2950;
     gain.connect(delay);delay.connect(lp);lp.connect(wet);wet.connect(bus.voices);nodes.push(delay,lp,wet);
@@ -127,7 +136,7 @@
    const factory=world==='house'?host.UTStoryHouse:host.UTStoryChapters;
    stage=factory.create({scene,camera,renderer,world,low,hero,villain,lines,duration,releaseSet})
   }catch(error){dispose();throw error}
-  const frame={fade:1,hero:false,text:'',silent:false};
+  const frame={fade:1,hero:false,text:'',silent:false,title:0};
   const render=(t,dt,aspect)=>{
    const old=renderer.toneMappingExposure;
    let h=0,v=0;frame.text='';frame.silent=false;
@@ -147,6 +156,8 @@
     stage.update(t,dt,h,v);
     camera.updateProjectionMatrix();renderer.render(scene,camera)
    }finally{renderer.toneMappingExposure=old}
+   // Il titolo di chiusura entra dopo l'ultima battuta.
+   frame.title=sheet.title?clip((t-lines[lines.length-1].end-sheet.title)/.9):0;
    frame.fade=Math.max(clip(1-t/.48),clip(1-(duration-t)/.52));
    return frame;
   };
@@ -159,7 +170,8 @@
   const {world,look,renderer,audio,bus,isPaused,coop,resize}=options;
   const by=id=>document.getElementById(id);
   const overlay=by('storyScreen'),skip=by('storySkip'),cancel=by('storyLeave');
-  const veil=by('storyVeil'),captions=by('storyDialogue'),speaker=by('storyName'),line=by('storyText');
+  const veil=by('storyVeil'),captions=by('storyDialogue'),speaker=by('storyName'),line=by('storyText'),closing=by('storyEnd'),sense=by('storySense');
+  let told='';
   let done=false,paused=false,film=null,track=null,request=0,clock=0,prev=0,elapsed=0,sounded=false,audioFailed=false;
   let resolve;
   const finished=new Promise(r=>resolve=r);
@@ -172,7 +184,7 @@
    done=true;clearTimeout(deadline);
    cancelAnimationFrame(request);
    document.body.removeAttribute('data-story');
-   overlay.hidden=captions.hidden=true;skip.onclick=cancel.onclick=null;
+   overlay.hidden=captions.hidden=closing.hidden=true;skip.onclick=cancel.onclick=null;
    try{stop();film?.dispose()}catch(e){console.warn('Chiusura della scena',e)}
    resolve()
   }
@@ -208,12 +220,18 @@
     const frame=film.render(elapsed,Math.min(.11,elapsed-prev),canvas.width/Math.max(1,canvas.height));
     prev=elapsed;
     veil.style.opacity=frame.fade.toFixed(3);
+    if(frame.title){
+     if(closing.hidden){closing.hidden=false;options.closing?.()}
+     closing.style.opacity=frame.title.toFixed(3)
+    }
     const setting=host.UTAccess?.captions||'boss';
     const silent=frame.silent||!sounded||!host.UTAccess?.voicesAudible;
     const visible=!!frame.text&&(setting==='all'||(setting==='boss'&&!frame.hero)||silent);
     captions.hidden=!visible;
-    if(visible&&line.textContent!==frame.text){
-     line.textContent=frame.text;
+    if(visible&&told!==frame.text){
+     told=frame.text;
+     const [top,under]=host.UTAccess?.lines?.(told)||[told,''];
+     line.textContent=top;sense.textContent=under;sense.hidden=!under;
      speaker.textContent=frame.hero?look.name:'Idramo';
      captions.classList.toggle('answer',!frame.hero)
     }
@@ -233,11 +251,11 @@
    paused=true;
    cancel.hidden=!coop;
    cancel.onclick=options.leave;skip.onclick=finish;
-   captions.hidden=true;line.textContent='';veil.style.opacity='1';
+   captions.hidden=true;line.textContent='';sense.textContent='';sense.hidden=true;veil.style.opacity='1';
    overlay.hidden=false;document.body.dataset.story=world;
    request=requestAnimationFrame(tick)
   }).catch(failed);
   return {finished,finish,pause,resume,get elapsed(){return elapsed},get playing(){return !!film&&!done}}
  }
- host.UTStory={eligible,prepare,play,timeline};
+ host.UTStory={eligible,epilogue,prepare,play,timeline};
 })(typeof window==='undefined'?globalThis:window);
