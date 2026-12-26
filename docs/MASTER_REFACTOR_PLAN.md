@@ -165,6 +165,17 @@ Regole e numeri in [ECONOMIA_E_STORIA.md](ECONOMIA_E_STORIA.md).
 | Test nel browser | 39 | 41 |
 | Moduli JavaScript | 67 | 74 |
 
+## Realismo e interazioni (dopo la prova di Deno)
+
+Regole e numeri in [REALISMO.md](REALISMO.md).
+
+- [x] **Calore.** Dopo 40-60 minuti in Alta va bene per Deno: tema chiuso.
+- [x] **Mobili a pezzi.** Server, quadri, archivi, cassette e librerie cedono dove sono colpiti, poi crollano.
+- [x] **Acqua delle fogne.** Riflessi, passi, schizzi, corpi mezzo sommersi.
+- [x] **Azioni a mano.** Valvole, argani e tastiere al posto delle distruzioni obbligatorie.
+- [x] **Oggetti.** 66 modelli fotografici al posto delle forme semplici nei 13 livelli. `GAME` 7.
+- [ ] **Telefono vero.** Fluidità nei livelli 7, 8, 12 e 13, resa dell’acqua.
+
 ## Domande aperte
 
 - Indirizzo del sito ufficiale.

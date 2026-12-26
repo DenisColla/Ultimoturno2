@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 501 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 504 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 89 file
+## JavaScript · 91 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -10,8 +10,8 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 |---|---:|---|---|
 | `access.js` | 12.9 | Mixer, campioni, accessibilità visiva e sottotitoli | 23 · `save`, `gain`, `bus`, `refresh`, `samples` |
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
-| `actors.js` | 124.8 | Modelli, abiti, capelli e labiale | 106 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
-| `arcade-fx.js` | 120.0 | Effetti arcade | 100 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
+| `actors.js` | 127.5 | Modelli, abiti, capelli e labiale | 108 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
+| `arcade-fx.js` | 121.1 | Effetti arcade | 100 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `audio-decode.js` | 2.9 | Decodifica Opus alla frequenza originale e giunzione dei cicli | 6 · `wav`, `rate`, `decoder`, `decode`, `attempt` |
 | `boss-encounters.js` | 34.0 | Colpi, telegrafi e finestre dei boss | 46 · `clamp`, `eliteBars`, `update`, `create`, `plain` |
 | `boss-stage.js` | 4.6 | Tre atti dei boss, palco e terminali di voto | 4 · `gates`, `note`, `create`, `count` |
@@ -22,12 +22,12 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `combat-ai.js` | 34.2 | Comparsa, inseguimento e attacchi dei nemici comuni | 33 · `create`, `runnerBag`, `refill`, `wake`, `ambushNear` |
 | `combat-bosses.js` | 7.8 | Ingresso, barre e comportamento dei boss | 14 · `create`, `updateHeavyBars`, `focusedBoss`, `secondBoss`, `flushTaunt` |
 | `combat-economy.js` | 30.5 | Armi, curve dei livelli, Lek, negozio e bottino | 43 · `coopQuota`, `hasElite`, `seeded`, `rounded`, `pickupSeed` |
-| `combat-missions.js` | 19.9 | Missioni, varchi, ondate e potenziamenti | 35 · `create`, `objective`, `tasksLeft`, `onTask`, `stepTasks` |
+| `combat-missions.js` | 20.1 | Missioni, varchi, ondate e potenziamenti | 36 · `create`, `objective`, `tasksLeft`, `onTask`, `atWork` |
 | `combat-politics.js` | 20.9 | Avidità, figure del potere e tattiche di gruppo | 32 · `vitality`, `kindFor`, `profile`, `heavyStroke`, `nearestStamp` |
 | `combat-reactions.js` | 3.2 | Inciampi, torsioni e accessori degli zombie | 8 · `clamp`, `heavy`, `gadgetFor`, `clear`, `strike` |
 | `combat-team.js` | 6.0 | Obiettivi satirici, Lek delle stelle e co-op, Brindisi e caveau | 15 · `starLek`, `coopLek`, `n`, `create`, `earn` |
-| `combat.js` | 185.7 | Combattimento | 185 · `setSword`, `startSlash`, `stepSlash`, `launchWave`, `stepWave`, `waveProps`, `nextArchetype`, `placePropsJob`, `bodyImpact`, `startReload` |
-| `coop-game.js` | 39.3 | Simulazione e comandi di squadra nei quattro mondi | 47 · `create`, `pack`, `validStatus`, `unpack`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
+| `combat.js` | 186.4 | Combattimento | 185 · `setSword`, `startSlash`, `stepSlash`, `launchWave`, `stepWave`, `waveProps`, `nextArchetype`, `placePropsJob`, `bodyImpact`, `startReload` |
+| `coop-game.js` | 39.5 | Simulazione e comandi di squadra nei quattro mondi | 47 · `create`, `pack`, `validStatus`, `unpack`, `input`, `frame`, `guestStep`, `hostStep`, `update` |
 | `coop-link.js` | 24.6 | Stanza e protocollo co-op | 44 · `create`, `heartbeat`, `load`, `pause`, `finish`, `readiness`, `advance`, `packet`, `receive`, `open` |
 | `coop-relay.js` | 10.1 | Client WebSocket per le stanze Internet | 23 · `endpoint`, `open`, `connect`, `disconnect`, `close`, `fail` |
 | `coop-replica.js` | 49.4 | Replica della scena sul secondo telefono | 37 · `capture`, `snapshot`, `valid`, `syncFronts`, `animateFronts`, `prepareStage`, `replay`, `apply`, `update` |
@@ -39,33 +39,35 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `gamepad.js` | 14.2 | Controller Bluetooth: gioco, menu, rimappatura, simboli e vibrazione | 34 · `save`, `family`, `stick`, `curve`, `down` |
 | `graphics.js` | 6.1 | Scelta automatica del profilo e risoluzione adattiva | 12 · `preference`, `ceiling`, `limit`, `adapt`, `classify`, `sample` |
 | `gyro.js` | 5.2 | Mira con il giroscopio | 11 · `angle`, `convert`, `steady`, `motion`, `listen` |
+| `hands.js` | 2.0 | Mani al lavoro su volanti e tastiere | 5 · `smooth`, `grip`, `keys`, `at`, `create` |
 | `haptics.js` | 4.1 | Vibrazione per arma ed evento, telefono o controller | 8 · `clock`, `native`, `available`, `play`, `cue` |
 | `hero-abilities.js` | 9.9 | Abilità di Edo, Salo e Aaron | 22 · `byId`, `indexOf`, `clamp`, `create`, `state` |
 | `hero-preview.js` | 10.1 | Anteprima dei personaggi e posa dimostrativa | 20 · `studio`, `light`, `release`, `select`, `demo` |
 | `hero-stories.js` | 6.2 | Indizi personali degli eroi nei livelli | 6 · `read`, `keep`, `place`, `create`, `update` |
 | `i18n.js` | 5.4 | Traduzione dell’interfaccia in albanese e inglese | 14 · `add`, `wordy`, `core`, `piece`, `t` |
-| `lang-en.js` | 72.7 | Testi in inglese, generati da tools/lingue.tsv | Dati o proprietà |
-| `lang-sq.js` | 75.1 | Testi in albanese, generati da tools/lingue.tsv | Dati o proprietà |
+| `lang-en.js` | 72.8 | Testi in inglese, generati da tools/lingue.tsv | Dati o proprietà |
+| `lang-sq.js` | 75.2 | Testi in albanese, generati da tools/lingue.tsv | Dati o proprietà |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 132.8 | Avvio, ciclo di gioco, audio | 153 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 135.3 | Avvio, ciclo di gioco, audio | 156 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `menu-sound.js` | 4.3 | Musica di menu, pulsanti e feedback di gioco | 12 · `create`, `envelope`, `play`, `menu`, `motion`, `team`, `bind` |
 | `music-layers.js` | 4.4 | Colonna sonora adattiva dei livelli a tre strati sincronizzati | 10 · `danger`, `ramp`, `create`, `length`, `join` |
 | `openworld.js` | 155.7 | Libreria | Solo metadati |
 | `ow-waves.js` | 6.8 | Libreria | Solo metadati |
 | `paper-fx.js` | 7.7 | Banconote e fogli in volo | 10 · `picture`, `note`, `sheet`, `create`, `pool` |
-| `parliament.js` | 41.9 | Emiciclo, ali laterali e strada | 44 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street`, `boulevard` |
+| `parliament.js` | 40.8 | Emiciclo, ali laterali e strada | 43 · `build`, `presidencyFire`, `intersect`, `mark`, `terraces`, `portals`, `dais`, `hall`, `office`, `wing`, `street`, `boulevard` |
 | `powerups.js` | 6.6 | Libreria | Solo metadati |
-| `ragdoll.js` | 17.8 | Cadute e articolazioni | 23 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
+| `prop-kit.js` | 2284.1 | Modelli fotografici degli oggetti di scena e loro materiale unico | 5 · `read`, `geometry`, `size`, `dress`, `material` |
+| `ragdoll.js` | 18.5 | Cadute e articolazioni | 23 · `createSystem`, `impulseAt`, `sampleFloor`, `separate` |
 | `reload-rig.js` | 11.0 | Animazioni di ricarica | 15 · `ramp`, `windowed`, `pool`, `drop`, `step` |
 | `roster.js` | 27.3 | Roster usato dal gioco | Dati o proprietà |
 | `samurai-data.js` | 490.8 | Mesh, pesi e UV del Samurai | Solo metadati |
 | `samurai-moves.js` | 19.2 | Tracce, tempi e infilzate delle mosse del Samurai | 12 · `clamp01`, `wheel`, `spin`, `lift`, `duration` |
 | `samurai.js` | 8.4 | Armatura, katana e fodero del Samurai | 15 · `bytes`, `armour`, `gloves`, `covered`, `hilt` |
 | `satire-posters.js` | 10.6 | Manifesti, striscioni e schermi della propaganda | 10 · `face`, `text`, `poster`, `paper`, `foot` |
-| `satire-props.js` | 11.1 | Oggetti politici distruttibili e loro posti | 6 · `put`, `front`, `wide`, `put2`, `decorate` |
+| `satire-props.js` | 7.8 | Oggetti politici distruttibili e loro posti | 6 · `put`, `model`, `front`, `wide`, `decorate` |
 | `save-vault.js` | 8.8 | Copia interna dei salvataggi, esportazione, importazione, versione sul sito | 24 · `store`, `mine`, `collect`, `digest`, `open` |
 | `skanderbeg.js` | 47.1 | Armatura, mantello, spada e presa a due mani | 45 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
-| `stages.js` | 37.6 | Viaggio Arcade: i 13 ambienti, obiettivi, varchi e testi | 22 · `lamp`, `lit`, `valve`, `panel`, `breakable` |
+| `stages.js` | 33.7 | Viaggio Arcade: i 13 ambienti, obiettivi, varchi e testi | 21 · `lamp`, `lit`, `valve`, `panel`, `breakable` |
 | `story-actors.js` | 13.8 | Pose, gesti e labiale dei protagonisti e di Idramo | 13 · `v`, `unit`, `wardrobe`, `finish`, `mesh` |
 | `story-chapters.js` | 26.2 | Stiva, ascensore della Compagnia, emiciclo ed Epilogo | 35 · `unit`, `smooth`, `linear`, `kit`, `rand` |
 | `story-epilogue.js` | 8.2 | Regia e gesti dell’Epilogo | 9 · `smooth`, `floorAt`, `act`, `mat`, `part` |
@@ -85,7 +87,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `wave-hud.js` | 1.4 | Indicatori della sequenza al mirino e impulso tattile | 2 · `settings`, `update` |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
-| `worlds.js` | 184.4 | Ambienti e distruzione | 240 · `wavePath`, `sceneFrame`, `applyScene`, `villaGarden`, `cameraCast`, `updateLift`, `bloodProbe`, `bloodMark`, `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
+| `worlds.js` | 208.6 | Ambienti e distruzione | 260 · `wavePath`, `sceneFrame`, `applyScene`, `villaGarden`, `cameraCast`, `updateLift`, `bloodProbe`, `bloodMark`, `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
 | `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
 
 ## Texture PBR · 149 mappe in 53 gruppi
@@ -161,6 +163,6 @@ Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni son
 - `audio-zombie/` · 1 JSON, 35 OGG
 - `ui-fonts/` · 1 TTF, 1 TXT
 - `ui-media/` · 1 MP4, 21 WEBP
-- `world-media/` · 3 JPG, 2 TXT, 1 WEBP
+- `world-media/` · 3 JPG, 2 TXT, 2 WEBP
 
 Entry point e stili · `access.css`, `campaign.css`, `controls.css`, `coop-support.css`, `hero-preview.css`, `index.html`, `story.css`, `touch-layout.css`, `ui.css`, `wave-hud.css`.

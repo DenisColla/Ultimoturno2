@@ -1,7 +1,7 @@
 """Dalla mesh generata (TripoSG, MIT) al modello da gioco: pulita, orientata, a misura, ridotta, con le
 fotografie dell'atlante proiettate dalle viste ortogonali. Scrive nome.npz per models.py.
 
-    python tools/prop_kit/scan.py <cartella con nome.ply> car engine chair
+    python tools/prop_kit/scan.py <cartella con nome.ply> car chair
 """
 import sys
 
@@ -136,9 +136,9 @@ def car(folder):
         return (0, 0, .95, 0) if c == 'D' else (1, 0, .30, 0)
 
     out = charts(m, label, uv, props)
-    np.savez(folder + '/car.npz', **out)
+    np.savez_compressed(folder + '/car.npz', **out)
     # La stessa scocca dopo il fuoco: fumo su tutto, la vernice prende il colore della ruggine.
-    np.savez(folder + '/wreck.npz', **{**out, 'k': out['k'] * (1, 0, 0, 0) + (0, 0, .94, 0), 'shade': .42})
+    np.savez_compressed(folder + '/wreck.npz', **{**out, 'k': out['k'] * (1, 0, 0, 0) + (0, 0, .94, 0), 'shade': .42})
     return m, out
 
 
@@ -159,7 +159,7 @@ def engine(folder):
         return s[0] + s[2] * (x if c in 'TD' else z), s[1] + s[3] * (z if c in 'TD' else 1 - y)
 
     out = charts(m, label, uv, lambda p, c: (0, 0, .5, 1))
-    np.savez(folder + '/engine.npz', **out)
+    np.savez_compressed(folder + '/engine.npz', **out)
     return m, out
 
 

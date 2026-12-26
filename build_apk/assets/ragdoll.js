@@ -7,6 +7,8 @@
   // Node order matches actors.js ragdollCapture/ragdollPose.
   const P=0,NK=1,HD=2,SL=3,EL=4,HL=5,SR=6,ER=7,HR=8,KL=9,FL=10,KR=11,FR=12,N=13;
   const RADIUS=new Float32Array([.15,.13,.11,.08,.06,.06,.08,.06,.06,.07,.07,.07,.07]);
+  // In acqua il tronco galleggia per metà, braccia e gambe affondano: quota sul pelo dell'acqua.
+  const FLOAT=new Float32Array([.01,.02,.03,.0,-.06,-.1,.0,-.06,-.1,-.05,-.1,-.05,-.1]);
   const MASS=[2.8,2.4,1.0,1.2,.7,.6,1.2,.7,.6,1.1,.8,1.1,.8];
   // [a,b,stiffness,kind,lo,hi]: kind 0 keeps the rest length, kind 1 only a minimum
   // (rest length times lo): limbs may fold, never cross or close fully; kind 2 a range
@@ -191,7 +193,7 @@
         for(const p of r.pins){const k=p.i*3;pos[k]=p.x;pos[k+1]=p.y;pos[k+2]=p.z}
         // Floor contact inside the loop keeps links from dragging nodes under it.
         for(let i=0;i<N;i++){
-          if(off[i])continue;const k=i*3,fl=sampleFloor(r,i,pos[k],pos[k+1],pos[k+2])+RADIUS[i];
+          if(off[i])continue;const k=i*3,fl=Math.max(sampleFloor(r,i,pos[k],pos[k+1],pos[k+2])+RADIUS[i],r.wet?r.level+FLOAT[i]:-1e9);
           if(pos[k+1]<fl){pos[k+1]=fl;r.ground[i]=1}
           // The ceiling: a body thrown up never reaches the floor above.
           else if(pos[k+1]>fl+storey){pos[k+1]=fl+storey;if(prev[k+1]<pos[k+1])prev[k+1]=pos[k+1]}
@@ -207,7 +209,7 @@
       let fastest=0;
       for(let i=0;i<N;i++){
         if(off[i])continue;const k=i*3;
-        if(r.ground[i]&&pos[k+1]<=r.floor[i]+RADIUS[i]+.004){
+        if(r.ground[i]&&pos[k+1]<=Math.max(r.floor[i]+RADIUS[i],r.wet?r.level+FLOAT[i]:-1e9)+.004){
           prev[k]=pos[k]-(pos[k]-prev[k])*GROUND;prev[k+2]=pos[k+2]-(pos[k+2]-prev[k+2])*GROUND;
           if(pos[k+1]-prev[k+1]<0)prev[k+1]=pos[k+1];
         }else r.ground[i]=0;
@@ -218,7 +220,7 @@
       if(world.basins?.length){
         const level=pos[1]<r.floor[0]+.75?world.waterAt(pos[0],pos[2],r.floor[0]):null;
         if(level!=null){
-          if(!r.wet){r.wet=true;onSplash?.(pos[0],pos[2])}
+          if(!r.wet){r.wet=true;r.level=level;onSplash?.(pos[0],pos[2])}
           for(let i=0;i<N;i++){const k=i*3;if(!off[i]&&pos[k+1]<level+.05)for(let a=0;a<3;a++)prev[k+a]+=(pos[k+a]-prev[k+a])*.12}
         }
       }
