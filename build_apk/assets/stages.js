@@ -15,8 +15,9 @@ const BLOW=.6;
 
 // ---- Pezzi comuni -----------------------------------------------------------
 function lamp(t,k,x,y,z,facing=0){
- // Spia d'oro che diventa ciano: lo stesso linguaggio dei varchi in ogni livello. Il rosso è solo dei nemici.
- return t.dyn(k,[['#ffc53a',x+Math.sin(facing)*.09,y,z+Math.cos(facing)*.09,.17,.17,.17]]);
+ // Lampada d'oro in gabbia che diventa ciano: lo stesso linguaggio dei varchi in ogni livello. Il rosso è solo dei nemici.
+ t.kit(k,'beacon','#ffffff',x+Math.sin(facing)*.09,y+.045,z+Math.cos(facing)*.09);
+ return t.dyn(k,[['#ffc53a',x+Math.sin(facing)*.09,y+.045,z+Math.cos(facing)*.09,.13,.17,.13]],false,'cyl');
 }
 function lit(t,g){return ()=>{for(const m of g.children)m.material.color.setHex(0x4fe3ff)}}
 // Volante su colonna: gira davvero, sotto le mani di chi lo prende.
@@ -102,9 +103,8 @@ function streetLamp(t,x,z,side){
 function skyline(t,xs,z1,z2,step,seed){
  for(const x of xs)for(let z=z1,i=seed;z<=z2;z+=step,i++){
   const h=9+i*7%11,w=6+i%3,s=Math.sign(x);
-  t.box(1,['#2a2f36','#33302e','#25303a'][i%3],x+s*w/2,h/2,z,w,h,step-.35,'plaster');
-  for(let y=1.6;y<h-1;y+=2.3)for(let j=-1;j<=1;j++)if((i*3+j+Math.round(y))%4)
-   t.box(1,(i+j)%3?'#3b4650':'#b9854a',x-s*.02,y,z+j*step*.28,.06,1.25,step*.15,(i+j)%3?'matte':'beacon');
+  t.box(1,['#6b665e','#776455','#5c666e'][i%3],x+s*w/2,h/2,z,w,h,step-.35,'facade');
+  t.box(1,'#4a4640',x+s*w/2-s*.12,h+.09,z,w+.3,.18,step-.1,'plaster');
  }
 }
 const flags=(t,x,z,yaw)=>t.flag?.(x,3.4,z,1.7,yaw);
@@ -228,7 +228,9 @@ L[4]={title:'Il porto',W:23,D:36,H:4.4,indoor:false,sea:true,storm:true,
   // La nave ormeggiata: murata, oblò e portellone illuminato.
   t.box(1,'#26323a',0,3.2,38.2,46,11,4,'metal');t.box(1,'#8e2f24',0,-1.2,36.4,46,2.2,.5,'metal');
   t.box(1,'#dfe5e4',0,8.1,36.15,46,.3,.2,'metal');
-  for(let x=-20;x<=20;x+=4)if(x)t.shape(1,'cyl','beacon','#c8a25a',x,5.8,36.18,.8,.08,.8,PI/2);
+  for(let x=-20;x<=20;x+=4)if(x){
+   t.shape(1,'cyl','beacon',x%8?'#c8a25a':'#3a3324',x,5.8,36.11,.9,.02,.9,PI/2);t.kit(1,'porthole','#ffffff',x,5.8,36.18,PI);
+  }
   t.box(1,'#05080a',0,1.7,36.14,3.8,3.5,.1);t.box(1,'#ffcf87',0,3.6,36.05,4.2,.16,.22,'beacon');
   t.box(0,'#56656c',0,.04,34.2,3.4,.08,2.4,'metal');t.sign(0,'Prora 7',0,4.35,36,PI,3.2);
   panel(t,0,0,-19.3,-18,PI/2,'Leggi i registri del carico');panel(t,0,0,.4,-34.2,0,'Leggi i registri del carico');panel(t,0,0,19.3,-13,-PI/2,'Leggi i registri del carico');

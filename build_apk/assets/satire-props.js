@@ -88,20 +88,15 @@ const make={
   });
  },
  propaganda(t,k,x,z,facing,text='Promesso ieri, rimandato domani'){
-  const y=k*t.H,w=wide(facing),[fx,fz]=front(x,z,facing,.1);
+  const y=k*t.H,w=wide(facing),[fx,fz]=front(x,z,facing,.108);
   const prop=put(t,'propaganda',k,'glass_tech',p=>{
-   p.tint='#a01d2c';
-   t.box(k,'#1b2024',x,y+.06,z,w?1.2:.6,.12,w?.6:1.2,'metal');t.box(k,'#30383d',x,y+.6,z,.16,1.1,.16,'metal');
-   t.box(k,'#14181b',x,y+1.72,z,w?1.7:.16,1.16,w?.16:1.7,'metal');
-   t.box(k,'#b3202d',fx,y+1.72,fz,w?1.58:.03,1.04,w?.03:1.58,'glow');
-   // Il candidato: testa, spalle e un sorriso troppo largo.
-   const [sx,sz]=front(x,z,facing,.125),side=v=>[sx+(w?v:0),sz+(w?0:v)];
-   const put2=(c,v,h,a,b)=>{const [px,pz]=side(v);t.box(k,c,px,y+h,pz,w?a:.02,b,w?.02:a,'glow')};
-   put2('#33070c',-.42,1.42,.62,.34);put2('#ffcf9a',-.42,1.8,.32,.38);put2('#2a1410',-.42,2.02,.36,.1);put2('#ffffff',-.42,1.7,.2,.05);
-   put2('#ffd35c',.34,2.08,.76,.07);
-   t.addSolid(x,y,z,w?1.7:.34,2.3,w?.34:1.7);
+   p.tint='#a01d2c';model(t,k,'totem','#ffffff',x,y,z,facing);
+   t.addSolid(x,y,z,w?1.7:.5,2.3,w?.5:1.7);
   });
-  t.sign(k,text,...(([a,b])=>[a+(w?.3:0),y+1.72,b+(w?0:.3)])(front(x,z,facing,.14)),facing,.8);
+  // L'immagine è quella dei notiziari sui muri: stessa tavola, stessa chiamata di disegno. Si spegne con lo schermo.
+  const show=t.posters?.add('screen',k,fx,y+1.8,fz,facing,1.67,10+Math.abs(Math.round(x*3))%3);
+  if(show)prop.bills=[show];
+  t.sign(k,text,fx,y+2.46,fz,facing,1.5);
   return prop;
  },
  terminal(t,k,x,z,facing){

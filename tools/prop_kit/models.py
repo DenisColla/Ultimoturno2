@@ -1018,6 +1018,179 @@ def chair(seed):
     return k.done(rays=32, reach=.25)
 
 
+def engine(seed):
+    """Gruppo diesel: volumi veri, vestiti con la fotografia di fianco proiettata su ognuno."""
+    k = Kit(seed)
+    M = 3.6 / 1024
+    X, Y = lambda px: px * M - 1.8, lambda py: (640 - py) * M
+
+    def photo(first, shade=1., mat=(.35, .5)):
+        # Le facce rivolte in alto tengono la vernice, tutte le altre prendono il punto della foto che coprono.
+        for i in range(first, len(k.p)):
+            P, N = k.p[i], k.n[i]
+            on = np.abs(N[:, 1]) < .75
+            uv = np.c_[K.ENGINE[0] + np.clip((P[:, 0] + 1.8) / 3.6, .002, .998) * 1024, K.ENGINE[1] + 640 - np.clip(P[:, 1] / M, 2, 638)]
+            k.t[i] = np.where(on[:, None], uv, k.t[i])
+            k.k[i][:] = np.where(on[:, None], [shade, 0, 0, mat[1], mat[0]], [.8, 1, 0, mat[1], mat[0]])
+
+    def block(x1, x2, y1, y2, z1, z2, **q):
+        first = len(k.p)
+        k.box((X(x1) + X(x2)) / 2, Y(y2), (z1 + z2) / 2, X(x2) - X(x1), Y(y1) - Y(y2), z2 - z1, 'paint', bevel=.018, **q)
+        photo(first)
+
+    def pipe(path, r, seg=14, caps=True, **q):
+        first = len(k.p)
+        k.sweep([(X(a), Y(b), c) for a, b, c in path], r, 'paint', seg=seg, caps=caps)
+        photo(first, **q)
+
+    for s in (-1, 1):
+        block(4, 1008, 548, 638, s * .62 - .06, s * .62 + .06)
+    for x in (30, 160, 310, 510, 700, 850, 985):
+        k.box(X(x), .06, 0, .1, .2, 1.2, 'paint', bevel=.006, tint=1, shade=.7)
+    pipe([(2, 370, 0), (14, 370, 0), (105, 370, 0), (195, 370, 0), (262, 370, 0)], [.36, .44, .455, .455, .45], 28)
+    for a, b in ((36, 98), (134, 212), (262, 356)):
+        block(a, b, 488, 546, -.52, .52)
+    block(262, 304, 262, 500, -.46, .46)
+    block(302, 776, 250, 440, -.36, .36)
+    block(340, 776, 438, 540, -.29, .29)
+    block(774, 890, 205, 545, -.33, .33)
+    block(886, 958, 230, 536, -.27, .27)
+    for i in range(6):
+        block(304 + i * 78.6, 372 + i * 78.6, 116, 200, -.24, .24)
+        block(300 + i * 78.6, 376 + i * 78.6, 196, 254, -.31, .31)
+        for z in (-.12, .12):
+            k.tube((X(338 + i * 78.6), Y(116), z), (X(338 + i * 78.6), Y(104), z), .022, 'steel', seg=6, mat=STEEL)
+    for s in (-1, 1):
+        pipe([(318, 222, s * .39), (420, 222, s * .4), (560, 222, s * .4), (700, 222, s * .4), (748, 218, s * .37)], [.09, .095, .095, .09, .07], 12)
+        for i in range(6):
+            pipe([(338 + i * 78, 226, s * .28), (338 + i * 78, 224, s * .4)], .075, 10)
+        block(565, 755, 288, 378, *sorted((s * .3, s * .52)))
+        block(310, 400, 334, 406, *sorted((s * .3, s * .45)))
+        block(404, 526, 330, 418, *sorted((s * .3, s * .4)))
+        for x, y1, y2, r in ((795, 318, 430, .072), (842, 325, 442, .078), (628, 388, 516, .108)):
+            pipe([(x, y2, s * .44), (x, (y1 + y2) / 2, s * .44), (x, y1, s * .44)], r, 16)
+        pipe([(855, 335, s * .36), (850, 250, s * .37), (852, 190, s * .36), (870, 162, s * .3), (925, 160, s * .16)], .06, 12)
+        k.sweep([(X(585), Y(400), s * .5), (X(575), Y(470), s * .56), (X(620), Y(530), s * .56), (X(720), Y(535), s * .5), (X(790), Y(520), s * .38)], .03, 'rubber', seg=8, mat=(0, .8))
+        k.sweep([(X(212), Y(180), s * .22), (X(205), Y(230), s * .4), (X(250), Y(258), s * .46), (X(300), Y(262), s * .4), (X(302), Y(380), s * .47)], .026, 'rubber', seg=8, mat=(0, .8))
+        k.sweep([(X(912), Y(250), s * .27), (X(875), Y(290), s * .38), (X(885), Y(400), s * .36), (X(876), Y(480), s * .32)], .026, 'rubber', seg=8, mat=(0, .8))
+        k.tube((X(350), Y(268), s * .42), (X(640), Y(268), s * .42), .018, 'steel', seg=8, mat=STEEL)
+        for i in range(6):
+            x = 652 + i * 17
+            k.sweep([(X(x), Y(300), s * .42), (X(x), Y(262), s * .42), (X(x) + .02, Y(252), s * .38), (X(x) + .03, Y(248), s * .3)], .009, 'steel', seg=6, mat=STEEL)
+    pipe([(318, 222, .39), (268, 208, .3), (250, 170, .18), (246, 120, .08), (215, 90, .02), (165, 100, 0)], [.09, .1, .1, .1, .1, .09], 16)
+    pipe([(318, 222, -.39), (268, 208, -.3), (250, 170, -.12)], [.09, .095, .09], 14)
+    pipe([(148, 104, 0), (138, 104, 0), (50, 104, 0), (44, 104, 0)], [.1, .175, .175, .14], 24)
+    first = len(k.p)
+    k.tube((X(285), Y(62), -.14), (X(285), Y(62), .14), .17, 'iron', seg=22)
+    k.ring((X(285), Y(62), 0), .14, .075, seg=22, side=8)
+    photo(first)
+    block(912, 990, 146, 232, -.24, .24)
+    for y, r, a, b in ((322, .165, 966, 1002), (436, .22, 968, 1006), (322, .1, 1000, 1014)):
+        k.tube((X(a), Y(y), 0), (X(b), Y(y), 0), r, 'iron', seg=24, mat=(.6, .5), shade=1.1)
+    for x in (975, 984, 993):
+        k.sweep([(X(x), Y(322) + .168, .02), (X(x), Y(322) + .1, .15), (X(x), Y(436), .225), (X(x), Y(436) - .225, 0), (X(x), Y(436), -.225), (X(x), Y(322) + .1, -.15)],
+                .012, 'rubber', seg=5, closed=True, mat=(0, .9))
+    return k.done(rays=48, reach=.35)
+
+
+def porthole(seed):
+    """Oblò: flangia imbullonata, cornice d'ottone, vetro bagnato e galletti. Fronte +z, centro nell'origine."""
+    k = Kit(seed)
+    k.tube((0, 0, 0), (0, 0, .05), .6, 'steel', seg=36, mat=STEEL, shade=.75)
+    k.ring((0, 0, .055), .5, .05, seg=36, side=8, surf='gold', mat=(.85, .4), shade=.8)
+    k.tube((0, 0, .05), (0, 0, .062), .47, 'plastic', seg=36, cap=K.GLASS, mat=(.1, .08), shade=.85)
+    for i in range(12):
+        a = (i + .5) / 12 * 2 * PI
+        k.tube((math.cos(a) * .565, math.sin(a) * .565, .04), (math.cos(a) * .565, math.sin(a) * .565, .075), .02, 'steel', seg=6, mat=STEEL)
+    for a in (.15 * PI, .85 * PI, 1.5 * PI):
+        c, n = math.cos(a), math.sin(a)
+        k.tube((c * .52, n * .52, .05), (c * .52, n * .52, .15), .018, 'gold', seg=8, mat=(.85, .4))
+        k.box(c * .52, n * .52 - .02, .13, .13, .04, .02, 'gold', bevel=.008, mat=(.85, .4))
+    k.box(0, .52, .05, .2, .09, .05, 'gold', bevel=.01, mat=(.85, .4), shade=.8)
+    return k.done(rays=32, reach=.12, floor=False)
+
+
+def windlass(seed):
+    """Argano salpancore: basamento, due tamburi, catena, motore e ruota del freno."""
+    k = Kit(seed)
+    k.box(0, 0, 0, 1.62, .1, 1.5, 'iron', bevel=.012, mat=(.5, .65), shade=1.2)
+    q = dict(tint=1, mat=(.35, .5))
+    for s in (-1, 1):
+        k.extrude([(-.5, .1), (.5, .1), (.24, .95), (-.24, .95)], s * .36 - .05, s * .36 + .05, 'paint', **q)
+        k.ring((0, .72, s * .42), .2, .03, seg=20, surf='steel', mat=STEEL)
+        for i in range(6):
+            a = i / 6 * 2 * PI
+            k.tube((math.cos(a) * .15, .72 + math.sin(a) * .15, s * .4), (math.cos(a) * .15, .72 + math.sin(a) * .15, s * .44), .018, 'steel', seg=6, mat=STEEL)
+        z = np.array([.42, .46, .5, .62, .66, .7]) * s
+        k.sweep(np.c_[z * 0, z * 0 + .72, z], [.3, .3, .17, .17, .3, .3], 'rust', seg=24, caps=True, mat=(.6, .55), shade=.9)
+        for i in range(14):
+            a = i / 14 * 2 * PI
+            k.ring((math.cos(a) * .2, .72 + math.sin(a) * .2, s * .56), .045, .014, axis='zx'[i % 2], seg=8, side=5, surf='iron', mat=(.6, .55))
+    z = np.linspace(-.31, .31, 14)
+    k.sweep(np.c_[z * 0, z * 0 + .72, z], .19 + .012 * (np.arange(14) % 2), 'steel', seg=22, mat=(.7, .5), shade=.75)
+    k.box(-.52, .1, 0, .42, .5, .62, 'paint', bevel=.03, front=sub(K.PANEL, .05, .42, .95, .95), **q)
+    k.tube((-.52, .75, -.28), (-.52, .75, .28), .16, 'paint', seg=20, **q)
+    for i in range(7):
+        k.ring((-.52, .75, -.21 + i * .07), .165, .012, seg=18, side=4, surf='paint', **q)
+    k.tube((.3, .8, .1), (.58, .95, .1), .02, 'steel', seg=8, mat=STEEL)
+    k.ring((.58, .95, .1), .2, .018, axis='x', seg=24, surf='paint', shade=1, mat=(.3, .5))
+    for a in range(3):
+        c, n = math.cos(a * PI / 3) * .2, math.sin(a * PI / 3) * .2
+        k.tube((.58, .95 - n, .1 - c), (.58, .95 + n, .1 + c), .012, 'steel', seg=6, mat=STEEL)
+    for a, b in ((-.7, -.65), (.7, -.65), (-.7, .65), (.7, .65)):
+        k.tube((a, .1, b), (a, .15, b), .04, 'steel', seg=6, mat=STEEL)
+    return k.done(rays=40, reach=.3)
+
+
+def totem(seed):
+    """Maxischermo da comizio su traliccio a ruote: davanti la cornice, dietro moduli, ventole e cavi."""
+    k = Kit(seed)
+    q = dict(mat=(.4, .55), shade=.32)
+    for s in (-1, 1):
+        x = s * .5
+        k.box(x, .1, 0, .07, .06, .96, 'steel', bevel=.008, mat=STEEL, shade=.6)
+        for z in (-.42, .42):
+            k.tube((x - .025, .055, z), (x + .025, .055, z), .055, 'rubber', seg=12, mat=(0, .9))
+            k.box(x, .06, z, .075, .05, .03, 'steel', bevel=0, mat=STEEL, shade=.7)
+        for dx, dz in ((-.07, -.07), (.07, -.07), (-.07, .07), (.07, .07)):
+            k.tube((x + dx, .15, dz - .12), (x + dx, 2.2, dz - .12), .016, 'steel', seg=6, mat=STEEL, shade=.9)
+        for i in range(8):
+            y, t = .16 + i * .25, .07 * (1 if i % 2 else -1)
+            for dz in (-.19, -.05):
+                k.tube((x - t, y, dz), (x + t, y + .25, dz), .009, 'steel', seg=5, mat=STEEL, shade=.8)
+            for dx in (-.07, .07):
+                k.tube((x + dx, y, -.12 - t), (x + dx, y + .25, -.12 + t), .009, 'steel', seg=5, mat=STEEL, shade=.8)
+    k.box(0, .1, -.12, 1., .05, .05, 'steel', bevel=.006, mat=STEEL, shade=.6)
+    for i in range(3):
+        for j in range(2):
+            x, y = (i - 1) * .567, 1.14 + j * .58
+            k.box(x, y + .004, .035, .56, .572, .12, 'plastic', bevel=.01, **q)
+            k.box(x, y + .1, -.045, .36, .36, .05, 'plastic', bevel=.01, back=sub(K.PANEL, .05, .42, .95, .95), mat=(.3, .6), shade=.5)
+            for s in (-1, 1):
+                k.sweep([(x + s * .23, y + .2, -.025), (x + s * .23, y + .2, -.06), (x + s * .23, y + .38, -.06), (x + s * .23, y + .38, -.025)], .01, 'steel', seg=6, mat=STEEL)
+            if i < 2:
+                k.sweep([(x + .1, y + .1, -.06), (x + .2, y - .02, -.09), (x + .4, y - .02, -.09), (x + .47, y + .1, -.06)], .011, 'rubber', seg=6, mat=(0, .8))
+    for y in (1.13, 2.285):
+        k.box(0, y, .04, 1.74, .03, .15, 'steel', bevel=.006, mat=STEEL, shade=.5)
+    for s in (-1, 1):
+        k.box(s * .86, 1.13, .04, .03, 1.18, .15, 'steel', bevel=.006, mat=STEEL, shade=.5)
+    k.box(0, .15, -.14, .5, .3, .34, 'plastic', bevel=.02, back=sub(K.PANEL, .05, .06, .95, .62), mat=(.3, .6), shade=.5)
+    k.sweep([(.1, .4, -.3), (.2, .8, -.32), (.1, 1.2, -.12)], .014, 'rubber', seg=6, mat=(0, .8))
+    return k.done(rays=32, reach=.25)
+
+
+def beacon(seed):
+    """Lampada di servizio con gabbia: la luce, separata, cambia colore a lavoro finito."""
+    k = Kit(seed)
+    k.tube((0, -.13, 0), (0, -.075, 0), .1, 'iron', seg=16, mat=(.5, .6), shade=1.2)
+    k.tube((0, -.075, 0), (0, -.06, 0), .078, 'steel', seg=16, mat=STEEL)
+    k.ring((0, .03, 0), .083, .007, axis='y', seg=16, side=5, surf='steel', mat=STEEL)
+    a = np.linspace(0, PI, 9)
+    for t in (0, PI / 3, PI * 2 / 3):
+        k.sweep(np.c_[np.cos(a) * .083 * math.cos(t), -.06 + np.sin(a) ** .6 * .165, np.cos(a) * .083 * math.sin(t)], .007, 'steel', seg=5, mat=STEEL)
+    return k.done(rays=16, reach=.1, floor=False)
+
+
 def scanned(path, paint):
     """Mesh ridotta da scan.py: porta già coordinate, tinta e materia."""
     d = np.load(path)
@@ -1054,7 +1227,9 @@ def build(folder):
     m['chandelier'], m['sink'] = chandelier(34), sink(35)
     m['tome'], m['carton'], m['blade'], m['tray'] = tome(1), carton(1), blade(1), tray(1)
     m['chair'] = chair(36)
-    for name in ('car', 'wreck', 'engine'):
+    m['engine'], m['porthole'], m['windlass'], m['beacon'] = engine(37), porthole(38), windlass(39), beacon(40)
+    m['totem'] = totem(41)
+    for name in ('car', 'wreck'):
         if os.path.exists(f'{folder}/{name}.npz'):
             m[name] = scanned(f'{folder}/{name}.npz', name == 'car')
     return m
