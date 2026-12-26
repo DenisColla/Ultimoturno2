@@ -709,3 +709,14 @@ body.slowmo #damageEdge{opacity:1!important;background:radial-gradient(ellipse a
 .wardrobeChip small{color:var(--amber);font-size:11px}
 .swatch{width:16px;height:16px;border-radius:50%;border:1px solid #ffffff55;flex:none}
 .swatch.plain{background:repeating-linear-gradient(45deg,#ffffff33 0 3px,transparent 3px 6px)}
+/* Salvataggio e diagnostica */
+#diagOverlay{position:fixed;z-index:60;left:50%;top:max(2px,env(safe-area-inset-top));transform:translateX(-50%);padding:3px 8px;border-radius:4px;background:rgba(10,14,14,.72);color:#dff3e4;font:600 11px/1.35 ui-monospace,monospace;white-space:pre;text-align:center;pointer-events:none}
+body:not([data-screen=play]) #diagOverlay{display:none}
+.diagTable{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:9px;font-size:13px}
+.diagTable strong{text-align:right;font-variant-numeric:tabular-nums}
+.diagErrors details{padding:9px;border:1px solid var(--border);border-radius:4px;margin-bottom:7px;font-size:13px}
+.diagErrors .hint{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.saveConfirm{display:grid;gap:8px;margin:10px 0}
+.saveConfirm[hidden]{display:none}
+.dataBtn{margin:8px 7px 0 0}
+.saveConfirm .dataBtn{margin:0}

@@ -11,6 +11,8 @@ def verify(source, browser):
         tap=lambda key:page.locator(key).tap()
         for key in ['#homeTraining','[data-world="empty"]','#startBtn','#pauseBtn','#addEnemies']:
             tap(key)
+        # Lurkers are placed at random. One waking up on the way would change the expected health.
+        page.evaluate('()=>{for(const e of ArcGame.debug.combat._propsList)e.ambush=false}')
         contact=page.evaluate("""() => replayGame(advance=>{
           for(let i=0;i<3500;i++){
             advance(1/30);

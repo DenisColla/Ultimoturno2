@@ -104,6 +104,7 @@
   }
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
+  window.UTDiag?.attach(renderer);
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -1232,7 +1233,7 @@
   function leaveSession(keepResult){
     if(session?.mode==='coop'&&(section==='playing'||section==='paused'))creditCoopLek(false);
     // Exit locally even on a failed write from inside the simulation tick.
-    loadingId++;section='menu';session=null;acc=0;netSuspended=false;
+    loadingId++;section='menu';session=null;acc=0;netSuspended=false;markPlace(false);
     ui.setOpenWorld?.(null);
     story?.finish();story=null;
     coopLink?.leave();
@@ -1370,8 +1371,13 @@
     }else combat.prepareStage();
     beginPlay();
   }
+  // Tells the crash log where the player is. Empty outside a match.
+  function markPlace(on=true){
+    window.UTDiag?.playing(on&&session?[session.open?'mondo aperto':session.mode,'livello '+session.level,worldKind,quality.profile].join(' · '):'');
+  }
   function beginPlay(){
     resetInput();section='playing';acc=0;clock=0;hudClock=1;filmWeight=filmHold=0;
+    markPlace();
     // Change the mix on actual start, including the co-op readiness barrier.
     menuAudio?.menu(false,.76);menuAudio?.reset();
     ui.showGame();startAmbience();
@@ -1382,7 +1388,7 @@
   }
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
-    session.won=won;section='result';resetInput();
+    session.won=won;section='result';resetInput();markPlace(false);
     if(session.mode==='coop')creditCoopLek(won);
     if(session.open){finishOpen(won,stats);return}
     if(won&&(session.mode==='arcade'||session.mode==='coop')) {
@@ -1438,10 +1444,10 @@
   }
   function pauseLocal(pending=false){
     if(section!=='playing')return;
-    section='paused';resetInput();acc=0;ui.openPause(pending);
+    section='paused';resetInput();acc=0;ui.openPause(pending);markPlace(false);
     voiceAttempt(()=>stopTauntAudio(true));voiceAttempt(stopZombieAudio);voiceAttempt(()=>stopAmbience(true));
   }
-  function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();startAmbience();playTauntCue();}
+  function resumeLocal(){if(section!=='paused')return;devicePaused=false;resetInput();section='playing';clock=0;acc=0;ui.showGame();markPlace();startAmbience();playTauntCue();}
   function background(){
     story?.pause();pause();devicePaused=true;clock=0;acc=0;
     window.UTAccess.stopPreview();menuAudio?.menu(false,.05);environmentAudio?.stop();
@@ -2071,7 +2077,11 @@
       return;
     }
     if(section!=='playing')return;
-    const realDelta=clock?Math.max(0,(t-clock)/1000):STEP;clock=t;resize();
+    const measured=clock>0,realDelta=measured?Math.max(0,(t-clock)/1000):STEP;clock=t;resize();
+    const probe=window.UTDiag?.bench,probing=!!probe?.on;
+    // Sum every pass of the frame while measuring; otherwise three.js resets at each pass.
+    if(probe)renderer.info.autoReset=!probing;
+    if(probing)renderer.info.reset();
     const cine=combat.bulletCam;
     // Slow motion of the delayed cuts: ticks stay at 60 a second, each one
     // advances less, so blades and bodies move smoothly.
@@ -2120,6 +2130,7 @@
       }
     }else updateLaser();
     drawScene();frames++;
+    if(probing&&measured)probe.frame(realDelta*1000,renderScale);
   }
   function getSnapshot(){
     const haveMuzzle=!!combat&&!player.sword&&hero.getMuzzleWorld(shotFrom,shotDirection);
@@ -2141,7 +2152,7 @@
   window.ArcGame={back,background,foreground,getSnapshot,
     // Diagnostics for automated checks; read-only access to the live scene.
     debug:{scene,camera,renderer,atmosphere,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();background();});
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.UTDiag?.log('grafica','Contesto WebGL perso');background();});
   canvas.addEventListener('webglcontextrestored',()=>{devicePaused=false;clock=0;resize(true);});
   window.addEventListener('resize',()=>resize(true));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)background();else foreground();});
