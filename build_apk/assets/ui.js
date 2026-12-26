@@ -11,6 +11,7 @@
   training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="m12 12 7-7"/>',
   figure:'<circle cx="12" cy="8" r="3.4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M3 8V4h4m10 0h4v4"/>',
   figures:'<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0m0-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5"/>',
+  gamepad:'<path d="M7.5 7h9a5 5 0 0 1 4.9 4l1 5.2a2.4 2.4 0 0 1-4.3 1.9L16 15H8l-2.1 3.1a2.4 2.4 0 0 1-4.3-1.9l1-5.2A5 5 0 0 1 7.5 7Z"/><path d="M8 9.5v3M6.5 11h3M15.5 10v.1M17.5 12v.1"/>',
   heading:'<path d="m12 2 7.5 18-7.5-4-7.5 4Z"/>',
   arrow:'<path d="M4 12h15m-5-5 5 5-5 5"/>',back:'<path d="m10 5-7 7 7 7M4 12h17"/>',
   settings:'<path d="M4 7h8m5 0h3M4 17h3m5 0h8"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>',
@@ -98,7 +99,10 @@
  let buyFrom='heroes';
  // parry/dash: Skanderbeg's press edges, consumed by the simulation. Holding
  // fire (button or Space) charges the Iaido; swordTap keeps sub-tick taps.
- const input={x:0,y:0,lookX:0,lookY:0,fire:false,swordTap:false,sprint:false,joystickEdge:false,roll:false,parry:false,dash:false,kunai:false,fury:false}, keys=new Set();
+ const input={x:0,y:0,lookX:0,lookY:0,fire:false,aim:false,swordTap:false,sprint:false,joystickEdge:false,roll:false,parry:false,dash:false,kunai:false,fury:false}, keys=new Set();
+ // Held state of the controller (gamepad.js), merged with touch and keyboard.
+ const padState={x:0,y:0,fire:false,aim:false,sprint:false};
+ const padNeutral=()=>{padState.x=padState.y=0;padState.fire=padState.aim=padState.sprint=false};
  const rollTouch={id:null};
  const joyState={id:null,x:0,y:0}, drag={id:null,x:0,y:0}, fireTouch={id:null,x:0,y:0};
  let fireKey=false,armed=false,persistControls=false,bulletCam=false;
@@ -146,15 +150,15 @@
  function movement(){
   const right=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
   const fwd=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
-  const x=right+joyState.x,y=fwd+joyState.y,m=Math.max(1,Math.hypot(x,y));
-  input.x=x/m;input.y=y/m;input.fire=fireKey||fireTouch.id!==null;
+  const x=right+joyState.x+padState.x,y=fwd+joyState.y+padState.y,m=Math.max(1,Math.hypot(x,y));
+  input.x=x/m;input.y=y/m;input.fire=fireKey||fireTouch.id!==null||padState.fire;input.aim=padState.aim;
   // A little hysteresis prevents repeated toggles near the rim.
-  input.joystickEdge=Math.hypot(joyState.x,joyState.y)>=(input.joystickEdge ? .84 : .9);
-  input.sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  input.joystickEdge=Math.max(Math.hypot(joyState.x,joyState.y),Math.hypot(padState.x,padState.y))>=(input.joystickEdge ? .84 : .9);
+  input.sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')||padState.sprint;
   $('fire').classList.toggle('held',input.fire)
  }
  function clearInput(){
-  rollTouch.id=null;input.roll=input.swordTap=input.parry=input.dash=input.kunai=input.fury=false;
+  padNeutral();rollTouch.id=null;input.roll=input.swordTap=input.parry=input.dash=input.kunai=input.fury=false;
   keys.clear();joyState.id=drag.id=fireTouch.id=null;joyState.x=joyState.y=input.lookX=input.lookY=0;fireKey=false;
   $('knob').style.transform='';movement()
  }
@@ -177,7 +181,7 @@
   if(screen==='settings'&&s!=='settings')window.UTAccess?.stopPreview();
   if(screen!==s)clearInput();
   // The HUD itself is hidden during pause. Preserve the scene across its submenus.
-  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings'&&s!=='privacy'&&s!=='touchLayout'&&s!=='save'&&s!=='diagnostics')setBulletCam(false);
+  if(bulletCam&&s!=='play'&&s!=='pause'&&s!=='store'&&s!=='settings'&&s!=='privacy'&&s!=='touchLayout'&&s!=='save'&&s!=='diagnostics'&&s!=='controls')setBulletCam(false);
   if(s==='play'&&(screen==='home'||screen==='setup'||screen==='result'||screen==='loading')){
    shownHp=100;seenPickup=0;
    game.revive=game.mateRevive=0;game.down=game.mateDown=false;
@@ -706,6 +710,7 @@
   window.UTWaveHUD?.settings(body());
   const label=el('label','checkRow');label.append(el('span','','Comandi per mancini'));const ck=el('input');ck.id='southpaw';ck.type='checkbox';ck.checked=config.leftHanded;ck.onchange=()=>{config.leftHanded=ck.checked;saveSettings();syncSettings()};label.append(ck);body().append(label);
   if(window.UTTouchLayout)body().append(optsRow('Dimensioni e posizione','settings',editTouchLayout,'editTouch'));
+  if(window.UTHaptics)body().append(optsRow('Vibrazione, giroscopio e controller','gamepad',controlsPanel,'controlsBtn'));
   const help=section('Comandi');help.append(el('p','hint','Spingi il joypad fino al bordo per correre fino a 6 s. Rallenta o fermati per ricaricare la barra. Se si svuota, recupera almeno un quarto prima di ripartire. ROTOLA schiva nella direzione del movimento. '+
    (swordSelected()?'Trascina per orientare lo sguardo.':'Trascina per mirare anche durante il fuoco.')));
   help.append(el('p','hint','I bocconi ripristinano una parte della vita massima. Sarma +1%, formaggio di capra +2%, agnello +2,5%, Byrek +3,5%. Gli élite lasciano sempre cibo.'));
@@ -724,6 +729,11 @@
   footer('Fatto',back)
  }
  const panelKit=()=>({el,button,section,playing:settingsFrom==='pause'});
+ function controlsPanel(){
+  panel('controls','Comandi');
+  for(const part of [window.UTHaptics,window.UTGyro,window.UTPad])part?.panel(body(),panelKit());
+  footer('Indietro',back,'controlsDone')
+ }
  function savePanel(){
   panel('save','Salvataggio');window.UTSave.panel(body(),panelKit());
   footer('Indietro',back,'saveDone')
@@ -1202,7 +1212,7 @@
   }
   if(screen==='pause'){resume();return true}
   if(screen==='store'){if(storeFrom==='hud')resume();else if(storeFrom==='home')openMenu();else openPause();return true}
-  if(screen==='privacy'||screen==='touchLayout'||screen==='save'||screen==='diagnostics'){settingsPanel(settingsFrom);return true}
+  if(screen==='privacy'||screen==='touchLayout'||screen==='save'||screen==='diagnostics'||screen==='controls'){settingsPanel(settingsFrom);return true}
   if(screen==='settings'){if(settingsFrom==='pause')openPause();else openMenu();return true}
   if(screen==='result'){exitToMenu();return true}
   if(screen==='upgrades'||screen==='wardrobe'){if((screen==='upgrades'?upgradeFrom:wardrobeFrom)==='heroes')heroPanel();else openMenu();return true}
@@ -1608,6 +1618,15 @@
   if(armed){closeArms();return}
   clearInput();armed=true;$('armsBtn').setAttribute('aria-expanded','true');$('weaponPanel').hidden=false;renderWeaponOptions()
  }
+ const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed&&!(game.mode==='coop'&&game.down))input.roll=true};
+ const reloadGun=()=>{if(swordReady()||game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
+ const takeAdrenaline=()=>{if(game.mode==='coop')return;closeArms();cb.adrenaline?.()};
+ // Next or previous gun among those in hand; the launcher comes only from its timer.
+ function cycleGun(way){
+  if(swordReady()||game.overdrive>0&&game.weapon==='launcher')return;
+  const own=gunOrder.filter(id=>id!=='launcher'&&(game.weapons||[]).includes(id));if(own.length<2)return;
+  equip(own[(Math.max(0,own.indexOf(game.weapon))+way+own.length)%own.length])
+ }
  // Parata / Scatto (touch buttons and V/Q): same guards as the roll.
  function swordAction(kind){
   if(screen!=='play'||bulletCam||!swordReady()||game.mode==='coop'&&game.down)return false;
@@ -1653,7 +1672,6 @@
   // Keep quick taps even if touch down and up both fall between simulation ticks.
   const touchAttack=()=>{if(swordReady())input.swordTap=true;movement()};
   dragControl($('fire'),fireTouch,touchAttack,addLook,movement);
-  const startRoll=()=>{if(screen==='play'&&!bulletCam&&!armed&&!(game.mode==='coop'&&game.down))input.roll=true};
   dragControl($('rollBtn'),rollTouch,startRoll,()=>{},null);
   $('rollBtn').addEventListener('click',e=>{if(e.detail===0)startRoll()});
   // Parata / Scatto: press edges like ROTOLA; a keyboard click (detail 0) also works.
@@ -1688,8 +1706,8 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(screen==='play')pause()}});
   $('hud').addEventListener('contextmenu',e=>e.preventDefault());
   $('backBtn').onclick=back;$('pauseBtn').onclick=pause;$('armsBtn').onclick=openArms;$('closeArms').onclick=closeArms;
-  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=()=>{if(swordReady()||game.mode==='coop'&&game.down)return;closeArms();cb.reload?.()};
-  $('adrenalineBtn').onclick=()=>{if(game.mode==='coop')return;closeArms();cb.adrenaline?.()};
+  $('storeBtn').onclick=openStore;$('reloadBtn').onclick=reloadGun;
+  $('adrenalineBtn').onclick=takeAdrenaline;
   // The home entry is the campaign; only the open-world menu opens on its tab.
   $('homeCoop').onclick=()=>{coopKind='levels';openCoop()};
   $('cancelCoopLoad').onclick=$('cancelCoopInterlude').onclick=()=>{
@@ -1710,6 +1728,8 @@
   maxLevel=limit(Math.floor(n),1,totals.length);campaignLabel();
   if(screen==='setup'&&setupMode==='arcade')setupPanel()
  }
- window.ArcUI={init,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ const pad={state:padState,move:movement,neutral(){padNeutral();movement()},free:()=>!bulletCam&&!(game.mode==='coop'&&game.down),blade:swordReady,
+  roll:startRoll,reload:reloadGun,store:openStore,adrenaline:takeAdrenaline,cycle:cycleGun};
+ window.ArcUI={init,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

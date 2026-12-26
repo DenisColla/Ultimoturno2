@@ -276,8 +276,11 @@
       }
       notify();return true;
     }
-    const flightEnd=.75,closeEnd=flightEnd+.45,returnEnd=closeEnd+.25;
-    const bulletCam={active:false,elapsed:0,phase:'off',simTimeScale:1,interval:total<50?10:15,
+    // Seconds of flight, close-up and return. A boss keeps the long shot; an
+    // ordinary milestone kill is a glance that hardly breaks the rhythm.
+    let flightEnd=.75,closeEnd=1.20,returnEnd=1.45;
+    function filmLength(boss){flightEnd=boss?.75:.40;closeEnd=flightEnd+(boss?.45:.26);returnEnd=closeEnd+(boss?.25:.18)}
+    const bulletCam={active:false,elapsed:0,phase:'off',simTimeScale:1,interval:total<50?18:26,
       start:new THREE.Vector3(),end:new THREE.Vector3(),direction:new THREE.Vector3(),position:new THREE.Vector3(),
       flight:0,back:0,targetId:null,impacted:false};
     // A single shot can hit several actors. Keep their original hit order
@@ -1334,7 +1337,7 @@
       e.pendingImpact=true;
     }
     function beginBulletCam(e,muzzle,contact){
-      const c=bulletCam;
+      const c=bulletCam;filmLength(e.isBoss);
       c.start.copy(muzzle);c.end.copy(contact.at);
       c.direction.subVectors(c.end,c.start).normalize();c.position.copy(c.start);
       c.active=true;c.impacted=false;c.elapsed=c.flight=c.back=0;c.targetId=e.id;
