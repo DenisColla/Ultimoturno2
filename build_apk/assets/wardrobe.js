@@ -16,13 +16,13 @@
    {id:'shirt',name:'Maglia',items:[item('Originale'),item('Nero',0,{color:'#1d1d20'}),item('Bianco',0,{color:'#e8e6df'}),
     item('Verde militare',0,{color:'#4a5a32'}),item('Blu notte',0,{color:'#1f2f52'}),item('Grigio',0,{color:'#6b6f75'}),
     item('Sabbia',1000,{color:'#b59a6a'}),item('Oro',2000,{color:'#c9a227'})]},
-   {id:'pants',name:'Pantaloni',items:[item('Originale',0,{color:'#334554'}),item('Jeans',0,{color:'#2e4a78'}),
+   {id:'pants',name:'Pantaloni',items:[item('Originale'),item('Jeans',0,{color:'#2e4a78'}),
     item('Nero',0,{color:'#1b1b1e'}),item('Cachi',0,{color:'#8a7a55'}),item('Mimetico',1000,{color:'#47553a'})]},
    {id:'hat',name:'Copricapo',items:[item('Nessuno'),item('Berretto di lana',500),item('Cappellino',500),
     item('Plis albanese',2000),item('Elmetto militare',3000),item('Bandana rossa',1000)]},
-   {id:'acc',name:'Accessorio',items:[item('Catena d\'oro'),item('Nessuno'),item('Occhiali da sole',1000),
+   {id:'acc',name:'Accessorio',items:[item('Originale'),item('Nessuno'),item('Occhiali da sole',1000),
     item('Zaino tattico',2500),item('Bandoliera',2000)]},
-   {id:'print',name:'Stampa',items:[item('Aquila sul retro'),item('Nessuna')]}
+   {id:'print',name:'Stampa',items:[item('Originale'),item('Nessuna')]}
   ].map(s=>Object.freeze({id:s.id,name:s.name,items:Object.freeze(s.items)}))),
   knight:Object.freeze([
    {id:'armor',name:'Armatura',items:[item('Ferro forgiato'),item('Acciaio brunito',3000),item('Argento',6000),
@@ -148,11 +148,13 @@
   }else{
    const shirt=CATALOG.human[0].items[a[0]],pants=CATALOG.human[1].items[a[1]];
    out.shirtColor=a[0]?shirt.color:hero.shirtColor;
-   out.pantsColor=pants.color;
+   out.pantsColor=pants.color||hero.pantsColor||'#334554';
+   // L'abito di base resta finché la maglia è quella originale.
+   if(a[0])out.kit=null;
    out.hat=a[2];
    out.accessory=a[3];
    out.goldChain=a[3]===0&&!!hero.goldChain;
-   out.backEagle=a[4]===0&&!!hero.backEagle;
+   out.backEagle=a[4]===0&&!!hero.backEagle&&(!hero.kit||hero.kit==='edo'||a[0]>0);
   }
   if(Number.isInteger(hero.tier))out.tier=hero.tier;
   return out;

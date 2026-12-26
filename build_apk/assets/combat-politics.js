@@ -149,6 +149,19 @@
       }
       return n;
     }
+    // Il pacco di Salo tenta anche chi porta armatura, scudo o megafono: non i boss né i mutanti.
+    function lure(at,seconds,range){
+      let n=0;
+      for(const e of npcs){
+        if(e.hp<=0||e.isBoss||e.falling||e.pendingImpact||e.rising>0||e.elite&&(e.mutation>0||e.isElite)||Math.abs(e.p.y-at.y)>1.9)continue;
+        const dx=e.p.x-at.x,dz=e.p.z-at.z;if(dx*dx+dz*dz>range*range)continue;
+        const a=e.id*2.39996,r=.45+(e.id%4)*.3;
+        e.greed=seconds;e.lootX=at.x+Math.sin(a)*r;e.lootZ=at.z+Math.cos(a)*r;e.shoveAt=.35+(e.id%5)*.11;
+        e.swing=0;e.leap=0;e.hop=0;e.rushWind=e.rushTime=0;e.path.length=0;e.navTimer=0;e.prey=null;n++;
+      }
+      emit('greed',{at:{x:at.x,y:at.y,z:at.z},count:n,kind:'parcel'});
+      return n;
+    }
     function fallen(at){
       let n=0;
       M.tauntBatch++;
@@ -371,7 +384,7 @@
       return n;
     }
     function dispose(){if(active)world.onSatire=null;show?.dispose()}
-    return {active,resetTraits,arcadeTraits,defend,wounded,greedy,rush,preach,aim,pace,rest,step,escort,dispose,dropShield,
+    return {active,resetTraits,arcadeTraits,defend,wounded,greedy,rush,preach,aim,pace,rest,step,escort,dispose,dropShield,lure,
       vitality:()=>vitality(level),_falls:falls};
   }
   host.UTPolitics={LINEUP,TRAITS,GREED_RANGE,GREED_MIN,GREED_MAX,CRUSH_RANGE,AURA,AURA_SPEED,SEALS,RUSH,vitality,kindFor,

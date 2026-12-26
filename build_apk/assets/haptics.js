@@ -40,7 +40,9 @@
   else if(type==='swordSwing')play('slash');
   else if(type==='swordHit'){if(!data.wave)play('cut',data.killed?1:.7)}
   else if(type==='swordParry')play(data.perfect?'perfect':'parry');
-  else if(type==='swordWave'||type==='swordLand')play('wave');
+  else if(type==='swordWave'||type==='swordLand'||type==='ability')play('wave',data.ability===3?.45:data.ability===2?.6:1);
+  else if(type==='reflect')play('perfect');
+  else if(type==='bossOpen')play('critical');
   else if(type==='hurt')play('hurt',.55+Math.min(.45,(data.amount||0)/40));
   else if(type==='kill'){if(data.headshot&&data.source!=='sword')play('critical')}
   else if(type==='burst'||type==='bossLand'||type==='collapse'){

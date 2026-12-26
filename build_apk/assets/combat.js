@@ -4,6 +4,7 @@
   // Split modules. The page loads them first; Node tests may require this file alone.
   if(!window.UTCombatBosses&&typeof module==='object'&&typeof require==='function')
     for(const part of ['economy','reactions','missions','ai','bosses','politics'])require('./combat-'+part+'.js');
+  if(!window.UTAbilities&&typeof module==='object'&&typeof require==='function')require('./hero-abilities.js');
   const {MAX_PROPS,levels,coopQuota,hasElite,seeded,pickupSeed,MAX_BOSSES,openRecord,saveOpenRecord,kit,SHOP_WEAPONS,GORE,
     PACE,BITE,HEADSHOT,WOUND_TIER,ZONE_LIMIT,zoneGroup,ORDER,finiteGun,ACCESSORIES,LEK,SUPPLY_LEK,economy,catalog,
     storeStatus,purchase,clamp,flat,validPoint,createPickups,createAmmoDrops,createPickupReplica,coopLek}=window.UTCombatEconomy,RX=window.UTReactions;
@@ -240,7 +241,7 @@
       return m&&m.duration>0&&m.until>age?clamp(1-(m.until-age)/m.duration,0,1):-1;
     }
     const maxReserve=id=>Math.round((kit[id].maxReserve||0)*(!coop&&economy.has('belt')?1.5:1));
-    const spreadFactor=()=>!coop&&economy.has('laser')?.5:1;
+    const spreadFactor=gear=>(!coop&&economy.has('laser')?.5:1)*skills.steady(gear);
     const overdriving=gear=>overdrive>0&&gear.activeWeapon==='launcher';
     const npcs=[], targets=[], marker=new THREE.Group(), pools=new Map(), corpses=[];
     let targetHits=0,lastFallUntil=0;
@@ -356,7 +357,7 @@
     function advanceMotion(owner,m,dt,input,yaw){
       const gear=owner===player?host:mate,samurai=!!(gear.moves&&gear.sword);
       if(coop&&owner.hp<=0){
-        input.roll=false;m.sprinting=m.rolling=m.iframe=false;m.vx=m.vz=m.rollProgress=0;
+        input.roll=input.fury=false;m.sprinting=m.rolling=m.iframe=false;m.vx=m.vz=m.rollProgress=0;
         // A downed swordsman drops any charge, so a revive never unleashes it.
         if(samurai){MOVES.cancel(gear.moves);gear.charge=-1;input.swordTap=input.dash=input.parry=input.kunai=input.fury=false}
         return m;
@@ -375,7 +376,15 @@
         input.roll=false;
         if(canMove&&!m.rolling&&m.rollCooldown<=1e-8&&!owner.vy){
           m.rollX=dx;m.rollZ=dz;m.rollTime=0;m.rollYaw=Math.atan2(dx,dz);
-          m.rolling=true;m.rollCooldown=ROLL_COOLDOWN;
+          m.rolling=true;m.rollCooldown=ROLL_COOLDOWN;m.haste=1;
+        }
+      }
+      if(!samurai){
+        let haste=0;
+        if(input.fury){input.fury=false;if(canMove&&skills.cast(gear,m,yaw,dx,dz))haste=gear.skill.rolls>0?skills.startRoll(gear):0}
+        else haste=skills.nextRoll(gear,m);
+        if(haste&&canMove){
+          m.rollX=dx;m.rollZ=dz;m.rollTime=0;m.rollYaw=Math.atan2(dx,dz);m.rolling=true;m.rollCooldown=ROLL_COOLDOWN;m.haste=haste;
         }
       }
       m.rollCooldown=Math.max(0,m.rollCooldown-dt);
@@ -394,7 +403,7 @@
       m.sprinting=false;
       if(m.rolling){
         const prev=m.rollTime/ROLL_DURATION;
-        m.rollTime=Math.min(ROLL_DURATION,m.rollTime+dt);
+        m.rollTime=Math.min(ROLL_DURATION,m.rollTime+dt*(m.haste||1));
         const t=m.rollTime/ROLL_DURATION;
         const velocity=(rollTravel(t)-rollTravel(prev))/dt;
         m.vx=m.rollX*velocity;m.vz=m.rollZ*velocity;
@@ -476,7 +485,10 @@
     const canSee=(a,b)=>world.clearLine(a,b);
     // The HUD, wave size and spawn cap only consider scheduled enemies.
     const liveCount=()=>npcs.reduce((n,e)=>n+(e.hp>0&&!e.isExtra?1:0),0);
-    const emit=(type,payload={})=>{ if(effect)effect(type,payload) };
+    const emit=(type,payload={})=>{
+      if(type==='ability')skillShow.play(payload.ability,payload.at,payload.to);
+      if(effect)effect(type,payload)
+    };
     const propOrigin=new THREE.Vector3(),propDir=new THREE.Vector3(),propEdge=new THREE.Vector3();
     const healthBars=window.UTEncounters.eliteBars(group,capacity+1);
     // Armoured, Brute and Sentinel bars reuse the elite sprites through fixed
@@ -571,6 +583,7 @@
         bossHp:bossActive?boss.hp:0,bossMaxHp:bossActive?boss.maxHp:0,bossFalling:bossActive&&boss.falling,
         bossCharging:bossActive&&boss.charge>0,bossPosition:bossActive?boss.p:null,
         bossName:bossActive?bossCaption(boss):'',bossId:bossActive?boss.recipe.id:null,bossPhase:bossActive?boss.phase:0,
+        bossNote:bossActive?bossNote(boss):'',rivalNote:rival?bossNote(rival):'',
         rivalName:rival?bossCaption(rival):'',rivalId:rival?.recipe.id||null,
         rivalHp:rival?.hp||0,rivalMaxHp:rival?.maxHp||0,rivalPosition:rival?.p||null,
         rivalFalling:!!rival?.falling,rivalCharging:!!rival&&rival.charge>0,
@@ -592,6 +605,10 @@
       out.swordTier=mv?mv.tier:0;out.swordStyle=mv?mv.style|0:0;out.fury=!!mv&&mv.fury>0;
       out.furyGauge=mv?Math.round(mv.furyGauge*1000)/1000:0;out.furyLeft=mv?Math.round(mv.fury*100)/100:0;
       out.furyLock=mv?Math.round(mv.furyLock*100)/100:0;out.kunaiCooldown=mv?Math.round(mv.kunaiCooldown*100)/100:0;
+      // L'abilità dell'eroe usa gli stessi campi della furia: ricarica, secondi attivi.
+      const skill=skills.of(gear);
+      out.ability=skill.spec?skill.spec.index:0;
+      if(skill.spec){out.furyGauge=Math.round((1-skill.cool/skill.spec.cooldown)*1000)/1000;out.furyLeft=Math.round(skill.active*100)/100}
       out.dmgFactor=damageFactor(gear);out.spdFactor=statFactor(gear.owner,'spd');
       const pw=gear.power;
       PW?.numbers(pw,pwSeconds);
@@ -1332,7 +1349,7 @@
       item.e=e;item.power=power;item.factor=factor;item.source=source;copyContact(item.contact,contact);
       item.hasOpts=!!opts;
       if(opts){
-        item.opts.direct=opts.direct;item.opts.blast=opts.blast;
+        item.opts.direct=opts.direct;item.opts.blast=opts.blast;item.opts.backfire=!!opts.backfire;
         if(opts.at)item.opts.at.copy(opts.at);else item.opts.at.copy(contact.at).addScaledVector(contact.direction,-1.2);
       }
       e.pendingImpact=true;
@@ -1413,7 +1430,7 @@
         queueImpact(e,power,source,contact,opts,factor);return;
       }
       // Nei 13 livelli valigetta e timbri fermano o attenuano il colpo (combat-politics.js).
-      const cover=politics.defend(e,power,source,contact,opts,guest);
+      const cover=e.isBoss?e.encounter.guard(contact,opts):politics.defend(e,power,source,contact,opts,guest);
       if(!cover){immune(e,contact,source,guest);return}
       // Store raw power and the shooter's multiplier separately through flight
       // and slow motion. Scale health loss just once, independently of wounds.
@@ -1422,12 +1439,14 @@
       // (122) and opts.mult (charged ×3, counter ×2.5); the Twin Power is ×3 on everyone.
       const swordMult=bladeHit&&heavyBody(e)?(Number.isFinite(opts.mult)?opts.mult:opts.charged?3:1):1;
       const headHit=!bladeHit&&source!=='launcher'&&zoneGroup(contact.zone)==='head';
-      const hitPower=power*factor*cover*swordMult*(twinPower>0?3:1)*weaponEdge(source,e,headHit);
+      const hitPower=power*factor*cover*swordMult*(twinPower>0?3:1)*weaponEdge(source,e,headHit)*skills.edge(guest?mate:host,e,source,headHit);
       // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
       const zones=e.zones||(e.zones={}),before=zones[key]||0,after=before+power*gore*(hollow&&!bladeHit?1.4:1);
-      const phaseGate=e.isBoss&&e.phase===1&&e.recipe.phase2?e.maxHp*e.recipe.phase2.triggerHpRatio:0;
+      // Nei 13 livelli ogni atto ha la sua soglia: nessun colpo può saltarne uno.
+      const changes=e.isBoss&&e.phase===1&&!!e.recipe.phase2;
+      const phaseGate=changes?e.maxHp*e.recipe.phase2.triggerHpRatio:e.isBoss?e.encounter.gate():0;
       const protectedBody=e.isBoss||e.elite||!!e.heavy;
       const limb=kind==='arm'||kind==='thigh',canFinish=!protectedBody||(!phaseGate&&hitPower>=e.hp);
       const sever=!bladeHit&&canFinish&&(key==='head'?hitPower>=e.hp:limb&&after>=ZONE_LIMIT[kind]);
@@ -1445,7 +1464,8 @@
       // «Colpi congelanti»: every hit slows the target to ×0.3 for 3 s (not the shielded Sentinel).
       const shooter=guest?mate:host;
       if(shooter?.power&&PW.frost(shooter.power)&&!e.shielded&&e.hp>0)e.slowed=PW.catalog[PW.FROST].values.slowSeconds;
-      if(phaseGate&&e.hp<=phaseGate){
+      if(phaseGate&&e.hp<=phaseGate&&!changes)e.encounter.advance();
+      if(changes&&e.hp<=phaseGate){
         e.encounter.transform();
         // A change of deck before the transformation can leave a low slab above
         // the boss. Reuse the same selective breach as the entrance.
@@ -1494,7 +1514,7 @@
       let dx=direction.x,dz=direction.z,len=Math.hypot(dx,dz);
       if(len<.015){dx=e.p.x-player.x;dz=e.p.z-player.z;len=Math.hypot(dx,dz)||1}
       e.impactDir={x:dx/len,z:dz/len};e.impactHeight=clamp((at.y-e.p.y)/1.68,0,1);
-      e.impulse=(e.hp===0?3.5:e.isBoss?0:1.55)*(hollow&&!bladeHit?1.35:1)*(obliterate?1.6:1);
+      e.impulse=Math.max(e.frozen>0&&e.hp>0?e.impulse||0:0,e.hp===0?3.5:e.isBoss?0:1.55)*(hollow&&!bladeHit?1.35:1)*(obliterate?1.6:1);
       if(e.hp===0){
         e.deadTime=.001;
         e.hop=0;e.leap=0;
@@ -1680,7 +1700,22 @@
     const {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
       beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText}=window.UTCombatMissions.create(M);
     const {wake,ambushNear,pathBetween,waveAnchor,spawn,spawnExtra,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track}=window.UTCombatAI.create(M);
-    const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss}=window.UTCombatBosses.create(M);
+    const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss,bossNote,reflect,intercept}=window.UTCombatBosses.create(M);
+    const bossesIn=()=>bosses.length>0&&bosses[0].entered;
+    // Le abilità di Edo, Salo e Aaron (hero-abilities.js) e il pacco che scoppia.
+    const skillAt=new THREE.Vector3(),skillCfg={radius:1.15,blast:.8,structK:.5,small:false,chain:false,guest:false,depth:0};
+    M.reflect=reflect;
+    M.fillMagazine=gear=>{
+      const id=gear.activeWeapon,m=gear.magazines[id];
+      if(!m||id==='launcher')return;
+      m.until=0;gear.shotWait=0;
+      if(finiteGun(id)){const take=Math.min(kit[id].capacity-m.rounds,m.reserve);m.rounds+=take;m.reserve-=take}
+      else m.rounds=kit[id].capacity;
+    };
+    M.blast=(x,y,z,power,gear)=>{
+      skillCfg.guest=gear.guest;explosion(skillAt.set(x,y,z),power,null,null,null,damageFactor(gear),gear.guest,skillCfg);
+    };
+    const skillShow=window.UTAbilities.createShow(scene),skills=window.UTAbilities.create(M);
     if(open){
       // Wave 6: the level 13 parliamentarian and the final rival (docs §3).
       bosses.push(prepareBoss(window.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),0));
@@ -2733,7 +2768,7 @@
     const pelletHits=new Map(),pelletDead=new Map(),pelletEnds=[],spreadRay=new THREE.Vector3();
     // Buckshot: every pellet is its own ray; one body sums the pellets it caught.
     function pellets(start,ray,id,weapon,factor,guest) {
-      const reach=16,hits=pelletHits,ends=pelletEnds,spread=weapon.spread*spreadFactor(),dead=pelletDead;
+      const reach=16,hits=pelletHits,ends=pelletEnds,spread=weapon.spread*spreadFactor(guest?mate:host),dead=pelletDead;
       hits.clear();dead.clear();ends.length=0;
       let wrecked=0;
       for(let i=0;i<weapon.pellets;i++){
@@ -2841,11 +2876,11 @@
       ray.normalize();
       const freeBlast=overdriving(gear);
       if(id==='launcher'&&!freeBlast)return false;
-      gear.shotWait=freeBlast?.55:weapon.wait;
+      gear.shotWait=(freeBlast?.55:weapon.wait)*skills.rate(gear);
       // The AK climbs after eight rounds without a pause: fire in bursts.
       gear.burst=age-(gear.lastShot??-9)<.3?(gear.burst||0)+1:1;gear.lastShot=age;
       const climb=id==='ak'?Math.min(.05,Math.max(0,gear.burst-8)*.007):0;
-      if(!weapon.pellets)scatter(ray,((weapon.spread||0)+climb)*spreadFactor());
+      if(!weapon.pellets)scatter(ray,((weapon.spread||0)+climb)*spreadFactor(gear));
       // «Munizioni infinite» (open world): no round is spent.
       const endless=!!gear.power&&PW.infinite(gear.power);
       if(id==='shotgun'){if(!endless)gear.specialAmmo--}
@@ -2867,11 +2902,14 @@
       }else{
         fx?.shot(id,start,ray);
         const hit=findAim(start,ray,id==='shotgun'?10:45,shotEnd);end=hit.end;
+        // Una valigetta in volo sulla linea di tiro riceve il colpo prima di chi le sta dietro.
+        const caught=bossesIn()&&id!=='launcher'?intercept(start,ray,start.distanceTo(end),guest):0;
         if(id==='launcher'){
           const bolt=bolts[nextBolt];nextBolt=(nextBolt+1)%bolts.length;
           bolt.dir.copy(ray);bolt.start.copy(start);bolt.distance=45;bolt.factor=factor;bolt.guest=guest;
           bolt.mesh.position.copy(start);bolt.mesh.visible=true;
         }else if(id==='shotgun')rays=shotgun(start,ray,factor,guest);
+        else if(caught){end=shotEnd.copy(start).addScaledVector(ray,caught);if(!bulletCam.active)fx?.trace(start,end,id)}
         else if(weapon.pellets)rays=pellets(start,ray,id,weapon,factor,guest);
         else if((weapon.pen||1)>1&&hit.npc)end=pierce(start,ray,id,weapon,hit,factor,guest);
         else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
@@ -2929,11 +2967,15 @@
         overdrive-=dt;if(overdrive<=1e-8)endOverdrive();
       }
       for(const gear of inventories){
-        if(gear.slashProgress>=0)stepSlash(gear,dt);
+        if(gear.slashProgress>=0){
+          // Fendente o parata: la valigetta davanti alla lama torna al mittente.
+          if(bossesIn())reflect(gear.owner,gear.slashYaw,2.9,false,gear.guest);
+          stepSlash(gear,dt);
+        }
         if(gear.pinCount&&(gear.slashProgress<0||gear.slash!==gear.pinMove))releasePins(gear);
       }
       for(const w of waves)if(w.active)stepWave(w,dt);
-      stepKunaiPool(dt);stepBlasts(dt);
+      stepKunaiPool(dt);stepBlasts(dt);skills.update(dt);skillShow.update(dt);
       if(finished)return;
       drops.update(dt,age,player,collectAmmo,partner);
       for(const {activeWeapon,magazines,guest} of inventories){
@@ -2986,7 +3028,7 @@
       player.invulnerable=motion.iframe=motion.rolling=motion.sprinting=false;
       if(coop)world.bindCoopPartner?.(null);
       if(coop)partner.invulnerable=mateMotion.iframe=mateMotion.rolling=mateMotion.sprinting=false;
-      finished=true;propJob=null;politics.dispose();waveFX?.dispose();cuts?.dispose();removeTargets();loot?.dispose();drops?.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
+      finished=true;propJob=null;politics.dispose();skillShow.dispose();waveFX?.dispose();cuts?.dispose();removeTargets();loot?.dispose();drops?.dispose();fx?.dispose();bodyPieces?.dispose();rags?.dispose();
       for(const e of npcs)e.model.dispose();
       for(const e of corpses)e.model.dispose();corpses.length=0;
       for(const e of props)e.model.dispose();props.length=0;
@@ -3035,7 +3077,7 @@
     // Wave 1 power-up sites (later waves refresh in beginWave).
     if(open)refreshPowers(1);
     const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
-    return {prepareStage,_npcs:npcs,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
+    return {prepareStage,_npcs:npcs,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_bosses:bosses,_enterBoss:()=>{enterBoss();return !arrivalPending},_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
       _ragdolls:()=>rags?rags.stats():null,_propsList:props,
       _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned).length,pinned:props.filter(e=>e.pinned).length,
         ambush:props.filter(e=>e.ambush).length,woken:ambushWoken,rebars:rebarCount,
@@ -3083,6 +3125,7 @@
       _powerState:(guest=false)=>(guest&&mate?mate:host).power,_refreshPowers:w=>refreshPowers(w),
       _strike:(e,guest=false)=>strike(e,guest&&mate?partner:player),
       _queueBlast:(p,kind='boom',power=.45,guest=false)=>queueBlast(p.x,p.y,p.z,0,kind==='chain'?BLAST_CHAIN:BLAST_BOOM,power,guest,0),
+      _skill:(guest=false)=>skills.of(guest&&mate?mate:host),_skills:skills,
       _furyTick:(guest=false)=>furyTick(guest&&mate?mate:host),_moves:(guest=false)=>(guest&&mate?mate:host).moves,
       // Film moments for the tests: kills and impalements left, delayed-cut fraction.
       _film(kills,pins,still){killsToSlow=kills;pinsToSlow=pins;stillness=still},

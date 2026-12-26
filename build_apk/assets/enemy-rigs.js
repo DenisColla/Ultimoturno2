@@ -152,10 +152,18 @@
    put(g,ball,red,.048,.014,.086,.004,.035,.004,0,.22,.47);
   }
   if(level===3){
-   mask(bronze,brass);
-   const g=group('spine','crimson-tie'),silk=plain('#b61021',.49);
-   put(g,plate,silk,0,.392,.153,.037,.044,.025);
-   put(g,plate,silk,0,.171,.172,.051,.23,.019,.04);
+   // Il Magnate: cilindro con il Sigillo rubato in fascia, pelliccia e bocchino d'oro.
+   const hat=group('head','top-hat'),felt=plain('#1b1420',.62),fur=plain('#e9e0cf',.97);
+   put(hat,pipe,felt,0,.128,-.008,.168,.014,.176);
+   put(hat,pipe,felt,0,.225,-.012,.106,.19,.112);
+   put(hat,pipe,felt,0,.318,-.012,.116,.018,.122);
+   put(hat,pipe,brass,0,.15,-.012,.109,.032,.115);
+   put(hat,pipe,red,0,.158,.104,.036,.012,.036,Math.PI/2);
+   put(hat,pipe,brass,0,.158,.109,.02,.012,.02,Math.PI/2);
+   const collar=group('spine','fur-collar');
+   for(const side of [-1,1])for(let i=0;i<4;i++)put(collar,ball,fur,side*(.1+.018*i),.405-.012*i,.055-.055*i,.05,.043,.052,0,side*.5,0);
+   const cane=group('handR','seal-cane');
+   put(cane,pipe,black,0,-.28,.012,.013,.62,.013);put(cane,ball,brass,0,.045,.012,.034,.034,.034);
   }
   if(level===4){
    const g=group('handL','briefcase');
@@ -207,11 +215,18 @@
    put(chest,plate,flame,0,.291,.179,.033,.067,.031);
   }
   if(level===7){
-   mask(dark,steel);
-   const helm=group('head','sentinel-helm');
-   put(helm,plate,bronze,0,.121,-.015,.134,.093,.144);
+   // Il Comandante: l'esercito in appalto. Basco, occhiali a specchio, stivali e razzo di segnalazione.
+   const beret=group('head','contractor-beret'),felt=plain('#262a20',.93),lens=skin('mirror',0x5d7f86,.08,.9);
+   put(beret,ball,felt,-.03,.142,-.012,.148,.045,.14,0,0,.2);
+   put(beret,pipe,black,0,.108,-.008,.112,.02,.122);
+   put(beret,plate,brass,.052,.138,.098,.024,.03,.012);
+   const shades=group('head','aviators');
+   for(const side of [-1,1]){put(shades,ball,lens,side*.036,.036,.1,.031,.024,.011,0,side*.24);put(shades,loop,brass,side*.036,.036,.104,.032,.025,.012,0,side*.24)}
+   put(shades,slab,brass,0,.046,.112,.02,.005,.005);
    const band=group('armL','steel-band');
    for(const [i,m] of [steel,brass,steel].entries())put(band,pipe,m,0,-.097-.027*i,0,.082,.026,.079);
+   const papers=group('spine','contract-tubes');
+   for(const side of [-1,1])put(papers,pipe,bone,side*.13,.12,.115,.02,.13,.02,.2,0,side*.2);
    for(const side of ['L','R']){
     const boot=group('shin'+side,'boot-'+side);
     put(boot,pipe,black,0,-.275,0,.073,.308,.077);
@@ -222,41 +237,89 @@
    put(prop,slab,bronze,0,-.076,.025,.048,.109,.041);
   }
   if(level===8){blade('L',false);blade('R',false)}
-  // Heraldic masks, enamel and shoulder pieces identify the five chamber roles.
-  // Keep the eye colour visible in the shadows, even without bloom.
-  if(level>=10){
-   const gold=boss.id==='parliament_idramo',silver=boss.id==='parliament_saliveriscia';
-   const enamel=gold?brass:silver?steel:level===11?bronze:dark;
-   const glow=silver?skin('frost',0x80e0f2,.25,.3,0x33b8ff):flame;
-   const regalia=group('spine','chain-'+boss.id);
-   for(let i=-4;i<=4;i++){
-    const t=i*.25;
-    put(regalia,plate,enamel,.144*t,.251+.095*t*t,.154-.066*t*t,.025,.028,.012,.05,0,t);
+  // Il Parlamento: ogni boss si riconosce dalla sagoma, senza maschere sul volto.
+  if(level===10){
+   const wig=group('head','judge-wig'),powder=plain('#ece7da',.96);
+   put(wig,ball,powder,0,.098,-.024,.118,.094,.122);
+   for(const side of [-1,1])for(let i=0;i<4;i++)put(wig,pipe,powder,side*(.112-.004*i),.082-.05*i,-.012-.004*i,.027,.052,.027,Math.PI/2);
+   for(let i=0;i<3;i++)put(wig,pipe,powder,0,.03-.05*i,-.108,.028,.15,.028,0,0,Math.PI/2);
+   put(wig,pipe,dark,0,-.115,-.112,.034,.016,.02);
+   const eye=group('head','monocle');
+   put(eye,loop,brass,.036,.037,.11,.03,.03,.024,0,.24);
+   rod(eye,brass,[.064,.028,.1],[.078,-.09,.07],.0025);
+   const stamp=group('handR','state-stamp');
+   put(stamp,pipe,bronze,0,.05,.012,.024,.17,.024);put(stamp,ball,bronze,0,.15,.012,.042,.042,.042);
+   put(stamp,pipe,dark,0,-.05,.012,.08,.045,.08);put(stamp,pipe,red,0,-.08,.012,.086,.018,.086);
+  }
+  if(level===11){
+   const hair=plain('#7a3a1c',.8),brow=group('head','waxed-moustache');
+   for(const side of [-1,1]){
+    put(brow,cone,hair,side*.045,-.022,.112,.018,.09,.016,0,side*.3,side*1.45);
+    put(brow,cone,hair,side*.097,-.004,.088,.011,.052,.011,0,0,-side*.35);
    }
-   put(regalia,plate,level===10?brass:glow,0,.224,.16,.031,.044,.023);
-   if(level===10){
-    const visor=group('head','clerk-lenses');
-    for(const sign of [-1,1])put(visor,loop,brass,sign*.041,.042,.113,.034,.027,.02);
-    put(visor,slab,brass,0,.042,.115,.021,.005,.006);
-   }else if(level===11){
-    const seal=group('head','seal');
-    put(seal,pipe,bronze,0,.115,0,.115,.037,.119);
-    put(seal,plate,flame,0,.11,.119,.021,.032,.016);
+   const seal=group('head','forehead-seal');
+   put(seal,pipe,red,0,.108,.098,.034,.014,.034,1.2);put(seal,pipe,skin('wax',0xc5282b,.3),0,.109,.103,.023,.014,.023,1.2);
+   const keys=group('hips','key-ring');
+   put(keys,loop,brass,-.13,.02,.09,.06,.06,.05,0,.5);
+   for(let i=0;i<4;i++){const x=-.17+i*.028,m=i%2?brass:steel;put(keys,pipe,m,x,-.1,.105,.008,.15,.008,0,0,(i-1.5)*.16);put(keys,slab,m,x+(i-1.5)*.02,-.165,.105,.032,.026,.008)}
+   for(const side of ['L','R']){
+    const k=side==='L'?1:-1,epaulette=group('arm'+side,'epaulette-'+side);
+    put(epaulette,pipe,brass,k*.012,.052,0,.1,.022,.1);
+    for(let i=0;i<7;i++){const a=(i-3)*.42;put(epaulette,pipe,brass,k*(.012+.092*Math.cos(a)),.012,.092*Math.sin(a),.008,.065,.008)}
+   }
+  }
+  if(level===12){
+   const white=plain('#ece9e0',.95),cap=group('head','marshal-cap');
+   put(cap,pipe,white,0,.17,-.012,.158,.042,.162,-.08);put(cap,pipe,red,0,.13,-.01,.114,.04,.12);
+   put(cap,pipe,brass,0,.111,-.008,.116,.012,.122);put(cap,slab,black,0,.103,.118,.17,.01,.07,.32);
+   put(cap,plate,brass,0,.152,.13,.03,.038,.014);
+   const tache=group('head','walrus');
+   for(const side of [-1,1]){put(tache,ball,white,side*.034,-.03,.108,.042,.022,.02,0,side*.3,-side*.32);put(tache,ball,white,side*.088,-.022,.05,.026,.06,.034,0,0,side*.3)}
+   const chest=group('spine','bought-medals');
+   for(let r=0;r<3;r++)for(let c=0;c<4-(r>1);c++){
+    put(chest,slab,c%2?red:steel,.03+c*.028,.33-r*.062,.152-.006*c,.02,.02,.008);
+    put(chest,pipe,(r+c)%3?brass:steel,.03+c*.028,.303-r*.062,.158-.006*c,.013,.007,.013,Math.PI/2);
+   }
+   for(const side of ['L','R']){
+    const k=side==='L'?1:-1,epaulette=group('arm'+side,'epaulette-'+side);
+    put(epaulette,pipe,brass,k*.012,.054,0,.108,.026,.108);
+    for(let i=0;i<7;i++){const a=(i-3)*.42;put(epaulette,pipe,brass,k*(.012+.1*Math.cos(a)),.01,.1*Math.sin(a),.009,.075,.009)}
+   }
+  }
+  if(level===13){
+   const gold=boss.id==='parliament_idramo',glow=gold?flame:skin('frost',0x80e0f2,.25,.3,0x33b8ff);
+   const diadem=group('head','diadem-'+boss.id);
+   if(gold){
+    // Corona di torri: ogni permesso edilizio, una punta.
+    put(diadem,pipe,brass,0,.122,-.012,.118,.03,.124);
+    for(let i=0;i<9;i++){
+     const a=i*.698,h=[.15,.085,.12,.07,.11,.065,.13,.08,.1][i];
+     put(diadem,slab,i%2?bronze:brass,.108*Math.sin(a),.135+h/2,.114*Math.cos(a)-.012,.036,h,.034,0,a);
+     put(diadem,slab,glow,.118*Math.sin(a),.135+h*.62,.124*Math.cos(a)-.012,.02,.008,.02,0,a);
+    }
+    const beard=group('head','gold-beard'),wool=plain('#ece7dc',.95);
+    put(beard,ball,wool,0,-.088,.062,.05,.046,.042);put(beard,cone,wool,0,-.12,.066,.043,.09,.036,Math.PI);put(beard,cone,brass,0,-.158,.068,.027,.075,.023,Math.PI);
+    const chain=group('spine','chain-'+boss.id);
+    for(let i=-4;i<=4;i++){const t=i*.25;put(chain,plate,brass,.144*t,.251+.095*t*t,.166-.066*t*t,.027,.03,.014,.05,0,t)}
    }else{
-    mask(enamel,glow);
-    const diadem=group('head','diadem-'+boss.id);
-    put(diadem,pipe,enamel,0,.128,-.012,.12,.064,.125);
-    if(gold||silver)for(let i=-2;i<=2;i++){
-     const a=i*.68;
-     put(diadem,plate,enamel,.09*Math.sin(a),.177,.095*Math.cos(a)-.008,.036,
-      (gold?.105:.084)-Math.abs(i)*.016,.031,0,a,-a*.31);
+    // Ciuffo d'argento cotonato e raggiera di microfoni accesi.
+    const silver=plain('#dfe4ea',.7);
+    put(diadem,ball,silver,0,.132,-.03,.126,.082,.128);put(diadem,ball,silver,-.03,.168,.03,.1,.052,.078,.2,0,.22);
+    for(const side of [-1,1])put(diadem,ball,silver,side*.106,.07,-.03,.026,.07,.07);
+    for(let i=-2;i<=2;i++){
+     const a=i*.5,x=.17*Math.sin(a),y=.16+.12*Math.cos(a);
+     rod(diadem,dark,[x*.55,.13,-.1],[x,y,-.1],.006);
+     put(diadem,ball,black,x,y+.018,-.1,.021,.026,.021);put(diadem,pipe,glow,x,y-.008,-.1,.019,.007,.019);
     }
-    for(const side of ['L','R']){
-     const sign=side==='L'?1:-1;
-     const mantle=group('arm'+side,'mantle-'+boss.id+'-'+side);
-     put(mantle,plate,enamel,sign*.013,-.012,0,.126,.082,.142);
-     put(mantle,pipe,glow,0,-.074,0,.085,.014,.089);
-    }
+    const chain=group('spine','chain-'+boss.id);
+    for(let i=0;i<4;i++)put(chain,pipe,bone,-.1+i*.066,.13+.02*(i%2),.16,.017,.17,.017,.1,0,(i-1.5)*.12);
+    for(let i=0;i<4;i++)put(chain,pipe,red,-.1+i*.066,.13+.02*(i%2),.16,.0185,.028,.0185,.1,0,(i-1.5)*.12);
+   }
+   for(const side of ['L','R']){
+    const sign=side==='L'?1:-1,mantle=group('arm'+side,'mantle-'+boss.id+'-'+side);
+    put(mantle,plate,gold?brass:steel,sign*.013,.012,0,.118,.06,.128);
+    put(mantle,pipe,glow,0,-.05,0,.088,.012,.092);
+    if(gold)for(let i=-1;i<=1;i++)put(mantle,slab,i?bronze:brass,sign*.03+i*.045,.085+(i?0:.03),0,.032,.09+(i?0:.05),.032);
    }
   }
   if(boss?.footwear==='white_sneakers'){

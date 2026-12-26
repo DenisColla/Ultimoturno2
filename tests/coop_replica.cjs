@@ -318,7 +318,7 @@ for(const level of [6,7,13]){
  try{
   assert(replica.prepareStage());
   for(const [slot,recipe] of recipes.entries()){
-   const lookIndex=Number(recipe.visualRecipe.baseArchetype.slice(1))-1;
+   const lookIndex=Number((recipe.visualRecipe.baseArchetype||'z7').slice(1))-1;
    const e={slot,recipe,id:total+slot,isBoss:true,phase:1,duel:duo,lookIndex,eyeHeight:3,meleeDamage:25,
     model:{root:{name:recipe.displayName},eyeHeight:3.5,setBossPhase(){}},hp:duo?5100:4488,path:[],p:{x:0,y:0,z:0},yaw:0};
    game._npcs.push(e);

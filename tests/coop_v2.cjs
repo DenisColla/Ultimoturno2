@@ -17,7 +17,7 @@ function memory(seed={}){
 const HOST_SAVE={'turno.heroUpgrades':{edo:{dmg:0,hp:0,spd:0},salo:{dmg:2,hp:3,spd:1},aaron:{dmg:0,hp:0,spd:0},skanderbeg:{tier:0}},
  'turno.wardrobe':{salo:[1,2,0,0,0]},'turno.heroes':['edo','salo']};
 const GUEST_SAVE={'turno.heroUpgrades':{skanderbeg:{tier:3}},'turno.wardrobe':{skanderbeg:[0,1,0,1]},'turno.wardrobeOwned':['knight.cloak.1']};
-const HOST_KIT=[4,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[4,3,0,0,0,[0,1,0,1]];
+const HOST_KIT=[5,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[5,3,0,0,0,[0,1,0,1]];
 
 // ---------------------------------------------------------------- 1. coop-link: hello and kit
 const linkSource=load('coop-link.js');
@@ -85,10 +85,10 @@ for(const mutate of [h=>{h[3][1]=4;return h},h=>{h[3][2]=1;return h},h=>{h[3][5]
 {
  const win={};vm.runInNewContext(linkSource,{window:win,setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){}});
  const api=win.UTCoop;
- assert.equal(JSON.stringify(api.localKit('edo')),'[4,0,0,0,0,[0,0,0,0,0]]');
- assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[4,0,0,0,0,[0,0,0,0]]');
- assert(api.kitValid('skanderbeg',[4,3,0,0,0,[0,1,0,1]]));
- assert(!api.kitValid('edo',[4,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[4,4,0,0,0,[0,0,0,0]]));
+ assert.equal(JSON.stringify(api.localKit('edo')),'[5,0,0,0,0,[0,0,0,0,0]]');
+ assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[5,0,0,0,0,[0,0,0,0]]');
+ assert(api.kitValid('skanderbeg',[5,3,0,0,0,[0,1,0,1]]));
+ assert(!api.kitValid('edo',[5,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[5,4,0,0,0,[0,0,0,0]]));
 }
 console.log('OK · hello 2.0 con kit ≤ '+KIT_MAX+' caratteri, kit applicato ai due telefoni, 1.9 rifiutata, 9 kit non validi rifiutati');
 
@@ -170,7 +170,7 @@ const H=p.host,G=p.guest,sim=p.sim;
 {
  const scene=new T.Scene(),world=ArcWorld.create('house',scene),h=hero('skanderbeg');
  const game=UTCoopGame.create({host:true,scene,world,player:{...world.spawn,yaw:0,vx:0,vy:0,vz:0,speed:0,sword:false,heroBonus:0},level:1,seed:1,
-  mateLook:dressed('skanderbeg',[4,0,0,0,0,[0,0,0,0]]),mateKit:[3,5,0,0,0,[0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
+  mateLook:dressed('skanderbeg',[5,0,0,0,0,[0,0,0,0]]),mateKit:[3,5,0,0,0,[0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
  assert.equal(game.partner.stats,undefined);assert.equal(game.mateSwordTier,0);
  game.dispose();world.dispose();void h;
 }

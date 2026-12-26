@@ -96,7 +96,7 @@ function puffs(mesh){
   hit(e);
   assert.equal(painted,1,'ordinary wound still painted');
   e.elite=true;hit(e);e.elite=false;
-  e.isBoss=true;hit(e);e.isBoss=false;
+  e.isBoss=true;e.encounter={guard:()=>1,gate:()=>0};hit(e);e.isBoss=false;e.encounter=null;
   assert(hit(e,e.hp).killed);
   hit(e,1,0);
   assert(hit(b,9999).burst);

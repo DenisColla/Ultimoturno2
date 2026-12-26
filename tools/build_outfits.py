@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageColor
 from scipy.ndimage import gaussian_filter as blur
 
-from asset_common import ASSETS, ROSTER
+from asset_common import ASSETS, ROSTER, own_looks
 
 SIDE = 512
 S = 3
@@ -46,10 +46,8 @@ def recipes():
     for z in ROSTER["regularEnemyArchetypes"]:
         suit, shirt, tie = PALETTE[z["outfit"]]
         yield z["id"], dict(z, suitHex=suit, shirtHex=shirt, tieHex=tie)
-    for b in ROSTER["levelBosses"]:
-        if b.get("outfitId"):
-            continue
-        yield b["id"], dict(b["visualRecipe"], outfit=b["outfitPreset"])
+    for key, b in own_looks(ROSTER):
+        yield key, dict(b["visualRecipe"], outfit=b["outfitPreset"])
         if "phase2" in b:
             yield "baal", dict(suitHex="#36211b", shirtHex="#19161a",
                                hairHex="#251516", skinHex="#39221c",
@@ -203,27 +201,33 @@ def tailor(identifier, recipe):
     tie = color(recipe["tieHex"]) if recipe.get("tieHex") else None
     pants = color(recipe["pantsHex"]) if "pantsHex" in recipe else mix(c,-4)
     skin = color(recipe["skinHex"])
-    hair = color(recipe["hairHex"])
+    hair = skin if recipe.get("hairStyle") == "waxed_shaven" else color(recipe["hairHex"])
     key = identifier
     young = key in ("z2", "knife_assassin_boss")
     coat = key in ("z4", "blade_syndicate_boss")
+    robe = key == "parliament_clerk"
+    tycoon = key == "magnate"
+    warden = key == "parliament_warden"
+    marshal = key == "parliament_marshal"
+    painter = key == "parliament_idramo"
+    decrees = key == "parliament_saliveriscia"
     olive = key == "desert_insurgent_boss"
     bronze = key == "baal"
     dictator = key == "bunker_commander_boss"
     cash = key == "corrupt_cash_boss"
-    stripes = key == "z6"
+    stripes = key in ("z6", "magnate")
     black = key == "final_boss_z8"
-    metal = GOLD if key in ("z5","z7","corrupt_cash_boss","candelabrum_boss","baal") else STEEL
+    metal = GOLD if key in ("magnate","parliament_warden","parliament_marshal","parliament_idramo","z5","z7","corrupt_cash_boss","candelabrum_boss","baal") else STEEL
     if coat:
         shirt = (37,35,38)
     if dictator:
-        shirt, tie = (189,163,125), INK
+        tie = None
     if olive:
         pants = mix(shirt,-34)
     p = Painter(c)
     edge = mix(c,-11)
     stitches = mix(c,23)
-    hem = 310 if coat else 277
+    hem = 310 if coat else 455 if robe else 277
     for cx in (128,384):
         p.box(cx-72, 244, 144, 268, pants, 103, 189)
         for s in (-1,1):
@@ -398,6 +402,133 @@ def tailor(identifier, recipe):
                       GOLD if int(34*t)%2 else mix(GOLD,47),182,54)
         p.dot(128,164,12,GOLD,192,48)
         p.dot(128,164,7,(150,44,22),182,64)
+    if dictator:
+        # Contratti e listini cuciti addosso: la divisa di chi fattura la guerra.
+        for x, y, w, t, tag in ((82,166,34,22,(214,196,142)),(143,176,32,18,(223,222,208)),(146,235,30,22,(214,196,142))):
+            p.box(x,y,w,t,mix(tag,-60),141)
+            p.box(x+1,y+1,w-2,t-2,tag,150,180)
+            for j in range(3):
+                p.line([x+4,y+5+j*4,x+w-5-j*3,y+5+j*4],(72,66,54),1.1,146)
+            p.dot(x+w-7,y+t-6,3.6,(172,28,30),162,80)
+        for cx in (128,384):
+            for s in (-1,1):
+                p.box(cx+s*33-11,322,22,28,mix(pants,12),146)
+                p.box(cx+s*33-11,322,22,8,mix(pants,24),153)
+    if robe:
+        for cx in (128,384):
+            for dx in range(-60,64,12):
+                p.line([cx+dx*.62,122,cx+dx*.86,300,cx+dx,452],mix(c,17 if dx%24 else -9),2.4,133 if dx%24 else 98)
+        # Pettorina di pizzo e fascia di timbri alla cintura.
+        p.poly([110,66,146,66,154,118,146,176,128,192,110,176,102,118],(246,241,226),158,170)
+        for j in range(5):
+            y = 88+j*22
+            p.line([106+j,y,116,y+7,128,y,140,y+7,150-j,y],(200,192,170),2,170)
+        p.box(56,206,144,17,(92,20,24),160,110)
+        for x in range(66,196,22):
+            p.box(x-4,196,8,16,(122,82,46),172,96)
+            p.dot(x,194,5,(150,104,60),181,84)
+            p.box(x-7,212,14,9,(176,26,30),168,118)
+        for l in (0,200,256,456):
+            for j in range(4):
+                p.line([l,238+j*4,l+14,242+j*4,l+28,238+j*4,l+42,242+j*4,l+56,238+j*4],(246,241,226),3,158)
+    if warden or marshal:
+        braid = GOLD
+        for l in (0,200,256,456):
+            p.box(l,226,55.8,20,(150,24,28) if warden else (178,30,36),146,150)
+            for y in (226,243):
+                p.box(l,y,55.8,3,braid,163,66)
+        for cx in (128,384):
+            for s in (-1,1):
+                p.line([cx+s*62,282,cx+s*62,462],braid,4.5,158,72)
+                p.poly([cx+s*26,72,cx+s*70,84,cx+s*70,100,cx+s*28,88],braid,168,70)
+                for j in range(7):
+                    p.line([cx+s*(40+j*5),92+j,cx+s*(40+j*5),106+j],mix(braid,-28),2.2,160,80)
+    if warden:
+        # Alamari dorati e mazzo di chiavi: ne manca sempre una.
+        for y in range(100,206,17):
+            p.line([92,y-5,128,y,164,y-5],GOLD,3.6,170,66)
+            p.button(128,y,GOLD,3.3)
+            p.dot(92,y-5,3.8,GOLD,168,70)
+            p.dot(164,y-5,3.8,GOLD,168,70)
+        p.box(56,212,144,13,(236,226,204),158,120)
+        p.box(117,209,22,19,GOLD,172,60)
+        p.dot(156,232,8,GOLD,176,58)
+        p.dot(156,232,5,mix(c,-8),150,120)
+        for j, (dx, dy) in enumerate(((-9,24),(-2,29),(5,27),(12,21))):
+            p.line([156,238,156+dx,232+dy],GOLD if j%2 else STEEL,3.2,174,60)
+            p.box(155+dx,228+dy,6,4,GOLD if j%2 else STEEL,174,60)
+    if marshal:
+        # Fascia da cerimonia, medaglie comprate a peso con il cartellino del prezzo.
+        p.poly([86,82,104,76,176,232,158,244],(168,24,32),163,112)
+        p.line([91,80,164,241],(214,76,66),1.6,170)
+        p.line([100,77,173,235],(214,76,66),1.6,170)
+        p.box(56,226,144,13,(32,28,30),158,110)
+        p.box(116,223,24,19,GOLD,174,58)
+        ribbons = ((188,36,40),(42,82,152),(226,184,66),(44,122,78),(120,56,132))
+        for row in range(4):
+            for col in range(4 if row else 3):
+                x, y = 139+col*12-(row*2), 100+row*23
+                hue = ribbons[(row*3+col*2) % 5]
+                p.box(x,y,9,8,hue,160,150)
+                p.box(x+3.5,y,2,8,(244,238,220),161,150)
+                p.dot(x+4.5,y+13,5.2,GOLD if (row+col)%3 else STEEL,184,52)
+                p.dot(x+4.5,y+13,2.4,mix(GOLD,-46),170,70)
+        p.box(166,190,20,11,(244,238,220),166,170)
+        p.line([169,194,182,194],(60,52,50),1.2,162)
+        p.line([169,197,178,197],(60,52,50),1.2,162)
+    if painter:
+        # Foglia d'oro a chiazze e pennellate: il palazzo dipinto addosso.
+        for cx in (128,384):
+            for _ in range(95):
+                x, y = cx+rng.uniform(-70,70), rng.uniform(80,276)
+                r = rng.uniform(2.4,9)
+                leaf = rng.choice(((240,186,62),(226,168,46),(250,211,112)))
+                p.poly([x-r,y-r*.3,x-r*.2,y-r*.8,x+r,y-r*.2,x+r*.5,y+r*.7,x-r*.6,y+r*.6],leaf,150,74)
+            for hue, x0, y0 in (((216,64,124),-44,132),((42,166,161),34,226),((238,106,46),-30,248),((78,84,196),50,118)):
+                p.line([cx+x0-13,y0+7,cx+x0,y0-3,cx+x0+17,y0+2],hue,7,156,104)
+                for _ in range(9):
+                    p.dot(cx+x0+rng.gauss(0,17),y0+rng.gauss(0,14),rng.uniform(.8,2.7),hue,154,96)
+        for s in (-1,1):
+            for t in np.linspace(0,1,17):
+                p.dot(128+s*(1-t)*31,82+94*t,3.6,GOLD if int(16*t)%2 else mix(GOLD,46),190,46)
+        p.dot(128,182,13,GOLD,198,42)
+        p.poly([120,176,136,176,133,190,123,190],mix(GOLD,-64),186,64)
+    if tycoon:
+        # Collo di pelliccia, Sigilli rubati portati come medaglioni, appalti in tasca.
+        for cx in (128,384):
+            for _ in range(620):
+                t = rng.random()
+                s = rng.choice((-1,1))
+                x = cx+s*(18+20*math.sin(t*math.pi*.8))+rng.gauss(0,5)
+                y = 66+t*112+rng.gauss(0,3) if cx == 128 else 70+rng.gauss(0,8)
+                if cx == 384:
+                    x = cx+rng.uniform(-62,62)
+                shade = rng.choice(((236,228,214),(206,194,176),(250,246,238),(172,158,140)))
+                p.line([x,y,x+rng.uniform(-3,3),y+rng.uniform(4,9)],shade,1.8,rng.randint(150,186),178)
+        for x, y in ((92,196),(128,205),(164,196)):
+            p.dot(x,y,11,GOLD,188,48)
+            p.dot(x,y,8,(176,26,32),180,86)
+            p.dot(x,y-1.6,2.5,(92,10,16),160,100)
+            p.box(x-1.3,y,2.6,5,(92,10,16),160,100)
+        p.line([70,176,92,186,128,194,164,186,186,176],GOLD,2.6,178,54)
+        for x, hue in ((78,(44,92,168)),(87,(236,232,220)),(96,(198,40,44))):
+            p.box(x,226,8,22,hue,158,150)
+            p.line([x+2,231,x+6,231],(60,52,50),1,158)
+    if decrees:
+        # Decreti arrotolati nelle tasche, microfoni sul bavero.
+        for x, y, tilt in ((79,196,-7),(90,190,2),(166,192,6),(176,198,-3)):
+            p.poly([x-5,y,x+5,y,x+5+tilt,y+46,x-5+tilt,y+46],(240,233,210),162,170)
+            p.line([x-2,y+2,x-2+tilt,y+44],(196,186,156),1.2,156)
+            p.box(x-6+tilt*.4,y+18,12,6,(168,24,30),168,110)
+            p.dot(x,y,5,(214,204,176),167,160)
+        for s in (-1,1):
+            p.line([128+s*33,152,128+s*27,122],(26,26,30),3,168,80)
+            p.dot(128+s*27,118,6,(38,40,46),182,120)
+            p.dot(128+s*27,118,3.4,(92,96,104),186,90)
+        p.box(141,128,24,9,(84,183,211),158,90)
+        for cx in (128,384):
+            for dx in range(-66,70,11):
+                p.line([cx+dx,276,cx+dx,462],mix(pants,20),.8,112)
     if dictator or coat:
         p.box(56,212,144,14,(31,28,28),158,112)
         p.box(115,211,26,16,metal,167,71)

@@ -263,7 +263,7 @@
    map.anisotropy=8;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
    const m=new T.MeshStandardMaterial({map,roughness:.72,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.23});
    const recipe=window.UTRoster.regularEnemyArchetypes.find(a=>a.id===id)||
-    window.UTRoster.levelBosses.find(b=>b.faceId===id)?.visualRecipe;
+    [...window.UTRoster.levelBosses,window.UTRoster.finalRival].find(b=>b.faceId===id)?.visualRecipe;
    const tone=new T.Color(recipe?.skinHex||'#67301e');
    m.userData.isPortrait=true;
    // Fill transparent portrait margins without punching holes through the cheeks.
@@ -806,6 +806,124 @@
  const placed=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(v(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),v(1,1,1)));
  const dome=(rx,ry,rz,seg=24)=>new T.SphereGeometry(1,seg,10,0,Math.PI*2,0,Math.PI/2).scale(rx,ry,rz);
  const band=(rx,h,rz,top=1,seg=28)=>new T.CylinderGeometry(top,1,h,seg,1,true).scale(rx,1,rz);
+ // ---- Abito di base dei tre protagonisti (docs/BOSS_ED_EROI.md): giacca di Salo e di Aaron
+ // ricavata dagli stessi triangoli di maglia e avambracci, quindi segue ogni posa senza tagli.
+ function jacketGeometry(variant,ws,sy){
+  return geo('jacket:'+variant+':'+ws+':'+sy,()=>{
+   const p=[],n=[],rest=[],ji=[],jw=[],faces=[];
+   for(const kind of ['cloth','body']){
+    const src=partGeometry(variant,kind,false,ws,sy),a=src.attributes,idx=src.index.array,seen=new Map(),lift=kind==='cloth'?.0085:.0065;
+    const groups=kind==='cloth'?src.groups.filter(g=>g.materialIndex===0||g.materialIndex===2):[{start:0,count:idx.length}];
+    const vertex=i=>{
+     if(seen.has(i))return seen.get(i);
+     const out=p.length/3,x=a.position.getX(i),y=a.position.getY(i),z=a.position.getZ(i),nx=a.normal.getX(i),ny=a.normal.getY(i),nz=a.normal.getZ(i);
+     p.push(x+lift*nx,y+lift*ny,z+lift*nz);n.push(nx,ny,nz);rest.push(x/ws,y/sy,z/ws);
+     for(let k=i*4;k<i*4+4;k++){ji.push(a.skinIndex.array[k]);jw.push(a.skinWeight.array[k])}
+     seen.set(i,out);return out;
+    };
+    for(const g of groups)for(let j=g.start;j<g.start+g.count;j+=3){
+     let keep=true;
+     for(let k=0;k<3&&keep;k++){
+      const i=idx[j+k],x=Math.abs(a.position.getX(i))/ws,y=a.position.getY(i)/sy;
+      keep=kind==='cloth'?y>1:x>.165&&y>.925&&y<1.32;
+     }
+     if(keep)faces.push(vertex(idx[j]),vertex(idx[j+1]),vertex(idx[j+2]));
+    }
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+   g.setAttribute('rest',new T.Float32BufferAttribute(rest,3));
+   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(ji,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(jw,4));
+   g.setIndex(faces);return g;
+  });
+ }
+ // Tagli, bande e toppe sono disegnati sulla posa a riposo: nessuna immagine da caricare.
+ const JACKETS={
+  salo:`if(w<.13&&q.y>1.492-.9*max(0.,w-.09))discard;
+   float dirt=.5+.5*sin(q.x*61.+sin(q.y*47.)*2.)*sin(q.y*39.+q.z*53.);dirt*=.6+.4*sin(q.y*17.-q.x*23.);
+   if(q.z>.02&&w<.034+.05*smoothstep(1.3,1.5,q.y))discard;
+   float arm=smoothstep(.158,.162,w);
+   vec3 vest=vec3(.80,.21,.025),cloth=vec3(.075,.105,.13);
+   vec3 c=mix(vest,cloth,arm);
+   float belt=max(1.-smoothstep(.016,.018,abs(q.y-1.125)),1.-smoothstep(.016,.018,abs(q.y-1.285)));
+   belt=max(belt,(1.-smoothstep(.013,.015,abs(w-.1)))*step(1.285,q.y))*(1.-arm);
+   belt=max(belt,(1.-smoothstep(.013,.015,abs(q.y-1.09)))*arm);
+   c=mix(c,vec3(.72,.76,.70),belt);
+   float badge=step(abs(q.x-.082),.026)*step(abs(q.y-1.352),.017)*step(.02,q.z);
+   c=mix(c,mix(vec3(.86),vec3(.52,.02,.02),step(q.y,1.347)),badge);
+   if(q.z<-.03){
+    vec2 k=vec2(q.x,q.y-1.375);float r=length(k);
+    float logo=max(step(abs(r-.047),.0075),step(r,.05)*step(abs(k.x-k.y),.0095));
+    c=mix(c,vec3(.82),step(r,.066)*(1.-arm));c=mix(c,vec3(.55,.015,.02),logo*(1.-arm));
+   }
+   c*=1.-.5*dirt*smoothstep(1.4,1.02,q.y)-.16*dirt;`,
+  aaron:`if(w<.13&&q.y>1.498-.9*max(0.,w-.09))discard;
+   float arm=smoothstep(.158,.162,w);
+   vec3 c=mix(vec3(.030,.038,.047),vec3(.046,.058,.068),arm);
+   float panel=step(abs(w-.115),.0035)*(1.-arm)*step(q.y,1.36);
+   c=mix(c,vec3(.0,.33,.33),panel);
+   if(q.z>.02){float zip=step(w,.0045);c=mix(c,vec3(.42,.47,.5),zip*step(.5,fract(q.y*90.)));c*=1.-.5*step(w,.013)*(1.-zip);}
+   float strap=step(abs(q.y-1.24-.92*q.x),.021)*(1.-arm);
+   c=mix(c,vec3(.17,.105,.05),strap);
+   if(q.z<-.03){vec2 k=vec2(q.x,q.y-1.385);
+    float tag=step(abs(k.x),.078)*step(abs(k.y),.021);float bars=step(.42,fract(k.x*34.+.5))*step(abs(k.y),.0115)*step(abs(k.x),.066);
+    c=mix(c,vec3(.72,.76,.76),tag);c=mix(c,vec3(.02,.03,.035),bars*tag);}
+   float guard=arm*step(q.y,1.13)*step(1.0,q.y);
+   c=mix(c,vec3(.012,.015,.018),guard);c=mix(c,vec3(.0,.33,.33),guard*step(abs(q.y-1.125),.004));`
+ };
+ function jacketMaterial(kit){
+  return mat('jacket-'+kit,()=>{
+   const m=new T.MeshStandardMaterial({color:0xffffff,roughness:kit==='salo'?.74:.88,metalness:.03,side:T.DoubleSide,
+    normalMap:null});
+   m.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 rest;\nvarying vec3 vRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=rest;');
+    shader.fragmentShader='varying vec3 vRest;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+     '#include <color_fragment>\n{vec3 q=vRest;float w=abs(q.x);'+JACKETS[kit]+'diffuseColor.rgb=c;}');
+   };
+   m.customProgramCacheKey=()=>'ut-jacket-'+kit;
+   return m;
+  });
+ }
+ // Pezzi rigidi, uno per osso: collo e cintura di Salo, cappuccio e macchina fotografica di Aaron, orologio e sciarpa di Edo.
+ function kitGeometry(kit,bone,variant){
+  return geo('kit-'+kit+'-'+bone+'-'+variant,()=>{
+   const j=data.variants[variant].joints[bone],at=(g,x,y,z,rx=0,ry=0,rz=0)=>placed(g,x-j[0],y-j[1],z-j[2],rx,ry,rz);
+   const box=(x,y,z)=>new T.BoxGeometry(x,y,z),tube=(r,h,s=14)=>new T.CylinderGeometry(r,r,h,s),parts=[];
+   if(kit==='edo'){
+    if(bone==='foreL'){
+     parts.push([at(tube(.041,.026,18),.236,.925,.024,0,0,-.05),'#d9a62c'],[at(tube(.02,.012),.277,.925,.024,0,0,Math.PI/2),'#f4ead0']);
+    }else{
+     // Sciarpa da curva legata in vita, rossa e nera, con due capi che pendono.
+     for(let i=0;i<20;i++){const a=i/20*Math.PI*2;parts.push([at(box(.066,.05,.026),.172*Math.sin(a),1.0+.012*Math.sin(a*2),.004+.152*Math.cos(a),0,a,.08*Math.sin(a*3)),i%4<2?'#b3141b':'#141216'])}
+     for(let i=0;i<6;i++){parts.push([at(box(.052,.045,.014),.155+.004*i,.965-.043*i,.066-.004*i,0,1,.06),i%2?'#141216':'#b3141b']);
+      if(i<5)parts.push([at(box(.05,.045,.014),.13+.006*i,.962-.043*i,.096-.003*i,.05,.7,-.07),i%2?'#b3141b':'#141216'])}
+    }
+   }else if(kit==='salo'){
+    if(bone==='spine'){
+     // Colletto alzato e tesserino della Compagnia appeso al collo.
+     parts.push([at(band(.086,.05,.074,.92),0,1.515,.008,-.24),'#1c262e'],
+      [at(new T.TorusGeometry(.098,.021,8,22,Math.PI*1.2).scale(1.12,.95,1),0,1.502,-.014,Math.PI/2+.2,0,Math.PI*.9),'#d96a14']);
+     parts.push([at(box(.052,.07,.006),-.055,1.235,.158,-.1),'#ece8da'],[at(box(.052,.018,.008),-.055,1.262,.158,-.1),'#a3141a'],
+      [at(box(.02,.024,.008),-.066,1.236,.159,-.1),'#7d6a58'],[at(box(.006,.2,.004),-.052,1.37,.142,-.17,0,-.05),'#a3141a']);
+    }else{
+     for(let i=0;i<20;i++){const a=i/20*Math.PI*2;parts.push([at(box(.062,.04,.018),.17*Math.sin(a),.985,.004+.15*Math.cos(a),0,a),'#2a2119'])}
+     parts.push([at(box(.075,.11,.05),.175,.94,.035,0,1.2),'#4d3a24'],[at(tube(.009,.15),.186,.98,.05,.1),'#c2c7c9'],[at(tube(.013,.07),.186,1.05,.056,.1),'#c4401c'],
+      [at(box(.07,.09,.045),-.172,.945,.04,0,-1.2),'#4d3a24'],[at(tube(.028,.045,18),-.185,.985,.05,1.4),'#e0b21c']);
+    }
+   }else if(bone==='spine'){
+    // Cappuccio ripiegato, macchina fotografica dell'inchiesta e due tasche piatte.
+    parts.push([at(new T.TorusGeometry(.092,.034,8,22,Math.PI*1.3).scale(1.05,.95,1),0,1.512,-.012,Math.PI/2+.22,0,Math.PI*.85),'#1b2229'],
+     [at(new T.SphereGeometry(1,14,8).scale(.115,.05,.04),0,1.468,-.098,.2),'#181e24'],
+     [at(box(.094,.064,.045),.052,1.185,.165,-.06,.12),'#15181b'],[at(tube(.029,.045,18),.056,1.183,.2,Math.PI/2-.06),'#23292d'],
+     [at(tube(.022,.047,18),.056,1.183,.202,Math.PI/2-.06),'#3f7f96'],[at(box(.03,.016,.03),.05,1.222,.165),'#23292d'],[at(box(.012,.008,.012),.086,1.22,.165),'#c4301c'],
+     [at(box(.075,.085,.03),-.1,1.13,.138,0,-.4),'#2a3138'],[at(box(.077,.025,.034),-.1,1.165,.139,0,-.4),'#39434b']);
+   }else{
+    for(const s of [-1,1])parts.push([at(box(.085,.12,.03),s*.168,.86,.01,0,s*1.35),'#262c30'],[at(box(.087,.03,.034),s*.169,.905,.01,0,s*1.35),'#363e44']);
+    for(let i=0;i<20;i++){const a=i/20*Math.PI*2;parts.push([at(box(.062,.03,.016),.17*Math.sin(a),.99,.004+.15*Math.cos(a),0,a),'#0f1214'])}
+   }
+   return bakeParts(parts);
+  });
+ }
  // Head-local (bone space, unscaled). Hats: 1 beanie, 2 cap, 3 qeleshe,
  // 4 military helmet, 5 red bandana.
  function hatGeometry(kind,variant){
@@ -978,13 +1096,13 @@
    const recipe=boss?.visualRecipe||window.UTRoster.regularEnemyArchetypes[archetypeId-1];
    look.hairColorHex=recipe.hairHex;
    look.buzz=/buzz|receding/.test(recipe.hairStyle);
-   look.hair=/mask|visor|sentinel|bald/.test(recipe.hairStyle)||look.buzz?0:1;
+   look.hair=/mask|visor|sentinel|bald|wig|beret|shaven|bouffant/.test(recipe.hairStyle)||look.buzz?0:1;
    look.whiteHair=recipe.hairStyle==='wavy_white';
   }
   const col=look.shirtColor||colors[look.shirt];
   const clothMats=zombie?zombieMaterial(boss?.outfitId||boss?.id||code):
    knight?(look.tunicColors||['#421823','#30272a','#2c1e19','#221c1b']).map((c,i)=>fabric(c,i>=2)):
-   [fabric(col),fabric(look.pantsColor,false,female?0:widthScale,scaleY),fabric(new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
+   [fabric(col),fabric(look.pantsColor,false,female?0:widthScale,scaleY),fabric(settings.kit==='salo'?'#26323a':new T.Color(col).multiplyScalar(.69).getStyle(),true),fabric('#273644',true)];
   const bodyMat=zombie?[clothMats,portrait]:skinMaterial(sex,look.skin);
   for(const [type,material] of [['body',bodyMat],['cloth',clothMats]]){
    const g=partGeometry(variant,type,zombie,widthScale,scaleY),m=new T.SkinnedMesh(g,material);m.name=type;
@@ -1005,7 +1123,19 @@
    decal.name='eagle-decal';model.add(decal);decal.bind(skeleton);decal.receiveShadow=true;
    decal.boundingSphere=new T.Sphere(v(0,.82,0),1.52);
   }
-  if(look.hero)bones.spine.add(new T.Mesh(collarGeometry(variant,widthScale,scaleY),plain('#84111a',.91)));
+  const kit=look.hero&&settings.kit===look.hero?look.hero:null;
+  if(look.hero)bones.spine.add(new T.Mesh(collarGeometry(variant,widthScale,scaleY),plain(look.shirtColor==='#b81414'?'#84111a':new T.Color(look.shirtColor||'#b81414').multiplyScalar(.69).getStyle(),.91)));
+  if(kit){
+   if(JACKETS[kit]){
+    const coat=new T.SkinnedMesh(jacketGeometry(variant,widthScale,scaleY),jacketMaterial(kit));
+    coat.name='giacca-'+kit;model.add(coat);coat.bind(skeleton);coat.castShadow=coat.receiveShadow=true;
+    coat.boundingSphere=new T.Sphere(v(0,.82,0),1.52);
+   }
+   const stuff=mat('wardrobe-kit',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.12,side:T.DoubleSide}));
+   for(const bone of kit==='edo'?['foreL','hips']:['spine','hips']){
+    const m=new T.Mesh(kitGeometry(kit,bone,variant),stuff);m.name='kit-'+kit+'-'+bone;m.scale.set(widthScale,scaleY,widthScale);m.castShadow=true;bones[bone].add(m);
+   }
+  }
   if(!zombie&&look.goldChain){
    const goldMat=mat('gold-chain-mat',()=>new T.MeshStandardMaterial({color:0xffcf40,emissive:0x301b01,metalness:.91,roughness:.215}));
    const chain=new T.Mesh(necklaceGeometry(variant,widthScale,scaleY),goldMat);

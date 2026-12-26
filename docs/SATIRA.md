@@ -58,7 +58,7 @@ Il Segugio corre a quattro zampe ed è alto un metro. Il fendente orizzontale gl
 
 ## Co-op
 
-Replica `VERSION` 5, `GAME` 4: i due telefoni devono avere la stessa versione. Ogni riga porta tipo, scudo o megafono e posa di avidità. Il fotogramma porta la posizione del carico (`m`, centimetri). Slogan e fogli sono ricostruiti sul telefono dell’ospite. Il conto alla rovescia arriva all’ospite nel testo dell’obiettivo; la sirena suona solo dall’host.
+Dalla Fase 4 replica `VERSION` 6 e `GAME` 5 ([BOSS_ED_EROI.md](BOSS_ED_EROI.md)): i due telefoni devono avere la stessa versione. Ogni riga porta tipo, scudo o megafono e posa di avidità. Il fotogramma porta la posizione del carico (`m`, centimetri). Slogan e fogli sono ricostruiti sul telefono dell’ospite. Il conto alla rovescia arriva all’ospite nel testo dell’obiettivo; la sirena suona solo dall’host.
 
 ## Verifiche
 

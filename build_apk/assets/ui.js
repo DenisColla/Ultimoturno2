@@ -40,6 +40,9 @@
   up:'<path d="M12 20V6m-6 6 6-6 6 6M5 3h14"/>',
   shirt:'<path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3c-.6 1.8-2.1 3-4 3S8.6 4.8 8 3Z"/>',
   kunai:'<path d="M20 4 9 11l4 4 7-11ZM11 13l-7 7M3 17l4 4"/>',
+  shout:'<path d="M4 10v4h3l6 4V6L7 10ZM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  parcel:'<path d="M4 8l8-4 8 4v9l-8 4-8-4ZM4 8l8 4 8-4M12 12v9M8 6l8 4"/>',
+  focus:'<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   fury:'<path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12h9M17 3l4 4-4 4"/>',
   pwBoom:'<circle cx="11" cy="14" r="6"/><path d="m15.5 9.5 3-3M18.5 6.5l2 .5m-2-.5-.5-2"/>',
   pwSpeed:'<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
@@ -1309,7 +1312,9 @@
   action.classList.toggle('counterReady',show&&!!game.counterReady);
   const tier=show?limit(Math.trunc(Number(game.swordTier)||0),0,3):0,kunai=$('kunaiBtn'),fury=$('furyBtn'),throws=tier>=1&&!samurai;
   if(kunai.hidden===throws)kunai.hidden=!throws;
-  if(fury.hidden!==(tier<3))fury.hidden=tier<3;
+  const spec=show?null:window.UTAbilities?.LIST[Math.trunc(Number(game.ability)||0)]||null,none=tier<3&&!spec;
+  if(fury.hidden!==none)fury.hidden=none;
+  skillHUD(fury,spec);
   if(!show)return;
   if(tier>=1){
    textIf('kunaiLabel','LAME');
@@ -1329,6 +1334,23 @@
   const s='scaleX('+limit(1-cool/1.6,0,1).toFixed(3)+')',bar=$('dashBar');
   if(bar.style.transform!==s)bar.style.transform=s;
   dash.classList.toggle('cooling',cool>0);dash.setAttribute('aria-disabled',String(cool>0))
+ }
+ // Edo, Salo, Aaron: lo stesso pulsante della furia con nome, icona e ricarica dell'abilità.
+ let skillShown='';
+ function skillHUD(button,spec){
+  const id=spec?spec.id:'';
+  if(id!==skillShown){
+   skillShown=id;const icon=button.querySelector?.('i');
+   if(icon){icon.dataset.icon=spec?spec.icon:'fury';makeIcon(icon)}
+   button.classList.toggle('skill',!!spec);
+   button.setAttribute('aria-label',spec?spec.name+'. '+spec.hint:'Furia dell\'Aquila')
+  }
+  if(!spec)return;
+  const left=Math.max(0,Number(game.furyLeft)||0),gauge=limit(Number(game.furyGauge)||0,0,1),active=left>0,ready=!active&&gauge>=1;
+  setVar($('furyRing'),'--fill',(active?limit(left/spec.seconds,0,1):gauge).toFixed(3));
+  button.classList.toggle('ready',ready);button.classList.toggle('active',active);button.classList.toggle('locked',!active&&!ready);
+  textIf('furyLabel',active?Math.ceil(left)+' s':ready?spec.label:Math.ceil((1-gauge)*spec.cooldown)+' s');
+  button.setAttribute('aria-disabled',String(!ready))
  }
  // Power-up chips under the health bar (≤ 10 Hz, nodes reused): icon, time ring --t, seconds.
  function powerHUD(now){
@@ -1483,7 +1505,7 @@
    }
    textIf('rivalName',game.rivalName);
    textIf('duelGold',game.bossName);textIf('duelSilver',game.rivalName);
-   textIf('rivalPhase',game.rivalFalling?'IN ARRIVO':game.rivalCharging?'CARICA':'');
+   textIf('rivalPhase',game.rivalFalling?'IN ARRIVO':game.rivalCharging&&!game.rivalNote?'CARICA':game.rivalNote||'');
    rival.classList.toggle('charging',game.rivalCharging);
   }
   if(bossActive){
@@ -1496,7 +1518,8 @@
    }
    textIf('bossValue',current+' / '+max);
    textIf('bossName',game.bossName||'Boss');
-   textIf('bossPhase',game.bossFalling?'IN ARRIVO':game.bossCharging?'CARICA':game.bossPhase===2?'FASE II':'');
+   textIf('bossPhase',game.bossFalling?'IN ARRIVO':game.bossCharging&&!game.bossNote?'CARICA':game.bossNote||(game.bossPhase===2?'FASE II':''));
+   bossMeter.classList.toggle('open',/SCOPERTO/.test(game.bossNote||''));bossMeter.classList.toggle('immune',/IMMUNE/.test(game.bossNote||''));
    bossMeter.classList.toggle('charging',game.bossCharging);
   }
   const hp=limit(Math.round(100*(Number(game.hp)||0)/(game.maxHp||100)),0,100);
@@ -1629,7 +1652,8 @@
  }
  // Parata / Scatto (touch buttons and V/Q): same guards as the roll.
  function swordAction(kind){
-  if(screen!=='play'||bulletCam||!swordReady()||game.mode==='coop'&&game.down)return false;
+  if(screen!=='play'||bulletCam||game.mode==='coop'&&game.down)return false;
+  if(!swordReady()){if(kind!=='fury'||!game.ability)return false;input.fury=true;return true}
   const tier=Math.trunc(Number(game.swordTier)||0);
   if(kind==='parry')input.parry=true;else if(kind==='dash')input.dash=true;
   else if(kind==='kunai'){if(tier<1)return false;input.kunai=true}

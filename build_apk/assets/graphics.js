@@ -33,7 +33,9 @@
  function classify(candidate,samples){
   if(candidate==='low')return 'low';
   const times=samples.filter(t=>Number.isFinite(t)&&t>=2).sort((a,b)=>a-b);
-  if(times.length<5)return 'low';
+  // Too few frames in the short intro say nothing about the phone: shaders were
+  // still compiling. Start one step down; headroom() in play decides the rest.
+  if(times.length<5)return candidate==='high'?'medium':'low';
   // Ignore a single decode or scheduling hiccup. Repeated missed frames count.
   const typical=times[Math.floor(times.length/2)],tail=times[Math.floor((times.length-1)*.8)];
   if(candidate==='high'){
@@ -68,5 +70,22 @@
    raf(step);
   });
  }
- host.UTGraphics={preference,ceiling,limit,adapt,classify,sample,profiles};
+ const ORDER=['low','medium','high'];
+ // Automatic mode only. Twenty seconds of steady play at full scale raise the next
+ // level by one step; a raised step that struggles is taken back and not retried.
+ function headroom(top){
+  let good=0,bad=0,raised='',barred=9;
+  return {
+   feed(level,seconds,ms,slowShare,full){
+    const at=ORDER.indexOf(level),cap=Math.min(ORDER.indexOf(top),barred-1);
+    good=full&&ms<=17.4&&slowShare<=.04?good+seconds:0;
+    bad=raised===level&&(ms>25||slowShare>.35)?bad+seconds:0;
+    if(bad>=8){barred=at;bad=good=0;raised='';return ORDER[Math.max(0,at-1)]}
+    if(good>=20&&at<cap){good=0;raised=ORDER[at+1];return raised}
+    return '';
+   },
+   get barred(){return barred}
+  };
+ }
+ host.UTGraphics={headroom,preference,ceiling,limit,adapt,classify,sample,profiles};
 })(typeof window==='undefined'?globalThis:window);

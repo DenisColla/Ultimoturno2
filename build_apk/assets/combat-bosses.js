@@ -8,6 +8,9 @@
       emit,heavyBars,bosses,notify,hurtPlayer,applyWorldBreakFX}=M;
     // Two bosses share the finale: level 13's duel and the open world's wave 6.
     const pairBosses=duel||open;
+    // I tre atti e il palco valgono nei 13 livelli (docs/BOSS_ED_EROI.md); la città tiene i suoi duelli.
+    const acts=!!M.journey&&!open&&!!host.UTBossStage,hall=acts?host.UTBossStage.create(world):null;
+    const blow=M.makeContact(),blowOpts={direct:true,blast:0,backfire:true};
     const heavyList=[],heavyProxies=heavyBars?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
     function updateHeavyBars(){
       let n=0;
@@ -56,10 +59,22 @@
         radius:.27*BOSS_SCALE,height:1.66*BOSS_SCALE,eyeHeight:model.eyeHeight,
         target:new THREE.Vector3(),origin:new THREE.Vector3(),eyes:new THREE.Vector3(),sightTarget:new THREE.Vector3()});
       e.encounter=window.UTEncounters.create(e,{world,player,partner,group,fx,emit,notify,capsuleEntry,
-        speed:BOSS_SPEED_FACTOR,hit(contact,amount,at,victim){
+        speed:BOSS_SPEED_FACTOR,acts,stage:hall,
+        // La valigetta tornata al mittente: un colpo solo, mai oltre la soglia dell'atto.
+        backfire(power,at,guest){
+          blow.at.set(e.p.x,e.p.y+e.height*.6,e.p.z);blow.normal.set(Math.sin(e.yaw),0,Math.cos(e.yaw));
+          blow.direction.copy(blow.normal).negate();blow.zone='torso';blow.capsuleT=.5;
+          M.damage(e,power,'launcher',blow,blowOpts,null,1,guest);
+        },hit(contact,amount,at,victim){
           if(!M.finished&&!riding(victim)&&e.hp>0)hurtPlayer(e,contact,amount,at,false,victim);
         }});
       e.ring=e.encounter.ring;
+      e.rival=()=>{const o=bosses[1-e.slot];return o?.hp>0&&!o.falling?o:null};
+      // Secondo atto: la coalizione. Uomini di fiducia dagli ingressi, uno in più in due.
+      e.reinforce=()=>{
+        const kinds=level<3?['','']:level<7?['hound','']:level<10?['armored','hound']:['armored','spin','hound'];
+        for(let i=0;i<kinds.length+(coop?1:0)-(pairBosses?1:0);i++)M.spawnExtra(kinds[i%kinds.length]);
+      };
       return e;
     }
     function enterBoss(){
@@ -119,7 +134,10 @@
       }
       if(!M.finished)e.encounter.update(dt,M.prey(e));
     }
-    return {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss};
+    const bossNote=boss=>boss?.encounter.scripted&&!boss.falling?host.UTBossStage.note(boss.encounter.act,boss.encounter.status()):'';
+    function reflect(who,yaw,reach,wide,guest){let n=0;for(const e of bosses)if(e.entered&&e.hp>0)n+=e.encounter.reflect(who,yaw,reach,wide,guest);return n}
+    function intercept(from,ray,max,guest){for(const e of bosses){if(!e.entered||e.hp<=0)continue;const d=e.encounter.shoot(from,ray,max,guest);if(d>0)return d}return 0}
+    return {bossNote,reflect,intercept,updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss};
   }
   host.UTCombatBosses={create};
 })(typeof window==='undefined'?globalThis:window);

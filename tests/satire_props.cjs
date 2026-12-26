@@ -8,7 +8,7 @@ const S=globalThis.UTSatire,kinds=['house','house','house','ship','ship','ship',
 const seen=new Set();let bad=0;
 for(let level=1;level<=13;level++){
  const world=ArcWorld.create(kinds[level-1],new T.Scene(),{level}),list=world._props.filter(p=>p.satire),errors=[];
- const own=new Set(['safe','atm','briefcase','urn','folders','speaker','stamp']);
+ const own=new Set(['safe','atm','briefcase','urn','folders','speaker','stamp','podium','propaganda','terminal']);
  const solids=world._solids||[];
  for(const p of list){
   seen.add(p.satire);assert(S.RULES[p.satire]||p.satire==='panel',p.satire);
