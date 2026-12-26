@@ -16,7 +16,7 @@ with visit(assets, 'phone', None, render=False) as (_, page, errors, remote):
     page.add_script_tag(url='audio-decode.js')
     found = page.evaluate("""async names=>{
      const live=new AudioContext({sampleRate:48000}),out={};
-     for(const name of names){const music=/arnaout|minor_pad/.test(name);
+     for(const name of names){const music=/arnaout|minor_pad|assault|climax/.test(name);
       const raw=await (await fetch(name)).arrayBuffer(),b=await UTAudio.decode(live,raw);
       if(!b){out[name]=null;continue}
       if(music)UTAudio.loop(b);
@@ -33,7 +33,7 @@ with visit(assets, 'phone', None, render=False) as (_, page, errors, remote):
         assert (got['hz'], got['channels']) == (want['hz'], want['channels']), (name, got, want)
         assert abs(got['seconds'] - want['seconds']) < .001 and .05 < got['peak'] <= 1.2, (name, got, want)
     # Sample-exact lengths keep both music loops free of a gap.
-    for name, seconds in (('arnaout', 48 * 60 / 84), ('dark_minor_pad', 64)):
+    for name, seconds in (('arnaout', 48 * 60 / 84), ('dark_minor_pad', 64), ('assault', 64), ('climax', 64)):
         got = found['out'][f'audio-music/{name}.ogg']
         assert abs(got['seconds'] - seconds) < .0001 and got['seam'] < 1e-6, (name, got)
     assert not errors and not remote, (errors, remote)

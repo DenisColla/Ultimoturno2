@@ -595,7 +595,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
     for(let i=0;i<6;i++)span(lo+.16+i*width/6,lo+.21+i*width/6,base+.14,3.75,brass,.36,false);
    }
    const x=along?center:fix,z=along?fix:center;
-   b(open?'#6ae5b9':'#fe453d',x,top+.25,z,along?1.8:.54,.065,along?.54:1.8,'beacon');
+   b(open?'#6ae5b9':'#ffb52e',x,top+.25,z,along?1.8:.54,.065,along?.54:1.8,'beacon');
    cursor=hi;
   }
   span(cursor,bound,0,height,color);
@@ -634,7 +634,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
    for(const s of [-1,1])b('#ec934b',s*.69,.51,6.865,.032,.88,.036,'glow');
    for(const x of [-.45,.45]){
     shape(0,'cyl','metal',dark,x,1.43,7.31,.04,.55,.04,.49);
-    b('#fb3a35',x,1.66,7.43,.07,.07,.12,'beacon');
+    b('#ffb52e',x,1.66,7.43,.07,.07,.12,'beacon');
    }
   },'table');
   // Warm inset light below each platform. These are colour strips and

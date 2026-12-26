@@ -142,7 +142,7 @@ const make={
    t.box(k,'#14191c',x,y+1.18,z,w?.6:.12,.46,w?.12:.6,'metal');
    const [sx,sz]=front(x,z,facing,.07);
    t.box(k,'#58f0a4',sx,y+1.18,sz,w?.52:.03,.38,w?.03:.52,'glow');
-   for(const s of [-.16,.16])t.box(k,s<0?'#ff3d2e':'#52ff8a',fx+(w?s:0),y+.93,fz+(w?0:s),.09,.05,.09,'glow');
+   for(const s of [-.16,.16])t.box(k,s<0?'#ffb52e':'#52ff8a',fx+(w?s:0),y+.93,fz+(w?0:s),.09,.05,.09,'glow');
    t.addSolid(x,y,z,w?.8:.56,1.44,w?.56:.8);
   });
  },

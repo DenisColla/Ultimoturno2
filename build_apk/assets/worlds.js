@@ -1501,7 +1501,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    for(const z of [-20,-7,0,8]){
     shape(0,'cyl','beacon','#406c86',side*9.86,1.78,z,1,.12,1,0,0,Math.PI/2);
     shape(0,'ring','metal','#dcb176',side*9.78,1.78,z,1.25,1.25,1.25,0,Math.PI/2);
-    cyl(0,'#fc402a',side*2.7,H-.44,z,.25,.32,.25,'beacon');
+    cyl(0,'#ffb52e',side*2.7,H-.44,z,.25,.32,.25,'beacon');
    }
    for(const z of [-7,.5]){
     shape(0,'ring','metal','#ec3f24',side*3.45,1.32,z,.84,.84,.84,0,Math.PI/2);
@@ -1526,7 +1526,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(const x of [-1.27,1.27])glassPane(1,'#78c9d3',x,H+1.82,-19.12,2.54,.86,.09).framed=true;
   cyl(1,'#95adb6',0,H+5.25,-21,.38,5,.38,'metal');
   for(const h of [4.7,6.2,7.2])box(1,'#e4e6df',0,H+h,-21,4.2,.18,.24,'metal');
-  cyl(1,'#fe4933',0,H+7.91,-21,.22,.33,.22,'beacon');
+  cyl(1,'#ffb52e',0,H+7.91,-21,.22,.33,.22,'beacon');
   sign(1,'Plancia',0,H+1.22,-19.08,0,2.4);
   sites(0,0,'Stiva',[[-7,-20],[7,-19],[0,-22],[-8,-6],[8,-7],[-7,1],[7,2],[-2,12],[3,16],[0,22]]);
   sites(1,1,'Ponte',[[8,-22],[-8,-22],[-8,-11],[8,-5],[-8,3],[8,6],[5.7,10],[-5,15],[0,20],[0,24]]);
@@ -1698,7 +1698,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
     #include <colorspace_fragment>
    }`});
   const leds=new T.InstancedMesh(unit.box,ledMat,lights.length);
-  const m=new T.Matrix4().makeScale(.045,.063,.13),colors=[0x34acff,0x00ff9e,0x3264ff,0xff383d];
+  const m=new T.Matrix4().makeScale(.045,.063,.13),colors=[0x34acff,0x00ff9e,0x3264ff,0xffb52e];
   lights.forEach(([x,y,z,n],i)=>{leds.setMatrixAt(i,m.setPosition(x,y,z));leds.setColorAt(i,new T.Color(colors[n%4]))});
   leds.name='LED rack';layers[1].add(leds);
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(mist,3));

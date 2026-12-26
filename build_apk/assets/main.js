@@ -182,6 +182,8 @@
     envScene.clear();
     if(studioEnvRT?.texture)scene.environment=studioEnvRT.texture;
   }
+  // The low profile has fewer lamps and no light pools: the sky makes up for them.
+  const skyOf=place=>(place?.journey?.light?.sky||0)*(quality.low?1.6:1);
   const DAY={hemi:1.65,sun:1.75,side:.74,exposure:1.06};
   const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,parliament:.038,empty:.055,openworld:.016},openHemi:1.8};
   const nightSky=new T.Color(NIGHT.fog),dayHemi=new T.Color(0xfff0da),dayGround=new T.Color(0xb5b7aa);
@@ -216,7 +218,7 @@
       nightSky.set(mood.haze||NIGHT.fog);
       scene.background=nightSky;scene.fog=new T.FogExp2(mood.haze||NIGHT.fog,fogDensity(kind));
       // The open training floor has no lamps; the city's streets read like the outdoor parliament.
-      hemisphere.intensity=mood.sky||(kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi);
+      hemisphere.intensity=skyOf(world)||(kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi);
       hemisphere.color.copy(nightHemi);hemisphere.groundColor.copy(nightGround);
       sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=mood.exposure||NIGHT.exposure;
       window.ArcActors?.setRim?.(1);
@@ -449,8 +451,7 @@
       splashLayer(buffer,.91+.065*first,.65,false,false,now,at||player);
     }
   }
-  const MUSIC_GAIN=.17,DUCK_GAIN=.07;
-  let musicBuffer=null,musicSource=null,musicBus=null,musicOrigin=0,musicOffset=0;
+  let music=null,musicTime=0;
   let distantBus=null,crySource=null,cryTimer=0,lastCry=-1;
   function filteredBus(cutoff,level,key){
     const filter=audio.createBiquadFilter(),gain=audio.createGain();
@@ -459,22 +460,13 @@
     return gain;
   }
   function warmAmbience(){
-    musicBus=filteredBus(850,0,'music');
-    distantBus=filteredBus(1700,.16,'ambient');
-    loadBinary('audio-music/dark_minor_pad.ogg').then(raw=>{
-      return decodeAudio(audio,raw);
-    }).then(buffer=>{
-      musicBuffer=window.UTAudio.loop(buffer);
-      if(!musicBuffer)throw Error('PCM');
-      startAmbience();
-    }).catch(()=>console.warn('Colonna sonora non disponibile'));
-  }
-  function musicLevel(level,seconds=.15){
-    if(!musicBus)return;
-    const gain=musicBus.gain,t=audio.currentTime;
-    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(t);
-    else{const current=gain.value;gain.cancelScheduledValues(t);gain.setValueAtTime(current,t);}
-    gain.linearRampToValueAtTime(level,t+seconds);
+    distantBus=filteredBus(1700,.16,'ambient');musicTime=0;
+    music=window.UTMusic.create({audio,bus:soundBus('music'),onReady:startAmbience,
+      load:async file=>{
+        const buffer=window.UTAudio.loop(await decodeAudio(audio,await loadBinary(file)));
+        if(!buffer)throw Error('PCM');
+        return buffer;
+      }});
   }
   function scheduleCry(){
     cryTimer=setTimeout(playDistantCry,14000+ambienceRandom()*8000);
@@ -495,23 +487,13 @@
   function startAmbience(){
     if(!audio||section!=='playing'||devicePaused||defeat)return;
     if(!cryTimer)scheduleCry();
-    if(!musicBuffer||musicSource)return;
-    const src=audio.createBufferSource();
-    src.buffer=musicBuffer;src.loop=true;src.connect(musicBus);
-    src.onended=()=>src.disconnect();
-    musicOrigin=audio.currentTime-musicOffset;musicSource=src;
-    src.start(0,musicOffset);duck(musicOffset ? .35 : .86);
+    if(music&&!music.playing){duck();music.start()}
   }
   function stopAmbience(keepPosition=false){
     environmentAudio?.stop();
     clearTimeout(cryTimer);cryTimer=0;
     if(crySource){const old=crySource;crySource=null;voiceAttempt(()=>old.stop())}
-    if(musicSource){
-      musicOffset=(audio.currentTime-musicOrigin)%musicBuffer.duration;
-      const old=musicSource;musicSource=null;
-      voiceAttempt(()=>musicLevel(0,.045));voiceAttempt(()=>old.stop(audio.currentTime+.05));
-    }
-    if(!keepPosition)musicOffset=0;
+    music?.stop(keepPosition);
   }
   // The host can retire a speaking enemy between two audio ticks. Never
   // let a delayed audio callback control the rig of a different enemy.
@@ -747,7 +729,7 @@
   }
   function duck(seconds=.15){
     const speaking=window.UTAccess.voicesAudible&&(bossSource||activeTauntSource);
-    if(musicSource)musicLevel(speaking?DUCK_GAIN:MUSIC_GAIN,seconds);
+    music?.duck(speaking,seconds);
     voiceSpace?.priority(!!bossSource,!!activeTauntSource);
     if(distantBus)distantBus.gain.setTargetAtTime(speaking ? .038 : .16,audio.currentTime,.065);
   }
@@ -1378,6 +1360,11 @@
   function sendHUD(){
     if(!combat)return;
     const data=combat.state();
+    // The score follows the danger around the player, at most three times a second.
+    if(music?.playing&&audio.currentTime-musicTime>.35){
+      musicTime=audio.currentTime;
+      music.feed(window.UTMusic.danger(data,player,combat.actors()));
+    }
     setHealth(data.hp);
     if(data.weapon!==carried){hero.equip(data.weapon);carried=data.weapon;}
     if(data.destination){
@@ -1785,7 +1772,7 @@
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?coveredFog(world.kind):world.journey?.air||(world.kind==='ship'?.025:.039);
       scene.fog.density+=(density-scene.fog.density)*blend;
-      hemisphere.intensity+=((world.journey?.light?.sky||(covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44))-hemisphere.intensity)*blend;
+      hemisphere.intensity+=((skyOf(world)||(covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44))-hemisphere.intensity)*blend;
     }
     if(!atmosphere)return;
     const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&

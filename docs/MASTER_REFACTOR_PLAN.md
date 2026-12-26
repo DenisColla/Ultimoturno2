@@ -9,7 +9,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
-| 5 | Luce, materiali, ambienti, musica a tre strati | Da iniziare |
+| 5 | Luce, materiali, ambienti, musica a tre strati | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Da iniziare |
 
 ## Regole fisse
@@ -30,6 +30,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | `claude/fase-2-sensazione` | Fase 2 | PR in bozza verso `claude/fase-1-infrastruttura` |
 | `claude/fase-3-oggetti` | Fase 3 | PR in bozza verso `claude/fase-2-sensazione` |
 | `claude/fase-4-boss-eroi` | Fase 4 | PR in bozza verso `claude/fase-3-oggetti` |
+| `claude/fase-5-luce-audio` | Fase 5 | PR in bozza verso `claude/fase-4-boss-eroi` |
 | `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
 
 Le PR sono impilate: vanno unite nell’ordine della tabella.
@@ -122,6 +123,26 @@ Regole e numeri in [BOSS_ED_EROI.md](BOSS_ED_EROI.md).
 | Test Node | 80 | 83 |
 | Test nel browser | 38 | 39 |
 | Moduli JavaScript | 62 | 65 |
+
+## Fase 5
+
+Regole e numeri in [LUCE_E_MUSICA.md](LUCE_E_MUSICA.md).
+
+- [x] **Grafica automatica.** Un telefono veloce resta su Alta. La prova ignora i fotogrammi di caricamento e il risultato resta in memoria.
+- [x] **Calore.** 60 fotogrammi di serie con scelta **Massima**, niente specchio sui pavimenti asciutti, risoluzione ridotta quando Android segnala il surriscaldamento.
+- [x] **Luce.** Luce propria per 13 livelli, pozze sotto le lampade, controluce su zombi e boss, occlusione nei vertici.
+- [x] **Materiali.** Acqua solo nei livelli 1, 4, 6 e 10. Tappeti, legno e cemento asciutti altrove.
+- [x] **Ambienti.** Auto, container e colonne rifiniti. Otto manifesti, due striscioni, tre schermi di propaganda.
+- [x] **Codice dei colori.** Rosso e arancione alle minacce, oro e ciano a obiettivi e uscite.
+- [x] **Anteprime.** Tutte rifatte, con nuove inquadrature per Atrio e Archivi.
+- [x] **Musica.** Tre strati sincronizzati al posto del tappeto unico. La danza del menu non cambia.
+- [ ] **Telefono vero.** Temperatura in Alta dopo 20 minuti, equilibrio tra musica e spari, leggibilità al sole.
+
+| Misura | Fase 4 | Fase 5 |
+|---|---:|---:|
+| Test Node | 83 | 85 |
+| Test nel browser | 39 | 39 |
+| Moduli JavaScript | 65 | 67 |
 
 ## Domande aperte
 

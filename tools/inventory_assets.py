@@ -52,6 +52,7 @@ ROLES = {
     "reload-rig.js": "Animazioni di ricarica", "roster.js": "Roster usato dal gioco",
     "voice-space.js": "Posizione delle voci e riverbero dei boss",
     "menu-sound.js": "Musica di menu, pulsanti e feedback di gioco",
+    "music-layers.js": "Colonna sonora adattiva dei livelli a tre strati sincronizzati",
     "environment-sfx.js": "Rotture e fiamme posizionali",
     "ui.js": "Menu e HUD", "worlds.js": "Ambienti e distruzione",
     "parliament.js": "Emiciclo, ali laterali e strada",

@@ -41,13 +41,16 @@ with visit(root / "build_apk/assets", "phone", None, init_script=TRACE) as (_, p
         screen("play")
         wait("audit.some(row=>row.loop&&row.seconds===64)")
         wait("audit.find(row=>row.loop&&row.seconds>34&&row.seconds<35).ended")
-        assert loops()==[64],loops()
+        # Three synchronised layers: carpet, assault and climax.
+        wait("audit.filter(row=>row.loop&&!row.ended).length===3")
+        assert loops()==[64]*3,loops()
         tap("pauseBtn")
         screen("pause")
         wait("!audit.some(row=>row.loop&&!row.ended)")
         tap("resumeBtn")
         screen("play")
-        assert loops()==[64]
+        wait("audit.filter(row=>row.loop&&!row.ended).length===3")
+        assert loops()==[64]*3
         tap("pauseBtn")
         tap("leaveBtn")
         screen("home")
