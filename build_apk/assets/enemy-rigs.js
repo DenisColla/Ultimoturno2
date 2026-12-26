@@ -275,7 +275,9 @@
    const g=new T.Group();g.name=name;g.visible=false;bones[parent].add(g);
    gear.push({g,parent,kind:owner});return g;
   }
-  if(kinds&&!level){
+  const civic=kinds==='arcade'&&!level;
+  if(civic)civicGear();
+  else if(kinds&&!level){
    const iron=skin('plate',0x5b636c,.36,.8),rust=skin('rust',0x6b3a22,.72,.28),
     hide=skin('mutation',0x76343d,.37,.06),gold=skin('gold',0xffc54a,.24,.92,0x5a3300),
     halo=skin('halo',0xffe08a,.3,.4,0xffb42a);
@@ -331,6 +333,60 @@
     blending:T.AdditiveBlending,depthWrite:false})),0,-.08,0,.46,.98,.4);
    aura.renderOrder=6;
   }
+  // I 13 livelli vestono gli stessi tipi da figure del potere: completi, valigette, timbri e megafono.
+  function civicGear(){
+   const leather=skin('valigia',0x4a2616,.55,.12),brass=skin('ottone',0xd2a544,.3,.85),vest=skin('giubbotto',0x20262b,.78,.12),
+    page=skin('cavilli',0xf0e6cd,.9,0),ink=skin('inchiostro',0xb5202a,.6,.05),black=skin('lenti',0x0c0e10,.18,.5),
+    red=skin('nastro',0xa31d2c,.7,.05);
+   // Portaborse Corazzato: giubbotto sopra la camicia e valigetta blindata tenuta come uno scudo.
+   const plateVest=gearGroup('spine','porter-vest','armored');
+   put(plateVest,slab,vest,0,.2,.185,.27,.27,.05,-.12);put(plateVest,slab,vest,0,.26,-.155,.33,.32,.05,.08);
+   for(const x of [-.085,0,.085])put(plateVest,slab,black,x,.13,.222,.07,.09,.03,-.12);put(plateVest,slab,page,0,.27,.205,.15,.045,.008,-.12);
+   for(const x of [-.13,.13])put(plateVest,slab,vest,x,.4,.02,.06,.05,.3);
+   const bag=gearGroup('foreL','porter-case','armored');
+   put(bag,slab,leather,.07,-.12,.03,.07,.33,.46);put(bag,slab,steel,.109,-.12,.03,.012,.25,.38);
+   for(const z of [-.14,.2])put(bag,slab,brass,.113,.02,z,.02,.05,.05);
+   put(bag,slab,leather,.07,.07,.03,.03,.05,.16);
+   const cap=gearGroup('head','porter-earpiece','armored');put(cap,ball,brass,.083,.03,.0,.014,.02,.014);
+   // Esattore Segugio: cartella delle riscossioni a tracolla, zeppa di cartelle.
+   const satchel=gearGroup('spine','taxman-bag','hound');
+   put(satchel,slab,leather,-.19,.0,-.03,.07,.2,.26,0,0,.08);put(satchel,slab,red,0,.24,.195,.045,.4,.014,-.14,0,.7);
+   for(let i=0;i<3;i++)put(satchel,slab,page,-.19,.115+.01*i,-.07+.05*i,.04,.06,.02,.2*i);
+   // Capocorrente: megafono davanti alla bocca, coccarda e fascia. Il megafono segue `shield`.
+   const horn=gearGroup('head','spin-megaphone','spin');
+   // Il nome della copia volante serve agli effetti: actors.js lo espone come actor.megaphone.
+   const bell=geo('rig/megafono',()=>new T.CylinderGeometry(.115,.03,.26,14,1,true));
+   const shellMat=mat('enemy/megafono',()=>new T.MeshStandardMaterial({color:0xe8e2d2,roughness:.45,metalness:.15,side:T.DoubleSide}));
+   put(horn,bell,shellMat,0,-.03,.29,1,1,1,Math.PI/2);put(horn,loop,red,0,-.03,.42,.116,.116,.12);
+   put(horn,pipe,black,0,-.03,.2,.045,.01,.045,Math.PI/2);
+   put(horn,pipe,black,0,-.03,.145,.04,.05,.04,Math.PI/2);
+   const sash=gearGroup('spine','spin-sash','spin');
+   put(sash,slab,red,0,.22,.195,.08,.46,.016,-.14,0,-.62);put(sash,pipe,brass,.09,.33,.192,.042,.014,.042,Math.PI/2-.1);
+   // Burocrate Sentinella: scudo di moduli timbrati, visiera verde e alone rosso dei cavilli.
+   const forms=gearGroup('foreL','clerk-forms','sentinel');
+   for(let i=0;i<4;i++)put(forms,slab,page,.075+.014*i,-.15+.02*(i%2),.02+.03*(i-1.5),.01,.44,.32,.1*(i-1.5));
+   put(forms,pipe,ink,.128,-.1,.03,.085,.012,.085,0,0,Math.PI/2);put(forms,loop,ink,.13,-.1,.03,.11,.11,.11,0,Math.PI/2,0);
+   const visor=gearGroup('head','clerk-visor','sentinel');
+   put(visor,slab,skin('visiera',0x1f6b4a,.35,.1),0,.105,.115,.19,.014,.12,.25);
+   const stampR=gearGroup('handR','clerk-stamp','sentinel');
+   put(stampR,pipe,leather,0,-.1,.03,.022,.12,.022);put(stampR,pipe,ink,0,-.17,.03,.05,.03,.05);
+   const red_=gearGroup('spine','sentinel-aura','sentinel');
+   aura=put(red_,ball,mat('enemy/alone-cavilli',()=>new T.MeshBasicMaterial({color:0xff5a3c,transparent:true,opacity:.11,
+    blending:T.AdditiveBlending,depthWrite:false})),0,-.08,0,.46,.98,.4);
+   aura.renderOrder=6;
+   // Guardia del corpo: spalle da armadio dentro la giacca, occhiali neri e auricolare.
+   for(const side of ['L','R']){
+    const sign=side==='L'?1:-1;
+    put(gearGroup('arm'+side,'guard-shoulder-'+side,'brute'),ball,vest,sign*.012,-.005,0,.088,.07,.098);
+    const fist=gearGroup('hand'+side,'guard-fist-'+side,'brute');
+    for(let i=-1;i<=1;i++)put(fist,ball,brass,0,-.075,.025*i,.02,.016,.014);
+   }
+   const back=gearGroup('spine','guard-back','brute');
+   put(back,ball,vest,0,.34,-.05,.19,.1,.11);
+   const shades=gearGroup('head','guard-shades','brute');
+   for(const x of [-.037,.037])put(shades,slab,black,x,.047,.108,.06,.035,.02);
+   put(shades,slab,black,0,.055,.106,.15,.01,.014);put(shades,ball,page,.083,.02,0,.013,.018,.013);
+  }
   // Gear pieces with plain PBR materials (iron, rust, steel) share one draw per
   // group: vertex colours carry the tint and the leading piece sets roughness
   // and metalness. Glowing or transparent pieces keep their own material.
@@ -367,7 +423,7 @@
   function showGear(damage){
    for(const entry of gear){
     let on=entry.kind===kind&&!damage?.missing(entry.parent);
-    if(entry.g.name==='sentinel-aura')on=on&&shield;
+    if(entry.g.name==='sentinel-aura'||entry.g.name==='spin-megaphone'||entry.g.name==='clerk-forms')on=on&&shield;
     if(entry.g.visible!==on)entry.g.visible=on;
    }
   }
@@ -429,7 +485,8 @@
    mouth.visible=value>.065;
    mouth.scale.y=.12+1.53*value;
   }
-  return {setEliteProgress,update,transform,speak,stopSpeaking,setKind,setShield,flashShield};
+  const megaphone=()=>gear.find(e=>e.g.name==='spin-megaphone')?.g.children[0]||null;
+  return {megaphone,setEliteProgress,update,transform,speak,stopSpeaking,setKind,setShield,flashShield};
  }
  host.UTEnemyRigs={create};
 })(window);

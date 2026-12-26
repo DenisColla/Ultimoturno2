@@ -8,7 +8,7 @@
     const {library,standingBody,bodyTouches,npcBody,world,player,getPlayerBody,partner,getPartnerBody,level,playZombieVoice,
       open,OW,training,coop,nextArchetype,tier,clawDamage,swingTime,swingRest,STRIKE,CLAW_REACH,lift,sectors,
       openGrowth,openDeck,npcs,pools,corpses,group,fx,rags,groundFoot,canSee,emit,propOrigin,scratchA,scratchB,bosses,
-      notify,recycle,props,hideRebar,hurtPlayer,alive}=M;
+      notify,recycle,props,hideRebar,hurtPlayer,alive,politics:PO}=M;
     const eliteStage=!open&&hasElite(level);
     const runnerRng=seeded((training?313:level*4217)+String(world.kind||'').length*97+(world.rooms?.length||1)*53);
     const runnerBag=(()=>{
@@ -26,6 +26,7 @@
     // Brute shoves: one decaying push per survivor, moved through world.move.
     const knock=[{x:0,z:0,t:0},{x:0,z:0,t:0}];
     const enemyVoices=seeded(level*31103+37),entryDraw=seeded(level*13591+(training?11:53));
+    const MAX_CROWD=26,EXTRA_IDS=8,aimPoint={x:0,y:0,z:0};
     const clawContact={direction:new THREE.Vector3(),normal:new THREE.Vector3(),at:new THREE.Vector3(),zone:'shoulders',capsuleT:.5};
     // Keep the fallen pose until the first frame of the rise. Wall bodies
     // land at the clear foothold in front of the panel, never inside it.
@@ -38,7 +39,7 @@
         if(world.canSpawnAt(feet))Object.assign(p,feet);
         else if(world.canSpawnAt(e.p))Object.assign(p,e.p);
       }
-      const hp=training?45:44+(level-1)*7;
+      const hp=training?45:open?44+(level-1)*7:PO.vitality();
       e.model.beginRise?.(wall);
       e.ambush=false;
       const i=props.indexOf(e);if(i>=0)props.splice(i,1);
@@ -100,9 +101,9 @@
       if(player.hp<=0||world.sectorAt(player)!==sectors[M.stage]&&world.sectorAt(partner)===sectors[M.stage])return partner;
       return player;
     }
-    function pickSpawn(forRelocation) {
+    function pickSpawn(forRelocation,extra=false) {
       const player=waveAnchor();
-      const reveal=eliteStage&&!forRelocation&&(M.spawned+1)%10===0;
+      const reveal=eliteStage&&!forRelocation&&!extra&&(M.spawned+1)%10===0;
       if(reveal){
         const entry=mutationEntrance(player);
         if(entry)return entry;
@@ -187,9 +188,10 @@
       return null;
     }
     // Only the scheduled deck advances the runner draw and the tenth slot.
-    function enemyTraits(e){
-      if(open&&!e.isExtra){openTraits(e);return}
+    function enemyTraits(e,forced=''){
+      if(open&&!e.isExtra){PO.resetTraits(e);openTraits(e);return}
       e.isRunner=!e.isExtra&&runnerBag.next();
+      e.scale=1;e.radius=.27;e.height=1.66;e.heavy=e.shielded=e.pushes=false;
       e.speedFactor=e.isRunner?1.55:1;e.animRate=e.isRunner?1.43:1;
       e.elite=eliteStage&&!e.isExtra&&(M.spawned+1)%10===0;
       e.isElite=false;e.mutation=0;e.waiting=0;e.sightCheck=0;
@@ -197,6 +199,7 @@
       e.nextVoiceAt=e.archetypeId<=5?M.age:Infinity;
       e.model.setElite?.(false);
       e.kind=e.elite?'elite':e.isRunner?'runner':'normal';e.kindIndex=KIND_INDEX[e.kind];
+      if(!e.isExtra||forced)PO.arcadeTraits(e,M.spawned+1,forced);else PO.resetTraits(e);
     }
     // Open-world kinds: the wave's growth times the kind's traits (docs §3).
     // e.kind is assigned by the wave deck before this call.
@@ -259,7 +262,7 @@
       const model=pool.pop();
       model.damageLook?.reset();
       const p={x:entry.p.x,y:entry.p.y,z:entry.p.z};
-      const vitality=training?45:44+(tier)*7;
+      const vitality=training?45:open?44+tier*7:PO.vitality();
       const e=enemyRecord(model,i,p,entry.path,vitality,M.spawned);
       if(open)e.kind=openDeck[M.spawned-M.waveStart]||'normal';
       enemyTraits(e);
@@ -269,19 +272,39 @@
       if(open&&e.shielded)M.sentinelArrived(e);
       notify();return true;
     }
+    // Rinforzi fuori quota (scorta del boss, assedio durante una fuga): non contano
+    // per l'avanzamento, usano solo corpi già pronti e hanno numeri 9010-9017.
+    let extras=0;
+    function spawnExtra(kind=''){
+      if(open||training||npcs.length>=MAX_CROWD)return null;
+      let id=-1;
+      for(let k=0;k<EXTRA_IDS&&id<0;k++){const n=9010+(extras+k)%EXTRA_IDS;
+        if(!npcs.some(e=>e.id===n)&&!corpses.some(e=>e.id===n)){id=n;extras=(n-9010+1)%EXTRA_IDS}}
+      if(id<0){const old=corpses.findIndex(c=>c.id>=9010&&!c.isBoss);if(old<0)return null;id=corpses[old].id;recycle(corpses.splice(old,1)[0])}
+      let i=-1;
+      for(let k=0;k<library.length&&i<0;k++){const n=(extras*3+k)%library.length;if(pools.get(n)?.length)i=n}
+      if(i<0){const old=corpses.findIndex(c=>!c.isBoss);if(old<0)return null;i=corpses[old].lookIndex;recycle(corpses.splice(old,1)[0])}
+      const entry=pickSpawn(true)||pickSpawn(false,true);if(!entry)return null;
+      const model=pools.get(i).pop();model.damageLook?.reset();
+      const p={x:entry.p.x,y:entry.p.y,z:entry.p.z},e=enemyRecord(model,i,p,entry.path,PO.vitality(),id);
+      e.isExtra=true;enemyTraits(e,kind);model.setGadget?.(RX.gadgetFor(i,id,e.kind));
+      model.root.visible=true;group.add(model.root);npcs.push(e);animate(e,0,0,0,0);
+      emit('spawn',{at:{...p},room:entry.site.label,sector:entry.site.sector,floor:entry.site.floor,landing:false,runner:false,elite:false,archetypeId:e.archetypeId,kind:e.kind,extra:true});
+      notify();return e;
+    }
     function enemyRecord(model,i,p,path,hp,id){
       return {p,model,lookIndex:i,archetypeId:library[i].archetypeId,hp,maxHp:hp,id,
         yaw:Math.atan2(player.x-p.x,player.z-p.z),path,goal:{...player},navTimer:.7+(id%3)*.10,
         attackTimer:.9,swing:0,swingSide:id%2,hitTime:0,deadTime:0,nextTouch:0,contactUntil:0,impulse:0,
         impactDir:{x:0,z:1},impactHeight:.6,stuck:0,attempts:0,lastProgress:{...p},progressClock:0,
         speedFactor:1,isRunner:false,animRate:1,vy:0,
-        trip:0,tripSpan:1,tripSide:1,twist:0,snap:0};
+        trip:0,tripSpan:1,tripSide:1,twist:0,snap:0,grab:0,greed:0};
     }
     function animate(e,dt,vx,vz,speed) {
       e.model.update(dt,{...e.p,y:e.hop?e.p.y+e.hop:e.p.y,yaw:e.yaw,speed,vx,vz,moving:speed>.045,
         firing:0,dead:Math.min(1,e.deadTime/.69),swing:e.swing,swingSide:e.swingSide,
         hit:e.hitTime,impactDir:e.impactDir,impactHeight:e.impactHeight,
-        trip:RX.tripPose(e),twist:e.twist,snap:e.snap,footHeight:e.falling?null:groundFoot,
+        trip:RX.tripPose(e),twist:e.twist,snap:e.snap,grab:e.grab,footHeight:e.falling?null:groundFoot,
         airborne:e.falling||e.hop>.04,charge:e.charge,limp:e.limp||null,animRate:e.animRate||1,isBoss:e.isBoss,
         isElite:e.isElite,mutation:e.mutation,rise:e.rising>0?1-e.rising/e.riseDuration:undefined,bossPhase:e.phase||0});
     }
@@ -500,6 +523,10 @@
       e.hitTime=Math.max(0,e.hitTime-dt*3);e.attackTimer-=dt;
       if(open&&!e.isBoss)openFar(e,dt);
       const distance=flat(e.p,player),sameFloor=Math.abs(e.p.y-player.y)<.85;
+      if(PO.active&&!e.isBoss){
+        if(PO.greedy(e,dt)||PO.rush(e,dt,player,distance,sameFloor))return;
+        if(e.grab>0)e.grab=Math.max(0,e.grab-dt*4);
+      }
       const reach=CLAW_REACH*(e.scale||1);
       const inRange=distance<reach+.22&&sameFloor;
       const visible=inRange&&(e.isBoss?
@@ -514,7 +541,7 @@
           if(visible&&M.age+1e-8>=(player===partner?M.mateGrace:M.grace)&&!M.finished)strike(e,player);
           else emit('miss',{at:{...e.p}});
         }
-        if(e.swing>=1){e.swing=0;e.attackTimer=swingRest}
+        if(e.swing>=1){e.swing=0;e.attackTimer=swingRest*PO.rest(e)}
       }else if(reaching&&e.attackTimer<=0){e.swing=.001;e.swingSide=1-e.swingSide;emit('swing',{at:{...e.p}})}
       if(touch(e,player)||reaching&&distance<(e.isBoss?1.25:.28)){
         // A Hound that reaches its prey mid-pounce lands there: stepLeap no
@@ -525,6 +552,7 @@
         animate(e,dt,0,0,0);return;
       }
       if(e.leapRange&&stepLeap(e,dt,player,distance,sameFloor))return;
+      if(PO.active&&!e.isBoss&&PO.preach(e,dt,player,distance,sameFloor))return;
       let to;
       // Open world: the shared flow field replaces per-zombie routes (docs §2).
       if(open&&!e.isBoss)to=openSteer(e,player,distance);
@@ -535,7 +563,8 @@
       // while pursuing a stationary target, or a mid-door replan cuts corners.
       const targetMoved=flat(player,e.goal)>1.15 || Math.abs(player.y-e.goal.y)>.48;
       if(!close && e.navTimer<=0 && (targetMoved || !e.path.length)) {
-        e.path=e.isBoss?world.route(e.p,player,radius):pathBetween(e.p,player);e.goal={...player};e.navTimer=.70+(e.id%4)*.1;
+        const spot=e.isBoss?null:PO.aim(e,player,distance,aimPoint),side=spot&&pathBetween(e.p,spot);
+        e.path=e.isBoss?world.route(e.p,player,radius):side?.length?side:pathBetween(e.p,player);e.goal={...player};e.navTimer=.70+(e.id%4)*.1;
       }
       while(e.path.length && flat(e.p,e.path[0])<.095 && Math.abs(e.p.y-e.path[0].y)<.44)e.path.shift();
       to=close?player:e.path[0];
@@ -543,7 +572,7 @@
       // Shuffle while the arm goes up, lunge into the slash, then stagger.
       const lunge=e.swing<=0?1:e.swing<.38?.45:e.swing<.62?1.65:.3;
       // A limping zombie drags its bad leg: 72% speed, never below 0.75 m/s.
-      const pace=pursuit*e.speedFactor*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge*RX.pace(e);
+      const pace=pursuit*e.speedFactor*PO.pace(e)*(e.slowed>0?.3:1),speed=(e.limp&&pace>0?Math.max(.75,pace*.72):pace)*lunge*RX.pace(e);
       const old=e.p;
       if(to) {
         let dx=to.x-old.x,dz=to.z-old.z,dist=Math.hypot(dx,dz);
@@ -577,6 +606,10 @@
       }else if(v>.025) {
         const target=Math.atan2(vx,vz),a=target-e.yaw;
         e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7);
+      }else if(e.ward&&!to){
+        // Un Portaborse al suo posto guarda chi minaccia il protetto.
+        const a=Math.atan2(player.x-e.p.x,player.z-e.p.z)-e.yaw;
+        e.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7);e.stuck=0;
       }
       e.progressClock+=dt;
       if(e.progressClock>=1) {
@@ -605,7 +638,7 @@
       }
       animate(e,dt,vx,vz,v);
     }
-    return {wake,ambushNear,pathBetween,waveAnchor,spawn,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track};
+    return {wake,ambushNear,pathBetween,waveAnchor,spawn,spawnExtra,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track};
   }
   host.UTCombatAI={create};
 })(typeof window==='undefined'?globalThis:window);

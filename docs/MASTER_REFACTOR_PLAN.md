@@ -7,7 +7,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | 0 | Ricognizione e test | Fatta, 26 dicembre 2026 |
 | 1 | Firma, salvataggi, diagnostica, audio, `combat.js` | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
-| 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Da iniziare |
+| 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Da iniziare |
 | 5 | Luce, materiali, ambienti, musica a tre strati | Da iniziare |
 | 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Da iniziare |
@@ -28,6 +28,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | `claude/viaggio-arcade` | Arcade in 13 luoghi | PR 3 verso `claude/samurai` |
 | `claude/fase-1-infrastruttura` | Fasi 0 e 1 | PR in bozza verso `claude/viaggio-arcade` |
 | `claude/fase-2-sensazione` | Fase 2 | PR in bozza verso `claude/fase-1-infrastruttura` |
+| `claude/fase-3-oggetti` | Fase 3 | PR in bozza verso `claude/fase-2-sensazione` |
 | `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
 
 Le PR sono impilate: vanno unite nell’ordine della tabella.
@@ -83,6 +84,25 @@ Regole e numeri in [SENSAZIONE.md](SENSAZIONE.md).
 | APK | 45,9 MB | 45,9 MB |
 
 `pickup_walk.py` è fallito una volta su 69 esecuzioni: 20 punti di vita persi dopo aver liberato la scena. Causa non trovata, non si è più ripetuto. Da riguardare se ricompare.
+
+## Fase 3
+
+Regole e numeri in [SATIRA.md](SATIRA.md).
+
+- [x] **Mazzette e avidità.** Casseforti, valigette e bancomat in tutti i livelli. I comuni entro 8 m si distraggono per 2,5–3 s.
+- [x] **Arredi distruttibili.** Urne, faldoni, scrivanie, banchi, altoparlanti e lampadari che cadono.
+- [x] **Missioni.** Niente più attese di 1,8 s accanto a un punto: sabotaggi fisici, imposte, due carichi in movimento, due fughe a tempo.
+- [x] **Cinque figure del potere.** Una nuova per mondo, più la Guardia del corpo.
+- [x] **Gruppo.** Accerchiamento, scorte ai boss, vita dei comuni al livello 13 ridotta di un quarto.
+- [x] **Co-op.** Tutto replicato sul secondo telefono. Replica 5, `GAME` 4.
+- [x] **Difetto corretto.** Il fendente orizzontale passava sopra al Segugio, anche nel Mondo aperto.
+- [ ] **Telefono vero.** Fluidità con molte banconote e difficoltà dei livelli 11–13: nella prova automatica, con un giocatore che non schiva, i colpi subiti al livello 11 passano da 86 a circa 130 perché la missione dura di più.
+
+| Misura | Fase 2 | Fase 3 |
+|---|---:|---:|
+| Test Node | 78 | 80 |
+| Test nel browser | 38 | 38 |
+| Moduli JavaScript | 59 | 62 |
 
 ## Domande aperte
 

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 global.window=globalThis;
 const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
-for(const name of ['stages','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
+for(const name of ['stages','satire-props','paper-fx','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
   require('../build_apk/assets/'+name+'.js');
 const actorFactory=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -25,8 +25,8 @@ const [,,L,style='body']=process.argv,level=+L,dt=1/30,sword=style==='sword',aim
 const kind=level<=3?'house':level<=6?'ship':level<=9?'office':'parliament';
 const scene=new T.Scene(),world=ArcWorld.create(kind,scene,{level});
 const player={...world.spawn,vy:0,vx:0,vz:0,speed:0,yaw:0,sword};
-let hurt=0,shots=0,hurtBoss=0,boss=false,done=null,hits=0;
-const game=ArcCombat.create({scene,world,player,mode:'arcade',level,ambushSeed:18,effect(t,d){if(t==='hurt'){hits++;boss?hurtBoss+=d.amount:hurt+=d.amount;}},onFinish(w,s){done=[w,s.score,s.stars,s.par]}});
+const seen={};let hurt=0,shots=0,hurtBoss=0,boss=false,done=null,hits=0;
+const game=ArcCombat.create({scene,world,player,mode:'arcade',level,ambushSeed:18,effect(t,d){if(t==='special')seen[d.kind]=1;else if(t==='greed'||t==='papers')seen[t]=(seen[t]||0)+1;else if(t==='escape'&&d.phase!=='tick')seen['fuga '+d.phase]=1;if(t==='hurt'){hits++;boss?hurtBoss+=d.amount:hurt+=d.amount;}},onFinish(w,s){done=[w,s.score,s.stars,s.par]}});
 world.prepareRoutes?.();game.prepareStage();
 const from=new T.Vector3(),to=new T.Vector3(),dir=new T.Vector3(),input={x:0,y:0,fire:false,swordTap:false};
 let t=0,tb=0,idle=0,target=null,react=0,near=0;
@@ -43,8 +43,11 @@ while(!done&&t+tb<900&&Date.now()-start<85000){
  }
  boss=!!game.liveBoss;
  from.set(player.x,player.y+1.28,player.z);
- let best=null,bd=1e9;
- for(const e of game._npcs)if(e.hp>0&&!e.falling){const d=Math.hypot(e.p.x-player.x,e.p.z-player.z)+Math.abs(e.p.y-player.y)*3;if(d<bd&&world.clearLine(from,to.set(e.p.x,e.p.y+1.1,e.p.z))){best=e;bd=d}}
+ let best=null,bd=1e9,clerk=null;
+ const cover=e=>{const b=world._props.find(p=>p.id===e.sealId&&!p.destroyed)?.bounds;if(!b||!world.clearLine(from,to.set((b.x1+b.x2)/2,b.y2+.05,(b.z1+b.z2)/2)))return false;clerk=e;return true};
+ for(const e of game._npcs)if(e.hp>0&&!e.falling&&!(e.shielded&&cover(e))){const d=Math.hypot(e.p.x-player.x,e.p.z-player.z)+Math.abs(e.p.y-player.y)*3;if(d<bd&&world.clearLine(from,to.set(e.p.x,e.p.y+1.1,e.p.z))){best=e;bd=d}}
+ // Chi gioca vede il filo rosso: davanti al Burocrate spara alla timbratrice.
+ if(clerk&&(!best||best.shielded||bd>6)&&game.canFire()&&!sword){const b=world._props.find(p=>p.id===clerk.sealId).bounds;to.set((b.x1+b.x2)/2,(b.y1+b.y2)/2,(b.z1+b.z2)/2);if(game.fire(from,dir.subVectors(to,from).normalize()))shots++}
  if(best!==target){target=best;react=.35}
  react-=dt;if(!best)idle+=dt;
  input.x=input.y=0;
@@ -56,5 +59,5 @@ while(!done&&t+tb<900&&Date.now()-start<85000){
  world.update(dt,[player,...game.actors()]);game.update(dt);
  boss?tb+=dt:t+=dt;
 }
-console.log(JSON.stringify({level,style,done:!!done,kills:game.state().kills,t:Math.round(t),boss:Math.round(tb),idle:Math.round(100*idle/(t+tb)),hurt,hurtBoss,hits,score:done?.[1],par:done?.[3],lost:Math.round(lost),at:done?0:[player.x,player.y,player.z,game.state().objective,game.state().sector,game.state().alive]}));
+console.log(JSON.stringify({level,style,done:!!done,kills:game.state().kills,t:Math.round(t),boss:Math.round(tb),idle:Math.round(100*idle/(t+tb)),hurt,hurtBoss,hits,score:done?.[1],par:done?.[3],lost:Math.round(lost),seen:Object.entries(seen).map(p=>p[1]>1?p.join(" "):p[0]).join(", "),at:done?0:[player.x,player.y,player.z,game.state().objective,game.state().sector,game.state().alive]}));
 assert(done?.[0],'livello non completato');assert.equal(lost,0,'indicazione senza percorso');process.exit(0);

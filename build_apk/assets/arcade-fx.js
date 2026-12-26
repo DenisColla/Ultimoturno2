@@ -1383,6 +1383,7 @@
     }
     const gibs=OrganicGibsPool(group,world,random);
     const propFrags=createPropFragmentPool(group,world,glints);
+    const papers=host.UTPaperFX?.create(T,group,world,fxRandom(0x51a7e)),paper=(kind,at,origin=null)=>papers?.spawn(kind,at,origin)||0;
     const traceGeo=new T.CylinderGeometry(1,1,1,5,1,true);
     const traceMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
     const trail=new T.InstancedMesh(traceGeo,traceMat,40);trail.count=0;trail.frustumCulled=false;trail.renderOrder=4;
@@ -1712,7 +1713,7 @@
       light(at,34,0xffa050,9,6.5);
     }
     function update(dt){
-      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);gadgets.step(dt);stepRubble(dt);stepPools(dt);
+      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);papers?.step(dt);gadgets.step(dt);stepRubble(dt);stepPools(dt);
       flashLight.intensity*=Math.exp(-dt*flashDecay)*(flashDecay<30?.93+cosmetic()*.1:1);
       if(flashLight.intensity<.016){flashLight.intensity=0;flashDecay=30;flashLight.distance=3.8}
       for(const m of muzzlePool.slots){
@@ -1738,11 +1739,11 @@
     function dispose(){
       flashLight.intensity=0;for(const m of muzzlePool.slots){m.active=false;m.light.intensity=0}
       brass.geometry.dispose();brass.material.dispose();wake.geometry.dispose();wake.material.dispose();
-      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();gadgets.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
+      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();papers?.dispose();gadgets.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,gadget,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
-      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,gadgets:gadgets.count,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
+    return {shot,trace,impact,impactMist,gadget,paper,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
+      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,gadgets:gadgets.count,papers:papers?.count||0,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
   // scene for the whole session: a warm flashlight and LAMPS ceiling lights that are

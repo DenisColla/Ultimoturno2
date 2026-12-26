@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
-require('../build_apk/assets/stages.js');require('../build_apk/assets/parliament.js');require('../build_apk/assets/worlds.js');
+require('../build_apk/assets/stages.js');require('../build_apk/assets/satire-props.js');require('../build_apk/assets/parliament.js');require('../build_apk/assets/worlds.js');
 const kinds=['house','house','house','ship','ship','ship','office','office','office','parliament','parliament','parliament','parliament'];
 const only=process.argv.slice(2).map(Number);
 const titles=new Set();

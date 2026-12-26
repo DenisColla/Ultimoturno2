@@ -16,6 +16,8 @@ Le nove battute locali in `build_apk/assets/audio-story/` seguono il volume Voci
 
 Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. Puoi giocare anche con un controller Bluetooth, DualSense o Xbox, e correggere la mira con il giroscopio: tasti e regolazioni sono in **Impostazioni → Vibrazione, giroscopio e controller** e in [Colpi, telecamera e comandi](docs/SENSAZIONE.md). In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
 
+Nell’Arcade casseforti, valigette e bancomat esplodono in mazzette che distraggono gli zombie, i lampadari cadono e cinque figure del potere guidano l’orda: regole in [Satira giocabile](docs/SATIRA.md).
+
 In **Personaggio** puoi vedere gli eroi prima dello sblocco. Con qualità bassa viene mostrato un ritratto statico. In armeria puoi confrontare le opzioni e leggere quanti Lek mancano. In **Impostazioni** puoi personalizzare i comandi e regolare separatamente musica, voci, effetti e ambiente. Puoi anche regolare le scosse, disattivare la Bullet Cam in singolo e usare sottotitoli e indicazioni direzionali.
 
 In co-op copia il codice stanza o usa il pannello di condivisione Android. La schermata di caricamento mostra lo stato dei due telefoni. Se il compagno cade, segui la freccia, controlla il piano e avvicinati senza ostacoli finché la barra **offrendo RAKI** è piena.

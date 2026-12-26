@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 global.window=globalThis;
 const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
-for(const name of ['stages','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
+for(const name of ['stages','satire-props','paper-fx','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
   require('../build_apk/assets/'+name+'.js');
 const actorFactory=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -16,6 +16,8 @@ ArcActors.create=(...args)=>{
 };
 const contact={at:new T.Vector3(),normal:new T.Vector3(0,0,-1),direction:new T.Vector3(0,0,1),zone:'torso'};
 function hit(game,e){
+  // Il Burocrate è protetto finché la timbratrice collegata è intera.
+  if(e.shielded)return e.sealId&&game._world.hitProp(e.sealId,999);
   contact.at.set(e.p.x,e.p.y+1,e.p.z);
   game._damage(e,e.maxHp,contact,'pistol');
 }

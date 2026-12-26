@@ -1017,6 +1017,12 @@
       if(audio?.state==='running')gadgetSound(data);
       return;
     }
+    if(type==='greed'||type==='papers'||type==='slogan'||type==='escape'){
+      if(type==='greed'&&data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.42-d/20,0,.3);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at)}
+      if(audio?.state==='running')satireSound(type,data);
+      return;
+    }
+    if(type==='special')type='stage';
     if(type==='kill'&&data.headshot&&!data.partner&&data.source!=='sword')hitStop('critical');
     if(type==='shot'){
       hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
@@ -1071,6 +1077,34 @@
     }
     chirp.connect(volume);volume.connect(soundBus('effects'));chirp.start(t);chirp.stop(t+1.05);
     chirp.onended=()=>{chirp.disconnect();volume.disconnect()};
+  }
+  // La satira ha i suoi suoni sintetici: monete e carta per mazzette e faldoni, gracchio nasale
+  // del megafono (una sillaba per parola dello slogan), sirena a due toni per la fuga.
+  function satireSound(type,data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):2,near=clamp(1.2-d/20,.06,1),t=audio.currentTime;
+    if(type==='greed'||type==='papers')noiseCue('swing',data);
+    if(type==='papers')return;
+    const tone=audio.createOscillator(),band=audio.createBiquadFilter(),volume=audio.createGain();
+    volume.gain.setValueAtTime(.0001,t);let end=.6;
+    const beat=(at,length,gain)=>{volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(gain*near,t+at+.012);volume.gain.exponentialRampToValueAtTime(.0001,t+at+length)};
+    if(type==='greed'){
+      tone.type='triangle';band.type='highpass';band.frequency.value=900;
+      for(let i=0;i<9;i++){const at=.05+i*.075;tone.frequency.setValueAtTime(1900+(i*619)%1700,t+at);beat(at,.065,.05*(1-i*.07))}
+      end=.8;
+    }else if(type==='slogan'){
+      const words=Math.min(8,String(data.text||'').split(' ').length||4);
+      tone.type='sawtooth';band.type='bandpass';band.frequency.value=1350;band.Q.value=3.2;
+      for(let i=0;i<words;i++){const at=i*.17,f=175+(i*37)%70;tone.frequency.setValueAtTime(f,t+at);tone.frequency.linearRampToValueAtTime(f*(i===words-1?1.5:.9),t+at+.13);beat(at,.15,.12)}
+      end=words*.17+.1;
+    }else{
+      if(data.phase==='end'&&data.late===false){cue('lift');return}
+      tone.type='square';band.type='lowpass';band.frequency.value=1500;
+      const tick=data.phase==='tick';
+      for(let i=0;i<(tick?1:4);i++){tone.frequency.setValueAtTime(tick?880:i%2?520:690,t+i*.3);beat(i*.3,tick?.12:.28,tick?.05:.06)}
+      end=tick?.2:1.3;
+    }
+    tone.connect(band);band.connect(volume);volume.connect(soundBus('effects'));tone.start(t);tone.stop(t+end);
+    tone.onended=()=>{tone.disconnect();band.disconnect();volume.disconnect()};
   }
   // Filtered noise: a claw whooshing through air, or plaster and wood giving way.
   function noiseCue(type,data){

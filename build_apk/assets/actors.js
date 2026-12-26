@@ -1030,7 +1030,7 @@
   const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_sneakers'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
-  const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:!!options.kinds&&!boss,
+  const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:boss?false:options.kinds||false,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
   const hipRest=bones.hips.position.clone(),hipQInv=new T.Quaternion();
@@ -1147,7 +1147,7 @@
   const footRest={};for(const side of ['L','R'])footRest[side]=v(...d.joints['foot'+side]);
   let lastX=NaN,lastZ=NaN,lastYaw=0,elapsed=0,walkPhase=0,effort=0,deviceKick=0;
   // Open-world kinds (Segugio, Bruto): 0 = upright, 1 = low hunting crouch.
-  let posture=0;
+  let posture=0,grabbing=0;
   let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0,danceMove=-1,danceAt=0;
   let pelvisDrop=0,lastHeadingX=0,lastHeadingZ=1;
   let gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
@@ -1655,6 +1655,9 @@
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
    bones.hips.position.x+=swing*(zombie?.018:.007)*effort+(zombie?.005:.001)*idle;
    // A crouching kind sinks and tips the pelvis; leg IK below folds the knees.
+   // Le mani sul mucchio dei soldi: il corpo si butta in avanti, le ginocchia cedono.
+   grabbing=zombie&&!dead?clamp(Number(state.grab)||0,0,1)*(1-fall):0;
+   if(grabbing){bones.hips.position.y-=.36*grabbing;bones.hips.position.z-=.10*grabbing;bones.hips.rotation.x+=.42*grabbing}
    if(posture){bones.hips.position.y-=.13*posture;bones.hips.position.z+=.05*posture;bones.hips.rotation.x+=.3*posture}
    // The feet stay planted. Shift the pelvis before leg IK, then let the upper
    // body snap back as the shoulder swells and recoil into the first stride.
@@ -1791,6 +1794,8 @@
     }
     // The crouch bends the back forward while the head keeps watching the prey.
     if(posture&&!dead){bones.spine.rotation.x+=.5*posture;bones.neck.rotation.x-=.34*posture;bones.head.rotation.x-=.28*posture}
+    if(grabbing){bones.spine.rotation.x+=.72*grabbing;bones.spine.rotation.y+=.22*grabbing*Math.sin(elapsed*9+variation);
+     bones.neck.rotation.x-=.12*grabbing;bones.head.rotation.x-=.10*grabbing}
     applyHeadTaunt();
     // Overhead claw: the leading arm cocks high behind the head, then rips down
     // and across the target while the other hand grabs forward. Torso and head
@@ -1821,6 +1826,12 @@
       const up=smooth(state.charge);
       ax=mix(ax,-1.26,up);ay=mix(ay,-sign*.38,up);az=mix(az,sign*.23,up);
       fx=mix(fx,-.76,up);hx=mix(hx,.28,up);
+     }
+     if(grabbing){
+      // Arraffa a turno con una mano e con l'altra, senza più guardare la preda.
+      const reach=.5+.5*Math.sin(elapsed*11+variation+(sign>0?0:Math.PI));
+      ax=mix(ax,-.85-.75*reach,grabbing);ay=mix(ay,-sign*.12,grabbing);az=mix(az,sign*(.05+.16*reach),grabbing);
+      fx=mix(fx,-.18-.95*(1-reach),grabbing);hx=mix(hx,.55*reach,grabbing);
      }
      if(twist){
       // The struck arm is thrown the way the round pushed it.
@@ -2038,6 +2049,7 @@
      enemyRig.setKind?.(kind);actor.setScale(scale);
     };
     actor.setShield=on=>enemyRig.setShield?.(on);
+    actor.megaphone=enemyRig.megaphone?.()||null;
     actor.flashShield=()=>enemyRig.flashShield?.();
    }
    actor.prepareRise=prepareRise;actor.beginRise=beginRise;

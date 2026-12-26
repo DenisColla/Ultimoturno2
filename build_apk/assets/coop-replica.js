@@ -5,7 +5,7 @@
  * field per actor and interest culling around the guest. */
 (function(host){
   'use strict';
-  const T=host.THREE,VERSION=4,MAX_EVENTS=96,STRIDE=32;
+  const T=host.THREE,VERSION=5,MAX_EVENTS=96,STRIDE=32;
   const LOCAL_PLAYER=-999,TEAMMATE=-998,HP10=1500;
   // STILL: a ragdoll whose joints match the last ones sent; the row omits them
   // and the guest keeps its last pose.
@@ -14,31 +14,34 @@
   const SWING=14,CUT=15,WAVE=16,PARRY=17,IMMUNE=18,FROM_GUEST=1,FIRE=2,KILLED=4,SPLIT=8,MUTANT=16,SHOCK=32,CHARGED=64,FURY=128;
   // 2.0 (docs/V2_0.md §5.4): POWER [0,19,who,kind,deciseconds] at a pickup,
   // KUNAI [0,20,fromGuest,x,y,z,yaw mrad,count]: visual blades on the guest.
-  const POWER=19,KUNAI=20;
+  const POWER=19,KUNAI=20,SLOGAN=21;
   // CUT ends with the launch impulse (0..100) of charged halves (docs §5).
-  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8];
+  // SLOGAN [0,21,enemy,line]: the Capocorrente's balloon, text from the roster.
+  const lengths=[0,10,18,4,7,3,4,2,2,6,5,5,5,5,5,19,7,7,6,5,8,4];
   const MOVE_LAST=21,NINJA_FIRST=8,TURBINE=11;
   // Samurai (style 1): moves 12-21 with the tier that unlocks each, plus the
   // shared dash (5) and parry (6). An unknown style accepts either set.
   const SAMURAI_FIRST=12,SAMURAI_TIER=[0,0,0,0,0,0,1,2,2,3];
   const moveAllowed=(i,tier,style)=>i>=SAMURAI_FIRST?style!==0&&tier>=SAMURAI_TIER[i-SAMURAI_FIRST]:
    (style!==1||i<4||i===5||i===6)&&(i<NINJA_FIRST||i<TURBINE&&tier>=1||i===TURBINE&&tier>=3);
-  // Open world: one kind field per actor (UTOpenWaves.KINDS index, +8 while
-  // the Sentinel's golden shield is up) instead of more flag bits.
+  // One kind field per actor in every mode: UTOpenWaves.KINDS index, +16 while the
+  // Sentinel's shield or the megaphone is up, +32 per quarter of the money-grabbing pose.
   // The last two fields of every row are the localized hit: stumble and torn shoulder.
-  const ROW=20,OPEN_ROW=21,GADGET=128,SHIELD=8,BOSS_KIND=7,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
+  const ROW=21,GADGET=128,SHIELD=16,GRAB=32,BOSS_KIND=7,SPIN_KIND=8,SENTINEL_KIND=6,ELITE_KIND=2,RUNNER_KIND=1;
   // Interest culling for the 400 m city: actors within 70 m of the guest,
   // bosses and Sentinels always, at most 40 actors and 12 corpses.
   const INTEREST=70,CORPSE_RANGE=45,MAX_ACTORS=40,MAX_CORPSES=12;
   // Traffic for long sessions: resting joints and broken props are repeated in
   // full every REFRESH snapshots (2 s) for a guest that lost a frame; shots,
   // wounds and bursts beyond EVENT_RANGE (cm) of the guest are not sent.
+  const EXTRA_SLOTS=8,EXTRA_ID=9010;
   const REFRESH=40,EVENT_RANGE=8000;
   const levelLimits={actor:6400,event:12000},openLimits={actor:45000,event:45000};
   const openTotal=()=>host.UTOpenWaves?.total(true)??0;
   const openRecipes=()=>[host.UTRoster.levelBosses.find(b=>b.levelGlobalIndex===13),host.UTRoster.finalRival];
   // Append only: the index travels in PICKUP events. 'supply' is the open-world crate.
   const supplies=['health','akAmmo','shotgun','ammo','supply'];
+  const slogans=()=>host.UTRoster.arcadeSpecials?.find(s=>s.kind==='spin')?.slogans||[];
   const gun=id=>Math.max(0,host.ArcCombat.order.indexOf(id));
   const zones=['torso','shoulders','head','neck','armL','armR','foreL','foreR','handL','handR',
     'thighL','thighR','shinL','shinR','footL','footR','hips'];
@@ -49,7 +52,7 @@
   function channel(game){
     let c=sources.get(game);
     if(!c){
-      c={frame:0,event:0,log:[],slots:new WeakMap(),next:game.total+2,
+      c={frame:0,event:0,log:[],slots:new WeakMap(),next:game.total+2,total:game.total,
         rest:new WeakMap(),broken:new Map(),near:[],nearDistance:[]};
       sources.set(game,c);
     }
@@ -74,6 +77,8 @@
     }else if(type==='immune'&&p){
       // The golden shield flashes on both phones; the guest also hears it.
       a=[0,IMMUNE,d.targetId,q(p.x),q(p.y),q(p.z)];
+    }else if(type==='slogan'){
+      a=[0,SLOGAN,d.targetId,d.line|0];
     }else if(type==='swordWave'&&p){
       // Replay the sound once, even if a wall stops the wave before the next snapshot.
       a=[0,WAVE,+!!d.partner,+!!d.flaming,q(p.x),q(p.y),q(p.z)];
@@ -118,7 +123,8 @@
     // Waking changes a combat ID. Keep the original rig and pose across that change.
     let slot=c.slots.get(e);
     if(slot===undefined){
-      slot=e.isExtra||e.prop?c.next++:e.id;
+      // Reinforcements reuse their eight numbered slots, after props and sleepers.
+      slot=e.id>=EXTRA_ID?c.total+10+e.id-EXTRA_ID:e.isExtra||e.prop?c.next++:e.id;
       c.slots.set(e,slot);
     }
     const p=e.p,r=e.rag?.pos;
@@ -140,10 +146,10 @@
     const flags=(e.prop?PROP:0)|(e.pinned?PIN:0)|(e.isExtra?EXTRA:0)|(e.isElite?ELITE:0)|
       (e.isRunner?RUNNER:0)|(e.isBoss?BOSS:0)|(e.falling?FALL:0)|(r?RAG:0)|(still?STILL:0)|(e.phase===2?BAAL:0);
     // A Hound in mid-leap travels with its hop height.
-    const a=[slot,e.lookIndex,e.id,flags,q(e.hp,10),q(e.maxHp||e.hp,10),q(p.x),q(p.y+(open&&!r&&e.hop>0?e.hop:0)),q(p.z),
+    const a=[slot,e.lookIndex,e.id,flags,q(e.hp,10),q(e.maxHp||e.hp,10),q(p.x),q(p.y+(!r&&e.hop>0?e.hop:0)),q(p.z),
       q(wrapped(e.yaw),1000),q(e.swing)*(e.swingSide?-1:1),e.snap>.02?-Math.max(1,q(e.snap)):q(e.hitTime),q(Math.min(1,(e.deadTime||0)/.69)),
       q(e.mutation),e.rising>0?q(1-e.rising/e.riseDuration):-1,q(e.charge),e.limp==='L'?-1:e.limp==='R'?1:0,cuts+GADGET*(e.model?.gadget|0)];
-    if(open)a.push((e.kindIndex|0)&7|(e.shielded&&shieldUp&&e.hp>0?SHIELD:0));
+    a.push((open||e.kindIndex>ELITE_KIND?e.kindIndex:e.isBoss?BOSS_KIND:e.mutation>0||e.isElite?ELITE_KIND:e.isRunner?RUNNER_KIND:0)&15|((e.shielded&&shieldUp||e.mega)&&e.hp>0?SHIELD:0)|GRAB*(e.hp>0?Math.round(3*(e.grab||0)):0));
     a.push(e.trip>0?q(host.UTReactions.tripPose(e)):0,q(e.twist||0));
     if(r&&!still)for(let i=0;i<39;i++)a.push(rest.q[i]-a[6+i%3]);
     return a;
@@ -244,13 +250,13 @@
     const events=[];
     for(const x of c.log)if(!viewer||!remote(x.a,viewer))events.push(x.a);
     return {v:VERSION,f:fronts,t:c.frame,l:game.level,w:world.sceneFrame(),p:game.pickupFrame(),c:visuals,o:bolts,
-      g:world.gatesOpen??+!!world.sectorGate?.open,k:taskMask(world),x:+!!game.exitMarker,a:actors,b:broken,s:shots,e:events};
+      m:world.convoy&&!world.convoy.prop.destroyed?q(world.convoy.s):0,g:world.gatesOpen??+!!world.sectorGate?.open,k:taskMask(world),x:+!!game.exitMarker,a:actors,b:broken,s:shots,e:events};
   }
   const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   const list=(a,n)=>Array.isArray(a)&&a.length<=n;
   function valid(frame,last,maxProp,level,total,recipes,seen,projectiles,cues,open=false){
-    const A=open?openLimits.actor:levelLimits.actor,E=open?openLimits.event:levelLimits.event,base=open?OPEN_ROW:ROW;
-    if(!frame||frame.v!==VERSION||frame.l!==level||!int(frame.t,last+1,2147483647)||!int(frame.g,0,4)||!int(frame.k??0,0,1048575)||!int(frame.x,0,1)||
+    const A=open?openLimits.actor:levelLimits.actor,E=open?openLimits.event:levelLimits.event,base=ROW;
+    if(!frame||frame.v!==VERSION||frame.l!==level||!int(frame.t,last+1,2147483647)||!int(frame.g,0,4)||!int(frame.k??0,0,1048575)||!int(frame.m??0,0,20000)||!int(frame.x,0,1)||
        !list(frame.a,seen.length)||!list(frame.b,maxProp)||!list(frame.s,projectiles.length)||!list(frame.c,cues.length)||
        !list(frame.o,16)||!list(frame.e,MAX_EVENTS))return false;
     seen.fill(0);
@@ -264,13 +270,14 @@
         !int(a[15],0,100)||!int(a[16],-1,1)||!int(a[17],0,GADGET*5-1)||!int(a[base-2],-100,100)||!int(a[base-1],-100,100))return false;
       const [slot,,id,flags]=a,boss=slot>=total&&slot<total+recipes.length;
       if(!!(flags&BOSS)!==boss||!!(flags&(PROP|EXTRA))!==(slot>=total+2)||(flags&BAAL)&&(!boss||open||level!==6))return false;
-      if(open){
-        // Any regular slot may hold an Elite; the kind must agree with the flags.
-        const kind=a[18]&7;
-        if(!int(a[18],0,15)||(kind===BOSS_KIND)!==boss||(a[18]&SHIELD)&&kind!==SENTINEL_KIND||
-          (a[13]||flags&ELITE)&&kind!==ELITE_KIND||(flags&RUNNER)&&kind!==RUNNER_KIND)return false;
-      }else if((a[13]||flags&ELITE)&&(!elite||slot>=total||(slot+1)%10!==0))return false;
-      if(slot>=total+2){
+      // Any regular slot may hold a special; the kind must agree with the flags.
+      const kind=a[18]&15;
+      if(!int(a[18],0,127)||kind>SPIN_KIND||open&&kind===SPIN_KIND||(kind===BOSS_KIND)!==boss||(a[18]&SHIELD)&&kind!==SENTINEL_KIND&&kind!==SPIN_KIND||
+        (a[13]||flags&ELITE)&&kind!==ELITE_KIND||(flags&RUNNER)&&kind!==RUNNER_KIND&&(open||kind!==ELITE_KIND))return false;
+      if(!open&&(a[13]||flags&ELITE)&&(!elite||slot>=total||(slot+1)%10!==0))return false;
+      if(slot>=total+10){
+        if(open||flags&PROP||id!==EXTRA_ID+slot-total-10)return false;
+      }else if(slot>=total+2){
         if(flags&PROP?!int(id,-208,-201):!int(id,9000,9003))return false;
       }else if(slot!==id||slot===total+1&&!boss)return false;
       for(let j=6;j<9;j++)if(!int(a[j],-A,A))return false;
@@ -302,6 +309,7 @@
       for(let i=1;i<4;i++)if(!int(s[i],-E,E))return false;
     }
     prior=0;
+    const foe=id=>int(id,0,total+recipes.length-1)||int(id,9000,9003)||!open&&int(id,EXTRA_ID,EXTRA_ID+EXTRA_SLOTS-1);
     const lastGun=host.ArcCombat.order.length-1;
     for(const a of frame.e){
       if(!Array.isArray(a)||!int(a[0],prior+1,2147483647)||!int(a[1],1,lengths.length-1)||a.length!==lengths[a[1]])return false;
@@ -310,19 +318,20 @@
         if(!int(a[i],-E,max))return false;
       }
       if(a[1]===SWING&&(!int(a[2],0,1)||!int(a[3],0,MOVE_LAST)||!int(a[4],0,1)))return false;
+      if(a[1]===SLOGAN&&(open||!foe(a[2])||!int(a[3],0,slogans().length-1)))return false;
       if(a[1]===POWER&&(!open||!int(a[2],0,1)||!int(a[3],0,9)||!int(a[4],0,600)||a[3]===7&&a[4]!==0))return false;
       if(a[1]===KUNAI&&(!int(a[2],0,1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-3142,3142)||!int(a[7],1,8)))return false;
       if(a[1]===PARRY&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
       if(a[1]===WAVE&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
-      if(a[1]===IMMUNE&&(!open||!int(a[2],0,total+recipes.length-1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)))return false;
+      if(a[1]===IMMUNE&&(!foe(a[2])||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)))return false;
       if(a[1]===CUT){
-        if(!int(a[2],0,total+recipes.length-1)&&!int(a[2],9000,9003))return false;
+        if(!foe(a[2]))return false;
         if(!int(a[3],0,7)||!int(a[4],0,255)||((a[4]&SPLIT)&&!(a[4]&KILLED))||!int(a[17],-3142,3142)||!int(a[18],0,100))return false;
         for(let i=5;i<=10;i++)if(Math.abs(a[i])>A)return false;
         for(let i=11;i<=14;i+=3)if(Math.abs(Math.hypot(a[i],a[i+1],a[i+2])-1000)>2)return false;
       }
       if(a[1]===WOUND){
-        if(a[2]!==LOCAL_PLAYER&&a[2]!==TEAMMATE&&!int(a[2],0,total+recipes.length-1)&&!int(a[2],9000,9003))return false;
+        if(a[2]!==LOCAL_PLAYER&&a[2]!==TEAMMATE&&!foe(a[2]))return false;
         for(let i=9;i<=14;i++)if(Math.abs(a[i])>100)return false;
       }
       // 2.0: upgraded health reaches 150 (UTUpgrades maxHp), so hp and damage in tenths go to 1500.
@@ -358,11 +367,12 @@
     const waveFx=player.sword||mateSword?host.UTWaveFX?.create(scene,world,fx):null;
     const fronts=waveFx?Array.from({length:2},()=>({seen:0,start:new T.Vector3(),goal:new T.Vector3(),
       t:0,distance:0,previous:0,yaw:0,flaming:false})):null;
-    const total=open?openTotal():host.ArcCombat.coopQuota(level),incoming=new Uint8Array(total+10);
+    const total=open?openTotal():host.ArcCombat.coopQuota(level),incoming=new Uint8Array(total+10+(open?0:EXTRA_SLOTS));
+    const show=!open&&host.UTPolitics?.createShow(scene,world),met=new Set();
     const bars=host.UTEncounters.eliteBars(group,open?8:Math.floor(total/10));
     // Armoured, Brutes and the Sentinel share the host's six bars (open world).
-    const heavyBars=open?host.UTEncounters.eliteBars(group,6):null;
-    const heavyList=[],heavyProxies=open?Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}})):null;
+    const heavyBars=host.UTEncounters.eliteBars(group,6);
+    const heavyList=[],heavyProxies=Array.from({length:6},()=>({isElite:true,hp:0,maxHp:1,model:null,p:{x:0,y:0,z:0}}));
     // Reserve the same bounded number of regular actors as the host and one
     // sleeper per look. The open world has no sleepers; its host keeps at
     // most eight bodies per look (pool of 64), live and fallen together.
@@ -375,7 +385,7 @@
       model:null,seen:0,hp:0,cuts:0,hit:false,mutation:0,rag:false,blood:false,kind:0,shield:false,scale:1
     }));
     const limit=open?openLimits.actor:levelLimits.actor;
-    const kinds=host.UTOpenWaves?.KINDS||[],traits=host.UTOpenWaves?.TRAITS||{normal:{scale:1,anim:1}};
+    const plainTrait={scale:1,anim:1},kinds=Object.keys(host.UTCombatEconomy.KIND_INDEX),traits=(open?host.UTOpenWaves?.TRAITS:host.UTPolitics?.TRAITS)||{};
     const bosses=slots.slice(total,total+recipes.length),at=new T.Vector3(),normal=new T.Vector3(),dir=new T.Vector3(),end=new T.Vector3();
     const cutOut=new T.Vector3(),transient=cuts?{p:new T.Vector3(),pose:{footHeight:ground},vx:0,vz:0,hp:0,scale:1}:null;
     const cutOpts={charged:false,impulse:.6,force:true};
@@ -399,10 +409,10 @@
       new T.MeshStandardMaterial({color:0x5b2f19,roughness:.86,metalness:.38}),8);
     rods.count=0;rods.frustumCulled=false;group.add(rods);
     const stamp=new T.Object3D();
-    let last=0,event=0,clock=0,loading=0,disposed=false;
+    let last=0,event=0,clock=0,loading=0,disposed=false,convoyGoal=0;
     function build(i,recipe){
       const look=looks[i];
-      const m=recipe?host.ArcActors.create({...look,sex:'Uomo',build:1},true,2,{boss:recipe}):host.ArcActors.create(look,true);
+      const m=recipe?host.ArcActors.create({...look,sex:'Uomo',build:1},true,2,{boss:recipe}):host.ArcActors.create(look,true,1,{kinds:open||'arcade'});
       m.root.visible=false;m.damageLook?.prepare?.();group.add(m.root);all.push(m);
       if(!recipe){m.prepareRise?.();pools[i].push(m)}
       return m;
@@ -434,7 +444,7 @@
       e.hp=0;e.model.root.visible=false;e.model.stopSpeaking?.();e.model.ragdollRelease?.();
       e.model.setElite?.(false);e.model.damageLook?.reset?.();
       e.model.setGadget?.(0);
-      if(open&&!e.isBoss&&e.kind){e.model.setShield?.(false);e.model.setKind?.('normal',1)}
+      if(!e.isBoss&&e.kind){e.model.setShield?.(false);e.model.setKind?.('normal',1)}
       if(!e.isBoss)pools[e.lookIndex].push(e.model);
       e.kind=0;e.shield=false;e.scale=e.isBoss?2:1;
       e.model=null;e.rag=false;e.blood=false;e.cuts=e.seen=e.mutation=0;
@@ -447,8 +457,8 @@
       s.bossPhase=e.phase||0;s.charge=e.charge;s.isElite=e.isElite;s.mutation=e.mutation;
       e.model.update(dt,s);
     }
-    // Joint offsets follow the row: 20 fields, 21 with the open world's kind.
-    const base=open?OPEN_ROW:ROW,away={x:0,y:0,z:0};
+    // Joint offsets follow the 21 fields of the row.
+    const base=ROW,away={x:0,y:0,z:0};
     function readActor(a,t){
       const e=slots[a[0]],flags=a[3],prop=!!(flags&PROP),old=e.seen!==0;
       const yaw=a[9]/1000,wasPinned=e.pinned,wasProp=e.prop,wasFalling=e.falling;
@@ -471,12 +481,24 @@
       }
       e.vx=e.vz=0;e.isElite=!!(flags&ELITE);e.isExtra=!!(flags&EXTRA);e.charge=a[15]/100;
       e.pose.animRate=e.isBoss?.9:flags&RUNNER?1.43:1;
-      if(open&&!e.isBoss){
-        // Kind and shield change only at spawn and with the Twin Power.
-        const kind=a[18]&7,shield=!!(a[18]&SHIELD),trait=traits[kinds[kind]]||traits.normal;
+      e.pose.grab=(a[18]>>5)/3;
+      if(!e.isBoss){
+        // Kind and shield change only at spawn, with the Twin Power or a broken shield.
+        const kind=a[18]&15,shield=!!(a[18]&SHIELD),trait=traits[kinds[kind]]||plainTrait;
         if(kind!==e.kind){e.kind=kind;e.scale=trait.scale;e.model.setKind?.(kinds[kind],trait.scale);e.shield=!shield}
-        if(shield!==e.shield){e.shield=shield;e.model.setShield?.(shield)}
-        e.heavy=!!trait.heavy;e.pose.animRate=Math.min(2.5,trait.anim);
+        if(shield!==e.shield){
+          // The megaphone flies off here too, like a wig.
+          if(e.shield&&!shield&&old&&kind===SPIN_KIND&&e.hp>=0&&e.model.megaphone){
+            away.x=-Math.sin(e.yaw);away.z=-Math.cos(e.yaw);
+            fx.gadget?.(e.model.megaphone,away,e.p.y);effect('gadget',{at:e.p,kind:5});
+          }
+          e.shield=shield;e.model.setShield?.(shield);
+        }
+        e.heavy=!!trait.heavy;if(trait!==plainTrait||open)e.pose.animRate=Math.min(2.5,trait.anim||1);
+        if(!open&&trait!==plainTrait&&!met.has(kind)){
+          met.add(kind);const who=host.UTRoster.arcadeSpecials?.find(s=>s.kind===kinds[kind]);
+          if(who)effect('banner',{text:who.name+': '+who.hint});
+        }
       }
       e.pose.limp=a[16]<0?'L':a[16]>0?'R':null;
       e.pose.swing=Math.abs(a[10])/100;e.pose.swingSide=+(a[10]<0);
@@ -606,7 +628,12 @@
           const target=slots.find(e=>e.seen===last&&e.id===a[2]);
           target?.model?.flashShield?.();
           at.set(a[3]/100,a[4]/100,a[5]/100);
-          effect('immune',{targetId:a[2],kind:'sentinel',at});
+          effect('immune',{targetId:a[2],kind:kinds[target?.kind]||'sentinel',at});
+          break;
+        }
+        case SLOGAN:{
+          const target=slots.find(e=>e.seen===last&&e.id===a[2]),text=slogans()[a[3]];
+          if(target&&text){show?.say(target,text);effect('slogan',{at:target.p,targetId:a[2],line:a[3],text})}
           break;
         }
         case CUT:{
@@ -720,7 +747,10 @@
         seenProps[id]=1;
         const b=world.breakProp(id);
         if(b)fx.propDebris(b.center,b.materialType,b.count,b.origin,b);
+        const rule=b&&!open&&host.UTSatire?.RULES[b.satire];
+        if(rule?.burst){fx.paper?.(rule.burst,b.center,b.origin);effect(rule.greed?'greed':'papers',{at:b.center,kind:b.satire,count:0})}
       }
+      if(!open&&world.convoy)convoyGoal=frame.m/100;
       // A building the host saw collapse: shake and rumble here too (once).
       if(open&&Array.isArray(frame.w?.[0]))for(const id of frame.w[0]){
         const rec=world.open.structures?.[id];
@@ -795,6 +825,12 @@
       if(marker.visible){marker.rotation.y=clock*.8;arrow.position.y=1.65+.14*Math.sin(clock*3)}
       if(fronts)animateFronts(dt);
       if(kunaiPool){MOVES.stepKunai(kunaiPool,dt,null);cuts.kunai?.sync?.(kunaiPool,dt)}
+      if(!open){
+        const c=world.convoy;
+        if(c&&!c.prop.destroyed)world.setConvoy(Math.abs(convoyGoal-c.s)>3?convoyGoal:c.s+(convoyGoal-c.s)*blend);
+        let clerk=null;for(const e of live)if(e.shield&&e.kind===SENTINEL_KIND){clerk=e;break}
+        show?.step(dt,clerk);
+      }
       bars.update(live);if(heavyBars)updateHeavyBars();cuts?.update(dt);fx.update(dt);
     }
     function updateHeavyBars(){
@@ -824,13 +860,13 @@
       for(const e of slots)if(e.seen)release(e);
       for(const m of all)m.dispose();
       for(const b of bosses)b.encounter?.dispose();
-      world.bindReplica(false);loot.dispose();bars.dispose();heavyBars?.dispose();cuts?.dispose();waveFx?.dispose();fx.dispose();
+      world.bindReplica(false);loot.dispose();bars.dispose();heavyBars?.dispose();show?.dispose?.();cuts?.dispose();waveFx?.dispose();fx.dispose();
       rods.dispose();rods.geometry.dispose();rods.material.dispose();
       boltGeo.dispose();boltMat.dispose();
       exitMaterial.dispose();ring.geometry.dispose();arrow.geometry.dispose();
       group.removeFromParent();group.clear();
     }
-    return {prepareStage,apply,update,dispose,aimDistance,actors:()=>positions,kunaiPool,
+    return {_npcs:slots,prepareStage,apply,update,dispose,aimDistance,actors:()=>positions,kunaiPool,
       pickups:loot.list,_ammoDrops:loot.ammo,get exitMarker(){return marker.visible},
       get liveBoss(){return bosses[0].hp>0?bosses[0]:bosses[1]?.hp>0?bosses[1]:null},
       get liveRival(){return bosses[0].hp>0&&bosses[1]?.hp>0?bosses[1]:null}};

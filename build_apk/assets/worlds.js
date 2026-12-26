@@ -641,11 +641,12 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  function cabinet(k,x,z,w,d,h,col='#78624e',fixtures=null){
   const y=k*H;
-  registerProp(k,95,'wood',{kind:'floor',k,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2},p=>{
+  const chest=registerProp(k,95,'wood',{kind:'floor',k,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2},p=>{
    p.tint=col;fixtures?.();
    solidBox(k,col,x,y,z,w,h,d,'walnut');box(k,'#c7ae8f',x,y+h+.035,z,w+.07,.07,d+.06);
    const n=Math.max(1,Math.floor(w/.72));for(let i=0;i<n;i++){const cx=x-w/2+(i+.5)*w/n;box(k,'#a08b72',cx,y+h*.51,z+d/2+.009,w/n-.036,h*.80,.022);box(k,'#494c45',cx,y+h*.72,z+d/2+.041,.15,.035,.048)}
   });
+  if(office||parliament||plain)chest.satire='desk';
  }
  function bed(k,x,z,tone,double=false){
   const y=k*H,w=double?2.05:1.55,d=2.45;
@@ -678,6 +679,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    solidBox(k,'#aa8c70',x,y+.75,z,2.4,.11,.99,'teak');
    for(const a of [-.99,.99]){box(k,'#354949',x+a,y+.38,z,.08,.75,.80,'metal');addSolid(x+a,y,z,.12,.8,.82)}
   },'table');
+  if(office||parliament||plain)table.satire='desk';
   // The display, its base and keyboard are supported by this desk.
   table.display=registerProp(k,28,'glass_tech',{kind:'floor',k,x1:x-.45,x2:x+.45,z1:z-.3,z2:z+.3},()=>{
    box(k,'#526467',x,y+.86,z+.16*facing,.41,.035,.23);box(k,'#44595e',x,y+1.02,z+.16*facing,.055,.30,.065);
@@ -1748,7 +1750,34 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  function task(sector,kind,x,y,z,label,done=null,prop=null){
   const rule=host.UTStages.KINDS[kind];
-  tasks[sector].push({kind,x,y,z,label,radius:rule.radius,seconds:rule.seconds,done:false,progress:0,onDone:done,prop});
+  const q={kind,x,y,z,label,radius:rule.radius,seconds:rule.seconds,done:false,progress:0,onDone:done,prop};
+  tasks[sector].push(q);return q;
+ }
+ // A guarded load that never stands still: it runs between its points, is hit by shots
+ // and blades like any prop, and never blocks a route (the bodies are pushed aside).
+ let convoy=null,satireHook=null;
+ function cart(sector,k,points,label,hp,speed,parts,w=1.5,h=1.55){
+  const legs=[];let length=0;
+  for(let i=1;i<points.length;i++){
+   const [ax,az]=points[i-1],[bx,bz]=points[i],d=Math.hypot(bx-ax,bz-az);
+   legs.push({ax,az,dx:(bx-ax)/d,dz:(bz-az)/d,from:length,to:length+d});length+=d;
+  }
+  const group=dyn(k,parts,true);group.name='Carico in movimento';
+  const prop=registerProp(k,hp,'wood',null,()=>{const o=addSolid(points[0][0],k*H,points[0][1],w,h,w);o.propOnlyRay=true});
+  prop.meshRoot=group;prop.satire='cargo';
+  const q=task(sector,'break',points[0][0],k*H,points[0][1],label,null,prop);
+  convoy={prop,group,legs,length,speed,s:0,q,k,w,h,x:points[0][0],z:points[0][1],dx:legs[0].dx,dz:legs[0].dz,laps:0};
+  setConvoy(0);
+ }
+ function setConvoy(s){
+  const c=convoy;if(!c||c.prop.destroyed)return;
+  c.s=Math.max(0,Math.min(c.length,s));
+  let leg=c.legs[c.legs.length-1];
+  for(const l of c.legs)if(c.s<=l.to){leg=l;break}
+  const u=c.s-leg.from,b=c.prop.bounds,o=c.prop.solidRefs[0];
+  c.x=c.q.x=leg.ax+leg.dx*u;c.z=c.q.z=leg.az+leg.dz*u;c.dx=leg.dx;c.dz=leg.dz;c.q.near=null;
+  o.x1=b.x1=c.x-c.w*.5;o.x2=b.x2=c.x+c.w*.5;o.z1=b.z1=c.z-c.w*.5;o.z2=b.z2=c.z+c.w*.5;
+  c.group.position.set(c.x,c.k*H,c.z);c.group.rotation.y=Math.atan2(leg.dx,leg.dz);
  }
  // Solid objectives need a free standing point beside them for the route.
  function taskPoint(q,from){
@@ -1839,7 +1868,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(const bank of spawnBanks)bank.length=0;
   journey.build({T,H,STONE,DECK,ROOM,layers,resources,lightSites,akAmmoSpawns,point,paint,boundaries,zone,
    sites(k,sector,label,points){for(const [x,z] of points){const p=location(label,x,k*H,z,false);spawnBanks[sector].push(p);foodSites[sector].push(p)}},
-   shape,box,cyl,addSolid,solidBox,wall,gate,registerProp,sign,lightFixture,plant,cabinet,desk,engine,dyn,task,water,vapour,fire:bonfire,rug,flag});
+   shape,box,cyl,addSolid,solidBox,wall,gate,registerProp,sign,lightFixture,plant,cabinet,desk,engine,dyn,task,cart,water,vapour,fire:bonfire,rug,flag});
+  host.UTSatire?.decorate({T,H,shape,box,cyl,addSolid,registerProp,sign},journey.level);
   // The walking floor cannot collapse: the storey below is not part of the level.
   if(floorStage)protect(floorStage,-W,W,-D,D+4);
  }
@@ -3052,17 +3082,30 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    cy=(prop.bounds.y1+prop.bounds.y2)*.5;
    cz=(prop.bounds.z1+prop.bounds.z2)*.5;
   }
-  const {kind,bounds:b,id,materialType,tint}=prop;
+  const {kind,bounds:b,id,materialType,tint,satire}=prop;
   const count=(kind==='glass'?36:kind==='vase'?34:kind==='table'?25:16)+(isBlast?4:0);
-  out.propBreaks.push({center:point(cx,cy,cz),materialType,count,origin,kind,id,tint,bounds:b,
+  out.propBreaks.push({center:point(cx,cy,cz),materialType,count,origin,kind,id,tint,satire,bounds:b,
    width:b?b.x2-b.x1:0,height:b?b.y2-b.y1:0,depth:b?b.z2-b.z1:0});
   // Shared destruction edge, including cascades and idempotent guest replays.
   options.onPropBreak?.(out.propBreaks[out.propBreaks.length-1]);
+  if(satire)satireHook?.(out.propBreaks[out.propBreaks.length-1]);
   if(prop.display)destroyProp(prop.display,out,origin,isBlast);
   return true;
  }
  // Prop IDs are assigned in construction order, before async model loading.
  // Remote replays are idempotent and share the same collider and decal cleanup.
+ // A blade or a shoulder against one prop: the same records as a shot (see shoot).
+ function hitProp(id,power,at=null){
+  const out=blank(),prop=destructibleProps[id-1];
+  if(!prop||prop.destroyed||!(power>0))return out;
+  prop.hp-=power;
+  if(prop.hp<=0)destroyProp(prop,out,at,false);
+  else if(prop.bounds){
+   const b=prop.bounds,p=at||point((b.x1+b.x2)*.5,(b.y1+b.y2)*.5,(b.z1+b.z2)*.5);
+   out.propBreaks.push({kind:'chip',id:prop.id,center:p,materialType:prop.materialType,tint:prop.tint,count:3,origin:p});
+  }
+  return out;
+ }
  function breakProp(id){
   if(disposed||!Number.isInteger(id)||id<1||id>destructibleProps.length)return null;
   const prop=destructibleProps[id-1];
@@ -3347,14 +3390,14 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(out?.cells.length)fx.debris(out,out.cells[0]);
  }
  return {spawn,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},
-  journey,tasks,completeTask,get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
+  journey,tasks,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
   get gatesOpen(){return journey?opened:+sectorGate.open},get crossing(){return journey?crossingPoint():null},taskPoint,
   sectorGate,openSectorGate,sectorAt,foodSites,
   floorIndexAt:nearestStorey,roofTopY,planBossDrop,breachBossFloor,
   bloodProbe,bloodDistance,bloodFloor,bloodPoolRadius,get floorRevision(){return floorRevision},
   walkableTileMask,tile,hasCeiling,isPerimeterSafe,safeZones,lift:journey?null:lift,unlockLift,liftTarget,recoverLanding,get activeStage(){return activeStage},
   akAmmoSpawns,spawnSites,canSpawnAt,stairs,doors,landmarks,exit,rooms:zones,lightSites,kind,storeys:count,setLowQuality,setGlow,bloodStreak,move,pushOut,support,footHeight,isHoleAt,update,route,prepareRoutes:makeGraph,clearLine,wavePath,rayDistance,cameraCast,room,probe,shoot,blast,breakProp,scorch,bloodMark,bloodStain,storeyHeight:H,R_PLAYER,
-  _props:destructibleProps,_floorCells:floorCells,_stairZones:stairZones,_doorZones:doorZones,dispose};
+  _props:destructibleProps,_solids:solids,_floorCells:floorCells,_stairZones:stairZones,_doorZones:doorZones,dispose};
 }
 host.ArcWorld={create,receiveAsset:(id,bytes)=>encoded.set(id,bytes)};
 })(typeof window==='undefined'?globalThis:window);

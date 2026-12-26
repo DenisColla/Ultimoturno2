@@ -299,7 +299,8 @@
     // damage they cause are seen and heard on the host as well.
     if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing'&&type!=='swordWave'&&
      type!=='swordParry'&&type!=='swordCharge'&&type!=='collapse'&&type!=='structureHit'&&type!=='kunai'&&
-     type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova')return;
+     type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova'&&
+     type!=='greed'&&type!=='papers'&&type!=='slogan'&&type!=='special'&&type!=='escape')return;
    }
    effect(type,data);
   }
