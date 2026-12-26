@@ -1018,6 +1018,66 @@
     }
     return {add,step,get count(){return total},dispose};
   }
+  // Hats, toupees, glasses and earpieces knocked off a head: a few reused meshes
+  // that tumble, bounce and stay on the floor until they are needed again.
+  function flyingGadgets(group,world,random){
+    const COUNT=8,LIFE=9,items=[];
+    const spin=new T.Quaternion(),flat=new T.Vector3();
+    const blank=new T.BufferGeometry(),idle=new T.MeshBasicMaterial();
+    for(let i=0;i<COUNT;i++){
+      const mesh=new T.Mesh(blank,idle);mesh.name='accessorio in volo';mesh.visible=false;group.add(mesh);
+      items.push({mesh,v:new T.Vector3(),axis:new T.Vector3(),age:LIFE,rest:true,spin:0,clear:0,floor:0,bounces:0});
+    }
+    let serial=0,live=0;
+    function add(source,dir,floor){
+      const g=items[serial];
+      serial=(serial+1)%COUNT;
+      if(g.age>=LIFE)live++;
+      const m=g.mesh;
+      m.geometry=source.geometry;m.material=source.material;
+      source.updateWorldMatrix(true,false);source.matrixWorld.decompose(m.position,m.quaternion,m.scale);
+      const h=Math.hypot(dir.x,dir.z)||1,speed=1.5+random()*1.1;
+      g.v.set(dir.x/h*speed+(random()-.5)*.9,2.9+random()*1.1,dir.z/h*speed+(random()-.5)*.9);
+      g.axis.set(random()-.5,random()-.5,random()-.5).normalize();g.spin=8+random()*8;
+      g.age=0;g.rest=false;g.bounces=0;g.floor=Number.isFinite(floor)?floor:m.position.y-1.6;g.clear=Infinity;
+      m.geometry.boundingBox||m.geometry.computeBoundingBox();
+      // The origin is the neck joint, so the mesh lies on its own lowest point.
+      const hs=Math.hypot(g.v.x,g.v.z);
+      if(world?.bloodDistance&&hs>.01){
+        flat.set(g.v.x/hs,0,g.v.z/hs);const r=hs*1.4,d=world.bloodDistance(m.position,flat,r);
+        if(Number.isFinite(d)&&d<r-.01)g.clear=Math.max(0,d-.14);
+      }
+      m.visible=true;
+    }
+    // Lowest corner of the turned bounding box, relative to the mesh origin.
+    function lowest(m){
+      const b=m.geometry.boundingBox,q=m.quaternion,x=2*(q.x*q.y+q.w*q.z),y=1-2*(q.x*q.x+q.z*q.z),z=2*(q.y*q.z-q.w*q.x);
+      return (Math.min(x*b.min.x,x*b.max.x)+Math.min(y*b.min.y,y*b.max.y)+Math.min(z*b.min.z,z*b.max.z))*m.scale.y;
+    }
+    function step(dt){
+      if(!live)return;
+      for(let i=0;i<items.length;i++){
+        const g=items[i],m=g.mesh;
+        if(g.age>=LIFE)continue;
+        g.age+=dt;
+        if(g.age>=LIFE){m.visible=false;live--;continue}
+        if(g.rest)continue;
+        g.v.y-=9.8*dt;
+        const h=Math.hypot(g.v.x,g.v.z)*dt;
+        if(h>0){const f=Math.min(1,g.clear/h);m.position.x+=g.v.x*dt*f;m.position.z+=g.v.z*dt*f;g.clear=Math.max(0,g.clear-h);if(f<1){g.v.x*=-.25;g.v.z*=-.25;g.clear=.06}}
+        m.position.y+=g.v.y*dt;
+        spin.setFromAxisAngle(g.axis,g.spin*dt);m.quaternion.premultiply(spin);
+        const base=world?.bloodFloor?.(m.position.x,m.position.z,g.floor)??g.floor,ground=(Number.isFinite(base)?base:g.floor)-lowest(m);
+        if(m.position.y<=ground&&g.v.y<0){
+          m.position.y=ground;g.bounces++;
+          if(g.bounces>=4||Math.abs(g.v.y)<.8){g.rest=true;m.position.y=ground+.004}
+          else{g.v.y*=-.38;g.v.x*=.55;g.v.z*=.55;g.spin*=.45}
+        }
+      }
+    }
+    function dispose(){for(const g of items)g.mesh.removeFromParent();blank.dispose();idle.dispose();live=0}
+    return {add,step,dispose,get count(){return live}};
+  }
   // The effects' flash light (shots, impacts, blasts) lives in the scene for the whole
   // session: created with the atmosphere at startup and shared by every level, so the
   // light count, and with it every lit shader program, never changes between levels.
@@ -1309,12 +1369,21 @@
     const puff=createImpactMist(haze,world);
     const liquid=liquidSplashes(group,world,haze,random);
     const drops=bloodDroplets(group,world,liquid.material,random);
+    const gadgets=flyingGadgets(group,world,fxRandom(0x6a09e6));
+    const gadgetAt=new T.Vector3();
+    function gadget(mesh,dir,floor){
+      gadgets.add(mesh,dir,floor);mesh.getWorldPosition(gadgetAt);gadgetAt.y+=.09;
+      // A pale puff and a wink of light set the comic beat apart from the blood.
+      velocity.set(dir.x*.7,.8,dir.z*.7);cloud(gadgetAt,velocity,.2,.34,0xf4ead2,.62,.5);
+      light(gadgetAt,2.2,0xfff0cf,2.6,16);
+    }
     function impactMist(at,incoming,normal){
       puff(at,incoming,normal);
       drops.impact(at,incoming,normal);
     }
     const gibs=OrganicGibsPool(group,world,random);
     const propFrags=createPropFragmentPool(group,world,glints);
+    const papers=host.UTPaperFX?.create(T,group,world,fxRandom(0x51a7e)),paper=(kind,at,origin=null)=>papers?.spawn(kind,at,origin)||0;
     const traceGeo=new T.CylinderGeometry(1,1,1,5,1,true);
     const traceMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
     const trail=new T.InstancedMesh(traceGeo,traceMat,40);trail.count=0;trail.frustumCulled=false;trail.renderOrder=4;
@@ -1644,7 +1713,7 @@
       light(at,34,0xffa050,9,6.5);
     }
     function update(dt){
-      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);stepRubble(dt);stepPools(dt);
+      glints.step(dt);haze.step(dt);flames.step(dt);liquid.step(dt);drops.step(dt);gibs.step(dt);mist.step(dt);propFrags.step(dt);papers?.step(dt);gadgets.step(dt);stepRubble(dt);stepPools(dt);
       flashLight.intensity*=Math.exp(-dt*flashDecay)*(flashDecay<30?.93+cosmetic()*.1:1);
       if(flashLight.intensity<.016){flashLight.intensity=0;flashDecay=30;flashLight.distance=3.8}
       for(const m of muzzlePool.slots){
@@ -1670,11 +1739,11 @@
     function dispose(){
       flashLight.intensity=0;for(const m of muzzlePool.slots){m.active=false;m.light.intensity=0}
       brass.geometry.dispose();brass.material.dispose();wake.geometry.dispose();wake.material.dispose();
-      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
+      group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();papers?.dispose();gadgets.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
-      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
+    return {shot,trace,impact,impactMist,gadget,paper,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
+      get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,gadgets:gadgets.count,papers:papers?.count||0,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
   // scene for the whole session: a warm flashlight and LAMPS ceiling lights that are
@@ -1706,7 +1775,11 @@
     // Fixture tubes: unlit, coloured per instance by the flicker.
     const tubeGeo=new T.BoxGeometry(.30,.023,1.13),tubeMat=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
     const tubeObj=new T.Object3D(),tubeColor=new T.Color(),warm=new T.Color(1.0,.88,.66),dead=new T.Color(.012,.011,.01);
-    let tubes=null,sites=[],storeyH=3.6,horror=false,clock=0,assignClock=0,rngSeed=7;
+    // A soft disc under every fixture. Far lamps have no real light: the pools draw the way ahead.
+    const poolGeo=new T.CircleGeometry(1,20).rotateX(-Math.PI/2),poolMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:'varying vec2 v;varying vec3 c;void main(){v=position.xz;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 v;varying vec3 c;void main(){float f=max(0.,1.-dot(v,v));gl_FragColor=vec4(c*f*f,1.);}'});
+    let tubes=null,pools=null,lampPower=1,sites=[],storeyH=3.6,horror=false,clock=0,assignClock=0,rngSeed=7;
     const rnd=()=>{rngSeed=(rngSeed*16807)%2147483647;return rngSeed/2147483647};
     // Sparks: a capped ring of tiny additive slivers falling from a dying tube.
     const sparkGeo=new T.BoxGeometry(.022,.022,.07),sparkMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
@@ -1744,6 +1817,9 @@
     }
     function setWorld(world){
       if(tubes){scene.remove(tubes);tubes.dispose();tubes=null}
+      if(pools){scene.remove(pools);pools.dispose();pools=null}
+      const mood=world?.journey?.light;lampPower=mood?.lamp||1;
+      for(const l of lamps){l.light.distance=mood?.reach||8.6;l.light.color.setHex(mood?.tint||0xffdcae)}
       sites=[];storeyH=world?.storeyHeight||3.6;rngSeed=7+Math.round((world?.lightSites?.length||0)*13);
       for(const L of (world?.lightSites||[]).slice(0,TUBES)){
         // A third of the tubes are faulty: deeper, faster flicker.
@@ -1754,6 +1830,15 @@
         for(let i=0;i<sites.length;i++){const s=sites[i];tubeObj.position.set(s.x,s.y,s.z);tubeObj.quaternion.identity();tubeObj.scale.set(1,1,1);tubeObj.updateMatrix();
           tubes.setMatrixAt(i,tubeObj.matrix);tubes.setColorAt(i,warm)}
         tubes.instanceMatrix.needsUpdate=true;tubes.instanceColor.needsUpdate=true;tubes.computeBoundingSphere();scene.add(tubes);
+        if(world?.journey){
+          pools=new T.InstancedMesh(poolGeo,poolMat,sites.length);pools.name='Pozze di luce';pools.renderOrder=3;
+          for(let i=0;i<sites.length;i++){
+            const s=sites[i],floor=s.k*storeyH,r=Math.min(3.4,(s.y-floor)*.95);
+            tubeObj.position.set(s.x,floor+.035,s.z);tubeObj.quaternion.identity();tubeObj.scale.set(r,1,r);tubeObj.updateMatrix();
+            pools.setMatrixAt(i,tubeObj.matrix);pools.setColorAt(i,dead);
+          }
+          pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();pools.visible=horror;scene.add(pools);
+        }
       }
       for(const l of lamps){l.site=l.next=null;l.fade=0;l.light.intensity=0;l.cone.visible=false}
       sl.fill(0);sparkMesh.count=0;clock=0;assignClock=0;
@@ -1778,7 +1863,7 @@
       if(low){sl.fill(0);sparkMesh.count=sparksAlive=0}
     }
     function setHorror(on){
-      horror=!!on;spot.castShadow=horror&&!low&&!medium;
+      horror=!!on;if(pools)pools.visible=horror;spot.castShadow=horror&&!low&&!medium;
       if(!horror){spot.intensity=0;for(const l of lamps){l.light.intensity=0;l.site=l.next=null;l.fade=0;l.cone.visible=false}sl.fill(0);sparkMesh.count=0;
         if(tubes){for(let i=0;i<sites.length;i++)tubes.setColorAt(i,warm);tubes.instanceColor.needsUpdate=true}}
     }
@@ -1824,9 +1909,11 @@
         if(tubes){
           if(s.level<=0)tubeColor.copy(dead);else tubeColor.copy(warm).multiplyScalar(.25+1.15*s.level);
           tubes.setColorAt(i,tubeColor);
+          if(pools)pools.setColorAt(i,tubeColor.copy(warm).multiplyScalar(.13*lampPower*s.level));
         }
       }
       if(tubes)tubes.instanceColor.needsUpdate=true;
+      if(pools)pools.instanceColor.needsUpdate=true;
       for(const l of lamps){
         if(!l.light.visible)continue;
         if(l.next!==null){l.fade-=dt*7;if(l.fade<=0){l.fade=0;l.site=l.next;l.next=null}}
@@ -1834,7 +1921,7 @@
         const s=l.site;
         if(!s){l.light.intensity=0;l.cone.visible=false;continue}
         l.light.position.set(s.x,s.y-.12,s.z);
-        l.light.intensity=LAMP_POWER*s.level*l.fade;
+        l.light.intensity=LAMP_POWER*lampPower*s.level*l.fade;
         if(!low&&s.level>.03&&l.fade>.03){
           l.cone.position.set(s.x,s.y-1.54,s.z);
           l.cone.material.uniforms.uOpacity.value=.065*s.level*l.fade;
@@ -1856,6 +1943,8 @@
       scene.remove(spot,spot.target,sparkMesh);for(const l of lamps){scene.remove(l.light,l.cone);l.cone.material.dispose()}
       coneGeo.dispose();
       if(tubes){scene.remove(tubes);tubes.dispose()}
+      if(pools){scene.remove(pools);pools.dispose()}
+      poolGeo.dispose();poolMat.dispose();
       tubeGeo.dispose();tubeMat.dispose();sparkGeo.dispose();sparkMat.dispose();sparkMesh.dispose();
     }
     return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,killLight,

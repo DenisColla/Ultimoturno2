@@ -50,3 +50,4 @@
 /* A short ambient line must not hide a health or equipment notification. */
 #hud #bossSpeech:is([data-speaker="hero"],[data-speaker="zombie"]) ~ #pickupMessage {visibility:visible}
 #hud:has(#pickupMessage:not([hidden])) #bossSpeech:is([data-speaker="hero"],[data-speaker="zombie"]) {visibility:hidden}
+.sense{display:block;margin-top:2px;font-size:.86em;font-weight:500;font-style:italic;color:#ffe2a8}.sense[hidden]{display:none}

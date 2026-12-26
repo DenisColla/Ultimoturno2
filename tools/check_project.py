@@ -42,12 +42,18 @@ def recording(name, rate, channels=1):
 def story_recordings():
     folder = ASSETS / "audio-story"
     expected = [f"{world}-{i}.ogg" for world in ("house", "ship", "office", "parliament")
-                for i in range(1, 4 if world == "house" else 3)]
+                for i in range(1, 4 if world == "house" else 3)] + [f"epilogue-{i}.ogg" for i in range(1, 5)]
     if {p.name for p in folder.iterdir()} != set(expected):
-        raise ValueError("In audio-story sono ammesse solo le nove battute montate")
+        raise ValueError("In audio-story sono ammesse solo le tredici battute montate")
     for name in expected:
         recording("audio-story/" + name, 24000)
-    return [folder / name for name in expected]
+    # Le radio dell'archivio (dossier.js): solo i livelli con una trasmissione.
+    radios = ASSETS / "audio-radio"
+    if {p.name for p in radios.iterdir()} != {f"radio-{level}.ogg" for level in (1, 4, 8, 11)}:
+        raise ValueError("In audio-radio sono ammesse solo le quattro trasmissioni")
+    for path in sorted(radios.iterdir()):
+        recording("audio-radio/" + path.name, 24000)
+    return [folder / name for name in expected] + sorted(radios.iterdir())
 
 
 def enemy_recordings(roster):

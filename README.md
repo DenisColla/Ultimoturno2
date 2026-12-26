@@ -8,13 +8,17 @@ Prima dei livelli 1, 4, 7 e 10 il gioco presenta una breve scena 3D. A Casa Edo 
 
 **Salta** o il tasto Indietro portano al livello. In co-op ciascuno può saltare la propria scena e la partita comincia quando entrambi sono pronti. **Riprova** riparte direttamente dal gioco. Per rivedere il prologo basta scegliere di nuovo il primo livello del mondo. Il Training resta immediato.
 
-Le nove battute locali in `build_apk/assets/audio-story/` seguono il volume Voci. In Impostazioni si possono attivare i sottotitoli di entrambi gli interlocutori. Se le voci sono mute o una battuta non è disponibile il gioco ne mostra il testo. L’MP3 originale resta privato, fuori dal repository. Lo script facoltativo `tools/prepare_story_audio.py` serve solo per ripetere il montaggio a partire dall’originale.
+Dopo la vittoria al livello 13 parte l’Epilogo. Il gioco è in italiano, albanese e inglese: vedi [ECONOMIA_E_STORIA.md](docs/ECONOMIA_E_STORIA.md).
+
+Le tredici battute locali in `build_apk/assets/audio-story/` seguono il volume Voci. In Impostazioni si possono attivare i sottotitoli di entrambi gli interlocutori. Se le voci sono mute o una battuta non è disponibile il gioco ne mostra il testo. L’MP3 originale resta privato, fuori dal repository. Lo script facoltativo `tools/prepare_story_audio.py` serve solo per ripetere il montaggio a partire dall’originale.
 
 ## Menu e comandi
 
 **Inizia la campagna** apre il primo livello. **Continua** parte dall’inizio del livello più alto raggiunto in singolo. Per rigiocare un’altra tappa, apri **Scegli livello**. Ogni mondo ha un’anteprima e le sue tappe. La co-op ha un salvataggio distinto.
 
-Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
+Spingi il joystick fino al bordo per correre. La barra sopra il joystick misura sei secondi di corsa. Quando è esaurita, rallenta o lascia il joystick e recupera almeno un quarto prima di scattare di nuovo. La capriola conserva il proprio comando. Puoi giocare anche con un controller Bluetooth, DualSense o Xbox, e correggere la mira con il giroscopio: tasti e regolazioni sono in **Impostazioni → Vibrazione, giroscopio e controller** e in [Colpi, telecamera e comandi](docs/SENSAZIONE.md). In pausa, l’uscita e **Riprendi** restano in basso mentre scorre il contenuto.
+
+Nell’Arcade casseforti, valigette e bancomat esplodono in mazzette che distraggono gli zombie, i lampadari cadono e cinque figure del potere guidano l’orda: regole in [Satira giocabile](docs/SATIRA.md).
 
 In **Personaggio** puoi vedere gli eroi prima dello sblocco. Con qualità bassa viene mostrato un ritratto statico. In armeria puoi confrontare le opzioni e leggere quanti Lek mancano. In **Impostazioni** puoi personalizzare i comandi e regolare separatamente musica, voci, effetti e ambiente. Puoi anche regolare le scosse, disattivare la Bullet Cam in singolo e usare sottotitoli e indicazioni direzionali.
 
@@ -167,6 +171,8 @@ In **Impostazioni → Qualità grafica**, dal menu o dalla pausa, **Automatica**
 | Alta | Dettaglio completo, ombre dinamiche dove previste, riflessi sul pavimento e bagliore |
 
 Tutti i profili adattano la risoluzione della scena ai tempi dei fotogrammi. Testi e controlli mantengono la risoluzione dello schermo. Una scelta manuale resta in `turno.settings` finché si seleziona di nuovo Automatica. Aggiornando dalla versione precedente, Bassa resta attiva. La vecchia impostazione Alta era anche il valore predefinito e passa ad Automatica.
+
+**Fluidità** sceglie tra 60 fotogrammi, che scalda e consuma meno, e **Massima**, che segue lo schermo. Regole di luce, calore e musica in [docs/LUCE_E_MUSICA.md](docs/LUCE_E_MUSICA.md).
 
 Per confrontare i profili sullo stesso telefono ripetere lo stesso tratto della Villa, poi una scena affollata sulla Nave. Registrare fotogrammi e tempi per almeno un minuto per profilo dopo il caricamento. `ArcGame.getSnapshot()` espone `qualityMode`, `autoQuality`, `quality`, `renderPixels`, `frames` e `scale`. Il conteggio delle chiamate di rendering nel test Node non misura gli FPS del dispositivo.
 

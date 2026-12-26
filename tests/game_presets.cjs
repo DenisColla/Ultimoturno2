@@ -34,7 +34,7 @@ Object.assign(global,{
 });
 let save={unlocked:9,completed:true,best:{9:11111}};
 global.localStorage={getItem:k=>k==='ultimo-turno.progress.1'?JSON.stringify(save):null,setItem:noop};
-require(path.join(root,'audio-decode.js'));
+require(path.join(root,'audio-decode.js'));require(path.join(root,'camera-feel.js'));
 const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
 const run=source.replace('  boot();',`
   window.testLoop={coopProgress,progress,heroStates,parliamentStage,LEVELS,renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
@@ -64,7 +64,7 @@ assert.deepEqual(testLoop.LEVELS.slice(9),Array(4).fill('parliament'));
 assert.deepEqual([10,11,12,13,1].map(testLoop.parliamentStage),[1,2,3,4,4]);
 const {renderer,scene,atmosphere,camera,adaptive,drawScene,compileStage,resize,placeBossTag,
   bind,phase,clock,result,nextAction}=testLoop;
-const map={lightSites:[1,2,3,4,5].map(x=>({x,y:2,z:0,k:0})),storeys:1,
+const map={wet:true,lightSites:[1,2,3,4,5].map(x=>({x,y:2,z:0,k:0})),storeys:1,
   setLowQuality(on,profile){this.low=on;this.profile=profile},clearLine:()=>true};
 const enemy={scale:2,model:{eyePosition:v=>v.set(0,3,-10)}};
 const game={liveBoss:null,bulletCam:{active:false},refreshBodies:noop};
@@ -90,6 +90,8 @@ assert(!map.low&&renderer.shadowMap.enabled&&atmosphere.spot.castShadow);
 assert.equal(renderer.d,2.25);updateLights();
 assert.equal(countLights('Plafoniera'),4);assert.equal(countLights('Cono luce'),4);
 assert.equal(countLights('Vampa volata'),4);
+map.wet=false;frame(5); // A dry floor never pays for the mirror.
+map.wet=true;
 frame(6);assert.equal(__arcReflectionUniforms.uHasReflection.value,1);
 compileStage();assert.equal(compiles,3);
 phase('paused');

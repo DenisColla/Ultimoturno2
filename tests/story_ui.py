@@ -45,10 +45,11 @@ def exercise(source, browser):
             }).observe(name,{childList:true});
         }""")
         assert page.evaluate('UTAccess.captions') == 'all'
-        for world, level in [('house', 1), ('ship', 4), ('office', 7), ('parliament', 10)]:
+        for world, level in [('house', 1), ('ship', 5), ('office', 8), ('parliament', 13)]:
             page.evaluate("speakers.length=0")
             tap('#homeArcade')
             tap(f'[data-world="{world}"]')
+            tap(f'[data-level="{level}"]')
             tap('#startBtn')
             page.wait_for_function("w=>document.body.dataset.story===w||document.body.dataset.screen==='play'",
                                    arg=world)
@@ -74,6 +75,22 @@ def exercise(source, browser):
                 assert page.evaluate('ArcGame.back()')
             else:
                 tap('#storySkip')
+            if world == 'parliament':
+                # Vittoria finale: i premi si salvano prima, poi l'epilogo con Edo, poi il riepilogo.
+                wait_screen('play')
+                page.evaluate("speakers.length=0;ArcGame.debug.finish(true,{score:900,stars:3})")
+                page.wait_for_function("document.body.dataset.story==='epilogue'")
+                assert page.evaluate("JSON.parse(localStorage.getItem('ultimo-turno.progress.1')).completed")
+                assert page.evaluate("document.body.dataset.screen!=='result'")
+                page.wait_for_function('speakers.length>0')
+                assert page.evaluate('speakers[0]') == 'Idramo'
+                tap('#storySkip')
+                wait_screen('result')
+                assert not page.evaluate('document.body.hasAttribute("data-story")')
+                tap('#leaveBtn') if page.locator('#leaveBtn').is_visible() else page.evaluate('ArcGame.back()')
+                wait_screen('home')
+                print('epilogue OK', flush=True)
+                continue
             leave(level)
             print(world, 'play and exit OK', flush=True)
 

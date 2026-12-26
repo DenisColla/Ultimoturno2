@@ -20,8 +20,10 @@ views=[
   (8,'office',(2.5,5.55,9),(-3,5.2,-4)),
   (9,'office',(8,9.75,8),(-3,8.9,-6)),
   (10,'parliament',(-1.5,2.6,-39),(1.5,3.6,20)),
-  (11,'parliament',(-2.2,2.3,-34.6),(1,1.7,-20)),
-  (12,'parliament',(-1.6,2.2,2.2),(1.4,1.1,14)),
+  # The whole nave of the atrium: both colonnades, the red carpet and the chandeliers.
+  (11,'parliament',(-2.5,3.5,-34.3),(.7,1.3,-20)),
+  # From the vault door along the carpet: the four Seals between the strong boxes.
+  (12,'parliament',(-3.4,2.9,1.5),(.9,.8,14)),
   (13,'parliament',(0,4.7,-10.8),(0,2.45,6)),
 ]
 with visit(source,"phone",None,False) as (_,p,err,external):
@@ -54,6 +56,8 @@ with visit(source,"phone",None,False) as (_,p,err,external):
      scene.add(key,rim);
      window.w=ArcWorld.create(kind,scene,{level});
      w.setGlow(1);
+     // The posters of the regime belong to the place: show them in the card too.
+     w.setLowQuality(false,'high');
     }
     window.take=([id,x,y,z,X,Y,Z])=>{
      const h=w.spawn.y;

@@ -1,0 +1,28 @@
+/* Comandi: scelte a tre, tasti del controller e fuoco nei menu. */
+.choiceTrio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.choiceTrio .choice{justify-content:center;text-align:center;padding:8px 6px}
+.gyroMore{display:grid;gap:6px;margin-top:8px}
+.gyroMore[hidden]{display:none}
+.padMap{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin:8px 0}
+.padRow{justify-content:space-between}
+.padRow small{display:block;font-weight:500;opacity:.68}
+.padRow:disabled{opacity:.55}
+.padKey{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:700 13px/1 'Barlow Condensed',system-ui,sans-serif;
+ color:#fff;background:#10161bf2;border:1.5px solid #cfd8dc;box-shadow:0 1px 4px #0009;flex:none}
+body[data-pad=xbox] .padKey[data-key='0']{border-color:#6cc04a;color:#8fe06b}
+body[data-pad=xbox] .padKey[data-key='1']{border-color:#e4483d;color:#ff7a70}
+body[data-pad=xbox] .padKey[data-key='2']{border-color:#3d8fe4;color:#7cb9ff}
+body[data-pad=xbox] .padKey[data-key='3']{border-color:#e8b72c;color:#ffd661}
+body[data-pad=ps] .padKey[data-key='0']{border-color:#7ea6e0;color:#a9c8f5}
+body[data-pad=ps] .padKey[data-key='1']{border-color:#e2707c;color:#ff97a2}
+body[data-pad=ps] .padKey[data-key='2']{border-color:#d58bc0;color:#f0b1de}
+body[data-pad=ps] .padKey[data-key='3']{border-color:#5fbfa3;color:#8be3c9}
+.padFocus{outline:3px solid #ffe6a4!important;outline-offset:2px;box-shadow:0 0 0 6px #ffe6a433}
+#hud .padAnchor{position:relative}
+.choiceTrio+.hint,.gyroMore+.hint{margin-top:8px}
+/* Con il controller le levette a schermo non servono; i pulsanti restano come promemoria. */
+#hud .padKey{position:absolute;right:-7px;top:-9px;min-width:24px;height:24px;z-index:2;pointer-events:none}
+body[data-pad] #joy .joystickOuter{opacity:.16}
+body[data-pad] #hud .hudButton{overflow:visible}
+body[data-pad] #fire .padKey{right:2px;top:0}
+@media(prefers-reduced-motion:no-preference){.padFocus{transition:outline-offset .12s}}

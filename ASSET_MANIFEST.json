@@ -2,9 +2,9 @@
   "apk": "Ultimo-Turno-V4-Fix.apk",
   "root": "build_apk/assets/",
   "counts": {
-    ".webp": 95,
-    ".json": 0,
-    ".ogg": 66
+    ".webp": 120,
+    ".ogg": 120,
+    ".json": 0
   },
   "original_files": 168,
   "files": [
@@ -614,9 +614,9 @@
       "mode": "RGB"
     },
     {
-      "file": "actor-media/face_trump.webp",
-      "bytes": 99754,
-      "sha256": "3009da339fd0769e9e5eadd432ecb729c425842983beae2f59b3d00d08435800",
+      "file": "actor-media/face_magnate.webp",
+      "bytes": 71410,
+      "sha256": "72f6561ee7ad5b31e01f38982e8fc1a926b3b0d8c837cf56b81d3c1f4086852e",
       "status": "new",
       "pixels": [
         512,
@@ -625,9 +625,9 @@
       "mode": "RGBA"
     },
     {
-      "file": "actor-media/outfit_trump.webp",
-      "bytes": 66542,
-      "sha256": "240b8247847b6bc64657ce7590651d1919009b677fd686843bb6bb556cb8cc7a",
+      "file": "actor-media/outfit_magnate.webp",
+      "bytes": 82922,
+      "sha256": "35de440c2bc79883b4d96ed433d0ddf9b671ebbed68b5f26474e48aab1fb68ee",
       "status": "new",
       "pixels": [
         512,
@@ -636,9 +636,9 @@
       "mode": "RGB"
     },
     {
-      "file": "actor-media/outfit_trump-normal.webp",
-      "bytes": 46940,
-      "sha256": "9f1ce927d6f5ed2807c7f85fcbea64a0076ff95600d871d26113ee3cd7939848",
+      "file": "actor-media/outfit_magnate-normal.webp",
+      "bytes": 56008,
+      "sha256": "ec05613fe8287f70028003f3d184b433424b556011f6ae8486315e8b050c6500",
       "status": "new",
       "pixels": [
         512,
@@ -647,9 +647,9 @@
       "mode": "RGB"
     },
     {
-      "file": "actor-media/outfit_trump-roughness.webp",
-      "bytes": 28602,
-      "sha256": "5872b74384f5fda4c8b11d57f3c156569d4d99981d40b9956107b355aa4e279f",
+      "file": "actor-media/outfit_magnate-roughness.webp",
+      "bytes": 30336,
+      "sha256": "5bea98b5a37d8a96e5914c29fddca3713388dca14c3d6d6005d714d6de2ee0b7",
       "status": "new",
       "pixels": [
         512,
@@ -658,9 +658,9 @@
       "mode": "RGB"
     },
     {
-      "file": "actor-media/outfit_trump-ao.webp",
-      "bytes": 9100,
-      "sha256": "e2083ead46592baf76f06099951aae27d6c29ee5197964ab444efc60d12daec6",
+      "file": "actor-media/outfit_magnate-ao.webp",
+      "bytes": 13704,
+      "sha256": "2a40e4892c4ca42fe3366573ff5015595316e35e9098f65d35485bd157617a99",
       "status": "new",
       "pixels": [
         512,
@@ -835,8 +835,8 @@
     },
     {
       "file": "actor-media/face_bunker_commander_boss.webp",
-      "bytes": 73652,
-      "sha256": "36fc4868bcd3c2870e06d1206427f6faa28bec7b4c2f7de0af5c4e02436eefc8",
+      "bytes": 71468,
+      "sha256": "92598e4800038d540f829fc635d5ebad007fa046ccb5226a6209b6c61f341d32",
       "status": "new",
       "pixels": [
         512,
@@ -846,8 +846,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss.webp",
-      "bytes": 60442,
-      "sha256": "f21100187b054256ddb1417262f9e7b5fe7333cb2662b123bfd11afa95de3563",
+      "bytes": 61386,
+      "sha256": "5e3977192ee078774c66d68790e7ba4b65db411bf5ca8b9247664943ae42b84e",
       "status": "new",
       "pixels": [
         512,
@@ -857,8 +857,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-normal.webp",
-      "bytes": 43830,
-      "sha256": "42f66f15cc1bf82dbafc24ce3892a660cef747a1399e2231bc862f88b820bd63",
+      "bytes": 43514,
+      "sha256": "1c4ce60732acf8e10247098ed2a7749f74d98c8f4826d3463315f14daa687da0",
       "status": "new",
       "pixels": [
         512,
@@ -868,8 +868,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-roughness.webp",
-      "bytes": 25780,
-      "sha256": "eb871ef0e3c2057882d026f94fa3ad346ab3e2e77c80a6db537b7b764c4c04af",
+      "bytes": 26082,
+      "sha256": "057827bf576f1a9625ad97594e8d14a5c2e543aee8a981ce758fb78daa28517d",
       "status": "new",
       "pixels": [
         512,
@@ -879,8 +879,8 @@
     },
     {
       "file": "actor-media/outfit_bunker_commander_boss-ao.webp",
-      "bytes": 8896,
-      "sha256": "30aa35527d2d21255c19a7b7bd8cdbb36bbd0fa345dc67257f2625e37cf2abac",
+      "bytes": 9482,
+      "sha256": "dcb8b809f740d4c30d65368eb2b3eed8f83052a82334a0c311d17d53e5fe1fa2",
       "status": "new",
       "pixels": [
         512,
@@ -999,6 +999,281 @@
       "mode": "RGB"
     },
     {
+      "file": "actor-media/face_parliament_clerk.webp",
+      "bytes": 83650,
+      "sha256": "5a79dbef68f5c0f4f2d28268f5cae34e761f5d355ef4785d25afd1de1dca615c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_parliament_clerk.webp",
+      "bytes": 70718,
+      "sha256": "06c008c0a20db75090bf65f68742dbc84724d224fb788195b786a318d94b46ba",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_clerk-normal.webp",
+      "bytes": 53572,
+      "sha256": "39f18c459933825558b94107128a34aa83bc6547686d8073f466c69a521d293c",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_clerk-roughness.webp",
+      "bytes": 28904,
+      "sha256": "d901b8b8e17cc3fec8ee405cc2fa4ba18e1c03dce80e5fb0ca067d3343e5b4b9",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_clerk-ao.webp",
+      "bytes": 12672,
+      "sha256": "c9618b5e728a8337fbb7e86cff8b702c7da860051de08cb1741847760a568542",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_parliament_warden.webp",
+      "bytes": 71824,
+      "sha256": "3acdd20c764df0eec1853f22f7f6b0b6932ab3ead58aa531906a8310fbf1b67f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_parliament_warden.webp",
+      "bytes": 71482,
+      "sha256": "c76dafd836651fb3f25a46bd678f2b0d4a89c7b22b137df7718a1cbe1d9e839f",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_warden-normal.webp",
+      "bytes": 52480,
+      "sha256": "8fc72365f1dbdaedd1dd0f27342d36f8d1898960ae5e390dfdb0f4c5c75bddc4",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_warden-roughness.webp",
+      "bytes": 33912,
+      "sha256": "2f83ad7b327b79849d478de88a09046dc35db45d69b3eb69290278b9f70eaadf",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_warden-ao.webp",
+      "bytes": 11492,
+      "sha256": "4840db73edb0c2ab51074dc599e957faa144c08c10587549c020f33fd2da3062",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_parliament_marshal.webp",
+      "bytes": 119574,
+      "sha256": "5962383941afba40f84172b44da48316041ecf4cf68bc67257053ace3497b11d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_parliament_marshal.webp",
+      "bytes": 72322,
+      "sha256": "a2edd5c872c18942d871f4586e36ed00f3e956b64c0a2e5610fc4a7703ed927b",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_marshal-normal.webp",
+      "bytes": 48802,
+      "sha256": "73b9c986de7a1ec8d41a06dde3b0637b1582ffbda2bb8cf62977b4592f72b480",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_marshal-roughness.webp",
+      "bytes": 30754,
+      "sha256": "bf38127267acfd705a2c38431dee44d338329a30292442bc5449ad23339a4556",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_marshal-ao.webp",
+      "bytes": 11002,
+      "sha256": "6fca4e21b60094a3b632baee5e3bc3dd1f3741801d6061e38d77d1c7d5a80249",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_parliament_idramo.webp",
+      "bytes": 70898,
+      "sha256": "40b34c531e1b095ab76dd5cac985564515d1b46c2f17d6d74a8b20d54b88b5ea",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_parliament_idramo.webp",
+      "bytes": 80864,
+      "sha256": "dbf6ea085030b469bee49d2cab470861c11a99baace14108974863cbf226a8d6",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_idramo-normal.webp",
+      "bytes": 59114,
+      "sha256": "c865074dc597bf5764b1d7fb43b13823200cf4cf86438bfdf506094473fcf952",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_idramo-roughness.webp",
+      "bytes": 39526,
+      "sha256": "0be53bd2fb5fc6d20b63949bb9bf758bc85528adb572319a86f522ae1f66df46",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_idramo-ao.webp",
+      "bytes": 14472,
+      "sha256": "6b7b93ca1ea20eac2f152c66287c2c4f6a0e85893fc2241d5160821caf27cbb3",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/face_parliament_saliveriscia.webp",
+      "bytes": 88030,
+      "sha256": "d2f2b08a95055c7d43b61173f38fbd0370fdd3f9ac124398b3e6932d0ade40c6",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "actor-media/outfit_parliament_saliveriscia.webp",
+      "bytes": 68906,
+      "sha256": "a691cb8691fedffc3a951cb3ba123492a6a5eecd94369498d1a033881a000d66",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_saliveriscia-normal.webp",
+      "bytes": 47524,
+      "sha256": "cdf103f437c5febe387df5f166ecd1fa888f7ea42dde86d30b19e65b2885855a",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_saliveriscia-roughness.webp",
+      "bytes": 29064,
+      "sha256": "31c3e17ab44bd7ae1857ec53594e64e5c5d61e66be88855c5688beb71dbac98d",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "actor-media/outfit_parliament_saliveriscia-ao.webp",
+      "bytes": 9602,
+      "sha256": "2a429168bff5eea4b892b277c1d22540def02fc89f10884ba45bece6672c6caf",
+      "status": "new",
+      "pixels": [
+        512,
+        512
+      ],
+      "mode": "RGB"
+    },
+    {
       "file": "actor-media/face_baal.webp",
       "bytes": 84088,
       "sha256": "644cd8d94ca6d8dad2ac68241bc6879638fe3c3703938aacde698d5c18fcebd9",
@@ -1058,8 +1333,8 @@
       "bytes": 16488,
       "sha256": "3c723e27697562e0eab7cdb8c34edf7fa6f8e567330911aacb77ad4f35164208",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.793021
     },
     {
@@ -1067,8 +1342,8 @@
       "bytes": 17447,
       "sha256": "83e81ab3ed4338ca1f53060e8f5c1118e0be38a74e42769e025e9ee93b277175",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.619021
     },
     {
@@ -1076,8 +1351,8 @@
       "bytes": 18757,
       "sha256": "fb3361b619c664aa9c2c1d2e61529dbb3af2aae9d2c9bcfcfbe4d644e93d7065",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.88
     },
     {
@@ -1085,8 +1360,8 @@
       "bytes": 13824,
       "sha256": "77e8278a52b183676cfec27e8d6a4887952f2920749d8c261757199b26c542d3",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.506021
     },
     {
@@ -1094,8 +1369,8 @@
       "bytes": 23772,
       "sha256": "df1031e8ba20fca3eefbc3004ff0306bbde3345d4dc191e5582ce117a006d794",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 2.551021
     },
     {
@@ -1103,8 +1378,8 @@
       "bytes": 20064,
       "sha256": "1c145e6c9338ec2b8ed75dd65558b65f6b81478f6d12d0fadca37d8a73926abf",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.894021
     },
     {
@@ -1112,8 +1387,8 @@
       "bytes": 17658,
       "sha256": "b412b4c7478d1303a604c98a4e4920cf3864655453fa413bb88845f26a5ab753",
       "status": "regenerated",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.954021
     },
     {
@@ -1121,17 +1396,107 @@
       "bytes": 42647,
       "sha256": "d21e7187c26196dd784b40278ae56f92b7b4a9b94b478a9a0f8b3dcf9e7d7ee6",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 4.467021
+    },
+    {
+      "file": "audio-hero/salo_1.ogg",
+      "bytes": 15596,
+      "sha256": "9125673659c9e6a6a6085d1d1e0635975ca74154bc05f16f537577a536fff0ee",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.769333
+    },
+    {
+      "file": "audio-hero/salo_2.ogg",
+      "bytes": 11512,
+      "sha256": "df6647fa7f82bc9373d218ea44f142f33133f36b2dfe07a0c6639fc9b1e7cbf8",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.268188
+    },
+    {
+      "file": "audio-hero/salo_3.ogg",
+      "bytes": 13987,
+      "sha256": "6dd81e60e41dabdb417738864424894f3f1bb6ebc1abff6f9666ac8d95e04968",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.512271
+    },
+    {
+      "file": "audio-hero/salo_4.ogg",
+      "bytes": 10881,
+      "sha256": "fffe8fbf6c87bd1b4294fb25c77fcf2b3b30d9076dca559a81c1190f564565ec",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.216292
+    },
+    {
+      "file": "audio-hero/salo_5.ogg",
+      "bytes": 9432,
+      "sha256": "6f6413b8e55223999e246ac4797eae7b9003a17c18afcae1deba4a28ddb70282",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.034063
+    },
+    {
+      "file": "audio-hero/aaron_1.ogg",
+      "bytes": 7703,
+      "sha256": "9e025b82814a3aa4e0b231ea7e21bf1482cd5ea8da5e11946842611f42cdea73",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 0.861875
+    },
+    {
+      "file": "audio-hero/aaron_2.ogg",
+      "bytes": 11537,
+      "sha256": "d062eff9294b5545de6c0ab8e75b3b80111b3c2f17206386ceb0d83425787a0d",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.305083
+    },
+    {
+      "file": "audio-hero/aaron_3.ogg",
+      "bytes": 8627,
+      "sha256": "d179c0adc873ef4f021327f689f87e3b2ca6d62788d0d2c132c7e2c1ca7d10e7",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.009688
+    },
+    {
+      "file": "audio-hero/aaron_4.ogg",
+      "bytes": 10501,
+      "sha256": "f9d59a3c33653d3b338ffefdc0161c5a67476c162c4aaf48480fcaad4c3010ac",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.227146
+    },
+    {
+      "file": "audio-hero/aaron_5.ogg",
+      "bytes": 11801,
+      "sha256": "8816e7a779c9e71e6cd34ef6554cb4ced5f2efcc7e3c6e088cf7ee0f526026b1",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.188417
     },
     {
       "file": "audio-boss/corrupt_cash_boss_1.ogg",
       "bytes": 13988,
       "sha256": "8d411978609df93653859877d6289d966cab3a7452e20788cf5a6a5c49e4211f",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.586729
     },
     {
@@ -1139,8 +1504,8 @@
       "bytes": 10798,
       "sha256": "08dc7cdb989b429ae4916fe45b2ca8f625728478f544bfbe2d845d5c2de76cfd",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.177625
     },
     {
@@ -1148,8 +1513,8 @@
       "bytes": 10383,
       "sha256": "e2cd8ff64977cfced6573467660f835ef921a3f1c55b5bfdafbc58969e9a3d85",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.180917
     },
     {
@@ -1157,8 +1522,8 @@
       "bytes": 11249,
       "sha256": "e9d4eaa32f6845601071190f48a7e21ca90bc5fe96e81b62b402cf7ad4c946e4",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.221313
     },
     {
@@ -1166,8 +1531,8 @@
       "bytes": 9763,
       "sha256": "af325e18f016daca9dd7a62887c42bfd800b77f307d90efa78a600985f9b672f",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.039708
     },
     {
@@ -1175,8 +1540,8 @@
       "bytes": 9161,
       "sha256": "aff11be35bfa660ce4557fe4da88aaee3744f7e91587549d22ed30dba7900ec2",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.912292
     },
     {
@@ -1184,8 +1549,8 @@
       "bytes": 8610,
       "sha256": "ca65157ea361549896798aa771c3df1dfbf925330c86701219299c3c44777046",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.928458
     },
     {
@@ -1193,8 +1558,8 @@
       "bytes": 12858,
       "sha256": "b9b04e86d385dae3a7050ab83f0348d960b38b749263155c46d75ebb4016f9a2",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.299813
     },
     {
@@ -1202,8 +1567,8 @@
       "bytes": 10648,
       "sha256": "6384799c0116bbd3bcb04387fbfa2f7ec603259990018132d03f55c4103d519e",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.146771
     },
     {
@@ -1211,8 +1576,8 @@
       "bytes": 14624,
       "sha256": "ee814a00c9e2fe28a70cd5ea3109286cfb7bc1ad92c66c656028b57508aee8c3",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.649375
     },
     {
@@ -1220,8 +1585,8 @@
       "bytes": 15751,
       "sha256": "f63da37acfdfef623dbd7d3852304c2e90d4e43c03a0bea6bd12645a0103815f",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.645458
     },
     {
@@ -1229,8 +1594,8 @@
       "bytes": 14801,
       "sha256": "992dc7a2b0a8298f347cb1cf01c919a2ecee9a53026d1736ed47d0695a89e3c7",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.590854
     },
     {
@@ -1238,8 +1603,8 @@
       "bytes": 10777,
       "sha256": "a9605fe5c55d0f747269613f725ef5895b03f551e324159867c24370e0c8749f",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.187604
     },
     {
@@ -1247,8 +1612,8 @@
       "bytes": 12246,
       "sha256": "9fe2e275847ca216b32eee6653f5b547b0251651efd0a2cf736600d7f835273c",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.341333
     },
     {
@@ -1256,8 +1621,8 @@
       "bytes": 31394,
       "sha256": "7bd56d226d2249da913a139c644e85a59998b7d6ce66807d2ca282350598d378",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 3.781354
     },
     {
@@ -1265,35 +1630,71 @@
       "bytes": 14410,
       "sha256": "76c3818fb1c385d593031909a3651298e33db12ea8c54bb79cb2a3fa0abda2af",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.693104
     },
     {
       "file": "audio-boss/bunker_commander_boss_1.ogg",
-      "bytes": 15357,
-      "sha256": "62d892628f45ad56136278f8fea80cb37b9cb4721eb1ab6dc6083d4d32079955",
+      "bytes": 12275,
+      "sha256": "976c0aafbc3caf87015cf7596c5d63f5fc91b32a92272f7027e6b06d97b85ff9",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
-      "seconds": 1.763521
+      "hz": 48000,
+      "seconds": 1.328333
     },
     {
       "file": "audio-boss/bunker_commander_boss_2.ogg",
-      "bytes": 11850,
-      "sha256": "69e17d0d4e988eb2d83d284971e2cde154c33732e29f0ef0882c88091cbbcf11",
+      "bytes": 13016,
+      "sha256": "3dd694fab33f7bb0bb23bd5fef2e268e007d06b2bfee70d84ad6c4c8d9cc2b1c",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
-      "seconds": 1.277979
+      "hz": 48000,
+      "seconds": 1.335417
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_3.ogg",
+      "bytes": 12733,
+      "sha256": "d0644fbfcc0724c529093481dc3d220eff91188f15d139faf8496be3ddfa00bb",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.364271
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_4.ogg",
+      "bytes": 12107,
+      "sha256": "efb5e834e18d51745d3f1a8c8977a9155161b8c498c358752fae71c36c0d7d3f",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.328437
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_5.ogg",
+      "bytes": 15664,
+      "sha256": "6ac618538adbd9037a6f72ed75da4d83b27ec79f739239fea4d14d5e142da533",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.685979
+    },
+    {
+      "file": "audio-boss/bunker_commander_boss_6.ogg",
+      "bytes": 13304,
+      "sha256": "47f7ae2853ba78b598b391f26070d84058d87485f1cdab224cf73e07beb5eb5a",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.468542
     },
     {
       "file": "audio-boss/blade_syndicate_boss_1.ogg",
       "bytes": 14765,
       "sha256": "b2f6eb312e6e77c935840d0fa0da47bd4fe87c88a4e15acbf7b2680db96883d8",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.614812
     },
     {
@@ -1301,8 +1702,8 @@
       "bytes": 13412,
       "sha256": "af84009bf34d598c82b4c894cd38c5e8c01082124c3dfff830df0e2c4b12ae8f",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.466208
     },
     {
@@ -1310,8 +1711,8 @@
       "bytes": 16436,
       "sha256": "2610095a23221a1957913dcb3937e41e25e535b4fafaf11824440789aa90a887",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.866271
     },
     {
@@ -1319,8 +1720,8 @@
       "bytes": 14097,
       "sha256": "91b9a0ae7c4fe0a0c7ab9d5333ec75a9ad78f4c908a0d64f1bfd5e49a3bdb8a3",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.627375
     },
     {
@@ -1328,17 +1729,287 @@
       "bytes": 16330,
       "sha256": "40d771f58c4d7ce39fc89cb6d5bd393a8a441fbb865b9f70615f3425c3cfb7bd",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.721917
+    },
+    {
+      "file": "audio-boss/parliament_clerk_1.ogg",
+      "bytes": 12056,
+      "sha256": "5a21ea8c8b85e6d2ef8ff21f0b1691b58c780abfee75d052160d05f942e6d847",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.433104
+    },
+    {
+      "file": "audio-boss/parliament_clerk_2.ogg",
+      "bytes": 11918,
+      "sha256": "250e6843fa4d052b77575b8c7cc2dbc18e90b784ed4252c39186f92b89a4f83e",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.411333
+    },
+    {
+      "file": "audio-boss/parliament_clerk_3.ogg",
+      "bytes": 10688,
+      "sha256": "24af103de933fc742f8df56b99bf3b3d265ffb26dbfe9c3b8d38fd3df561a98d",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.157896
+    },
+    {
+      "file": "audio-boss/parliament_clerk_4.ogg",
+      "bytes": 9456,
+      "sha256": "947122389a03269feac7a4185256ae443f9410a48e25e22dd8d13d5117ffa44f",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.097917
+    },
+    {
+      "file": "audio-boss/parliament_clerk_5.ogg",
+      "bytes": 10710,
+      "sha256": "6e2feabfae63cd6e5c3f12429ccca6e9567ab35ebfee517344e2ecf0e8cac5de",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.234958
+    },
+    {
+      "file": "audio-boss/parliament_clerk_6.ogg",
+      "bytes": 12169,
+      "sha256": "b76ea8f8ada454dfeffb90cbe932cca621334a9d1f81acfb7abeebef5b83912c",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.366271
+    },
+    {
+      "file": "audio-boss/parliament_warden_1.ogg",
+      "bytes": 13583,
+      "sha256": "b4d5de55b5d2ac7bb6ff4e3a4148b2ef8bf0460439c7cfc98d365cd8f2c4e9f8",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.332229
+    },
+    {
+      "file": "audio-boss/parliament_warden_2.ogg",
+      "bytes": 13397,
+      "sha256": "6eedfac63dea8edb681f22edff36e884f07c482423998bc90616dbf28e18546c",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.511062
+    },
+    {
+      "file": "audio-boss/parliament_warden_3.ogg",
+      "bytes": 13419,
+      "sha256": "7ae78a083e176a0945c4b0ee9c3bff2a63f1786a090e152688c04fed350976c6",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.437458
+    },
+    {
+      "file": "audio-boss/parliament_warden_4.ogg",
+      "bytes": 12790,
+      "sha256": "0ab85f2608cd1019e3013f1ffeee8fd4a2504df8a0dd1bcc907b1ade86dc5ff3",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.40225
+    },
+    {
+      "file": "audio-boss/parliament_warden_5.ogg",
+      "bytes": 11862,
+      "sha256": "45c1f4046cb86c1536ba69924ff8566acbe095f8506ad6b4b95a1b2b200163f8",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.293521
+    },
+    {
+      "file": "audio-boss/parliament_warden_6.ogg",
+      "bytes": 10160,
+      "sha256": "8433723dfb1f8429534662aadcf442a8d7ece42f8d0fa4ddfcf65d16deffea91",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.1405
+    },
+    {
+      "file": "audio-boss/parliament_marshal_1.ogg",
+      "bytes": 13247,
+      "sha256": "70c0b8b01ad04b6508276590aa51f08fe8fe56bd7f4d176f8de23ecb2c238418",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.401229
+    },
+    {
+      "file": "audio-boss/parliament_marshal_2.ogg",
+      "bytes": 13278,
+      "sha256": "7fd26e2a41f83abca7252cb2cc298fc62406c6496a8c08d596e3e73b49007b60",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.445104
+    },
+    {
+      "file": "audio-boss/parliament_marshal_3.ogg",
+      "bytes": 9596,
+      "sha256": "dfa826927a60242b452f3f3e1a0097b415495cafcd98885e933a6a0a0d5260fe",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.1425
+    },
+    {
+      "file": "audio-boss/parliament_marshal_4.ogg",
+      "bytes": 13493,
+      "sha256": "8463359f4bbde41f35b9a40337e646efd40c6ea8145cb569b790fc35a102bca8",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.418021
+    },
+    {
+      "file": "audio-boss/parliament_marshal_5.ogg",
+      "bytes": 12325,
+      "sha256": "34a1daa27618cd3b860bd5c2c1461b97d11f4932ca2012175b6660a781181770",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.394396
+    },
+    {
+      "file": "audio-boss/parliament_marshal_6.ogg",
+      "bytes": 10416,
+      "sha256": "f070109ae9112f5834bfb6c083281fbab6b52693bc801fcdd3dd9de7166f9d5d",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.219437
+    },
+    {
+      "file": "audio-boss/parliament_idramo_1.ogg",
+      "bytes": 9758,
+      "sha256": "079e69993143d889b01fdb4a1d0f0efc0b4fbf98dfb0b864d2511682c28f0c62",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.142458
+    },
+    {
+      "file": "audio-boss/parliament_idramo_2.ogg",
+      "bytes": 14460,
+      "sha256": "6d82efde823598dac9d533b840136ad6c794a7bce1239028783b6e48ea239c02",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.593
+    },
+    {
+      "file": "audio-boss/parliament_idramo_3.ogg",
+      "bytes": 15337,
+      "sha256": "c34b163d0bfb4bdcf5f963350089d665a47952c44f4c456742882fd9c3794de4",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.671729
+    },
+    {
+      "file": "audio-boss/parliament_idramo_4.ogg",
+      "bytes": 14933,
+      "sha256": "34045aa1da216531b8721307b1f9922248c31e351903c94642d672e3eed157e7",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.700375
+    },
+    {
+      "file": "audio-boss/parliament_idramo_5.ogg",
+      "bytes": 14847,
+      "sha256": "501bee8d22e820c022b6f100be21234333b3230d22bff8b87b165add60ce3295",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.671583
+    },
+    {
+      "file": "audio-boss/parliament_idramo_6.ogg",
+      "bytes": 14284,
+      "sha256": "6107546900a68c9402a9761bf9fbc32f4ad9fcf9bb43f58ad84dae9b3a61868f",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.507333
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_1.ogg",
+      "bytes": 15011,
+      "sha256": "6b36ea9ea818070a0f4e5cb024054cf5f01723d9271d3f807c616d53a53cdc43",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.772292
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_2.ogg",
+      "bytes": 9391,
+      "sha256": "f52fdc893d611d7f6f60683dceb181fbdc1d77797897860dc46cd6c0d2b3546a",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.118562
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_3.ogg",
+      "bytes": 10671,
+      "sha256": "6e981d1d06b69517beab63345074d5a6ea8fe8a8811f7e3223e99d6567fe7637",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.202958
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_4.ogg",
+      "bytes": 12584,
+      "sha256": "5dc1e00f5938a5de5f63e07da20ed1207d61bb6f9a86e17d02134a5ec34dd980",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.345521
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_5.ogg",
+      "bytes": 11726,
+      "sha256": "668806dfdad4bda56964f7a03e4d164b1d4681f00e56529a459eaf1c8f026628",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.345479
+    },
+    {
+      "file": "audio-boss/parliament_saliveriscia_6.ogg",
+      "bytes": 11774,
+      "sha256": "19ab075023c085e27a36334b80f95dcd9fa7c0104a6ae8f7c6d7143cc379b17f",
+      "status": "new",
+      "channels": 1,
+      "hz": 48000,
+      "seconds": 1.46625
     },
     {
       "file": "audio-zombie/corridor_dark_1.ogg",
       "bytes": 56602,
       "sha256": "eeebefc2fe3328dc87b4ec92829dee3064b8a194a0a86d190fd396b644c54007",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
       "seconds": 7.419958
     },
     {
@@ -1346,8 +2017,8 @@
       "bytes": 66356,
       "sha256": "ee4a26300baead63f72d1761f907bedf1bf594a4f1397a9df5662da342449e7d",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
       "seconds": 7.669958
     },
     {
@@ -1355,8 +2026,8 @@
       "bytes": 55900,
       "sha256": "b343eb1b6d15acbcf81475cf0202805485db0155a2fbe0baf2b5b4a78f2b16b9",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
       "seconds": 7.029958
     },
     {
@@ -1364,8 +2035,8 @@
       "bytes": 58310,
       "sha256": "3d3b5f05aa861c7c43fd3b6b3be2bd4a6795775dc46b9e6b4f440643977ae968",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
       "seconds": 7.959958
     },
     {
@@ -1373,8 +2044,8 @@
       "bytes": 60747,
       "sha256": "99a3516785f0642ebfdec4b1200b95eeb76c5c6b335694d74f65392163712913",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
       "seconds": 7.549958
     },
     {
@@ -1382,8 +2053,8 @@
       "bytes": 14047,
       "sha256": "891c10d2d2c7aea6de56757e41b07d69c0c8765d0f05191b69b2d646441ad697",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 1.630042
     },
     {
@@ -1391,8 +2062,8 @@
       "bytes": 16527,
       "sha256": "dbd7ac12be8befeaafcce37cfcac91ac132a43137a9168829b51036ce1b46458",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 2.01
     },
     {
@@ -1400,8 +2071,8 @@
       "bytes": 19821,
       "sha256": "ffd3d77b959a75382aab07ae3e1dd78c1ef0ec0fad6d88ed78751eeb92088ae0",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 2.38
     },
     {
@@ -1409,8 +2080,8 @@
       "bytes": 15453,
       "sha256": "e32ec73f582ad16e5427d343ebf1bf3af11145bc224e65acc168600eda51f51c",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 1.86
     },
     {
@@ -1418,8 +2089,8 @@
       "bytes": 9023,
       "sha256": "18f54aa46b9d1774cfb0adbb09e312812f0760db171b13644d5e6917cf28a7e1",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.69
     },
     {
@@ -1427,8 +2098,8 @@
       "bytes": 11244,
       "sha256": "fc1c8eab984f8604f3c975fa5ee42a31a57bc198fdcfe24980064e34b6cbbfb8",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.81
     },
     {
@@ -1436,8 +2107,8 @@
       "bytes": 10146,
       "sha256": "a0a59ea6e62d1af7b0d0e5ff130d6f71c7743f893a6819083fded3dbe866e85a",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.77
     },
     {
@@ -1445,8 +2116,8 @@
       "bytes": 13595,
       "sha256": "5996f1836c4aecf87d5de9420679e416a87cacb325d313ed4443a798373349cf",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.92
     },
     {
@@ -1454,8 +2125,8 @@
       "bytes": 16301,
       "sha256": "5c6abf30f7594dab647a63598709d61f82c633060452b1539693ec038167a05c",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.12
     },
     {
@@ -1463,8 +2134,8 @@
       "bytes": 13341,
       "sha256": "ecc84623cc9fe0fedfc2502c13dd9168ce3972cf718f0d7f84a196184d6ec52c",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 0.937312
     },
     {
@@ -1472,8 +2143,8 @@
       "bytes": 17531,
       "sha256": "e31a57d3c8b5bba77c2c364682cbba169e2c7b95c54744441689bac9a8a166e6",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 1.285313
     },
     {
@@ -1481,8 +2152,26 @@
       "bytes": 1212941,
       "sha256": "c7ecdda054a550bf7cb7dda6b53ec6c879e5413782f5492a7f05bb55f5b5aef5",
       "status": "new",
-      "hz": 24000,
       "channels": 2,
+      "hz": 24000,
+      "seconds": 64.0
+    },
+    {
+      "file": "audio-music/assault.ogg",
+      "bytes": 890933,
+      "sha256": "c8bc0d1f2af3dd2fbb46a53e9e025e5715d9e66b85b100f156c21b429126589f",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 64.0
+    },
+    {
+      "file": "audio-music/climax.ogg",
+      "bytes": 825261,
+      "sha256": "6ba7c771dc84f0f0dd3cc7d1190de63a2f52622aec079bef0ad63390c1417bb0",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
       "seconds": 64.0
     },
     {
@@ -1490,8 +2179,8 @@
       "bytes": 450806,
       "sha256": "872faaa108bef0d9a0d3d280fd9b1cfc3756a6bcf8be671b8fb41142894f45d8",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 34.285708
     },
     {
@@ -1499,8 +2188,8 @@
       "bytes": 46280,
       "sha256": "f18e1b0b39bdc7950e4869ac23315c701a7c010bc1b50766766a065c9d5d2824",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 5.489042
     },
     {
@@ -1508,8 +2197,8 @@
       "bytes": 57719,
       "sha256": "5a1ee67ebaa41fc95bd521cad41efb69655006d337b3637a9e3bc9f4f7e9deb2",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 6.484833
     },
     {
@@ -1517,8 +2206,8 @@
       "bytes": 38701,
       "sha256": "8af77839d5f40a38d5238991de457e6ef4f77e3cf138f71a1bbe9dca7941142c",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 4.503125
     },
     {
@@ -1526,8 +2215,8 @@
       "bytes": 50925,
       "sha256": "720ec44d73b0a00263666d90311842e7e781f46dad5ab8a97a4953c462049073",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 6.173563
     },
     {
@@ -1535,8 +2224,8 @@
       "bytes": 56368,
       "sha256": "4e46807dcceabdc8d37b3eddf7c39483209e00fd9bdd461f042887118af276ca",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 6.761729
     },
     {
@@ -1544,8 +2233,8 @@
       "bytes": 55582,
       "sha256": "372f5465fc39726ebe0991d333c05e3bb0020dc42b8e573e8aa90eceb9cc8cd2",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 7.147563
     },
     {
@@ -1553,8 +2242,8 @@
       "bytes": 55502,
       "sha256": "4ed72f9e5c0eb777b720857850c46b4531c120c9ee88f2d5de8a667e2b9ec2f1",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 6.904125
     },
     {
@@ -1562,8 +2251,8 @@
       "bytes": 71763,
       "sha256": "36c59eebaeda8e5adc390ad9f6d55d01b28ec112c45138597bd2230648c041dc",
       "status": "new",
-      "hz": 48000,
       "channels": 1,
+      "hz": 48000,
       "seconds": 9.392938
     },
     {
@@ -1571,8 +2260,8 @@
       "bytes": 9999,
       "sha256": "4ebe1289073a24596bc21c69e2715ba39a8fea470549a9369b887c44ee3f6456",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 1.62
     },
     {
@@ -1580,8 +2269,8 @@
       "bytes": 55930,
       "sha256": "d41dcdd64d65f34d3a61d6c5669f83fd6e5ca94864112b47f9a67601b97c27d5",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 9.07
     },
     {
@@ -1589,8 +2278,8 @@
       "bytes": 40518,
       "sha256": "96846bf1c5f6a5891f0876fc213cb855a2b9c0bd9916e75e3fcb048041ccbce6",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 6.67
     },
     {
@@ -1598,8 +2287,8 @@
       "bytes": 47782,
       "sha256": "d17547d33808b887336f7628948432f47692755633dffe007b62959c0d3bc2a6",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 7.9
     },
     {
@@ -1607,8 +2296,8 @@
       "bytes": 40174,
       "sha256": "a01f325ad7ee8474960f4dfe5a6d75526fe452815bf5c13d58688fc64c5b9256",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 6.46
     },
     {
@@ -1616,8 +2305,8 @@
       "bytes": 33159,
       "sha256": "95966385b50d5ac95e8b69fc27929d9d755404288a63947e8d97d5b61ad1bc0f",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 5.44
     },
     {
@@ -1625,8 +2314,8 @@
       "bytes": 30973,
       "sha256": "8a277fbe48878591d0532bf1d9cc95befc715c5cf7ba01e56e5926476d5edec4",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 4.86
     },
     {
@@ -1634,8 +2323,8 @@
       "bytes": 44293,
       "sha256": "28b19626671c74bc0128179175a830006a82cc2192836879eff1cd6261ea3261",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 7.27
     },
     {
@@ -1643,9 +2332,81 @@
       "bytes": 75994,
       "sha256": "abc9d7ef87e5b79f8028f5b0cb5cd7aaf8a01309004ab1882bf2835c56b7afef",
       "status": "new",
-      "hz": 24000,
       "channels": 1,
+      "hz": 24000,
       "seconds": 12.47
+    },
+    {
+      "file": "audio-story/epilogue-1.ogg",
+      "bytes": 29156,
+      "sha256": "f8240b4675c730f1c77e784e48c241691c2f84efc11349f6ea44b89c49f4db98",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 5.370667
+    },
+    {
+      "file": "audio-story/epilogue-2.ogg",
+      "bytes": 24299,
+      "sha256": "94661dc8a6be88e0413f238f3178e8eb50f65d100fc227091395d3fcc8e24b5d",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 4.385833
+    },
+    {
+      "file": "audio-story/epilogue-3.ogg",
+      "bytes": 13715,
+      "sha256": "de4ec2e15e6e1ea57c34cc134d3af6306bd5dea60dbcb528b11a5e85cfc3ea40",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 2.2855
+    },
+    {
+      "file": "audio-story/epilogue-4.ogg",
+      "bytes": 18168,
+      "sha256": "5d703d083e78b3f9363cd9c66b3c61b3a1d6bd2d9c0f53e68ad00be568f209d5",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 3.283375
+    },
+    {
+      "file": "audio-radio/radio-1.ogg",
+      "bytes": 51559,
+      "sha256": "5d0e5f51e6028824358835fe3a083c2a6c42cd89aea3424ed6bb3a39672bf1c6",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 5.828667
+    },
+    {
+      "file": "audio-radio/radio-11.ogg",
+      "bytes": 54640,
+      "sha256": "f802baf985f90791fc506f632d465e15fbd9fccd752ab053770e6d31558fada5",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 6.138542
+    },
+    {
+      "file": "audio-radio/radio-4.ogg",
+      "bytes": 43760,
+      "sha256": "56a0593bf20fae77f3ba168ee1550c3999b54d619b268c692407fa1c97860e0a",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 4.98475
+    },
+    {
+      "file": "audio-radio/radio-8.ogg",
+      "bytes": 48975,
+      "sha256": "e919cb8828932d7496731b37c169fbdef6a72a900c70e990af3fb4e43b7e3c8d",
+      "status": "new",
+      "channels": 1,
+      "hz": 24000,
+      "seconds": 5.449333
     }
   ]
 }

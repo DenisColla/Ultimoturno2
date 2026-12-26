@@ -5,7 +5,7 @@
  'use strict';
  const T=host.THREE,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const short=a=>Math.atan2(Math.sin(a),Math.cos(a));
- const packet=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6);
+ const packet=(p,n,top=1e6)=>Array.isArray(p)&&p.length===n&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<top);
  const scale=n=>Math.round(n*1000)/1000;
  const arms=host.ArcCombat.order;
  const bit=n=>n===0||n===1,MOVE_LAST=23,HOLD=1.5;
@@ -56,13 +56,16 @@
   'specialAmmo reserve revive mateRevive reloadDuration akKills overdrive overdriveIn finiteAmmo ammoBoxes '+
   'pickupSerial pickupGain hpPacks shotgunPacks bossHp bossMaxHp bossPhase rivalHp rivalMaxHp exitDistance sectorHalf dashCooldown '+
   // 2.0, append only (docs/V2_0.md §5.4): fury, kunai and power-up seconds.
-  'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9').split(' ');
+  'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9 '+
+  // Fase 6 (combat-team.js): Lek propri e del compagno, intese riuscite, secondi di brindisi.
+  'earned mateEarned pairs toast').split(' ');
+ const LEK=new Set(['earned','mateEarned']); // gli incassi superano il milione
  // dashCooldown and counterReady drive the samurai buttons on the guest (ui.js samuraiHUD).
  const flags='akUnlocked crossing waitingMate exitRequired bossFalling bossCharging rivalFalling rivalCharging counterReady tasking'.split(' ');
  const DASH_COOLDOWN=host.UTSwordMoves?.moves[host.UTSwordMoves.DASH]?.cooldown??1.6;
  const FURY_SECONDS=host.UTSwordMoves?.FURY_SECONDS??8,FURY_LOCK=host.UTSwordMoves?.FURY_LOCK??12;
  const KUNAI_COOLDOWN=host.UTSwordMoves?.KUNAI_COOLDOWN??4,PW_MAX=60.01;
- const labels='zoneName objective sector lastPickup bossName bossId rivalName rivalId'.split(' ');
+ const labels='zoneName objective sector lastPickup bossName bossId rivalName rivalId bossNote rivalNote sideNote'.split(' ');
  const reserve=n=>n===Infinity?-1:n;
  // Open world block (docs §3): wave clock, mission, Twin Power and the
  // nearest zombie for this player. A fixed list of numbers, as above.
@@ -125,7 +128,7 @@
  // mode 'open': level 1, the six-wave quota and the extra block are required.
  function validStatus(s,level=s?.n?.[0],mode='levels'){
   const open=mode==='open',reach=open?OPEN_REACH:64;
-  if(!s||!packet(s.n,numbers.length)||!packet(s.f,flags.length)||!s.f.every(i=>i===0||i===1)||
+  if(!s||!packet(s.n,numbers.length,1e9)||!s.n.every((v,i)=>v<1e6||LEK.has(numbers[i]))||!packet(s.f,flags.length)||!s.f.every(i=>i===0||i===1)||
    !Array.isArray(s.l)||s.l.length!==labels.length+1||!s.l.every(labelOK)||
    (open?!validOpen(s.o):s.o!==undefined)||
    !(s.d===null||packet(s.d,3)&&s.d.every(n=>Math.abs(n)<reach))||
@@ -221,7 +224,7 @@
  // Input silence (s): movement stops at once; a held attack survives jitter and
  // is dropped, never released, after the longest charge.
  const QUIET=.28,HOLD_QUIET=HOLD;
- function create({scene,world,player,mateLook,mateKit=null,host:authority,seed,level=1,mode='levels',openSettings=null,link,effect,playZombieVoice,releaseZombieVoice,getPlayerBody,onChange,onFinish}){
+ function create({scene,world,player,mateLook,mateKit=null,host:authority,seed,level=1,mode='levels',openSettings=null,resume=null,link,effect,playZombieVoice,releaseZombieVoice,getPlayerBody,onChange,onFinish}){
   // mode 'open' needs the city (world.open) and the wave table; level is always 1 there.
   const open=mode==='open'&&!!world.open&&!!host.UTOpenWaves;
   if(open)level=1;
@@ -235,7 +238,7 @@
   const mateTier=mateLook.sword&&mateStats?mateStats.tier:0;
   const localTier=player.sword&&Number.isInteger(player.stats?.tier)?player.stats.tier:0;
   const styleOf=look=>look?.sword&&look.style===1?1:0,mateStyle=styleOf(mateLook),localStyle=player.sword&&player.swordStyle===1?1:0;
-  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
+  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
    stats:mateStats||undefined};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);
@@ -263,7 +266,7 @@
   Object.assign(view,{sword:!!player.sword,mateWeapon:first,slash:3,slashProgress:-1,slashYaw:0,flaming:false,
    mateSlash:3,mateSlashProgress:-1,mateSlashYaw:0,mateFlaming:false,
    swordCharge:-1,swordAura:0,mateSwordCharge:-1,mateSwordAura:0,
-   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,swordStyle:localStyle,powerMask:0,matePowerMask:0});
+   fury:false,mateFury:false,swordTier:localTier,mateSwordTier:mateTier,swordStyle:localStyle,ability:host.UTAbilities?.indexOf(player.hero)||0,powerMask:0,matePowerMask:0});
   if(player.sword)Object.assign(view,{weapon:'sword',weapons:['sword'],ammoTable:{},capacity:0,ammo:0,reserve:0});
   // Until the host's first status block the guest still shows the city HUD
   // (wave 1 of 6), not the campaign fallback "Liv. 1 · Rimasti 325".
@@ -273,7 +276,7 @@
    selfYaw=0,selfPitch=0,gotFrame=false,requestedReload=false,requestedRoll=false,tap=false,ended=false,
    requestedParry=false,requestedDash=false,requestedKunai=false,requestedFury=false,holdTime=0;
   let game=null,replica=null,allyReload=-1,allyRoll=0,held=first,request=0,fireEdge=false;
-  let previousKills=0,previousMateKills=0,lastHeard=0,heldStepped=true;
+  let keptStage=0,note='',previousKills=0,previousMateKills=0,lastHeard=0,heldStepped=true;
   function equip(id){
    if(!active||ended||player.hp<=0||player.sword||id==='sword'||!arms.includes(id)||id==='launcher')return false;
    if(game)return game.equip(id);
@@ -299,7 +302,8 @@
     // damage they cause are seen and heard on the host as well.
     if(type!=='goreSplash'&&type!=='burst'&&type!=='gore'&&type!=='swordHit'&&type!=='swordSwing'&&type!=='swordWave'&&
      type!=='swordParry'&&type!=='swordCharge'&&type!=='collapse'&&type!=='structureHit'&&type!=='kunai'&&
-     type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova')return;
+     type!=='swordLand'&&type!=='swordImpale'&&type!=='frostNova'&&
+     type!=='ability'&&type!=='reflect'&&type!=='greed'&&type!=='papers'&&type!=='slogan'&&type!=='special'&&type!=='escape')return;
    }
    effect(type,data);
   }
@@ -420,7 +424,10 @@
     remote.parry=remote.parry||!!p[13];remote.dash=remote.dash||!!p[14];
     // 2.0 edges: «Lame» and «Furia». The tier gates them in the simulation.
     if(p.length===17){remote.kunai=remote.kunai||!!(p[16]&1);remote.fury=remote.fury||!!(p[16]&2)}
-   }else{remote.fire=!!p[6];fireEdge=fireEdge||remote.fire}
+   }else{remote.fire=!!p[6];fireEdge=fireEdge||remote.fire;
+    // Per Edo, Salo e Aaron lo stesso bit è il pulsante dell'abilità.
+    if(p.length===17)remote.fury=remote.fury||!!(p[16]&2);
+   }
    if(!partner.sword&&p[12]&&arms[p[12]-1]!=='sword')game.equipPartner(arms[p[12]-1]);
    remote.roll=remote.roll||!!p[7];remote.reload=!partner.sword&&(remote.reload||!!p[8]);
    direct();
@@ -458,17 +465,23 @@
    if(mateFury!==view.mateFury)effect('swordFury',mateFury?{phase:'start',seconds:FURY_SECONDS,partner:true}:{phase:'end',lock:FURY_LOCK,partner:true});
    view.fury=fury;view.mateFury=mateFury;view.powerMask=b[20];view.matePowerMask=a[20];
    acceptPose(sourcePose,b);acceptPose(allyPose,a);
-   if(!gotFrame){smooth(player,sourcePose,1);smooth(partner,allyPose,1);gotFrame=true}
+   if(!gotFrame){
+    // A resumed sector starts with kills already counted: no burst of old lines.
+    previousKills=s.n[3]-s.n[3]%3;previousMateKills=s.n[4]-s.n[4]%3;
+    smooth(player,sourcePose,1);smooth(partner,allyPose,1);gotFrame=true}
    player.hp=b[6];partner.hp=a[6];
    aimYaw=a[12];aimPitch=a[13];allyRoll=a[8];allyReload=a[7];
    movement.rollProgress=b[8];movement.rolling=b[8]>0;movement.rollYaw=b[3];
    movement.stamina=b[9];movement.rollCooldown=b[10];movement.sprinting=!!b[11];
-   const helping=view.mateRevive>0;
+   const helping=view.mateRevive>0,cheers=view.toast,together=view.pairs;
    unpack(view,s);carry(view.mateWeapon);
    Object.assign(view,movement,{hp:b[6],mateHp:a[6],down:b[6]<=0,mateDown:a[6]<=0,reloading:b[7]>=0,
     reloadProgress:b[7],mateReload:a[7],bossPosition:replica.liveBoss?.p||null,rivalPosition:replica.liveRival?.p||null});
    if(wasFlaming!==view.flaming)effect('banner',{text:view.flaming?'SPADA INFUOCATA · 15 s':'La fiamma si è spenta'});
    if(open&&view.open)openCues(view.open);
+   if(view.toast>0&&!(cheers>0)){effect('banner',{text:'Gëzuar! Brindisi di Rakia · '+Math.round(view.toast)+' s'});effect('team',{phase:'toast',at:{x:player.x,y:player.y+1.2,z:player.z}})}
+   else if(view.pairs>together&&view.sideNote!==note&&/^Caveau/.test(note)){effect('banner',{text:'Caveau svuotato in due!'});effect('team',{phase:'vault',at:{x:player.x,y:player.y+1,z:player.z}})}
+   note=view.sideNote;
    if(helping!==(view.mateRevive>0)||wasFlaming!==view.flaming)onChange?.();
    // The counters survive a dropped frame. Play each line once per speaker.
    while(previousKills+3<=view.personalKills)effect('taunt',{partner:false,kills:previousKills+=3});
@@ -487,7 +500,7 @@
    // Sword controls: parry and dash edges, and the attack hold for the charge.
    requestedParry=requestedParry||!!(player.sword&&controls.parry);requestedDash=requestedDash||!!(player.sword&&controls.dash);
    controls.parry=controls.dash=false;
-   requestedKunai=requestedKunai||!!(player.sword&&controls.kunai);requestedFury=requestedFury||!!(player.sword&&controls.fury);
+   requestedKunai=requestedKunai||!!(player.sword&&controls.kunai);requestedFury=requestedFury||!!controls.fury;
    controls.kunai=controls.fury=false;
    holdTime=player.sword&&controls.fire?Math.min(HOLD,holdTime+dt):0;
    if(due(dt)){
@@ -512,6 +525,12 @@
     Object.assign(remote,emptyInput());fireEdge=false;
     remote.held=remote.fire=held;remote.drop=drop;
    }
+   if(resume){
+    // Lo stesso livello era caduto da poco: si riparte dal settore salvato.
+    const mark=resume;resume=null;
+    if(game.resumeAt(mark))for(const [to,from] of [[sourcePose,player],[allyPose,partner]])Object.assign(to,{x:from.x,y:from.y,z:from.z});
+   }
+   if(game.stage!==keptStage&&!open){keptStage=game.stage;if(keptStage>0)host.UTCoop?.sector?.keep(level,game.sectorMark())}
    const m=game.movePartner(dt,remote,aimYaw),p=partner,lift=world.lift;
    if(remote.held)heldStepped=true;
    const next=lift?.partnerRiding?p:world.move(p,m.vx*dt,m.vz*dt,.28,true);

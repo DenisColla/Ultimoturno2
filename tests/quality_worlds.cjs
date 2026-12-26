@@ -39,7 +39,9 @@ for(const kind of ['empty','house','ship','office']){
   simple.set(o,light);
  }
  assert(simple.size);
- if(kind!=='empty')assert(wet&&ao);
+ // Only the ship is wet without a journey: house and office stay dry.
+ if(kind!=='empty')assert(ao);
+ assert.equal(wet>0,kind==='ship'&&world.wet);
  // A decal created while playing on low must also be reversible.
  world.scorch(world.spawn,{x:0,y:1,z:0},.2);
  const decal=root.children.find(o=>o.isInstancedMesh&&!original.has(o));

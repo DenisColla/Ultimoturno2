@@ -11,12 +11,10 @@ import android.content.res.AssetManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.DisplayCutout;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.RenderProcessGoneDetail;
@@ -34,6 +32,7 @@ public final class GameActivity extends Activity {
     private WebView game;
     private LanBridge lan;
     private SaveBridge saves;
+    private HapticBridge haptics;
     private boolean ready;
     private boolean inBackground;
     private final int[] safe = new int[4];
@@ -80,18 +79,10 @@ public final class GameActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         saves = new SaveBridge(this, game, configured("SITE"), coop);
         game.addJavascriptInterface(saves, "TurnoSave");
-        // A single, system-controlled touch pulse. No waveform or duration is
-        // accepted from the WebView, and no vibration permission is needed.
-        game.addJavascriptInterface(new Object() {
-            @JavascriptInterface public void waveReady() {
-                runOnUiThread(() -> {
-                    if (ready && !inBackground && game != null && game.hasWindowFocus()
-                            && AssetOrigin.ENTRY.equals(game.getUrl())) {
-                        game.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    }
-                });
-            }
-        }, "TurnoHaptics");
+        // The page only names a vibration from a closed list (HapticPatterns).
+        haptics = new HapticBridge(this, game);
+        game.addJavascriptInterface(haptics, "TurnoHaptics");
+        game.addJavascriptInterface(new HeatBridge(this), "TurnoHeat");
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         game.setWebViewClient(new WebViewClient() {
@@ -102,6 +93,7 @@ public final class GameActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
                 if (lan != null) lan.loaded(false);
                 if (saves != null) saves.loaded(false);
+                if (haptics != null) haptics.loaded(false);
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -132,6 +124,7 @@ public final class GameActivity extends Activity {
                         ready = true;
                         if (lan != null) lan.loaded(true);
                         if (saves != null) saves.loaded(true);
+                        if (haptics != null) haptics.loaded(true);
                         publishInsets();
                         if (inBackground) notifyBackground();
                     } else if (!"2".equals(value)) {
@@ -145,6 +138,7 @@ public final class GameActivity extends Activity {
                 ready = false;
                 if (lan != null) { lan.dispose(); lan = null; }
                 if (saves != null) { saves.loaded(false); saves = null; }
+                if (haptics != null) { haptics.loaded(false); haptics = null; }
                 game = null;
                 removeWebView(view);
                 if (!isFinishing() && !isDestroyed()) {
@@ -245,6 +239,7 @@ public final class GameActivity extends Activity {
 
     @Override protected void onPause() {
         inBackground = true;
+        if (haptics != null) haptics.background(true);
         if (game != null) {
             if (ready) notifyBackground();
             game.onPause();
@@ -255,6 +250,7 @@ public final class GameActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         inBackground = false;
+        if (haptics != null) haptics.background(false);
         if (game != null) {
             game.onResume();
             if (ready) game.evaluateJavascript("window.ArcGame?.foreground?.()", null);
@@ -274,6 +270,7 @@ public final class GameActivity extends Activity {
 
     @Override protected void onDestroy() {
         ready = false;
+        if (haptics != null) { haptics.background(true); haptics = null; }
         if (lan != null) { lan.dispose(); lan = null; }
         if (saves != null) { saves.loaded(false); saves = null; }
         if (game != null) {

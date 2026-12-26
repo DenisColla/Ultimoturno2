@@ -12,8 +12,8 @@
  const KEY='turno.heroUpgrades',LEK=1000,MAX=5,TIER_MAX=3;
  const HUMANS=Object.freeze(['edo','salo','aaron']),KNIGHT='skanderbeg',SAMURAI='samurai',SWORDS=Object.freeze([KNIGHT,SAMURAI]);
  const STATS=Object.freeze(['dmg','hp','spd']);
- const PRICES=Object.freeze([1000,2000,3500,5500,8000]);
- const TIER_PRICES=Object.freeze([8000,16000,30000]);
+ const PRICES=Object.freeze([400,800,1300,2100,3000]);
+ const TIER_PRICES=Object.freeze([3000,6000,11500]);
  const TIER_NAMES=Object.freeze(['Arte ninja','Doppia lama',"Furia dell'Aquila"]);
  const SAMURAI_TIERS=Object.freeze(['Niten, doppia katana','Passo del vento','Tempesta di lame']);
  const SWORD_NAMES=Object.freeze({skanderbeg:'Skanderbeg',samurai:'il Samurai'});

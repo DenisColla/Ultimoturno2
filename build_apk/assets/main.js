@@ -16,9 +16,9 @@
   const HERO_SAVE = 'turno.hero';
   const HEROES_SAVE = 'turno.heroes';
   const HEROES = [
-   {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.02, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
-   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto'},
+   {id:'edo', bonus:0, name:'Edo Ramo', world:1, unlockLevel:1, sex:'Uomo', build:1, scaleY:1.07, widthScale:1.00, hair:0, buzz:true, hairColor:3, hairColorHex:'#2b2522', skin:1, shirt:0, face:1, shirtColor:'#b81414', backEagle:true, goldChain:true, gait:'incerto', kit:'edo', pantsColor:'#20232b'},
+   {id:'salo', bonus:.03, name:'Salo Beriso', world:2, unlockLevel:4, sex:'Uomo', build:1, scaleY:0.92, widthScale:1.10, hair:1, whiteHair:true, hairColor:3, hairColorHex:'#eef1f6', skin:0, shirt:0, face:0, shirtColor:'#cfc7b4', backEagle:true, goldChain:false, gait:'incerto', kit:'salo', pantsColor:'#3b3a33'},
+   {id:'aaron', bonus:.06, name:'Aaron Velai', world:3, unlockLevel:7, sex:'Uomo', build:0, scaleY:1.06, widthScale:0.88, hair:2, hairColor:0, hairColorHex:'#5a3822', skin:1, shirt:0, face:2, shirtColor:'#1f262c', backEagle:true, goldChain:false, gait:'incerto', kit:'aaron', pantsColor:'#454a3d'},
    {id:'skanderbeg',name:'Skanderbeg',price:7000000,sword:true,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.06,widthScale:1.07,hair:0,hairColor:3,hairColorHex:'#a39c90',skin:1,shirt:0,face:2,shirtColor:'#58201f',gait:'incerto'},
    {id:'samurai',name:'Samurai',price:7000000,sword:true,style:1,bonus:0,world:0,sex:'Uomo',build:1,scaleY:1.02,widthScale:1.07,hair:0,hairColor:3,skin:1,shirt:0,face:2,shirtColor:'#2a1c1a',gait:'incerto'}
   ];
@@ -139,7 +139,11 @@
     uWetTime:{value:0}
   });
   const glCtx=renderer.getContext();
-  let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities);
+  let autoQuality=graphics.ceiling(window.navigator,renderer.capabilities),nextQuality='';
+  const headroom=graphics.headroom(autoQuality),topQuality=autoQuality;
+  // Heat reported by Android (TurnoHeat), read every five seconds of play.
+  const pacer=graphics.pacer();
+  let frameMode='cool',heat=0,heatClock=0;
   const useHalfRefl=renderer.capabilities?.isWebGL2&&!!glCtx?.getExtension?.('EXT_color_buffer_half_float');
   const reflectionRT=new T.WebGLRenderTarget(512,512,{
     type:useHalfRefl?T.HalfFloatType:T.UnsignedByteType,
@@ -178,6 +182,8 @@
     envScene.clear();
     if(studioEnvRT?.texture)scene.environment=studioEnvRT.texture;
   }
+  // The low profile has fewer lamps and no light pools: the sky makes up for them.
+  const skyOf=place=>(place?.journey?.light?.sky||0)*(quality.low?1.6:1);
   const DAY={hemi:1.65,sun:1.75,side:.74,exposure:1.06};
   const NIGHT={hemi:.74,sun:.10,side:.07,exposure:1.08,fog:0x07090d,density:{house:.086,ship:.078,office:.076,parliament:.038,empty:.055,openworld:.016},openHemi:1.8};
   const nightSky=new T.Color(NIGHT.fog),dayHemi=new T.Color(0xfff0da),dayGround=new T.Color(0xb5b7aa);
@@ -208,15 +214,19 @@
     sun.castShadow=!horror&&quality.high;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
-      scene.background=nightSky;scene.fog=new T.FogExp2(NIGHT.fog,fogDensity(kind));
+      const mood=world?.journey?.light||{};
+      nightSky.set(mood.haze||NIGHT.fog);
+      scene.background=nightSky;scene.fog=new T.FogExp2(mood.haze||NIGHT.fog,fogDensity(kind));
       // The open training floor has no lamps; the city's streets read like the outdoor parliament.
-      hemisphere.intensity=kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi;
+      hemisphere.intensity=skyOf(world)||(kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi);
       hemisphere.color.copy(nightHemi);hemisphere.groundColor.copy(nightGround);
-      sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=NIGHT.exposure;
+      sun.intensity=NIGHT.sun;sideLight.intensity=NIGHT.side;renderer.toneMappingExposure=mood.exposure||NIGHT.exposure;
+      window.ArcActors?.setRim?.(1);
       world?.setGlow?.(.42);return;
     }
     hemisphere.intensity=DAY.hemi;hemisphere.color.copy(dayHemi);hemisphere.groundColor.copy(dayGround);
     sun.intensity=DAY.sun;sideLight.intensity=DAY.side;renderer.toneMappingExposure=DAY.exposure;world?.setGlow?.(1);
+    window.ArcActors?.setRim?.(0);
     if (!skyCache.has(kind)) {
       const strip = document.createElement('canvas');
       strip.width=16;strip.height=256;
@@ -237,7 +247,7 @@
   let sensitivity=1, carried='', kick=0, hudClock=0;
   let pendingYaw=0,pendingPitch=0;
   let renderScale=Math.min(window.devicePixelRatio || 1,2.25);
-  let frameStat={age:0,sum:0,count:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
+  let frameStat={age:0,sum:0,count:0,slow:0}, viewWidth=0, viewHeight=0, cameraDistance=2.65, shoulderOffset=1.16;
   let heroTime=0;
   const player={x:0,y:0,z:0,currentFloorIndex:0,vy:0,yaw:0,vx:0,vz:0,speed:0,hp:100,maxHp:100,invulnerable:false};
   const prior={x:0,y:0,z:0,yaw:0};
@@ -255,6 +265,16 @@
   let hurtAge=HURT_TIME,hurtSide=0,hurtFront=0,shakeSide=0,shakeAngle=0,reticleShifted=false;
   let lastImpact=null,hitCount=0,heroHP=100,defeat=null;
   let blastAge=9,blastPower=0;
+  // The lens itself (camera-feel.js): field of view, boom length, directional kick, hit-stop.
+  const feel=window.UTCameraFeel.create({strength:()=>window.UTAccess?.shake??1,still:()=>reducedMotion.matches});
+  const feelState={aiming:false,firing:false,running:false,cutting:false,wide:false};
+  // A shock with a place in the world pushes the lens away from it.
+  function rock(power,at){
+    blastPower=power;blastAge=0;
+    if(at)feel.force(player.x-at.x,player.z-at.z,yaw,power*1.15,.45);
+  }
+  // Time stands still for a few frames. The partner's phone cannot wait: never in co-op.
+  function hitStop(kind){if(session?.mode!=='coop'&&!combat?.bulletCam.active)feel.stop(kind)}
   const reticleLayout=new ResizeObserver(()=>{aimLayoutDirty=true;});
   let aimLayoutDirty=true, lastShot=null, lastStepTime=-1;
   reticleLayout.observe(reticleNode.parentElement);
@@ -272,9 +292,19 @@
   }
   function ambienceRandom(){return (ambienceSeed=ambienceSeed*16807%2147483647)/2147483647}
   const TAUNT_URLS=window.UTRoster.protagonistTaunts.map(clip=>clip.file);
+  // Le registrazioni restano di Edo e dei due eroi con la spada; Salo e Aaron hanno
+  // le proprie battute, l'ultima di ogni lista accompagna l'abilità.
+  const TAUNT_BANKS={edo:{from:0,count:TAUNT_URLS.length,next:0,skill:-1}};
+  for(const id in window.UTRoster.heroLines){
+    const lines=window.UTRoster.heroLines[id];
+    TAUNT_BANKS[id]={from:TAUNT_URLS.length,count:lines.length-1,next:0,skill:TAUNT_URLS.length+lines.length-1};
+    for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text,line.caption)}
+  }
+  const tauntBank=mate=>TAUNT_BANKS[mate?mateHeroId:activeHero().id]||TAUNT_BANKS.edo;
+  let mateHeroId='edo',clue=null,dossier=null,coach=null;
   // undefined while loading, null only after a failed fetch or both decoders failed.
   const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
-  let tauntIndex=0, tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
+  let tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
   function loadBinary(url){
     if(typeof fetch==='function'){
       return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>loadBinaryXHR(url));
@@ -421,8 +451,7 @@
       splashLayer(buffer,.91+.065*first,.65,false,false,now,at||player);
     }
   }
-  const MUSIC_GAIN=.17,DUCK_GAIN=.07;
-  let musicBuffer=null,musicSource=null,musicBus=null,musicOrigin=0,musicOffset=0;
+  let music=null,musicTime=0;
   let distantBus=null,crySource=null,cryTimer=0,lastCry=-1;
   function filteredBus(cutoff,level,key){
     const filter=audio.createBiquadFilter(),gain=audio.createGain();
@@ -431,22 +460,13 @@
     return gain;
   }
   function warmAmbience(){
-    musicBus=filteredBus(850,0,'music');
-    distantBus=filteredBus(1700,.16,'ambient');
-    loadBinary('audio-music/dark_minor_pad.ogg').then(raw=>{
-      return decodeAudio(audio,raw);
-    }).then(buffer=>{
-      musicBuffer=window.UTAudio.loop(buffer);
-      if(!musicBuffer)throw Error('PCM');
-      startAmbience();
-    }).catch(()=>console.warn('Colonna sonora non disponibile'));
-  }
-  function musicLevel(level,seconds=.15){
-    if(!musicBus)return;
-    const gain=musicBus.gain,t=audio.currentTime;
-    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(t);
-    else{const current=gain.value;gain.cancelScheduledValues(t);gain.setValueAtTime(current,t);}
-    gain.linearRampToValueAtTime(level,t+seconds);
+    distantBus=filteredBus(1700,.16,'ambient');musicTime=0;
+    music=window.UTMusic.create({audio,bus:soundBus('music'),onReady:startAmbience,
+      load:async file=>{
+        const buffer=window.UTAudio.loop(await decodeAudio(audio,await loadBinary(file)));
+        if(!buffer)throw Error('PCM');
+        return buffer;
+      }});
   }
   function scheduleCry(){
     cryTimer=setTimeout(playDistantCry,14000+ambienceRandom()*8000);
@@ -467,23 +487,13 @@
   function startAmbience(){
     if(!audio||section!=='playing'||devicePaused||defeat)return;
     if(!cryTimer)scheduleCry();
-    if(!musicBuffer||musicSource)return;
-    const src=audio.createBufferSource();
-    src.buffer=musicBuffer;src.loop=true;src.connect(musicBus);
-    src.onended=()=>src.disconnect();
-    musicOrigin=audio.currentTime-musicOffset;musicSource=src;
-    src.start(0,musicOffset);duck(musicOffset ? .35 : .86);
+    if(music&&!music.playing){duck();music.start()}
   }
   function stopAmbience(keepPosition=false){
     environmentAudio?.stop();
     clearTimeout(cryTimer);cryTimer=0;
     if(crySource){const old=crySource;crySource=null;voiceAttempt(()=>old.stop())}
-    if(musicSource){
-      musicOffset=(audio.currentTime-musicOrigin)%musicBuffer.duration;
-      const old=musicSource;musicSource=null;
-      voiceAttempt(()=>musicLevel(0,.045));voiceAttempt(()=>old.stop(audio.currentTime+.05));
-    }
-    if(!keepPosition)musicOffset=0;
+    music?.stop(keepPosition);
   }
   // The host can retire a speaking enemy between two audio ticks. Never
   // let a delayed audio callback control the rig of a different enemy.
@@ -665,7 +675,7 @@
     },()=>{clearTimeout(deadline);settleTaunt(i,null)});
   }
   const clips=new Map(),mechanisms=new Set();
-  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false;
+  let bossSource=null,bossActor=null,bossTimer=0,splashCursor=0,tauntTimer=0,tauntFromMate=false,tauntSkill=false;
   const pendingTaunts=[];
   function decodeClip(entry){
     if(!audio||!entry.raw||entry.pending||entry.buffer)return;
@@ -700,7 +710,7 @@
     add(boss.voiceId||boss.id,boss.catchphrases);
     if(boss.levelGlobalIndex===LEVELS.length){
       const rival=window.UTRoster.finalRival;
-      add(rival.voiceId,rival.catchphrases);
+      add(rival.voiceId||rival.id,rival.catchphrases);
     }
     if(boss.phase2)add('baal',boss.phase2.catchphrases);
   }
@@ -719,7 +729,7 @@
   }
   function duck(seconds=.15){
     const speaking=window.UTAccess.voicesAudible&&(bossSource||activeTauntSource);
-    if(musicSource)musicLevel(speaking?DUCK_GAIN:MUSIC_GAIN,seconds);
+    music?.duck(speaking,seconds);
     voiceSpace?.priority(!!bossSource,!!activeTauntSource);
     if(distantBus)distantBus.gain.setTargetAtTime(speaking ? .038 : .16,audio.currentTime,.065);
   }
@@ -777,6 +787,9 @@
     if(section!=='playing'||defeat)return;
     const url='audio-boss/'+voiceId+'_'+line+'.ogg',clip=clips.get(url);
     const buf=clip?.buffer,duration=buf?.duration||window.UTRoster.speechSeconds[url]||2;
+    // Sotto la frase del boss c'è sempre la traduzione, su entrambi i telefoni.
+    const who=[...window.UTRoster.levelBosses,window.UTRoster.finalRival].find(b=>(b.voiceId||b.id)===voiceId),sense=who?.captions?.[line-1];
+    window.UTAccess.sense(text,sense);
     window.UTAccess.speak(actor,'boss',text,actor.root.name,actor.root.position,duration+.23);
     bossActor=actor;
     if(buf&&audio?.state==='running'){
@@ -793,8 +806,9 @@
     if(!pausing)pendingTaunts.length=0;
     else if(activeTauntSource&&audio.currentTime<activeTauntStart){
       // A pause during the head turn precedes the first audible sample.
-      tauntIndex=(tauntIndex+TAUNT_URLS.length-1)%TAUNT_URLS.length;
-      pendingTaunts.unshift(tauntFromMate);
+      const bank=tauntBank(tauntFromMate);
+      if(!tauntSkill)bank.next=(bank.next+bank.count-1)%bank.count;
+      pendingTaunts.unshift({mate:tauntFromMate,skill:tauntSkill});
     }
     if(activeTauntSource){try{activeTauntSource.onended=null;activeTauntSource.stop();activeTauntSource.disconnect();}catch(_){}activeTauntSource=null;}
     if(activeTauntGain){try{activeTauntGain.disconnect();}catch(_){}activeTauntGain=null;}
@@ -805,16 +819,18 @@
   function playTauntCue(){
     if(!pendingTaunts.length||activeTauntSource||tauntTimer||combat?.bulletCam.active||section!=='playing'||defeat||!hero)return;
     if(!TAUNT_URLS.length||(audio&&audio.state!=='running'&&audio.state!=='closed'))return;
-    let idx=tauntIndex;
+    const asked=pendingTaunts[0],bank=tauntBank(asked.mate&&!!combat?.mateActor),first=bank.from+bank.next;
+    const skill=asked.skill&&bank.skill>=0&&tauntBuffers[bank.skill]!==null;
+    let idx=skill?bank.skill:first;
     if(audio?.state==='running'){
       // A slower load cannot be overtaken by a later line. Skip only failed assets.
       while(tauntBuffers[idx]===null){
-        idx=(idx+1)%TAUNT_URLS.length;
-        if(idx===tauntIndex)break;
+        idx=bank.from+(idx-bank.from+1)%bank.count;
+        if(idx===first)break;
       }
       if(tauntBuffers[idx]===undefined)return;
     }
-    tauntFromMate=pendingTaunts.shift()&&!!combat?.mateActor;
+    pendingTaunts.shift();tauntFromMate=asked.mate&&!!combat?.mateActor;tauntSkill=skill;
     const buf=tauntBuffers[idx],generation=tauntGeneration,speaker=tauntFromMate?combat.mateActor:hero;
     const next=()=>{
       if(generation!==tauntGeneration)return;
@@ -846,7 +862,7 @@
       window.UTAccess.speak(speaker,'hero',idx+1,tauntFromMate?partnerName:activeHero().name,tauntFromMate?combat.partner:null,duration,.14);
       tauntTimer=setTimeout(next,1000*duration+140);
     }
-    tauntIndex=(idx+1)%TAUNT_URLS.length;
+    if(!skill)bank.next=(idx-bank.from+1)%bank.count;
   }
   function enableAudio(gesture) {
     try {
@@ -881,19 +897,50 @@
       menuAudio?.play('tap');
     }
   });
+  // Radio dell'archivio: una sola alla volta, sul canale delle voci. Con 0 si ferma.
+  let radio=null,radioAsk=0;
+  async function playRadio(level){
+    const ask=++radioAsk;
+    if(radio){try{radio.stop()}catch(_){}radio=null}
+    const file=level&&window.UTDossier.audio(level);
+    if(!file||!audio)return;
+    try{
+      const buffer=await decodeAudio(audio,await loadBinary(file));
+      if(ask!==radioAsk||audio.state!=='running')return;
+      const src=audio.createBufferSource();src.buffer=buffer;src.connect(soundBus('voices'));
+      src.onended=()=>{src.disconnect();if(radio===src)radio=null};radio=src;src.start();
+    }catch(error){console.warn('Radio non disponibile',error)}
+  }
+  /** Quello che i suggerimenti devono sapere, cinque volte al secondo. */
+  let strikes=0,strikeAt=-9;
+  function coachSense(s,dt){
+    const m=combat.motion;
+    s.sword=!!player.sword;s.sprinting=!!m.sprinting;s.rolling=!!m.rolling;
+    s.moved=!m.sprinting&&player.speed>.8?s.moved+dt:m.sprinting?0:s.moved;
+    s.heads=combat.headshots;s.strikes=strikes;s.broken=0;
+    s.near=99;for(const e of combat._npcs)if(e.hp>0&&Math.abs(e.p.y-player.y)<1.5)s.near=Math.min(s.near,Math.hypot(e.p.x-player.x,e.p.z-player.z));
+    s.prop=99;for(const p of world._props||[])if(p.satire&&p.destroyed)s.broken++;else if(p.satire&&!p.locked){const b=p.bounds;if(Math.abs(b.y1-player.y)<1.5)s.prop=Math.min(s.prop,Math.hypot((b.x1+b.x2)/2-player.x,(b.z1+b.z2)/2-player.z))}
+    const goal=combat.state().destination;s.goal=goal?Math.hypot(goal.x-player.x,goal.z-player.z):99;
+  }
   function cue(type, data={}) {
+    window.UTHaptics?.cue(type,data,player);
     if(type==='swordWave'){
       if(!data.partner){blastPower=.30;blastAge=0}
       if(audio?.state==='running')noiseCue('wave',data);
       return;
     }
     if(type==='swordSwing'){
+      if(!data.partner&&coach){const now=performance.now();strikes=now-strikeAt<1400?strikes+1:1;strikeAt=now}
       if(audio?.state==='running')noiseCue('sword',data);
       return;
     }
     if(type==='swordHit'){
       if(!data.wave&&section==='playing'&&audio?.state==='running')menuAudio?.play('contact',data.partner);
-      if(!data.partner&&(blastAge>=.9||blastPower<.21)){blastPower=.21;blastAge=0}
+      if(!data.partner){
+        if(blastAge>=.9||blastPower<.21){blastPower=.21;blastAge=0}
+        const d=data.direction;if(d&&!data.wave)feel.force(d.x,d.z,yaw,data.killed?.62:.4,-(d.y||0));
+        if(data.still)hitStop('delayed');
+      }
       return;
     }
     if(type==='mateShot'){
@@ -908,7 +955,7 @@
     if(type==='powerEnd'||type==='powerSites'||type==='structureHit')return;
     if(type==='collapse'){
       const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):30;
-      const power=clamp(1.1-d/40,0,.95);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.1-d/40,0,.95);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
       if(audio?.state==='running')noiseCue('crumble',{...data,blast:true});
       return;
     }
@@ -946,7 +993,7 @@
       restoreShoulder();ui.setBulletCam(false);resetInput();aimLayoutDirty=true;hudClock=1;
       playTauntCue();return;
     }
-    if(type==='taunt'){pendingTaunts.push(!!data?.partner);playTauntCue();return;}
+    if(type==='taunt'){pendingTaunts.push({mate:!!data?.partner,skill:false});playTauntCue();return;}
     if(type==='bossSpeech'){speakBoss(data);return;}
     if(type==='bossSilence'){if(!data.actor||bossActor===data.actor)silenceBoss();return;}
     if(type==='reload'&&playMechanism(data.weapon,data.duration))return;
@@ -984,22 +1031,45 @@
     if(type==='eliteMutation'){playScare(type,data.at);return}
     if(type==='ambush'){
       playScare(type,data.at);
-      if(data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z);const power=clamp(.75-d/12,.15,.6);if(power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}}
+      if(data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z);const power=clamp(.75-d/12,.15,.6);if(power>=blastPower*(1-blastAge/.9))rock(power,data.at);}
       return;
     }
     if(type==='gore'&&data.at){
       // A body bursting nearby shakes the lens like a small blast.
       const d=Math.hypot(data.at.x-player.x,data.at.y-player.y-1,data.at.z-player.z);
-      const power=clamp(1.05-d/8,0,.8);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.05-d/8,0,.8);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
       return;
     }
     if(type==='burst'&&data.at){
       // Nearby detonations rock the lens, scaled by distance.
       const d=Math.hypot(data.at.x-player.x,data.at.y-player.y-1,data.at.z-player.z);
-      const power=clamp(1.25-d/9,0,1);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0;}
+      const power=clamp(1.25-d/9,0,1);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at);
     }
+    if(type==='gadget'){
+      if(audio?.state==='running')gadgetSound(data);
+      return;
+    }
+    if(type==='ability'||type==='bossOpen'||type==='bossAct'||type==='reflect'){
+      const own=!data.partner;
+      if(type==='ability'){
+        // La battuta dell'abilità non aspetta: se qualcuno sta già parlando si salta.
+        if(!activeTauntSource&&!pendingTaunts.length)pendingTaunts.push({mate:!own,skill:true});
+        if(own&&data.ability===1&&(blastAge>=.9||blastPower<.42)){blastPower=.42;blastAge=0}
+        playTauntCue();
+      }else if(type==='reflect'&&own)hitStop('parry');
+      else if(type==='bossAct')rock(.3,data.at);
+      if(audio?.state==='running')heroicSound(type,data);
+      return;
+    }
+    if(type==='greed'||type==='papers'||type==='slogan'||type==='escape'){
+      if(type==='greed'&&data.at){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.42-d/20,0,.3);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at)}
+      if(audio?.state==='running')satireSound(type,data);
+      return;
+    }
+    if(type==='special'||type==='team')type='stage';
+    if(type==='kill'&&data.headshot&&!data.partner&&data.source!=='sword')hitStop('critical');
     if(type==='shot'){
-      hero?.cycleShot?.(data.weapon);
+      hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
       if(data.weapon==='shotgun')playMechanism(data.weapon,.66);
       const amplitude={pistol:.71,ak:.57,launcher:.90,shotgun:1,mp5:.38,m870:1,python:.95,scar:.72,barrett:1,m249:.55};
       kick=Math.min(1,Math.max(kick,amplitude[data.weapon]||.71));
@@ -1008,10 +1078,11 @@
     // Open world and samurai moves (docs §5, §7) reuse the existing tones:
     // a wave or the Twin Power is a stage chime, a Sentinel shield a hit.
     if(type==='shove'||type==='leap'){
-      if(data.at&&!data.partner){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.5-d/14,0,.35);if(power>.05&&power>=blastPower*(1-blastAge/.9)){blastPower=power;blastAge=0}}
+      if(data.at&&!data.partner){const d=Math.hypot(data.at.x-player.x,data.at.z-player.z),power=clamp(.5-d/14,0,.35);if(power>.05&&power>=blastPower*(1-blastAge/.9))rock(power,data.at)}
       return;
     }
-    if(type==='swordParry'&&!data.partner){blastPower=Math.max(blastPower*(1-Math.min(1,blastAge/.9)),data.perfect?.24:.14);blastAge=0}
+    if(type==='swordParry'&&!data.partner){blastPower=Math.max(blastPower*(1-Math.min(1,blastAge/.9)),data.perfect?.24:.14);blastAge=0;
+      if(data.at)feel.force(player.x-data.at.x,player.z-data.at.z,yaw,data.perfect?.7:.4,.5);if(data.perfect)hitStop('parry')}
     if(!audio||audio.state!=='running')return;
     if(type==='swordParry'||type==='swordCharge'&&data.phase==='release'){noiseCue('sword',data);return;}
     if(type==='wave'||type==='waveClear'||type==='twinPower'&&data.on||type==='mission'&&data.phase!=='end')type='stage';
@@ -1038,6 +1109,70 @@
     source.onended=()=>{source.disconnect();volume.disconnect();};
   }
 
+  // Something light leaves the head: a rising chirp, with two taps where it lands.
+  function gadgetSound(data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3,near=clamp(1.15-d/18,.1,1),t=audio.currentTime;
+    const volume=audio.createGain(),chirp=audio.createOscillator();
+    chirp.type='triangle';chirp.frequency.setValueAtTime(620,t);chirp.frequency.exponentialRampToValueAtTime(1650,t+.11);
+    volume.gain.setValueAtTime(.0001,t);volume.gain.exponentialRampToValueAtTime(.05*near,t+.012);volume.gain.exponentialRampToValueAtTime(.0001,t+.14);
+    for(const [at,g] of [[.74,.022],[.96,.011]]){
+      chirp.frequency.setValueAtTime(data.kind===1||data.kind===4?1250:340,t+at);
+      volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(g*near,t+at+.004);volume.gain.exponentialRampToValueAtTime(.0001,t+at+.05);
+    }
+    chirp.connect(volume);volume.connect(soundBus('effects'));chirp.start(t);chirp.stop(t+1.05);
+    chirp.onended=()=>{chirp.disconnect();volume.disconnect()};
+  }
+  // La satira ha i suoi suoni sintetici: monete e carta per mazzette e faldoni, gracchio nasale
+  // del megafono (una sillaba per parola dello slogan), sirena a due toni per la fuga.
+  function satireSound(type,data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):2,near=clamp(1.2-d/20,.06,1),t=audio.currentTime;
+    if(type==='greed'||type==='papers')noiseCue('swing',data);
+    if(type==='papers')return;
+    const tone=audio.createOscillator(),band=audio.createBiquadFilter(),volume=audio.createGain();
+    volume.gain.setValueAtTime(.0001,t);let end=.6;
+    const beat=(at,length,gain)=>{volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(gain*near,t+at+.012);volume.gain.exponentialRampToValueAtTime(.0001,t+at+length)};
+    if(type==='greed'){
+      tone.type='triangle';band.type='highpass';band.frequency.value=900;
+      for(let i=0;i<9;i++){const at=.05+i*.075;tone.frequency.setValueAtTime(1900+(i*619)%1700,t+at);beat(at,.065,.05*(1-i*.07))}
+      end=.8;
+    }else if(type==='slogan'){
+      const words=Math.min(8,String(data.text||'').split(' ').length||4);
+      tone.type='sawtooth';band.type='bandpass';band.frequency.value=1350;band.Q.value=3.2;
+      for(let i=0;i<words;i++){const at=i*.17,f=175+(i*37)%70;tone.frequency.setValueAtTime(f,t+at);tone.frequency.linearRampToValueAtTime(f*(i===words-1?1.5:.9),t+at+.13);beat(at,.15,.12)}
+      end=words*.17+.1;
+    }else{
+      if(data.phase==='end'&&data.late===false){cue('lift');return}
+      tone.type='square';band.type='lowpass';band.frequency.value=1500;
+      const tick=data.phase==='tick';
+      for(let i=0;i<(tick?1:4);i++){tone.frequency.setValueAtTime(tick?880:i%2?520:690,t+i*.3);beat(i*.3,tick?.12:.28,tick?.05:.06)}
+      end=tick?.2:1.3;
+    }
+    tone.connect(band);band.connect(volume);volume.connect(soundBus('effects'));tone.start(t);tone.stop(t+end);
+    tone.onended=()=>{tone.disconnect();band.disconnect();volume.disconnect()};
+  }
+  // Urlo, pacco, scatto, boss scoperto, cambio d'atto e valigetta respinta: toni brevi, nessun file.
+  function heroicSound(type,data){
+    const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):0,near=clamp(1.2-d/24,.1,1),t=audio.currentTime;
+    // [forma, filtro, frequenza del filtro, [inizio, durata, da, a, volume]…]
+    const S={
+      shout:['sawtooth','bandpass',880,[0,.5,210,120,.2],[.09,.42,318,176,.13]],
+      parcel:['triangle','highpass',500,[0,.07,900,1300,.05],[.1,.07,1100,1600,.05]],
+      sprint:['square','lowpass',1900,[0,.05,1500,900,.045],[.12,.05,1700,1000,.045],[.5,.16,620,1240,.05]],
+      bossOpen:['triangle','lowpass',3200,[0,.12,660,660,.07],[.12,.22,990,990,.07]],
+      bossAct:['sawtooth','lowpass',520,[0,.9,98,62,.17],[.05,.8,147,92,.09]],
+      reflect:['square','bandpass',2600,[0,.18,2350,1500,.12],[.02,.3,3300,2900,.06]]
+    }[type==='ability'?['','shout','parcel','sprint'][data.ability]:type];
+    if(type==='ability')noiseCue(data.ability===1?'wave':'swing',data);
+    const band=audio.createBiquadFilter();band.type=S[1];band.frequency.value=S[2];band.connect(soundBus('effects'));
+    let left=S.length-3;
+    for(let i=3;i<S.length;i++){
+      const [at,length,a,b,gain]=S[i],tone=audio.createOscillator(),volume=audio.createGain();
+      tone.type=S[0];tone.frequency.setValueAtTime(a,t+at);tone.frequency.exponentialRampToValueAtTime(b,t+at+length);
+      volume.gain.setValueAtTime(.0001,t+at);volume.gain.exponentialRampToValueAtTime(gain*near,t+at+.014);volume.gain.exponentialRampToValueAtTime(.0001,t+at+length);
+      tone.connect(volume);volume.connect(band);tone.start(t+at);tone.stop(t+at+length+.02);
+      tone.onended=()=>{tone.disconnect();volume.disconnect();if(!--left)band.disconnect()};
+    }
+  }
   // Filtered noise: a claw whooshing through air, or plaster and wood giving way.
   function noiseCue(type,data){
     const d=data.at?Math.hypot(data.at.x-player.x,data.at.z-player.z):3;
@@ -1083,7 +1218,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
+    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1100,11 +1235,12 @@
     Object.assign(prior,player);
     yaw=player.yaw;pitch=-.085;cameraDistance=2.65;shoulderOffset=1.16;kick=0;lastShot=null;lastStepTime=-1;
     hurtAge=HURT_TIME;hurtSide=hurtFront=shakeSide=shakeAngle=hitCount=0;defeat=lastImpact=null;blastAge=9;blastPower=0;
+    feel.reset();camera.fov=feel.fov;camera.updateProjectionMatrix();
     reticleNode.style.translate='';reticleShifted=false;
   }
   function cleanCombat(){
     voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
-    const previous=combat;combat=null;previous?.dispose();
+    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;playRadio(0);
   }
   function resetInput(){
     pendingYaw=pendingPitch=0;
@@ -1155,11 +1291,12 @@
   async function showChapter(id,kind,level,mode){
     const coop=mode==='coop';
     const screen=window.UTStory.play({
-      world:kind,look:kind==='house'?HEROES[0]:activeHero(),renderer,low:quality.low,
+      world:kind,look:kind==='house'||kind==='epilogue'?HEROES[0]:activeHero(),renderer,low:quality.low,
       audio,loadBinary,decode:decodeAudio,resize,coop,
       bus:audio?{voices:soundBus('voices'),ambient:soundBus('ambient'),effects:soundBus('effects')}:null,
       isPaused:()=>devicePaused||document.hidden||glCtx.isContextLost(),
-      leave:()=>{if(id===loadingId)menu()}
+      leave:()=>{if(id===loadingId)menu()},
+      closing:()=>menuAudio?.menu(true,2.4)
     });
     story=screen;
     try{await screen.finished}
@@ -1223,7 +1360,7 @@
       if(combat.guest){
         const s=combat.state(),open=!!session.open,w=Math.trunc(Number(s.wave)||1);
         const cleared=open?(won?(window.UTOpenWaves?.WAVES||6):Math.max(0,w-1)):0;
-        lek=window.ArcCombat?.coopLek?.(s.personalKills,cleared,open)||0;
+        lek=window.ArcCombat?.coopLek?.({earned:s.earned,waves:cleared,open,won,pairs:s.pairs})||0;
         if(lek)economy?.addPoints(lek);
       }else lek=combat.simulation?.creditCoopLek?.(!!won)||0;
     }catch(_){lek=0}
@@ -1251,6 +1388,11 @@
   function sendHUD(){
     if(!combat)return;
     const data=combat.state();
+    // The score follows the danger around the player, at most three times a second.
+    if(music?.playing&&audio.currentTime-musicTime>.35){
+      musicTime=audio.currentTime;
+      music.feed(window.UTMusic.danger(data,player,combat.actors()));
+    }
     setHealth(data.hp);
     if(data.weapon!==carried){hero.equip(data.weapon);carried=data.weapon;}
     if(data.destination){
@@ -1303,7 +1445,7 @@
       await nextFrame();await nextFrame();
       if(id!==loadingId)return;
     }
-    cleanCombat();
+    cleanCombat();settleQuality();
     splashCursor=0;ambienceSeed=727+level*391;lastCry=-1;
     // The city's wave 6 brings the final pair: warm the level-13 lines (and the rival's).
     warmLines(openWorld?window.UTRoster.levelBosses[LEVELS.length-1]:arcade?window.UTRoster.levelBosses[level-1]:null);
@@ -1314,7 +1456,7 @@
       makeWorld(kind,level,mode);
     }
     placeAtSpawn();
-    player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
+    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
@@ -1336,7 +1478,7 @@
       // 2.0: the partner wears its own wardrobe and Skanderbeg tier from the hello kit.
       const mateBase=HEROES.find(h=>h.id===request.info.mateId),mateKit=request.info.mateKit;
       const mateLook=mateBase&&Array.isArray(mateKit)?dressed(mateBase,mateKit[5],mateBase.sword?mateKit[1]:0):mateBase;
-      partnerName=mateLook?.name||'Compagno';
+      partnerName=mateLook?.name||'Compagno';mateHeroId=mateLook?.id||'edo';
       combat=window.UTCoopGame.create({...options,...request.info,mateLook,link:coopLink});
       Object.assign(prior,player);
     }else combat=window.ArcCombat.create(options);
@@ -1383,8 +1525,21 @@
     ui.showGame();startAmbience();
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
+    if((session.mode==='training'||session.mode==='arcade'&&session.level===1))coach=window.UTCoach?.create({sense:coachSense,show:ui.coach})||null;
     // Say where this place is and how it follows from the previous one.
-    if(world.journey)ui.banner?.(world.journey.enter);
+    if(world.journey){
+      ui.banner?.(world.journey.enter);
+      clue=window.UTStories?.create({scene,world,player,hero:activeHero().id,level:world.journey.level,tell(text,title){
+        ui.banner?.(title);window.UTAccess.tell('indizio',activeHero().name,text,Math.max(4,text.length*.062));
+        cue('mission',{phase:'start'});
+      }})||null;
+      if(session.mode!=='training'&&world.journey)dossier=window.UTDossier?.create({scene,world,player,level:world.journey.level,avoid:clue?.at,tell(entry,title){
+        ui.banner?.(title);cue('mission',{phase:'start'});
+        const seconds=Math.max(4,entry.text.length*.066);
+        window.UTAccess.tell('archivio',window.UTDossier.KINDS[entry.kind].name,entry.text,seconds,entry.original);
+        if(entry.kind==='radio')playRadio(world.journey.level);
+      }})||null;
+    }
   }
   function finish(won,stats) {
     if(!session||section!=='playing'&&!(section==='paused'&&session.mode==='coop'))return;
@@ -1395,7 +1550,11 @@
       const pair=session.mode==='coop',save=pair?coopProgress:progress;
       save.best[session.level]=Math.max(save.best[session.level]||0,Number(stats?.score)||0);
       save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,session.level+1));
-      if(!pair&&stats?.stars)save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      if(!pair&&stats?.stars){
+        stats.starLek=window.UTTeam.starLek(save.stars[session.level],stats.stars);
+        if(stats.starLek)economy.addPoints(stats.starLek);
+        save.stars[session.level]=Math.max(save.stars[session.level]|0,stats.stars);
+      }
       if(session.level===LEVELS.length)save.completed=true;
       try{localStorage.setItem(pair?COOP_SAVE:SAVE,JSON.stringify(save));}catch(_){}
       syncHeroUnlocks(true);
@@ -1403,11 +1562,19 @@
       if(pair)ui.setCoopProgress(save.unlocked);
       else ui.setProgress(save.unlocked);
     }
-    ui.finish(won,{...stats,level:session.level,mode:session.mode});
-    if(session.mode==='coop'){
-      voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
+    const ended=session,data={...stats,level:session.level,mode:session.mode};
+    const show=()=>{ui.finish(won,data);voiceAttempt(()=>cue(won?'win':'lose'))};
+    voiceAttempt(stopTauntAudio);
+    if(!window.UTStory?.epilogue(session.level,session.mode,won)){
+      if(session.mode==='coop'){voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience)}
+      show();return;
     }
-    voiceAttempt(stopTauntAudio);voiceAttempt(()=>cue(won?'win':'lose'));
+    // Il racconto si chiude prima del riepilogo: i premi sono già salvati qui sopra.
+    voiceAttempt(stopZombieAudio);voiceAttempt(stopAmbience);
+    showChapter(loadingId,'epilogue',session.level,session.mode).finally(()=>{
+      if(session!==ended||section!=='result')return;
+      menuAudio?.menu(false,.9);show();
+    });
   }
   // Open world: no campaign progress, only turno.openworld (docs §6). The host
   // (or the solo player) saved it inside combat; the guest saves its own copy.
@@ -1467,7 +1634,7 @@
     return false;
   }
   function scaleLimit(w,h){
-    return graphics.limit(quality.profile,w,h,window.devicePixelRatio);
+    return graphics.limit(quality.profile,w,h,window.devicePixelRatio)*graphics.heatScale(heat);
   }
   function applyQuality(mode){
     quality.mode=graphics.preference(mode);
@@ -1487,7 +1654,7 @@
       reflectionRT.dispose();bloomPass?.setSize(16,16);
       if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
     }
-    frameStat={age:0,sum:0,count:0};
+    frameStat={age:0,sum:0,count:0,slow:0};
     renderScale=scaleLimit(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight);
     resize(true);
     // Refresh the frozen backdrop while still paused. Never advance the simulation here.
@@ -1503,18 +1670,36 @@
     layoutFlag(w,h);
     if(quality.high)bloomPass?.setSize(Math.max(1,Math.round(w*renderScale)),Math.max(1,Math.round(h*renderScale)));
   }
+  function readHeat(dt){
+    if((heatClock-=dt)>0)return;
+    heatClock=5;
+    let now=0;
+    try{now=Math.max(0,Number(window.TurnoHeat?.level?.())||0)}catch(_){}
+    if(now!==heat){heat=now;window.UTDiag?.setHeat?.(heat);const max=scaleLimit(viewWidth,viewHeight);if(heat<2||renderScale>max){renderScale=max;resize(true)}}
+  }
   function adaptive(dt){
     if(section!=='playing'||dt<=0||dt>.85)return;
-    frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;
+    readHeat(dt);
+    frameStat.age+=dt;frameStat.sum+=dt;frameStat.count++;if(dt>.024)frameStat.slow++;
     if(frameStat.age<graphics.profiles[quality.profile].window)return;
     const ms=frameStat.sum*1000/frameStat.count,max=scaleLimit(viewWidth,viewHeight);
     const next=graphics.adapt(quality.profile,ms,renderScale,max);
+    if(quality.mode==='auto')nextQuality=headroom.feed(quality.profile,frameStat.age,ms,frameStat.slow/frameStat.count,renderScale>=max-.02&&heat<2,renderScale<=Math.min(graphics.profiles[quality.profile].min,max)+.02&&heat<2)||nextQuality;
     if(Math.abs(next-renderScale)>.015){renderScale=next;resize(true);}
-    frameStat={age:0,sum:0,count:0};
+    frameStat={age:0,sum:0,count:0,slow:0};
+  }
+  // Textures, shadows and mirrors change size only behind the loading screen.
+  function settleQuality(){
+    if(!nextQuality||quality.mode!=='auto')return;
+    const lower=graphics.ORDER.indexOf(nextQuality)<graphics.ORDER.indexOf(autoQuality);
+    graphics.memory.write(nextQuality,lower?autoQuality:'');
+    autoQuality=nextQuality;nextQuality='';applyQuality('auto');ui.setAutoQuality?.(autoQuality);
   }
   function processLook(dt){
-    pendingYaw-=(ui.input.lookX||0)*.0042*sensitivity;
-    pendingPitch=clamp(pendingPitch-(ui.input.lookY||0)*.0037*sensitivity,-.78-pitch,.66-pitch);
+    // Aiming down the lens turns more slowly, in step with the narrower view.
+    const fine=feelState.aiming?.62:1;
+    pendingYaw-=(ui.input.lookX||0)*.0042*sensitivity*fine;
+    pendingPitch=clamp(pendingPitch-(ui.input.lookY||0)*.0037*sensitivity*fine,-.78-pitch,.66-pitch);
     ui.input.lookX=0;ui.input.lookY=0;
     // Ordinary drags arrive in full. If Android batches a very fast swipe,
     // carry the excess to subsequent frames instead of teleporting the orbit.
@@ -1600,6 +1785,7 @@
       if(combat.bulletCam.active)return;
     }
     combat.update(dt);
+    clue?.update(dt);dossier?.update(dt);coach?.update(dt);
     if(section!=='playing')return;
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
@@ -1633,7 +1819,7 @@
       const covered=world.hasCeiling(player),blend=1-Math.exp(-dt*3.2);
       const density=covered?coveredFog(world.kind):world.journey?.air||(world.kind==='ship'?.025:.039);
       scene.fog.density+=(density-scene.fog.density)*blend;
-      hemisphere.intensity+=((covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44)-hemisphere.intensity)*blend;
+      hemisphere.intensity+=((skyOf(world)||(covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44))-hemisphere.intensity)*blend;
     }
     if(!atmosphere)return;
     const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&
@@ -1666,6 +1852,15 @@
   let lensRise=0;
   const lensContact={x:0,y:0,z:0,depth:0};
   const lensPrevious=new T.Vector3();
+  // Pick the shot for what the hero is doing and let the lens drift there.
+  function updateLens(dt){
+    const cutting=player.sword&&(combat.slashProgress??-1)>=0&&combat.slashProgress<.78,moves=window.UTSwordMoves?.moves;
+    feelState.cutting=cutting;feelState.wide=cutting&&!!moves?.[combat.slash]?.spin;
+    feelState.aiming=!!ui.input.aim&&!player.sword&&!combat.motion.rolling;
+    feelState.firing=!player.sword&&(ui.input.fire||kick>.2);feelState.running=!!combat.motion.sprinting&&player.speed>2;
+    feel.step(dt,feelState);
+    if(Math.abs(camera.fov-feel.fov)>.01){camera.fov=feel.fov;camera.updateProjectionMatrix()}
+  }
   function updateCamera(dt,snap=false,pose=player,preparing=false) {
     if((section!=='playing'&&!preparing)||defeat||combat?.bulletCam.active)return;
     const sn=Math.sin(yaw),cs=Math.cos(yaw),cp=Math.cos(pitch);
@@ -1675,7 +1870,7 @@
       const seconds=Math.min(.09,dt),aspect=camera.aspect,riding=onLift(),falling=player.vy<0;
       const scale=activeHero().scaleY||1;
       pivot.set(pose.x,pose.y+1.31*(.3+.7*scale),pose.z);
-      const reach=aspect<1?3.1:2.78;
+      const reach=(aspect<1?3.1:2.78)*(riding?1:feel.reach);
       const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360);
       const radius=Math.max(.105,Math.hypot(camera.near,halfHeight,aspect*halfHeight)+.017);
       // The Samurai stands further aside: his cuts happen right in front of him.
@@ -1822,6 +2017,8 @@
     const ray=aimRay.ray;
     const wall=world.rayDistance(ray.origin,ray.direction,45);
     const entity=combat.aimDistance(ray.origin,ray.direction,wall);
+    // The controller's stick turns more slowly across a body, so the sight can rest on it.
+    if(window.UTPad)window.UTPad.friction=entity==null?1:.6;
     // A wall between lens and elbow must not twist the wrists backwards.
     // Combat still clips the shot against the obstacle beside the player.
     const shoulderDepth=forward.set(player.x,player.y+1.38*(.3+.7*(activeHero().scaleY||1)),player.z).sub(ray.origin).dot(ray.direction);
@@ -1968,13 +2165,13 @@
   function drawScene(){
     const blasting=blastAge<.9&&blastPower>0;
     const intensity=reducedMotion.matches?0:window.UTAccess.shake;
-    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting)&&intensity>0;
+    const active=section==='playing'&&!combat?.bulletCam.active&&(hurtAge<HURT_TIME||blasting||feel.x||feel.y||feel.z)&&intensity>0;
     shakeAngle=0;
     if(active){
       const t=hurtAge, envelope=hurtAge<HURT_TIME?intensity*(1-t/HURT_TIME)**2:0;
       const b=blasting?intensity*blastPower*(1-blastAge/.9)**2:0;
-      shakeEuler.set((.049+.010*hurtFront)*Math.cos(30*t)*envelope+.075*b*Math.sin(41*blastAge),
-        -.047*shakeSide*Math.cos(23*t)*envelope+.05*b*Math.sin(33*blastAge+1.3),-.072*shakeSide*Math.cos(27*t)*envelope+.06*b*Math.sin(29*blastAge+.4),'YXZ');
+      shakeEuler.set(feel.x+(.049+.010*hurtFront)*Math.cos(30*t)*envelope+.044*b*Math.sin(41*blastAge),
+        feel.y-.047*shakeSide*Math.cos(23*t)*envelope+.028*b*Math.sin(33*blastAge+1.3),feel.z-.072*shakeSide*Math.cos(27*t)*envelope+.034*b*Math.sin(29*blastAge+.4),'YXZ');
       cleanRotation.copy(camera.quaternion);
       hitRotation.setFromEuler(shakeEuler);shakeAngle=hitRotation.angleTo(identityRotation);
       camera.quaternion.multiply(hitRotation);camera.updateMatrixWorld();
@@ -1982,7 +2179,7 @@
       const x=(shakenReticle.x-screenAim.x)*viewWidth*.5,y=(screenAim.y-shakenReticle.y)*viewHeight*.5;
       reticleNode.style.translate=x.toFixed(2)+'px '+y.toFixed(2)+'px';reticleShifted=true;
     }else if(reticleShifted){reticleNode.style.translate='';reticleShifted=false;}
-    const mirror=openView()?.reflections!==false;
+    const mirror=openView()?.reflections!==false&&!!world?.wet;
     if(quality.high&&mirror)renderFloorReflection();
     else if(quality.high)reflectionUniforms.uHasReflection.value=0;
     else if(quality.medium)reflectionUniforms.uWetTime.value=wetTime;
@@ -2077,6 +2274,7 @@
       return;
     }
     if(section!=='playing')return;
+    if(!pacer.due(t,frameMode,heat))return;
     const measured=clock>0,realDelta=measured?Math.max(0,(t-clock)/1000):STEP;clock=t;resize();
     const probe=window.UTDiag?.bench,probing=!!probe?.on;
     // Sum every pass of the frame while measuring; otherwise three.js resets at each pass.
@@ -2086,14 +2284,16 @@
     // Slow motion of the delayed cuts: ticks stay at 60 a second, each one
     // advances less, so blades and bodies move smoothly.
     const pace=cine.active?1:combat.stepSlow?.(realDelta)??1;
-    let dt=Math.min(realDelta,.4);
+    let dt=Math.min(realDelta,.4),live=dt;
     if(filmWeight&&!cine.active)restoreShoulder();
     adaptive(dt);
     if(cine.active){
       dt=combat.advanceBulletCam(realDelta,tick);
       acc=0;
     }else{
-      if(!defeat)processLook(dt);acc=Math.min(.14,acc+dt);
+      if(!defeat)processLook(dt);
+      // The hit-stop holds the simulation, never the player's own aim.
+      live=feel.freeze(dt);acc=Math.min(.14,acc+live);
       if(netSuspended&&session?.mode==='coop')acc=0;
       while(acc>=STEP&&section==='playing'){
         tick(STEP*pace);acc-=STEP;
@@ -2109,14 +2309,14 @@
     ui.setFilm(pace<1);
     const lens=1+.09*(filmTop<1?0:filmWeight);
     if(Math.abs(camera.zoom-lens)>1e-4){camera.zoom=lens;camera.updateProjectionMatrix()}
-    const flow=dt*pace;wetTime+=flow;
+    const flow=(cine.active?dt:live)*pace;wetTime+=flow;
     if(section==='playing'){
       const blend=cine.active?1:acc/STEP;
       smooth.x=prior.x+(player.x-prior.x)*blend;
       smooth.y=onLift()||player.vy<0?player.y:prior.y+(player.y-prior.y)*blend;
       smooth.z=prior.z+(player.z-prior.z)*blend;
       smooth.yaw=prior.yaw+shortest(player.yaw-prior.yaw)*blend;
-      if(cine.active)restoreShoulder();
+      if(cine.active)restoreShoulder();else updateLens(dt);
       updateCamera(dt,false,smooth);
       if(!cine.active)resolveAim();
       updateActor(Math.min(flow,.14),smooth);updateLaser();updateAtmosphere(flow);
@@ -2139,7 +2339,7 @@
         hurtAge,shakeAngle,hitCount,lastImpact},
       combat:combat?{...combat.state()}:null,camera:{...gameplayCam},frames,scale:renderScale,
       parliamentStage:world?.parliamentStage,hero:selectedHeroId,
-      quality:quality.profile,qualityMode:quality.mode,autoQuality,renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
+      quality:quality.profile,qualityMode:quality.mode,autoQuality,heat,frameMode,renderPixels:canvas.width*canvas.height,unlocked:progress.unlocked,coopUnlocked:coopProgress.unlocked,
       aim:combat?{target:{...impact},muzzle:haveMuzzle?{...shotFrom}:null,direction:haveMuzzle?{...shotDirection}:null,lastShot}:null,
       pickups:combat?.pickups()||[],
       resources:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
@@ -2151,7 +2351,7 @@
   }
   window.ArcGame={back,background,foreground,getSnapshot,
     // Diagnostics for automated checks; read-only access to the live scene.
-    debug:{scene,camera,renderer,atmosphere,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
+    debug:{scene,camera,renderer,atmosphere,finish,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.UTDiag?.log('grafica','Contesto WebGL perso');background();});
   canvas.addEventListener('webglcontextrestored',()=>{devicePaused=false;clock=0;resize(true);});
   window.addEventListener('resize',()=>resize(true));
@@ -2160,6 +2360,7 @@
   window.addEventListener('pageshow',foreground);
   window.addEventListener('focus',foreground);
   ui.setAutoQuality?.(autoQuality);
+  window.UTGyro?.attach(ui.input,()=>section==='playing'&&!combat?.bulletCam.active);
   ui.init({start,selectHero,buyHero,
     // 2.0: the wardrobe preview dresses a copy of the hero (start() rebuilds the actor on a new look).
     lookFor(id,look){const h=HEROES.find(v=>v.id===id);return h?dressed(h,look):null},
@@ -2178,12 +2379,14 @@
     stageRecord(level){return Number(progress.best[level])||0;},
     reload(){combat?.reload();sendHUD();},adrenaline(){combat?.useAdrenaline();sendHUD();},
     toggleTargets(){combat?.toggleTargets();sendHUD();},addEnemies(){combat?.addEnemies();sendHUD();},endTrainingEnemies(){stopZombieAudio();combat?.endTrainingEnemies();sendHUD();},
-    pause,resume,menu,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
+    pause,resume,menu,playRadio,skipStory(){story?.finish()},retry(){if(session)start({...session,retry:true});},
     next:nextLevel,
     settings(options){
       const v=Number(options.sensitivity);if(Number.isFinite(v))sensitivity=clamp(v,.25,3);
+      frameMode=options.frames==='max'?'max':'cool';
       applyQuality(options.quality);
     }});
+  window.UTPad?.attach(ui);
   ui.setHeroes?.(heroStates());
   ui.setProgress(progress.unlocked);ui.setCoopProgress?.(coopProgress.unlocked);resize(true);
   async function startVideo(){
@@ -2257,6 +2460,7 @@
     }
   }
   async function calibrateGraphics(){
+    const saved=graphics.memory.read();
     if(quality.mode!=='auto'||autoQuality==='low'||document.hidden||devicePaused)return;
     // Render the actual level behind the intro. No combat session, physics,
     // input or save writes. Warm textures and shaders before timing the frames.
@@ -2284,6 +2488,7 @@
       lightWorld(worldKind);
     }
     if(!available()||quality.mode!=='auto')return;
+    recommended=graphics.resume(topQuality,recommended,saved);headroom.bar(saved?.barred);
     if(recommended!==autoQuality){
       autoQuality=recommended;
       applyQuality('auto');

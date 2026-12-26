@@ -444,6 +444,7 @@
   metal(brass,0,1.69,-4.47,1.5,.07,.69);
   for(const s of [-1,1]){
    metal(brass,s*.61,1.1,-4.16,.025,.97,.017);
+   if(o.loose&&s>0)continue; // Nell'epilogo questo microfono si strappa.
    pipe(0x14141b,s*.47,1.77,-4.41,.03,.13,.03);
    pipe(0x242125,s*.4,1.94,-4.49,.021,.34,.021,0,-.55,.46*s);
    pipe(0x13181c,s*.33,2.09,-4.6,.052,.118,.052,0,-1.05,.37*s);
@@ -550,7 +551,11 @@
     if(shipboard)camera.rotateZ(Math.sin(time*1.11)*.016);
    }
   };
-  const act=(shipboard?ship:world==='office'?office:parliament)(T,k,framing);
+  let act;
+  if(world==='epilogue'){
+   Object.assign(framing,{loose:true,lines,heroRoot:hero.root,badRoot:villain.root});
+   parliament(T,k,framing);act=host.UTStoryEpilogue.act(T,{...k,scene},framing);
+  }else act=(shipboard?ship:world==='office'?office:parliament)(T,k,framing);
   k.seal();scene.add(hero.root,villain.root);
   camera.updateProjectionMatrix();
   function update(t,dt,heroMouth=0,villainMouth=0){

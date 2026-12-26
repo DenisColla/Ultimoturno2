@@ -144,13 +144,25 @@
     s(.08,.14,126,436,.37,.006);
     space(.54,.18);
    });
+   if(world==='epilogue'){
+    clip('snap',.46,.2,(s,space)=>{
+     s(0,.012,1900,7600,1,.0004);s(.004,.05,620,2400,.7,.001);s(.013,.03,2600,6900,.45,.001);
+     space(.5,.16);
+    });
+    clip('tear',1.02,.2,(s,space)=>{
+     s(0,.16,420,3200,.5,.05);s(.07,.03,1500,6800,1,.0006);s(.075,.19,90,340,.9,.002);
+     // Il fischio dell'impianto che resta senza microfono.
+     s(.1,.62,2380,2620,.3,.05,.4);s(.13,.21,700,5200,.3,.002);
+     space(.6,.2);
+    });
+   }
   }
   return bank;
  }
 
  function schedule({audio,world,lines,duration,when,offset=0,ambient,effects}){
   const sources=new Set();
-  if(!audio||!lines?.length||!(duration>offset)||!['house','ship','office','parliament'].includes(world))return {stop(){}};
+  if(!audio||!lines?.length||!(duration>offset)||!['house','ship','office','parliament','epilogue'].includes(world))return {stop(){}};
   let bank=banks.get(audio);
   if(!bank||bank.world!==world){
    bank={world,clips:make(audio,world)};
@@ -214,6 +226,12 @@
    case 'parliament':
     play('step',.25,.68);play('step',.92,.88);play('step',1.49);
     play('mic',last.start-.45);
+    break;
+   case 'epilogue':
+    for(let i=0;i<5;i++)play('step',.45+i*.78,.62+.07*i);
+    play('snap',lines[1].end+2.35);play('mic',lines[1].end+3.38,.5);
+    play('tear',lines[2].end+.98);play('mic',last.end+1.16,.8);
+    for(let i=0;i<6;i++)play('step',last.end+1.75+i*.62,.72-.08*i);
     break;
   }
   return {stop};

@@ -27,7 +27,7 @@ function send(){
  const packed=JSON.stringify(UTReplica.snapshot(hostGame,world)),packet=JSON.parse(packed);
  maxBytes=Math.max(maxBytes,packed.length);
  assert(packed.length<16*1024);
- if(!replica.apply(packet))throw new Error('Rejected host snapshot '+JSON.stringify([packet.t,packet.a.map(r=>r.slice(0,18)),packet.e]));
+ if(!replica.apply(packet))throw new Error('Rejected host snapshot '+JSON.stringify([packet.t,packet.a.map(r=>r.slice(0,20)),packet.e]));
  assert(!replica.apply(packet),'no duplicate frame events');
  assert.equal(replica.actors().length,hostGame.actors().length);
  return packet;
@@ -54,7 +54,7 @@ try{
  const initial=send();
  assert.equal(initial.x,0);
  assert.equal(new Set(initial.a.map(r=>r[1])).size,8);
- assert.equal(initial.a.length,8);assert(initial.a.every(r=>r.length===57));
+ assert.equal(initial.a.length,8);assert(initial.a.every(r=>r.length===60));
  assert(guest.getObjectByName('Villa · ospite').children.filter(o=>o.visible&&o.isGroup).length>=8);
  const next=()=>structuredClone({...initial,t:2});
  for(const mutate of [s=>s.v++,s=>s.l++,s=>s.p[0].push(-1),s=>s.w[0][0]=2000,s=>s.w[1].push([0,0,'!']),
@@ -318,7 +318,7 @@ for(const level of [6,7,13]){
  try{
   assert(replica.prepareStage());
   for(const [slot,recipe] of recipes.entries()){
-   const lookIndex=Number(recipe.visualRecipe.baseArchetype.slice(1))-1;
+   const lookIndex=Number((recipe.visualRecipe.baseArchetype||'z7').slice(1))-1;
    const e={slot,recipe,id:total+slot,isBoss:true,phase:1,duel:duo,lookIndex,eyeHeight:3,meleeDamage:25,
     model:{root:{name:recipe.displayName},eyeHeight:3.5,setBossPhase(){}},hp:duo?5100:4488,path:[],p:{x:0,y:0,z:0},yaw:0};
    game._npcs.push(e);

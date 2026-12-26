@@ -3,7 +3,7 @@
  'use strict';
  const KEY='turno.access.1',names={music:'Musica',voices:'Voci',effects:'Effetti',ambient:'Ambiente'};
  const defaults={music:100,voices:100,effects:100,ambient:100,muted:false,
-  shake:2,bulletCam:true,captions:'boss',direction:false};
+  shake:2,bulletCam:true,captions:'boss',direction:false,double:true};
  const prefs={...defaults};
  try{
   const saved=JSON.parse(host.localStorage.getItem(KEY)||'{}');
@@ -119,7 +119,7 @@
     const b=button(title,'choice',()=>{
      prefs[key]=id;
      for(const other of line.children)selected(other,other===b);
-     if(key==='captions')directions.disabled=id==='off';
+     if(key==='captions')directions.disabled=second.disabled=id==='off';
      save();
     },key+'-'+id);
     selected(b,id===prefs[key]);line.append(b);
@@ -135,7 +135,9 @@
   choice('shake','Scuotimento della visuale',[[0,'Nullo'],[1,'Lieve'],[2,'Pieno']]);
   visual.append(el('p','hint reducedNote','Il dispositivo ha disattivato lo scuotimento.'));
   toggle('bulletCam','Bullet Cam in singolo');
-  choice('captions','Sottotitoli in lingua originale',[['off','No'],['boss','Solo boss'],['all','Tutti']]);
+  choice('captions','Sottotitoli',[['off','No'],['boss','Solo boss'],['all','Tutti']]);
+  const second=toggle('double','Traduzione sotto la frase originale');
+  second.disabled=prefs.captions==='off';
   const directions=toggle('direction','Direzione delle voci');
   directions.disabled=prefs.captions==='off';
  }
@@ -165,8 +167,28 @@
    'audio-boss/world_3.ogg':[0,'Yalla, yalla…',2.52,'Yalla…',4.05,'Yalla, yalla!',5.44,'Allah… Allahu akbar! Yalla!']
   }
  };
+ // Senso in italiano delle frasi registrate in un'altra lingua: da qui parte ogni traduzione.
+ const senses=new Map(Object.entries({
+  'Po të qifsha robt!':'Ti fotto la stirpe!','O, më hëngsh mutin!':'Oh, mangiami la merda!','I robqiri i mutit!':'Bastardo di merda!',
+  'Pë, bythqir!':'Puah, stronzo!','Ah, mut muti!':'Ah, merda, merda!','Robqirat e mutit!':'Bastardi di merda!',
+  'Më hëngsh mutin!':'Mangiami la merda!','Bythqirat e mutit!':'Stronzi di merda!','Po këta bythqirat…':'Ma questi stronzi…',
+  'Ça mutin po thotë bythqiri?':'Che cazzo dice lo stronzo?','Lekët, lekët!':'I soldi, i soldi!',
+  'Do t’ju premtoj një pension më të lartë!':'Vi prometto una pensione più alta!','Një Shqipëri më të fortë!':'Un’Albania più forte!',
+  'Do bëheni të pasur me ne!':'Con noi diventerete ricchi!','Do bëheni me ne të pasur!':'Diventerete ricchi, con noi!','Të pasur do bëheni!':'Ricchi, diventerete!',
+  'Taksa zero!':'Zero tasse!','Zero taksa për të gjithë!':'Zero tasse per tutti!','Zero taksa për aktivitetet!':'Zero tasse per le imprese!',
+  'Jam artist, ore!':'Sono un artista, oh!','Jam artist!':'Sono un artista!','Lekë, drogë!':'Soldi, droga!','Lekë, drogë për gjithë!':'Soldi e droga per tutti!',
+  'Yalla, yalla…':'Andiamo, andiamo…','Yalla…':'Andiamo…','Yalla, yalla!':'Andiamo, andiamo!','Allah… Allahu akbar! Yalla!':'Dio… Dio è il più grande! Andiamo!'
+ }));
+ const same=(a,b)=>a.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')===b.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ const local=s=>host.UTLang?host.UTLang.t(s):s;
+ /** Riga sopra: la frase detta. Riga sotto: la traduzione, se serve a chi gioca. */
+ function lines(text){
+  if(/^\[.*\]$/.test(text))return [local(text),''];
+  const out=local(senses.get(text)||text);
+  return [text,prefs.double&&!same(out,text)?out:''];
+ }
  const cues=[],rank={zombie:1,hero:2,world:3,boss:3};
- let visible=null,lastPhrase='',lastBearing='',bubble,label,phrase,bearing;
+ let visible=null,lastPhrase='',lastBearing='',bubble,label,phrase,bearing,meaning;
  const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
  const bearings=['davanti','davanti a destra','a destra','dietro a destra','dietro','dietro a sinistra','a sinistra','davanti a sinistra'];
  function now(){return context?.state==='running'?context.currentTime:host.performance.now()/1000}
@@ -184,11 +206,11 @@
  function clear(){cues.length=0;hide()}
  function speak(owner,kind,id,name,position,duration,delay=0){
   if(prefs.captions==='off'||(prefs.captions==='boss'&&rank[kind]!==3))return;
-  const lines=kind==='boss'?[0,id]:words[kind]?.[id];
-  if(!lines||!owner)return;
+  const said=kind==='boss'?[0,id]:words[kind]?.[id];
+  if(!said||!owner)return;
   finish(owner);
   const start=now()+Math.max(0,delay);
-  cues.push({owner,kind,name:name||'Boss',position,start,end:start+duration,lines});
+  cues.push({owner,kind,name:name||'Boss',position,start,end:start+duration,lines:said});
  }
  // Called with the existing 20 Hz dialogue tick. Simultaneous lines share one
  // caption. Bosses have priority, then heroes, then the nearest speaking enemy.
@@ -211,6 +233,7 @@
   if(!bubble){
    bubble=host.document.getElementById('bossSpeech');label=host.document.getElementById('speechName');
    phrase=host.document.getElementById('speechText');bearing=host.document.getElementById('speechDirection');
+   meaning=host.document.getElementById('speechSense');
   }
   if(best!==visible){
    visible=best;label.textContent=best.name;bubble.dataset.speaker=best.kind;
@@ -219,7 +242,10 @@
   let i=0;
   while(i+2<best.lines.length&&best.lines[i+2]<=t-best.start)i+=2;
   const line=best.lines[i+1];
-  if(lastPhrase!==line)phrase.textContent=lastPhrase=line;
+  if(lastPhrase!==line){
+   const [top,under]=best.told?[local(line),'']:lines(lastPhrase=line);
+   lastPhrase=line;phrase.textContent=top;meaning.textContent=under;meaning.hidden=!under;
+  }
   const p=best.position;
   let dir=-1;
   if(p&&prefs.direction){
@@ -233,7 +259,15 @@
    }
   }
  }
- host.UTAccess={bus,samples,controls,stopPreview,speak,finish,update,clear,
+ // Battute proprie di Salo e Aaron: il testo arriva dal roster, dopo le registrazioni di Edo.
+ function heroLine(id,text,sense){words.hero[id]=[0,text];if(sense)senses.set(text,sense)}
+ // Testo di racconto: si legge nel fumetto anche con i sottotitoli spenti.
+ function tell(owner,name,text,seconds,original=''){
+  finish(owner);const start=now();
+  cues.push({owner,kind:'hero',name,position:null,start,end:start+seconds,lines:[0,original||text],told:!original});
+  if(original)senses.set(original,text);
+ }
+ host.UTAccess={heroLine,tell,lines,sense:(text,it)=>{if(it&&it!==text)senses.set(text,it)},bus,samples,controls,stopPreview,speak,finish,update,clear,
   get bulletCam(){return prefs.bulletCam},get shake(){return prefs.shake===1?.38:prefs.shake/2},
   get captions(){return prefs.captions},
   get voicesAudible(){return gain('voices')>0}

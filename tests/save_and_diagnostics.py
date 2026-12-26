@@ -18,7 +18,7 @@ BRIDGE = """window.TurnoSave={
 DATA = {'ultimo-turno.progress.1': json.dumps({'unlocked': 6, 'best': {'1': 900}, 'stars': {}, 'completed': False}), 'turno.lek': '3500000'}
 
 for device in ('phone', 'tablet'):
-    with visit(args.assets, device, args.browser, init_script=BRIDGE) as (_, page, failures, remote):
+    with visit(args.assets, device, args.browser, init_script=BRIDGE, full_menu=False) as (_, page, failures, remote):
         tap = lambda s: page.locator(s).tap()
         wait = lambda s: page.wait_for_function('s => ArcUI.screen===s', arg=s)
         text = lambda s: page.locator(s).text_content()

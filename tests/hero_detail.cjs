@@ -29,7 +29,7 @@ for(const hero of heroes){
  const get=name=>a.root.getObjectByName(name),hair=get('hair-'+hero.id);
  assert(hair&&hair.parent===get('head'));
  assert.equal(hair.geometry,mate.root.getObjectByName(hair.name).geometry);
- assert(get('gold-chain')&&get('eagle-decal'));
+ assert.equal(!!get('gold-chain')&&!!get('eagle-decal'),(hero.id)==='edo');
  const body=get('body'),cloth=get('cloth'),mouth=get('mouthRig');
  const weights=body.morphTargetInfluences;
  assert.equal(weights.length,3);

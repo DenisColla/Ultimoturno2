@@ -4,18 +4,22 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const src=path.resolve(__dirname,'../build_apk/assets');
 const T=global.THREE=require(path.join(src,'three.js'));
-for(const script of ['parliament','worlds'])require(path.join(src,script+'.js'));
+for(const script of ['camera-feel','parliament','worlds'])require(path.join(src,script+'.js'));
 const main=fs.readFileSync(path.join(src,'main.js'),'utf8');
 const start=main.lastIndexOf('  let ',main.indexOf('  function updateCamera('));
 const fragment=main.slice(start,main.indexOf('  // The shoulder spring'));
 assert(fragment.includes('function updateCamera('));
 const makeCamera=new Function('T','world','player','scaleY','aspect',`
  const camera=new T.PerspectiveCamera(54,aspect,.045,150),hero={root:{visible:true}},section='playing',gameplayCam={};
+ // Lens and boom change with the action while the camera slides along the walls.
+ const feel=UTCameraFeel.create(),poses=[{},{running:true},{cutting:true,wide:true},{aiming:true},{firing:true}];let beat=0,calm=false;
  const defeat=false,combat=null,onLift=()=>false,activeHero=()=>({scaleY}),clamp=T.MathUtils.clamp;
  let yaw=0,pitch=0,cameraDistance=2.65,shoulderOffset=1.16;
  const pivot=new T.Vector3(),forward=new T.Vector3(),arm=new T.Vector3(),camGoal=new T.Vector3(),focus=new T.Vector3();
  ${fragment}
- return {camera,pivot,hero,step(y,p,dt=1/60,snap=false){yaw=y;pitch=p;updateCamera(dt,snap);return camera.position}}
+ return {camera,pivot,hold(){calm=true;feel.reset();camera.fov=feel.fov;camera.updateProjectionMatrix();return this},hero,step(y,p,dt=1/60,snap=false){yaw=y;pitch=p;
+  if(!snap&&!calm&&dt>0){feel.step(dt,poses[(beat++/40|0)%poses.length]);camera.fov=feel.fov;camera.updateProjectionMatrix()}
+  updateCamera(dt,snap);return camera.position}}
 `);
 const previous=new T.Vector3(),anchor=new T.Vector3(),corner=new T.Vector3(),head=new T.Vector3();
 let count=0,maxTravel=0;
@@ -54,7 +58,8 @@ for(const kind of ['house','ship','office','parliament']){
   const spot={x:-7.20,y:0,z:12.36,vy:0};
   assert(world.move(spot,.01,.01,.28,true).x>spot.x);
   for(const aspect of [9/16,4/3,16/9,2340/1080,2.52,3.8])for(const scaleY of [.92,1.06,1.07]){
-   const rig=makeCamera(T,world,spot,scaleY,aspect);
+   // Here the hero stands still, and so must the lens.
+   const rig=makeCamera(T,world,spot,scaleY,aspect).hold();
    const yaw=1.63,dt=1/60;
    const eye=rig.step(yaw,-.085,dt,true);
    const stable=eye.clone();

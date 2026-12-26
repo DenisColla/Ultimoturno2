@@ -17,7 +17,7 @@ function memory(seed={}){
 const HOST_SAVE={'turno.heroUpgrades':{edo:{dmg:0,hp:0,spd:0},salo:{dmg:2,hp:3,spd:1},aaron:{dmg:0,hp:0,spd:0},skanderbeg:{tier:0}},
  'turno.wardrobe':{salo:[1,2,0,0,0]},'turno.heroes':['edo','salo']};
 const GUEST_SAVE={'turno.heroUpgrades':{skanderbeg:{tier:3}},'turno.wardrobe':{skanderbeg:[0,1,0,1]},'turno.wardrobeOwned':['knight.cloak.1']};
-const HOST_KIT=[2,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[2,3,0,0,0,[0,1,0,1]];
+const HOST_KIT=[6,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[6,3,0,0,0,[0,1,0,1]];
 
 // ---------------------------------------------------------------- 1. coop-link: hello and kit
 const linkSource=load('coop-link.js');
@@ -85,10 +85,10 @@ for(const mutate of [h=>{h[3][1]=4;return h},h=>{h[3][2]=1;return h},h=>{h[3][5]
 {
  const win={};vm.runInNewContext(linkSource,{window:win,setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){}});
  const api=win.UTCoop;
- assert.equal(JSON.stringify(api.localKit('edo')),'[2,0,0,0,0,[0,0,0,0,0]]');
- assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[2,0,0,0,0,[0,0,0,0]]');
- assert(api.kitValid('skanderbeg',[2,3,0,0,0,[0,1,0,1]]));
- assert(!api.kitValid('edo',[2,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[2,4,0,0,0,[0,0,0,0]]));
+ assert.equal(JSON.stringify(api.localKit('edo')),'[6,0,0,0,0,[0,0,0,0,0]]');
+ assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[6,0,0,0,0,[0,0,0,0]]');
+ assert(api.kitValid('skanderbeg',[6,3,0,0,0,[0,1,0,1]]));
+ assert(!api.kitValid('edo',[6,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[6,4,0,0,0,[0,0,0,0]]));
 }
 console.log('OK · hello 2.0 con kit ≤ '+KIT_MAX+' caratteri, kit applicato ai due telefoni, 1.9 rifiutata, 9 kit non validi rifiutati');
 
@@ -170,7 +170,7 @@ const H=p.host,G=p.guest,sim=p.sim;
 {
  const scene=new T.Scene(),world=ArcWorld.create('house',scene),h=hero('skanderbeg');
  const game=UTCoopGame.create({host:true,scene,world,player:{...world.spawn,yaw:0,vx:0,vy:0,vz:0,speed:0,sword:false,heroBonus:0},level:1,seed:1,
-  mateLook:dressed('skanderbeg',[2,0,0,0,0,[0,0,0,0]]),mateKit:[2,5,0,0,0,[0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
+  mateLook:dressed('skanderbeg',[6,0,0,0,0,[0,0,0,0]]),mateKit:[3,5,0,0,0,[0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
  assert.equal(game.partner.stats,undefined);assert.equal(game.mateSwordTier,0);
  game.dispose();world.dispose();void h;
 }
@@ -281,10 +281,8 @@ let mutations=0;
  assert.deepEqual(clean(G.world.open.powerList()),clean(H.world.open.powerList()),'siti dopo il crollo');
  assert.equal(p.rejected,0);
 }
-// Co-op Lek (D4): personal kills × 50 Lek, 750·w per cleared wave, once per match.
+// Co-op Lek (D4): the solo value, once per match.
 {
- assert.equal(ArcCombat.coopLek(10,2,true),(10*50+750+1500)*1000);
- assert.equal(ArcCombat.coopLek(10,2,false),500*1000);
  const eco=ArcEconomy,before=eco.points;
  const first=sim.creditCoopLek(false),second=sim.creditCoopLek(true);
  assert.equal(first,second);assert.equal(eco.points,before+first,'Lek accreditati due volte');

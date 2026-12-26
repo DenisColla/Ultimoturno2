@@ -76,12 +76,12 @@ h2{font-size:24px}
 .choice i,.optionRow i{color:#a7bdb2}
 .choice.chosen,.level.chosen,.tabBtn.chosen{border-color:var(--amber);color:var(--amber);background:#3b3d2c}
 .choice.chosen i{color:var(--amber)}
-.qualityChoices .choice{justify-content:space-between;padding:7px 9px;gap:4px}
+.qualityChoices .choice,.paceChoices .choice{justify-content:space-between;padding:7px 9px;gap:4px}
 .qualityChoices .choice i{font-size:12px}
 @media(max-width:370px){.qualityChoices .choice{padding-inline:6px}.qualityChoices .choice strong{font-size:16px}}
-.qualityChoices strong{font:700 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
-.qualityChoices small{display:block;color:#bdbec6;font-size:12px;font-weight:400;margin-top:3px}
-.qualityChoices .choice:not(.chosen) i{visibility:hidden}
+.qualityChoices strong,.paceChoices strong{font:700 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.qualityChoices small,.paceChoices small{display:block;color:#bdbec6;font-size:12px;font-weight:400;margin-top:3px}
+.qualityChoices .choice:not(.chosen) i,.paceChoices .choice:not(.chosen) i{visibility:hidden}
 @media(orientation:portrait) and (max-width:345px){
  .qualityChoices{grid-template-columns:1fr}
  .qualityChoices .choice span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -250,6 +250,8 @@ body[data-screen="pause"] .drawerBody>*{flex:none}
 .bossRail{flex:1;height:6px;background:#49282a;overflow:hidden}
 #bossBar{display:block;height:100%;background:linear-gradient(90deg,#b71e26,#ff6043);transform-origin:left;transition:transform 90ms linear}
 #bossMeter.charging{border-color:#ffb653;box-shadow:0 0 14px #ff7d3459}
+#bossMeter.open #bossBar{background:linear-gradient(90deg,#2fae6a,#9dffc4)}
+#bossMeter.immune #bossBar{background:linear-gradient(90deg,#4d7f92,#a9e4f4)}
 #bossMeter.charging #bossBar{background:linear-gradient(90deg,#dc3d20,#ffb943)}
 @media(max-width:680px){.bossHeader{font-size:13px;gap:5px}#bossValue{font-size:11px}#bossPhase{font-size:10px}}
 #overdrive{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 12px 7px;border-radius:5px;background:#0f2521e6;border:1px solid #7cead4aa;color:#9ff3de;font:700 15px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.04em;white-space:nowrap;box-shadow:0 0 14px #7cead433}
@@ -720,3 +722,18 @@ body:not([data-screen=play]) #diagOverlay{display:none}
 .saveConfirm[hidden]{display:none}
 .dataBtn{margin:8px 7px 0 0}
 .saveConfirm .dataBtn{margin:0}
+#sideNote{color:#8fdde6!important;font-weight:550}#sideNote[hidden]{display:none}
+/* Menu della prima partita, lingua, archivio e suggerimenti (docs/ECONOMIA_E_STORIA.md) */
+.homeLinks.first .later{display:none}
+#homeMore{opacity:.85}
+#archiveCount{margin-left:auto;color:#e8c983;font-size:.62em;letter-spacing:.03em}#archiveCount+i{margin-left:6px!important}
+#homeLang{display:flex;gap:4px;margin-top:8px}#homeLang[hidden]{display:none}
+#homeLang .choice{min-height:44px;padding:0 11px;font-size:14px;background:#101116b8;border:1px solid #ffffff2b;border-radius:4px;flex:1;justify-content:center}
+#homeLang .choice[aria-pressed=true]{border-color:#d9202b;background:#3a1317d9}
+.langChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dossierList{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px}
+.dossierCard{display:grid;gap:5px;align-content:start;padding:12px 13px;background:#1b1c22;border-left:3px solid #e8c983;border-radius:3px}
+.dossierCard small{color:#c3c3ca}.dossierCard strong{font:700 19px/1.1 'Barlow Condensed',sans-serif}.dossierCard p{margin:0;line-height:1.4}
+.dossierCard .original{font-style:italic;color:#ffe2a8}.dossierCard.missing{border-color:#4a4b53;opacity:.7}.dossierCard .soft{justify-self:start;min-height:44px}
+#coach{max-width:min(420px,60vw);padding:7px 14px;border-radius:5px;background:#14151be0;border-left:3px solid #f4c864;color:#fff;font:600 16px/1.2 'Barlow Condensed',Impact,sans-serif;text-align:center;pointer-events:none}#coach[hidden]{display:none}
+#banner:not([hidden])+#coach{display:none}

@@ -25,6 +25,10 @@
   // Severable parts: [damage-look part, its nodes, the node it hangs from].
   const LIMBS=[['armL',[EL,HL],SL],['armR',[ER,HR],SR],['thighL',[KL,FL],P],['thighR',[KR,FR],P],['head',[HD],NK]];
   const TRUNK=[P,NK];
+  // Muscle tone: for the first tenths of a second the body still tries to hold the pose
+  // it died in. [group of LIMBS that owns it (-1 trunk), a, b, strength]
+  const MUSCLES=[[0,SL,HL,.16],[1,SR,HR,.16],[2,P,FL,.30],[3,P,FR,.30],[2,NK,KL,.20],[3,NK,KR,.20],[4,P,HD,.24],[-1,KL,KR,.10]];
+  const TONE_TIME=.46,CLUTCH_TIME=.85,CLUTCH=.055;
   const GRAVITY=17.2,AIR=.982,GROUND=.8,ITER=6,H=1/60,VMAX=13,SLEEP_SPEED=.16,SLEEP_TIME=1.2,MAX_AWAKE=10,MAX_AWAKE_TIME=9;
   // Shot impulse: the struck nodes take force*K/mass, the whole body a small share.
   const K_HIT=.32,K_BODY=.011,K_BLAST=.055;
@@ -62,7 +66,14 @@
       }
       // A little disorder: a perfectly balanced limb (a shin standing upright) would never tip.
       for(let i=0;i<N*3;i++)if(i%3!==1)prev[i]-=(((tiltSeed=tiltSeed*16807%2147483647)/2147483647)-.5)*.3*H;
-      const r={actor,pos,prev,safe,inv,off,floor,fx,fz,ground,len,lenMax,pins:[],sleeping:false,still:0,awake:0,age:0,owner:opts.owner||null,
+      // `tone.limp` is the struck limb: it gives way at once, so the body folds toward it.
+      // `tone.clutch` (0 pelvis .. 1 neck) is the wound the hands reach for.
+      const held=opts.tone?new Float32Array(MUSCLES.length):null;
+      if(held)for(let i=0;i<MUSCLES.length;i++){
+        const a=MUSCLES[i][1]*3,b=MUSCLES[i][2]*3;
+        held[i]=MUSCLES[i][0]===opts.tone.limp&&opts.tone.limp>=0?0:Math.hypot(pos[a]-pos[b],pos[a+1]-pos[b+1],pos[a+2]-pos[b+2]);
+      }
+      const r={actor,held,limp:opts.tone?opts.tone.limp:-1,clutch:opts.tone&&Number.isFinite(opts.tone.clutch)?opts.tone.clutch:-1,pos,prev,safe,inv,off,floor,fx,fz,ground,len,lenMax,pins:[],sleeping:false,still:0,awake:0,age:0,owner:opts.owner||null,
         where:opts.where||null,onSleep:opts.onSleep||null,removed:false,baseFloor:base,
         wake(){if(r.removed)return;if(r.sleeping){r.sleeping=false;r.still=0;r.awake=0;limitAwake(r)}r.still=0},
         impulseAt,blast,push,pin,unpin,pose,nodes:()=>Array.from(pos)};
@@ -162,6 +173,7 @@
         prev[k]=pos[k];prev[k+1]=pos[k+1];prev[k+2]=pos[k+2];
         pos[k]+=vx;pos[k+1]+=vy-g;pos[k+2]+=vz;
       }
+      if(r.held)flex(r);
       for(let it=0;it<ITER;it++){
         for(let l=0;l<LINKS.length;l++){
           const L=LINKS[l],a=L[0],b=L[1];
@@ -213,6 +225,26 @@
       if(!sane){nanCount++;r.pos.set(r.safe);r.prev.set(r.safe);sleep(r);return}
       r.still=fastest<SLEEP_SPEED?r.still+H:0;
       if(r.still>=SLEEP_TIME||r.awake>=MAX_AWAKE_TIME)sleep(r);
+    }
+    // One gentle pull per step toward the held spans, fading to a dead weight.
+    function flex(r){
+      const pos=r.pos,inv=r.inv,off=r.off,tone=1-r.age/TONE_TIME;
+      if(tone>0)for(let i=0;i<MUSCLES.length;i++){
+        const M=MUSCLES[i],a=M[1],b=M[2],want=r.held[i];if(!(want>0)||off[a]||off[b])continue;
+        const ka=a*3,kb=b*3,dx=pos[kb]-pos[ka],dy=pos[kb+1]-pos[ka+1],dz=pos[kb+2]-pos[ka+2],w=inv[a]+inv[b];if(w<=0)continue;
+        const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,c=(d-want)/d*M[3]*tone/w;
+        pos[ka]+=dx*c*inv[a];pos[ka+1]+=dy*c*inv[a];pos[ka+2]+=dz*c*inv[a];
+        pos[kb]-=dx*c*inv[b];pos[kb+1]-=dy*c*inv[b];pos[kb+2]-=dz*c*inv[b];
+      }
+      const reach=1-r.age/CLUTCH_TIME;
+      if(r.clutch>=0&&reach>0){
+        const u=r.clutch,x=pos[0]+(pos[3]-pos[0])*u,y=pos[1]+(pos[4]-pos[1])*u,z=pos[2]+(pos[5]-pos[2])*u,pull=CLUTCH*Math.min(1,r.age*9)*reach;
+        for(let i=HL;i<=HR;i+=HR-HL){
+          if(off[i]||inv[i]===0||r.limp===(i===HL?0:1))continue;
+          const k=i*3;pos[k]+=(x-pos[k])*pull;pos[k+1]+=(y-pos[k+1])*pull;pos[k+2]+=(z-pos[k+2])*pull;
+        }
+      }
+      if(tone<=0&&(r.clutch<0||reach<=0))r.held=null;
     }
     // Knees bend only backwards and elbows only forwards, relative to the limb's
     // own frame (the trunk frame turned with the upper bone).

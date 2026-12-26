@@ -138,7 +138,7 @@ function cullingOf(packet){
  let live=0,corpses=0,far=0;
  for(const r of rows){
   // 128 ragdoll, 512 at rest: a resting body omits its 39 joint offsets.
-  assert.equal(r.length,(r[3]&128)&&!(r[3]&512)?19+39:19,'riga attore aperta');
+  assert.equal(r.length,(r[3]&128)&&!(r[3]&512)?21+39:21,'riga attore aperta');
   const kind=r[18]&7,boss=!!(r[3]&32),d=Math.hypot(r[6]/100-gx,r[8]/100-gz);
   if(r[4]>0){
    live++;
@@ -402,7 +402,7 @@ function direct(){
   assert.equal(p.rejected,0,'fotogrammi rifiutati con cadaveri e prop rotte');
   const rows=p.last.entities.a,rest=rows.filter(r=>r[3]&512),rag=rows.filter(r=>r[3]&128);
   if(rag.length)assert(rest.length>0,'nessun cadavere fermo marcato STILL');
-  for(const r of rest)assert.equal(r.length,19);
+  for(const r of rest)assert.equal(r.length,21);
   if(props.length){
    const frames=[];for(let i=0;i<40;i++){p.step(3);frames.push(p.last.entities.b.length)}
    // 2.0: in the city the periodic full list is replaced by the scene bitset B

@@ -85,4 +85,12 @@ for(const [world,cues] of Object.entries({
  schedule({...plan,offset:plan.duration}).stop();
  assert.equal(audio.sources.length,after);
 }
-console.log('OK · four story soundscapes, mix, cues, elapsed offsets and cleanup');
+{
+ // L'epilogo ha quattro battute: penna, contratto, strappo e microfono posato seguono le voci.
+ const audio=mock(),talk=[{start:4.2,end:9.57},{start:10.67,end:15.06},{start:20.46,end:22.75},{start:26.55,end:29.83}];
+ const track=schedule({audio,world:'epilogue',lines:talk,duration:39.03,when:1.04,offset:0,ambient,effects});
+ const at=audio.sources.slice(1).map(s=>+(s.when-1.04).toFixed(2));
+ assert.equal(at.length,15);for(const t of [17.41,18.44,23.73,30.99])assert(at.includes(t),t+' in '+at);
+ track.stop();
+}
+console.log('OK · five story soundscapes, mix, cues, elapsed offsets and cleanup');

@@ -10,9 +10,13 @@ Per rigenerare la traccia usare `python tools/render_arnaout.py`. Il percorso è
 
 Il video introduttivo resta muto. La musica entra nei 900 ms della transizione dal nero alla bandiera. Nella WebView del gioco le risorse sono locali e la riproduzione è abilitata all’avvio. Se il browser sospende l’audio, il primo gesto consente di riprenderlo. Il cambio di pannello non riavvia la traccia. Durante il caricamento la traccia resta in ascolto fino alla partenza effettiva, inclusa l’attesa del compagno. A quel punto si attenua in 760 ms mentre la musica del livello entra in 860 ms. La pausa sospende la musica del livello senza richiamare la bandiera.
 
+## Musica dei livelli
+
+Tre tracce sincronizzate seguono il pericolo: esplorazione, orda, boss. Regole e strumenti in [LUCE_E_MUSICA.md](LUCE_E_MUSICA.md).
+
 ## Formato
 
-Le 92 registrazioni sono in Ogg Opus, 5,3 MB invece dei 31,6 MB dei WAV. La frequenza originale e il numero di canali restano nei metadati. `audio-decode.js` decodifica alla frequenza della registrazione, senza ricampionarla due volte, e raccorda il punto di giunzione delle tracce in ciclo. I buffer arrivano al mixer e a `voice-space.js` come prima, quindi posizione, filtro e riverbero non cambiano.
+Le 138 registrazioni sono in Ogg Opus, 7,6 MB in tutto. La frequenza originale e il numero di canali restano nei metadati. `audio-decode.js` decodifica alla frequenza della registrazione, senza ricampionarla due volte, e raccorda il punto di giunzione delle tracce in ciclo. I buffer arrivano al mixer e a `voice-space.js` come prima, quindi posizione, filtro e riverbero non cambiano.
 
 Per aggiungere una registrazione: copiare il WAV nella cartella, eseguire `python tools/compress_audio.py` e poi `python tests/audio_codec.py`, che controlla che ogni file si decodifichi intero e alla sua frequenza.
 

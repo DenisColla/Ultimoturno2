@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 global.window=globalThis;
 const T=global.THREE=require('../build_apk/assets/three.js');
 T.TextureLoader.prototype.load=()=>new T.Texture();
-for(const name of ['stages','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
+for(const name of ['stages','satire-props','paper-fx','roster','actor-data','worlds','parliament','damage-look','enemy-rigs','actors','ragdoll','boss-encounters','combat'])
   require('../build_apk/assets/'+name+'.js');
 const actorFactory=ArcActors.create;
 ArcActors.create=(...args)=>{
@@ -16,9 +16,13 @@ ArcActors.create=(...args)=>{
 };
 const contact={at:new T.Vector3(),normal:new T.Vector3(0,0,-1),direction:new T.Vector3(0,0,1),zone:'torso'};
 function hit(game,e){
+  // Il Burocrate è protetto finché la timbratrice collegata è intera.
+  if(e.shielded)return e.sealId&&game._world.hitProp(e.sealId,999);
   contact.at.set(e.p.x,e.p.y+1,e.p.z);
   game._damage(e,e.maxHp,contact,'pistol');
 }
+// I boss cambiano atto a due soglie: un colpo non può saltarne una.
+function fell(game,e){for(let i=0;i<3&&e.hp>0;i++){for(const q of game._world._props)if(q.satire==='terminal'&&!q.destroyed)game._world.hitProp(q.id,999);game._world.update?.(1/60,[]);e.encounter.update(1/60,{...e.p,z:e.p.z+6,hp:100});hit(game,e)}}
 const totals=[14,22,26,31,34,36,38,41,43,46,48,50,54];
 const elites=[2,3,5,6,8,9,11,12];
 const gear=['mp5','m870','python','scar','barrett','m249'];
@@ -82,11 +86,12 @@ function exercise(level,mode){
     step(24);
     const a=game.liveBoss,b=game.liveRival;
     assert(!a.falling);
-    if(duel){assert(b&&!b.falling);hit(game,b);step();assert.equal(game.liveBoss,a);assert(!game.liveRival)}
-    hit(game,a);
-    if(level===6){
+    if(duel){assert(b&&!b.falling);fell(game,b);step();assert.equal(game.liveBoss,a);assert(!game.liveRival)}
+    if(level!==6)fell(game,a);
+    else{
+      hit(game,a);
       assert.equal(a.phase,2);assert.equal(a.hp,hp/2);assert.equal(a.maxHp,hp);
-      assert.equal(game.state().bossPhase,2);hit(game,a);
+      assert.equal(game.state().bossPhase,2);fell(game,a);
     }
     step(18);
     {
