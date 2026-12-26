@@ -5,12 +5,12 @@ nodes only for the skinned actors to run full waves without GPU rendering or fra
 """
 import argparse,json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);p.add_argument('--browser');p.add_argument('--report',type=Path);p.add_argument('--levels',type=int,nargs='+',default=list(range(1,10)));args=p.parse_args()
 spec=Path(__file__).with_suffix('.js').read_text();rows=[];expected=[12,18,22,26,28,30,32,34,36]
 with visit(args.source,'tablet',args.browser,False) as (_,page,failures,remote):
-    page.add_script_tag(url='https://appassets.androidplatform.net/assets/combat.js')
+    add_modules(page)
     page.evaluate("""() => {window.ArcActors={create:()=>({root:new THREE.Group(),update(){},dispose(){}})}}""")
     for level,defeat in [(n,False) for n in args.levels]+[(1,True)]:
         kind=['house','ship','office'][(level-1)//3]

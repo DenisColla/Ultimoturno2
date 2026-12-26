@@ -1,7 +1,7 @@
 """Fire along the sightline against every body zone in each of the six production skeletons."""
 import argparse
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 ap = argparse.ArgumentParser(description=__doc__);ap.add_argument('source',type=Path);ap.add_argument('--browser')
 args = ap.parse_args()
@@ -48,8 +48,7 @@ spec="""() => {
  ArcActors.create=original;return rows;
 }"""
 with visit(args.source,'phone',args.browser,False) as (_,p,errors,remote):
-    for src in ['actor-data.js','arcade-fx.js','damage-look.js','actors.js','combat.js']:
-        p.add_script_tag(url=src)
+    add_modules(p)
     result = p.evaluate(spec)
     print(result,flush=True)
     assert len(result)==6 and all(row['bodyZones']>=17 for row in result)

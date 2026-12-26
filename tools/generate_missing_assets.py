@@ -11,7 +11,6 @@ import argparse
 from hashlib import file_digest
 from pathlib import Path
 import json
-import wave
 import zlib
 from zipfile import ZipFile
 
@@ -25,6 +24,7 @@ import build_portraits
 import build_outfits
 import build_speech
 import build_horror_audio
+import compress_audio
 import render_arnaout
 
 
@@ -98,7 +98,7 @@ def verify_images():
 
 def verify_legacy():
     """CRC delle sole risorse non JS, senza aprire librerie o moduli mesh."""
-    allowed={f"assets/audio-player/taunt_{t['id']}.wav" for t in ROSTER['protagonistTaunts']}
+    allowed={f"assets/audio-player/taunt_{t['id']}.ogg" for t in ROSTER['protagonistTaunts']}
     allowed.add('assets/audio-zombie/voices.json')
     with ZipFile(apk_path()) as z:
         originals = [m for m in z.infolist() if m.filename.startswith('assets/') and not m.is_dir()]
@@ -142,7 +142,15 @@ def main(check_only=False, engine='auto'):
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
     menu=render_arnaout.generate(ASSETS,check_only)
-    paths=[*image_paths(),*voices,*sounds,menu,*recordings,*story_recordings()]
+    # The generators write WAV masters: only the compressed copies are shipped.
+    packed=[]
+    for p in (*sounds,menu):
+        if p.suffix=='.wav':
+            require(not check_only,f'WAV da comprimere: {p}')
+            master,p=p,compress_audio.compress(p)
+            master.unlink()
+        packed.append(p)
+    paths=[*image_paths(),*voices,*packed,*recordings,*story_recordings()]
     require(len(paths)==len(set(paths)), 'Percorsi duplicati')
     require(all(p.resolve().is_relative_to(ASSETS.resolve()) and p.stat().st_size for p in paths),
             'Asset mancante o esterno')
@@ -151,15 +159,13 @@ def main(check_only=False, engine='auto'):
         name=p.relative_to(ASSETS).as_posix()
         row={'file':name,'bytes':p.stat().st_size,'sha256':sha(p),
              'status':'regenerated' if name in original else 'new'}
-        if p.suffix=='.wav':
-            with wave.open(str(p),'rb') as w:
-                row.update(hz=w.getframerate(),channels=w.getnchannels(),
-                           seconds=round(w.getnframes()/w.getframerate(),6))
+        if p.suffix=='.ogg':
+            row.update(compress_audio.inspect(p))
         if p.suffix=='.webp':
             with Image.open(p) as im:
                 row.update(pixels=list(im.size),mode=im.mode)
         rows.append(row)
-    stats={ext:sum(p.suffix==ext for p in paths) for ext in ('.webp','.wav','.json')}
+    stats={ext:sum(p.suffix==ext for p in paths) for ext in ('.webp','.ogg','.json')}
     summary={'apk':source_name,'root':'build_apk/assets/','counts':stats,
              'original_files':source_count,'files':rows}
     if not check_only:

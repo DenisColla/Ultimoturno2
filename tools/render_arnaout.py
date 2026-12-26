@@ -7,6 +7,7 @@ from pathlib import Path
 import math
 import wave
 import numpy as np
+import compress_audio
 from scipy import signal
 
 RATE = 24000
@@ -110,8 +111,12 @@ def render():
     return np.rint(out * 32767).astype("<i2")
 
 
-def generate(assets=ASSETS, check_only=False):
+def generate(assets=ASSETS, check_only=False, force=False):
     path = assets / NAME
+    packed = path.with_suffix(".ogg")
+    if packed.is_file() and not force:
+        compress_audio.inspect(packed)
+        return packed
     if not check_only:
         pcm = render()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,4 +133,4 @@ def generate(assets=ASSETS, check_only=False):
 
 
 if __name__ == "__main__":
-    generate()
+    generate(force=True)

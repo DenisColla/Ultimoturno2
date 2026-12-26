@@ -1,7 +1,7 @@
 """Simulate the production pursuit logic and actual world colliders, including upper floors."""
 import argparse
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 SPEC = """({kind,descending}) => {
   const scene=new THREE.Scene(),world=ArcWorld.create(kind,scene);
@@ -40,7 +40,7 @@ if __name__ == '__main__':
     parser.add_argument('--worlds',nargs='+',default=['house','ship','office','empty'])
     args=parser.parse_args()
     with visit(args.assets,'tablet',args.browser,False) as (_,page,failures,_):
-        page.add_script_tag(url='combat.js')
+        add_modules(page)
         for name in args.worlds:
             for descending in ([False] if name=='empty' else [False, True]):
                 result=page.evaluate(SPEC, {'kind': name, 'descending': descending})

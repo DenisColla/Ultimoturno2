@@ -1,5 +1,6 @@
 /* Three playable rigs and the eight actual recordings. Run with Node. */
 'use strict';
+const recording=require('./recording.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const vm=require('node:vm');
@@ -14,19 +15,13 @@ const roster=vm.runInNewContext(main.match(/const HEROES = (\[[\s\S]*?\]);/)[1])
 assert.equal(roster.length,5);assert(roster[3].sword&&roster[4].sword);
 const heroes=roster.filter(h=>!h.sword);
 assert.equal(heroes.length,3);
-function wav(i){
- const bytes=fs.readFileSync(path.join(src,'audio-player','taunt_'+i+'.wav'));
- const fmt=bytes.indexOf('fmt ')+8,data=bytes.indexOf('data')+8;
- assert.equal(bytes.readUInt16LE(fmt),1);
- assert.equal(bytes.readUInt16LE(fmt+2),1);
- assert.equal(bytes.readUInt16LE(fmt+14),16);
- const sampleRate=bytes.readUInt32LE(fmt+4),length=bytes.readUInt32LE(data-4)/2;
- const samples=Float32Array.from({length},(_,i)=>bytes.readInt16LE(data+i*2)/32768);
+function voice(i){
+ const {sampleRate,samples}=recording(path.join(src,'audio-player','taunt_'+i+'.ogg')),length=samples.length;
  return {sampleRate,length,duration:length/sampleRate,reads:0,getChannelData(channel){
   assert.equal(channel,0);this.reads++;return samples;
  }};
 }
-const clips=Array.from({length:8},(_,i)=>wav(i+1));
+const clips=Array.from({length:8},(_,i)=>voice(i+1));
 const state={x:0,y:0,z:0,yaw:0,speed:0};
 for(const hero of heroes){
  const a=ArcActors.create(hero),mate=ArcActors.create(hero);

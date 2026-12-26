@@ -287,29 +287,7 @@
       xhr.onerror=()=>reject(new Error('XHR error'));xhr.send();
     });
   }
-  function decodeWavFallback(ctx,buf){
-    try{
-      const view=new DataView(buf);
-      if(view.byteLength<44||view.getUint32(0,false)!==0x52494646)return null;
-      let off=12,ch=1,rate=44100,bits=16;
-      while(off+8<=view.byteLength){
-        const id=view.getUint32(off,false),sz=view.getUint32(off+4,true),next=off+8+sz+(sz&1);
-        if(id===0x666d7420&&sz>=16){ch=view.getUint16(off+10,true);rate=view.getUint32(off+12,true);bits=view.getUint16(off+22,true);}
-        else if(id===0x64617461&&bits===16){
-          const frames=Math.floor(sz/(2*ch));if(!frames||ch<1||ch>2)return null;
-          // Retain native rates and stereo reflections without expanding the pad to 48 kHz.
-          const out=ctx.createBuffer(ch,frames,rate),dataStart=off+8;
-          for(let c=0;c<ch;c++){
-            const dst=out.getChannelData(c);
-            for(let i=0;i<frames;i++)dst[i]=view.getInt16(dataStart+(i*ch+c)*2,true)/32768;
-          }
-          return out;
-        }
-        off=next;
-      }
-    }catch(_){}
-    return null;
-  }
+  const decodeAudio=window.UTAudio.decode;
   function settleTaunt(i,buffer){
     if(tauntBuffers[i]!==undefined)return;
     tauntBuffers[i]=buffer||null;
@@ -319,12 +297,7 @@
     if(!audio||!tauntRaw[i])return;
     const raw=tauntRaw[i];
     tauntRaw[i]=null; // only one decode per recording, even across repeated gestures
-    const done=buffer=>{clearTimeout(deadline);settleTaunt(i,buffer)};
-    const fail=()=>{if(tauntBuffers[i]===undefined)done(decodeWavFallback(audio,raw))};
-    const deadline=setTimeout(fail,8000);
-    try{
-      audio.decodeAudioData(raw.slice(0),done,fail)?.then(done,fail);
-    }catch(_){fail();}
+    decodeAudio(audio,raw).then(buffer=>settleTaunt(i,buffer));
   }
   const MAX_ACTIVE_ZOMBIE_VOICES=2;
   const voiceBanks=[],voiceFiles=new Map(),voiceSlots=[],distantCalls=[];
@@ -344,10 +317,13 @@
   }
   function decodePCM(file){
     if(!audio||!file.raw)return;
-    file.buffer=decodeWavFallback(audio,file.raw);file.raw=null;
-    if(file.speech&&file.buffer){
-      file.duration=file.buffer.duration;file.envelope=speechEnvelope(file.buffer);
-    }
+    const raw=file.raw;file.raw=null;
+    decodeAudio(audio,raw).then(buffer=>{
+      if(file.speech&&buffer){
+        file.duration=buffer.duration;file.envelope=speechEnvelope(buffer);
+      }
+      file.buffer=buffer;
+    });
   }
   function loadVoice(name){
     if(!voiceFiles.has(name)){
@@ -363,7 +339,7 @@
     for(const name of banks.distant)distantCalls.push(loadVoice(name));
   }).catch(()=>console.warn('Banco voci zombie non disponibile'));
   const splashSlots=[],splashFiles=Array.from({length:4},(_,i)=>{
-    const file={raw:null,buffer:null},url='audio-sfx/gore_splash_'+(i+1)+'.wav';
+    const file={raw:null,buffer:null},url='audio-sfx/gore_splash_'+(i+1)+'.ogg';
     loadBinary(url).then(data=>{file.raw=data;decodePCM(file)})
       .catch(()=>console.warn('Effetto audio non disponibile',url));
     return file;
@@ -456,8 +432,10 @@
   function warmAmbience(){
     musicBus=filteredBus(850,0,'music');
     distantBus=filteredBus(1700,.16,'ambient');
-    loadBinary('audio-music/dark_minor_pad.wav').then(raw=>{
-      musicBuffer=decodeWavFallback(audio,raw);
+    loadBinary('audio-music/dark_minor_pad.ogg').then(raw=>{
+      return decodeAudio(audio,raw);
+    }).then(buffer=>{
+      musicBuffer=window.UTAudio.loop(buffer);
       if(!musicBuffer)throw Error('PCM');
       startAmbience();
     }).catch(()=>console.warn('Colonna sonora non disponibile'));
@@ -700,8 +678,7 @@
       entry.duration=buffer.duration;entry.envelope=speechEnvelope(buffer);
       if(pendingWorldSpeech&&clips.get(worldLine)===entry)startWorldSpeech();
     }
-    const fail=()=>done(decodeWavFallback(audio,raw));
-    try{audio.decodeAudioData(raw.slice(0),done,fail)?.catch(()=>{});}catch(_){fail()}
+    decodeAudio(audio,raw).then(done);
   }
   function queueClip(url,speech){
     if(clips.has(url))return;
@@ -712,13 +689,13 @@
       entry.raw=raw;decodeClip(entry);
     }).catch(()=>{if(clips.get(url)===entry)clips.delete(url)});
   }
-  for(let n=1;n<=3;n++)queueClip('audio-sfx/reload_'+n+'.wav',false);
+  for(let n=1;n<=3;n++)queueClip('audio-sfx/reload_'+n+'.ogg',false);
   function warmLines(boss){
     for(const url of clips.keys())if(clips.get(url).speech)clips.delete(url);
     worldLine=boss?.worldVoice||null;
     if(!boss)return;
     if(worldLine){voiceSpace?.openRoom();queueClip(worldLine,true);return}
-    const add=(id,lines)=>lines.forEach((_,i)=>queueClip('audio-boss/'+id+'_'+(i+1)+'.wav',true));
+    const add=(id,lines)=>lines.forEach((_,i)=>queueClip('audio-boss/'+id+'_'+(i+1)+'.ogg',true));
     add(boss.voiceId||boss.id,boss.catchphrases);
     if(boss.levelGlobalIndex===LEVELS.length){
       const rival=window.UTRoster.finalRival;
@@ -729,7 +706,7 @@
   function playMechanism(id,seconds){
     if(audio?.state!=='running')return false;
     const n=id==='pistol'||id==='python'?1:id==='barrett'||id==='m870'||id==='shotgun'?2:3;
-    const buffer=clips.get('audio-sfx/reload_'+n+'.wav')?.buffer;
+    const buffer=clips.get('audio-sfx/reload_'+n+'.ogg')?.buffer;
     if(!buffer)return false;
     const src=audio.createBufferSource(),gain=audio.createGain();
     src.buffer=buffer;src.playbackRate.value=clamp(buffer.duration/(seconds*.8),.68,1.9);
@@ -797,7 +774,7 @@
     }
     silenceBoss();
     if(section!=='playing'||defeat)return;
-    const url='audio-boss/'+voiceId+'_'+line+'.wav',clip=clips.get(url);
+    const url='audio-boss/'+voiceId+'_'+line+'.ogg',clip=clips.get(url);
     const buf=clip?.buffer,duration=buf?.duration||window.UTRoster.speechSeconds[url]||2;
     window.UTAccess.speak(actor,'boss',text,actor.root.name,actor.root.position,duration+.23);
     bossActor=actor;
@@ -882,7 +859,7 @@
         noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.15),audio.sampleRate);
         const chan=noise.getChannelData(0);for(let i=0;i<chan.length;i++)chan[i]=ambienceRandom()*2-1;
         warmZombieVoices();warmSplashes();warmAmbience();
-        voiceAttempt(()=>{menuAudio=window.UTMenuSound?.create(audio,loadBinary,decodeWavFallback,soundBus('music'),soundBus('effects'));showMenuAudio()});
+        voiceAttempt(()=>{menuAudio=window.UTMenuSound?.create(audio,loadBinary,decodeAudio,soundBus('music'),soundBus('effects'));showMenuAudio()});
         voiceAttempt(()=>{environmentAudio=window.UTEnvironmentSFX?.create(audio,soundBus('ambient'))});
         window.UTAccess.samples(audio,{
           music:()=>menuAudio?.sample(),voices:()=>tauntBuffers[4],
@@ -1178,7 +1155,7 @@
     const coop=mode==='coop';
     const screen=window.UTStory.play({
       world:kind,look:kind==='house'?HEROES[0]:activeHero(),renderer,low:quality.low,
-      audio,loadBinary,decode:decodeWavFallback,resize,coop,
+      audio,loadBinary,decode:decodeAudio,resize,coop,
       bus:audio?{voices:soundBus('voices'),ambient:soundBus('ambient'),effects:soundBus('effects')}:null,
       isPaused:()=>devicePaused||document.hidden||glCtx.isContextLost(),
       leave:()=>{if(id===loadingId)menu()}

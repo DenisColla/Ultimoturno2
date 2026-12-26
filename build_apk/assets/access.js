@@ -160,9 +160,9 @@
    5:[0,'Taksa zero!',1.63,'Zero taksa për të gjithë!',3.72,'Zero taksa për aktivitetet!',5.87,'Zero!']
   },
   world:{
-   'audio-boss/world_1.wav':[0,'[Urlo]',2.17,'Jam artist, ore!',3.82,'Jam artist!',5.05,'Jam artist!'],
-   'audio-boss/world_2.wav':[0,'Eh…',1.22,'Lekë, drogë!',2.55,'Lekë, drogë për gjithë!',4.33,'Lekë, drogë për gjithë!'],
-   'audio-boss/world_3.wav':[0,'Yalla, yalla…',2.52,'Yalla…',4.05,'Yalla, yalla!',5.44,'Allah… Allahu akbar! Yalla!']
+   'audio-boss/world_1.ogg':[0,'[Urlo]',2.17,'Jam artist, ore!',3.82,'Jam artist!',5.05,'Jam artist!'],
+   'audio-boss/world_2.ogg':[0,'Eh…',1.22,'Lekë, drogë!',2.55,'Lekë, drogë për gjithë!',4.33,'Lekë, drogë për gjithë!'],
+   'audio-boss/world_3.ogg':[0,'Yalla, yalla…',2.52,'Yalla…',4.05,'Yalla, yalla!',5.44,'Allah… Allahu akbar! Yalla!']
   }
  };
  const cues=[],rank={zombie:1,hero:2,world:3,boss:3};

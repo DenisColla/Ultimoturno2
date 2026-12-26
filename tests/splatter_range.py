@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
@@ -67,8 +67,7 @@ build_scene = """() => {
 def capture(source, label):
     results = {}
     with visit(source, 'phone', options.browser, render=False) as (_, page, errors, remote):
-        for name in ('actor-data.js', 'arcade-fx.js', 'actors.js'):
-            page.add_script_tag(url=base + name)
+        add_modules(page)
         page.evaluate(build_scene)
         page.wait_for_load_state('networkidle')
         for distance in (4, 10):

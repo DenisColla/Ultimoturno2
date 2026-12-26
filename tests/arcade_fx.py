@@ -2,7 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import json
-from game_harness import visit
+from game_harness import add_modules, visit
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
@@ -10,7 +10,7 @@ parser.add_argument('--browser')
 parser.add_argument('--images', type=Path)
 args = parser.parse_args()
 with visit(args.source, 'tablet', args.browser, render=False) as (_, page, errors, remote):
-    page.add_script_tag(url='https://appassets.androidplatform.net/assets/arcade-fx.js')
+    add_modules(page)
     table = page.evaluate("""() => {
       const T=THREE;
       const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});

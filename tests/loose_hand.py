@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
@@ -85,8 +85,7 @@ spec = """() => {
  return rows;
 }"""
 with visit(args.source, 'phone', args.browser, False) as (_, page, errors, remote):
-    for src in ['actor-data.js', 'arcade-fx.js', 'damage-look.js', 'actors.js', 'loose-hand.js']:
-        page.add_script_tag(url=src)
+    add_modules(page)
     result = page.evaluate(spec)
     print(json.dumps(result), flush=True)
     assert len(result) == 30

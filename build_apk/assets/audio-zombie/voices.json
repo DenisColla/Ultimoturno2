@@ -1,27 +1,27 @@
 {
   "1": [
-    "zombie_1.wav"
+    "zombie_1.ogg"
   ],
   "2": [
-    "zombie_2.wav"
+    "zombie_2.ogg"
   ],
   "3": [
-    "zombie_3.wav"
+    "zombie_3.ogg"
   ],
   "4": [
-    "zombie_4.wav"
+    "zombie_4.ogg"
   ],
   "5": [
-    "zombie_5.wav"
+    "zombie_5.ogg"
   ],
   "6": [],
   "7": [],
   "8": [],
   "distant": [
-    "corridor_1.wav",
-    "corridor_2.wav",
-    "corridor_3.wav",
-    "corridor_4.wav",
-    "corridor_5.wav"
+    "corridor_1.ogg",
+    "corridor_2.ogg",
+    "corridor_3.ogg",
+    "corridor_4.ogg",
+    "corridor_5.ogg"
   ]
 }

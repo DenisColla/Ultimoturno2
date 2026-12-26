@@ -10,6 +10,8 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree
 
+import firma
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'native' / 'AndroidManifest.xml'
@@ -45,7 +47,18 @@ def relay_endpoint(value):
     return value
 
 
-def variant_manifest(variant, destination, relay_url=''):
+def site_address(value):
+    """Official download site, fixed at build time. Only a plain HTTPS folder."""
+    if value == '':
+        return value
+    label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    match = re.fullmatch(rf'https://((?:{label}\.)+[a-z]{{2,63}})((?:/[A-Za-z0-9_-]+)*)/?', value)
+    if not match or len(match[1]) > 253:
+        raise argparse.ArgumentTypeError('Usa https://nome.dominio oppure https://nome.dominio/cartella')
+    return f'https://{match[1]}{match[2]}/'
+
+
+def variant_manifest(variant, destination, relay_url='', site_url=''):
     tree = ElementTree.parse(MANIFEST)
     app = tree.getroot()
     if app.get('package') != BASE_PACKAGE:
@@ -63,6 +76,11 @@ def variant_manifest(variant, destination, relay_url=''):
         if relay_url:
             ElementTree.SubElement(app.find('application'), 'meta-data', {
                 ANDROID + 'name': BASE_PACKAGE + '.RELAY', ANDROID + 'value': relay_endpoint(relay_url)})
+    if site_url:
+        # Offline variants may still open the site in the browser; only the
+        # network variants can read the version file by themselves.
+        ElementTree.SubElement(app.find('application'), 'meta-data', {
+            ANDROID + 'name': BASE_PACKAGE + '.SITE', ANDROID + 'value': site_address(site_url)})
     app.set('package', package)
     app.find('application').set(ANDROID + 'label', label)
     if variant == 'online':
@@ -94,7 +112,12 @@ def require_file(file):
 
 
 def verify(apk, args):
-    print(run(*android_executable(args.apksigner), 'verify', '--verbose', '--print-certs', apk, capture=True))
+    report = run(*android_executable(args.apksigner), 'verify', '--verbose', '--print-certs', apk, capture=True)
+    print(report)
+    signer = re.search(r'certificate SHA-256 digest: ([0-9a-f]{64})', report)[1]
+    pinned = firma.fingerprint_file(args.keystore)
+    if pinned.is_file():
+        assert signer == pinned.read_text().strip(), 'Firma diversa da quella delle versioni precedenti'
     badging = run(args.aapt2, 'dump', 'badging', apk, capture=True)
     identity = badging.splitlines()[0]
     app = ElementTree.parse(MANIFEST).getroot()
@@ -131,13 +154,24 @@ def main():
     parser.add_argument('--aapt2', type=require_file, required=True)
     parser.add_argument('--d8', type=require_file, required=True, help='d8 or r8.jar')
     parser.add_argument('--apksigner', type=require_file, required=True, help='apksigner or apksigner.jar')
-    parser.add_argument('--keystore', type=require_file, required=True)
-    parser.add_argument('--password-file', type=require_file, required=True)
+    parser.add_argument('--keystore', type=require_file,
+                        help='Se assente: TURNO_KEYSTORE oppure ~/.turno-firma/produzione.p12')
+    parser.add_argument('--password-file', type=require_file,
+                        help='Se assente: TURNO_KEYSTORE_PASSWORD_FILE oppure il file .pass accanto alla chiave')
     parser.add_argument('--variant', default='standard', choices=VARIANTS)
     parser.add_argument('--relay-url', default='', type=relay_endpoint, help='Per coop e online. https://….workers.dev, https://….onrender.com oppure wss://nome.dominio/room')
+    parser.add_argument('--site-url', default=os.environ.get('TURNO_SITE_URL', ''), type=site_address,
+                        help='Sito ufficiale da cui si scarica il gioco, per il controllo della nuova versione')
     parser.add_argument('--assets', type=Path, default=ROOT / 'build_apk' / 'assets')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    store, password = firma.locations()
+    try:
+        password = args.keystore.with_suffix('.pass') if args.keystore else password
+        args.keystore = args.keystore or require_file(store)
+        args.password_file = args.password_file or require_file(password)
+    except argparse.ArgumentTypeError as problem:
+        parser.error(f'{problem}. Crea la chiave una sola volta con: python3 build/firma.py')
     if args.relay_url and args.variant not in NETWORK_VARIANTS:
         parser.error('Il relay richiede --variant coop oppure online')
     if not __debug__:
@@ -168,7 +202,7 @@ def main():
             '--lib', args.android_jar, '--output', dex, native)
         unsigned = work / 'unsigned.apk'
         manifest = work / 'AndroidManifest.xml'
-        variant_manifest(args.variant, manifest, args.relay_url)
+        variant_manifest(args.variant, manifest, args.relay_url, args.site_url)
         run(args.aapt2, 'compile', '--dir', ROOT / 'native' / 'res', '-o', work / 'res.zip')
         run(args.aapt2, 'link', '--manifest', manifest, '-I',
             args.android_jar, '-A', args.assets, '-o', unsigned, work / 'res.zip')

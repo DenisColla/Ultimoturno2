@@ -3,8 +3,8 @@
   "root": "build_apk/assets/",
   "counts": {
     ".webp": 95,
-    ".wav": 66,
-    ".json": 0
+    ".json": 0,
+    ".ogg": 66
   },
   "original_files": 168,
   "files": [
@@ -1054,594 +1054,594 @@
       "mode": "RGB"
     },
     {
-      "file": "audio-player/taunt_1.wav",
-      "bytes": 158188,
-      "sha256": "ef5db318e274500d28819d776aed48152df4b618e9997bea91607fbb9fe925ac",
+      "file": "audio-player/taunt_1.ogg",
+      "bytes": 16488,
+      "sha256": "3c723e27697562e0eab7cdb8c34edf7fa6f8e567330911aacb77ad4f35164208",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.793016
+      "seconds": 1.793021
     },
     {
-      "file": "audio-player/taunt_2.wav",
-      "bytes": 142840,
-      "sha256": "b255661f2bf4043308a345ed13f60ad4a5c39a3571fe13eefaeb92fddf52aa45",
+      "file": "audio-player/taunt_2.ogg",
+      "bytes": 17447,
+      "sha256": "83e81ab3ed4338ca1f53060e8f5c1118e0be38a74e42769e025e9ee93b277175",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.619002
+      "seconds": 1.619021
     },
     {
-      "file": "audio-player/taunt_3.wav",
-      "bytes": 165860,
-      "sha256": "438e52fced778c320d0cf22eb2ea9e4cef09860f8424136f2dc75402a14fb47c",
+      "file": "audio-player/taunt_3.ogg",
+      "bytes": 18757,
+      "sha256": "fb3361b619c664aa9c2c1d2e61529dbb3af2aae9d2c9bcfcfbe4d644e93d7065",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 1.88
     },
     {
-      "file": "audio-player/taunt_4.wav",
-      "bytes": 132874,
-      "sha256": "c6d24e7a8aa874a6c84ec91c30e969245d3b5c13b8f82dc361ce800635d62c4b",
+      "file": "audio-player/taunt_4.ogg",
+      "bytes": 13824,
+      "sha256": "77e8278a52b183676cfec27e8d6a4887952f2920749d8c261757199b26c542d3",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.506009
+      "seconds": 1.506021
     },
     {
-      "file": "audio-player/taunt_5.wav",
-      "bytes": 225044,
-      "sha256": "2f8c846eaea242b2976d39eca2c5699024a9318de467e252a0591d1206c88dae",
+      "file": "audio-player/taunt_5.ogg",
+      "bytes": 23772,
+      "sha256": "df1031e8ba20fca3eefbc3004ff0306bbde3345d4dc191e5582ce117a006d794",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 2.55102
+      "seconds": 2.551021
     },
     {
-      "file": "audio-player/taunt_6.wav",
-      "bytes": 167096,
-      "sha256": "9fdd767f6498cec137faa67dfb5644f440a8925b488b2cd8f0e9a21e4419ecaa",
+      "file": "audio-player/taunt_6.ogg",
+      "bytes": 20064,
+      "sha256": "1c145e6c9338ec2b8ed75dd65558b65f6b81478f6d12d0fadca37d8a73926abf",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.894014
+      "seconds": 1.894021
     },
     {
-      "file": "audio-player/taunt_7.wav",
-      "bytes": 172388,
-      "sha256": "51e52de5100295519f3b14f9f5d53b3c78b50b5ae217f42779a2943b1d6b5606",
+      "file": "audio-player/taunt_7.ogg",
+      "bytes": 17658,
+      "sha256": "b412b4c7478d1303a604c98a4e4920cf3864655453fa413bb88845f26a5ab753",
       "status": "regenerated",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.954014
+      "seconds": 1.954021
     },
     {
-      "file": "audio-player/taunt_8.wav",
-      "bytes": 394034,
-      "sha256": "1918ac67de89a6b02a9c71d6adc77d8d1499e81ce6958002ed87657819a07318",
+      "file": "audio-player/taunt_8.ogg",
+      "bytes": 42647,
+      "sha256": "d21e7187c26196dd784b40278ae56f92b7b4a9b94b478a9a0f8b3dcf9e7d7ee6",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 4.467007
+      "seconds": 4.467021
     },
     {
-      "file": "audio-boss/corrupt_cash_boss_1.wav",
-      "bytes": 139992,
-      "sha256": "ca8d1d9b7a3e79372d0703365dea7562ce3537a558f76322ba961b8e93180c52",
+      "file": "audio-boss/corrupt_cash_boss_1.ogg",
+      "bytes": 13988,
+      "sha256": "8d411978609df93653859877d6289d966cab3a7452e20788cf5a6a5c49e4211f",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.586712
+      "seconds": 1.586729
     },
     {
-      "file": "audio-boss/corrupt_cash_boss_2.wav",
-      "bytes": 103910,
-      "sha256": "8ca684f669fd8427ee04950d738de6ddcb84628e4c18b33d2483eca07fec7773",
+      "file": "audio-boss/corrupt_cash_boss_2.ogg",
+      "bytes": 10798,
+      "sha256": "08dc7cdb989b429ae4916fe45b2ca8f625728478f544bfbe2d845d5c2de76cfd",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.177619
+      "seconds": 1.177625
     },
     {
-      "file": "audio-boss/knife_assassin_boss_1.wav",
-      "bytes": 104200,
-      "sha256": "5208821116f6d35cac2ddf730e556710b6c3639eed84d8fa49e6237a79fd9ac0",
+      "file": "audio-boss/knife_assassin_boss_1.ogg",
+      "bytes": 10383,
+      "sha256": "e2cd8ff64977cfced6573467660f835ef921a3f1c55b5bfdafbc58969e9a3d85",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.180907
+      "seconds": 1.180917
     },
     {
-      "file": "audio-boss/knife_assassin_boss_2.wav",
-      "bytes": 107762,
-      "sha256": "1c0ffd981c5a3d1f3984598a4716f37b38c03405046267df8a815b65dc248ac4",
+      "file": "audio-boss/knife_assassin_boss_2.ogg",
+      "bytes": 11249,
+      "sha256": "e9d4eaa32f6845601071190f48a7e21ca90bc5fe96e81b62b402cf7ad4c946e4",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.221293
+      "seconds": 1.221313
     },
     {
-      "file": "audio-boss/knife_assassin_boss_3.wav",
-      "bytes": 91746,
-      "sha256": "0414836ec02f92bf76a572e136af20222c9cd7f19a2de18af2bc36d94c786dc2",
+      "file": "audio-boss/knife_assassin_boss_3.ogg",
+      "bytes": 9763,
+      "sha256": "af325e18f016daca9dd7a62887c42bfd800b77f307d90efa78a600985f9b672f",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.039705
+      "seconds": 1.039708
     },
     {
-      "file": "audio-boss/trump_1.wav",
-      "bytes": 80508,
-      "sha256": "a4a00d334976407cf0097f2f76221d23dc24550cd57037dd8e732b1df9767c2c",
+      "file": "audio-boss/trump_1.ogg",
+      "bytes": 9161,
+      "sha256": "aff11be35bfa660ce4557fe4da88aaee3744f7e91587549d22ed30dba7900ec2",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 0.91229
+      "seconds": 0.912292
     },
     {
-      "file": "audio-boss/trump_2.wav",
-      "bytes": 81934,
-      "sha256": "2ffee2b2df70581e9084c85c7a4e8400ab3fafcd9f3f0cfd931ddb5bfa785615",
+      "file": "audio-boss/trump_2.ogg",
+      "bytes": 8610,
+      "sha256": "ca65157ea361549896798aa771c3df1dfbf925330c86701219299c3c44777046",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 0.928458
     },
     {
-      "file": "audio-boss/trump_3.wav",
-      "bytes": 114686,
-      "sha256": "5105f8f820634ab4d1c1f7698382ade193896e65f592be3123eab334ddddb456",
+      "file": "audio-boss/trump_3.ogg",
+      "bytes": 12858,
+      "sha256": "b9b04e86d385dae3a7050ab83f0348d960b38b749263155c46d75ebb4016f9a2",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.299796
+      "seconds": 1.299813
     },
     {
-      "file": "audio-boss/incinerator_boss_1.wav",
-      "bytes": 101188,
-      "sha256": "48f51c35e1e63842b320ec0f20b03ae24e07d76d99f9d6d4a7fcf47bff11a4cd",
+      "file": "audio-boss/incinerator_boss_1.ogg",
+      "bytes": 10648,
+      "sha256": "6384799c0116bbd3bcb04387fbfa2f7ec603259990018132d03f55c4103d519e",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.146757
+      "seconds": 1.146771
     },
     {
-      "file": "audio-boss/incinerator_boss_2.wav",
-      "bytes": 145518,
-      "sha256": "708a532cba60416a0e88d009a2bf19cd77f5d0be9daee0d1f8132215c4f5d76f",
+      "file": "audio-boss/incinerator_boss_2.ogg",
+      "bytes": 14624,
+      "sha256": "ee814a00c9e2fe28a70cd5ea3109286cfb7bc1ad92c66c656028b57508aee8c3",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.649365
+      "seconds": 1.649375
     },
     {
-      "file": "audio-boss/desert_insurgent_boss_1.wav",
-      "bytes": 145172,
-      "sha256": "9c4cf2b5de12efe508d0d805bc678c6fe258948a08f469be877e02489bf21905",
+      "file": "audio-boss/desert_insurgent_boss_1.ogg",
+      "bytes": 15751,
+      "sha256": "f63da37acfdfef623dbd7d3852304c2e90d4e43c03a0bea6bd12645a0103815f",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.645442
+      "seconds": 1.645458
     },
     {
-      "file": "audio-boss/desert_insurgent_boss_2.wav",
-      "bytes": 140356,
-      "sha256": "c496ceb85f6557088989aed6031fe08879d41423cd33a1e6abf8d374933b861c",
+      "file": "audio-boss/desert_insurgent_boss_2.ogg",
+      "bytes": 14801,
+      "sha256": "992dc7a2b0a8298f347cb1cf01c919a2ecee9a53026d1736ed47d0695a89e3c7",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.590839
+      "seconds": 1.590854
     },
     {
-      "file": "audio-boss/candelabrum_boss_1.wav",
-      "bytes": 104790,
-      "sha256": "1dc5aaca738d8ee212aec8574e8438d177237db7a76921a4d052e415d1cf6ccb",
+      "file": "audio-boss/candelabrum_boss_1.ogg",
+      "bytes": 10777,
+      "sha256": "a9605fe5c55d0f747269613f725ef5895b03f551e324159867c24370e0c8749f",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.187596
+      "seconds": 1.187604
     },
     {
-      "file": "audio-boss/candelabrum_boss_2.wav",
-      "bytes": 118348,
-      "sha256": "f9b65d94984ef4962233950e14a86173d79bb0690f06030d167ecb65436a0f1b",
+      "file": "audio-boss/candelabrum_boss_2.ogg",
+      "bytes": 12246,
+      "sha256": "9fe2e275847ca216b32eee6653f5b547b0251651efd0a2cf736600d7f835273c",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.341315
+      "seconds": 1.341333
     },
     {
-      "file": "audio-boss/baal_1.wav",
-      "bytes": 333558,
-      "sha256": "7627d7f638cb08d63b8dece5585e523095eb94235602f5558eb7dbec9dd508df",
+      "file": "audio-boss/baal_1.ogg",
+      "bytes": 31394,
+      "sha256": "7bd56d226d2249da913a139c644e85a59998b7d6ce66807d2ca282350598d378",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 3.781338
+      "seconds": 3.781354
     },
     {
-      "file": "audio-boss/baal_2.wav",
-      "bytes": 149374,
-      "sha256": "ea82b30a899df2b4aa82add19cbd7c999ad9d751b72d916f79e4637f9b807887",
+      "file": "audio-boss/baal_2.ogg",
+      "bytes": 14410,
+      "sha256": "76c3818fb1c385d593031909a3651298e33db12ea8c54bb79cb2a3fa0abda2af",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.693084
+      "seconds": 1.693104
     },
     {
-      "file": "audio-boss/bunker_commander_boss_1.wav",
-      "bytes": 155586,
-      "sha256": "93bbf8070475c7638e7a03fb9aac42da1676582f24d94a184f07965b3bf2281a",
+      "file": "audio-boss/bunker_commander_boss_1.ogg",
+      "bytes": 15357,
+      "sha256": "62d892628f45ad56136278f8fea80cb37b9cb4721eb1ab6dc6083d4d32079955",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.763515
+      "seconds": 1.763521
     },
     {
-      "file": "audio-boss/bunker_commander_boss_2.wav",
-      "bytes": 112760,
-      "sha256": "d07d433fcc81c8cd2db8312a9f1bbea12a8717ff8044dec84a5aa37eea4de50c",
+      "file": "audio-boss/bunker_commander_boss_2.ogg",
+      "bytes": 11850,
+      "sha256": "69e17d0d4e988eb2d83d284971e2cde154c33732e29f0ef0882c88091cbbcf11",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.277959
+      "seconds": 1.277979
     },
     {
-      "file": "audio-boss/blade_syndicate_boss_1.wav",
-      "bytes": 142470,
-      "sha256": "d8122cbd1a6878f7c04f31d19448ad1aabaea0f32a50ca85deabfed80e226805",
+      "file": "audio-boss/blade_syndicate_boss_1.ogg",
+      "bytes": 14765,
+      "sha256": "b2f6eb312e6e77c935840d0fa0da47bd4fe87c88a4e15acbf7b2680db96883d8",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.614807
+      "seconds": 1.614812
     },
     {
-      "file": "audio-boss/blade_syndicate_boss_2.wav",
-      "bytes": 129362,
-      "sha256": "3a10b9afc691747669af846058b0c19a95b6fcf7233c8545911fc849359dca0c",
+      "file": "audio-boss/blade_syndicate_boss_2.ogg",
+      "bytes": 13412,
+      "sha256": "af84009bf34d598c82b4c894cd38c5e8c01082124c3dfff830df0e2c4b12ae8f",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.46619
+      "seconds": 1.466208
     },
     {
-      "file": "audio-boss/final_boss_z8_1.wav",
-      "bytes": 164648,
-      "sha256": "d35bb53f3555424c7f756a994372a28005d3228386226fe8c512e6f3c353b04a",
+      "file": "audio-boss/final_boss_z8_1.ogg",
+      "bytes": 16436,
+      "sha256": "2610095a23221a1957913dcb3937e41e25e535b4fafaf11824440789aa90a887",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.866259
+      "seconds": 1.866271
     },
     {
-      "file": "audio-boss/final_boss_z8_2.wav",
-      "bytes": 143578,
-      "sha256": "af1786826ffafa324596b1f02973dab655749a24f1e0b9c06a6f5d2c1da39e58",
+      "file": "audio-boss/final_boss_z8_2.ogg",
+      "bytes": 14097,
+      "sha256": "91b9a0ae7c4fe0a0c7ab9d5333ec75a9ad78f4c908a0d64f1bfd5e49a3bdb8a3",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.62737
+      "seconds": 1.627375
     },
     {
-      "file": "audio-boss/final_boss_z8_3.wav",
-      "bytes": 151916,
-      "sha256": "bdf8669aee06ba2e321a2ce5bab2c9450d370130a5b4ad13e0e12082834d8187",
+      "file": "audio-boss/final_boss_z8_3.ogg",
+      "bytes": 16330,
+      "sha256": "40d771f58c4d7ce39fc89cb6d5bd393a8a441fbb865b9f70615f3425c3cfb7bd",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.721905
+      "seconds": 1.721917
     },
     {
-      "file": "audio-zombie/corridor_dark_1.wav",
-      "bytes": 654484,
-      "sha256": "ec1336e811d24b5195a23be7325974c29ee3883fa5ab68cbc17568e18ca7a326",
+      "file": "audio-zombie/corridor_dark_1.ogg",
+      "bytes": 56602,
+      "sha256": "eeebefc2fe3328dc87b4ec92829dee3064b8a194a0a86d190fd396b644c54007",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
-      "seconds": 7.419955
+      "seconds": 7.419958
     },
     {
-      "file": "audio-zombie/corridor_dark_2.wav",
-      "bytes": 676532,
-      "sha256": "864c4b261f52b74059408b5fef2ad16e27d9afb82ae939c8fd16be767fbc5423",
+      "file": "audio-zombie/corridor_dark_2.ogg",
+      "bytes": 66356,
+      "sha256": "ee4a26300baead63f72d1761f907bedf1bf594a4f1397a9df5662da342449e7d",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
-      "seconds": 7.669932
+      "seconds": 7.669958
     },
     {
-      "file": "audio-zombie/corridor_dark_3.wav",
-      "bytes": 620084,
-      "sha256": "c45e28e58d4e3f61f3cd1cff9590c116429e478a5caaabdcdd771930ec31fb46",
+      "file": "audio-zombie/corridor_dark_3.ogg",
+      "bytes": 55900,
+      "sha256": "b343eb1b6d15acbcf81475cf0202805485db0155a2fbe0baf2b5b4a78f2b16b9",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
-      "seconds": 7.029932
+      "seconds": 7.029958
     },
     {
-      "file": "audio-zombie/corridor_dark_4.wav",
-      "bytes": 702112,
-      "sha256": "87c18be98702b7d8d29f3fa09fc3580a5408376a7b4173c1a9e0501dd7d13037",
+      "file": "audio-zombie/corridor_dark_4.ogg",
+      "bytes": 58310,
+      "sha256": "3d3b5f05aa861c7c43fd3b6b3be2bd4a6795775dc46b9e6b4f440643977ae968",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
-      "seconds": 7.959955
+      "seconds": 7.959958
     },
     {
-      "file": "audio-zombie/corridor_dark_5.wav",
-      "bytes": 665948,
-      "sha256": "e445a71423b2c97a8e05472beb56ba2c670c0a5b645e36d6e0801468199a6840",
+      "file": "audio-zombie/corridor_dark_5.ogg",
+      "bytes": 60747,
+      "sha256": "99a3516785f0642ebfdec4b1200b95eeb76c5c6b335694d74f65392163712913",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
-      "seconds": 7.549932
+      "seconds": 7.549958
     },
     {
-      "file": "audio-zombie/breath_1.wav",
-      "bytes": 71928,
-      "sha256": "60fefb565f04e49fb62bebc77c06a53dbaecb5a28d57cdfee4004f90d70a96e3",
+      "file": "audio-zombie/breath_1.ogg",
+      "bytes": 14047,
+      "sha256": "891c10d2d2c7aea6de56757e41b07d69c0c8765d0f05191b69b2d646441ad697",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 1,
-      "seconds": 1.630023
+      "seconds": 1.630042
     },
     {
-      "file": "audio-zombie/breath_2.wav",
-      "bytes": 88684,
-      "sha256": "43bde57bd0d9e979069ed273c102a76e61f01bd31184c260a2a0c03bc86262fa",
+      "file": "audio-zombie/breath_2.ogg",
+      "bytes": 16527,
+      "sha256": "dbd7ac12be8befeaafcce37cfcac91ac132a43137a9168829b51036ce1b46458",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 1,
-      "seconds": 2.009977
+      "seconds": 2.01
     },
     {
-      "file": "audio-zombie/breath_3.wav",
-      "bytes": 105002,
-      "sha256": "2210313c643d8d85eddc76db4bd2e5c1de6d910243618d53cc575118017fd171",
+      "file": "audio-zombie/breath_3.ogg",
+      "bytes": 19821,
+      "sha256": "ffd3d77b959a75382aab07ae3e1dd78c1ef0ec0fad6d88ed78751eeb92088ae0",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 1,
       "seconds": 2.38
     },
     {
-      "file": "audio-zombie/breath_4.wav",
-      "bytes": 82070,
-      "sha256": "ab01d5ef1608aad1d9e2b770123215cfba18f151bbcd44156b87812290979326",
+      "file": "audio-zombie/breath_4.ogg",
+      "bytes": 15453,
+      "sha256": "e32ec73f582ad16e5427d343ebf1bf3af11145bc224e65acc168600eda51f51c",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 1,
       "seconds": 1.86
     },
     {
-      "file": "audio-sfx/gore_tear_1.wav",
-      "bytes": 60902,
-      "sha256": "fbb80f095f5fc6190e3922881716e03af8936c941f9922e42509149ddd3b01af",
+      "file": "audio-sfx/gore_tear_1.ogg",
+      "bytes": 9023,
+      "sha256": "18f54aa46b9d1774cfb0adbb09e312812f0760db171b13644d5e6917cf28a7e1",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 0.69
     },
     {
-      "file": "audio-sfx/gore_tear_2.wav",
-      "bytes": 71486,
-      "sha256": "deea41e788b4784a167c2ea54c0682c0c2d3eeeccbc6c01de1c8340f8166a3f0",
+      "file": "audio-sfx/gore_tear_2.ogg",
+      "bytes": 11244,
+      "sha256": "fc1c8eab984f8604f3c975fa5ee42a31a57bc198fdcfe24980064e34b6cbbfb8",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 0.81
     },
     {
-      "file": "audio-sfx/gore_tear_3.wav",
-      "bytes": 67958,
-      "sha256": "38a95fcb92034eedebd9a9f9a284bfd2c778acb57bb5c8c9b9402c10ae40a839",
+      "file": "audio-sfx/gore_tear_3.ogg",
+      "bytes": 10146,
+      "sha256": "a0a59ea6e62d1af7b0d0e5ff130d6f71c7743f893a6819083fded3dbe866e85a",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 0.77
     },
     {
-      "file": "audio-sfx/gore_tear_4.wav",
-      "bytes": 81188,
-      "sha256": "0a89b83e12f6a365d7f89da43a6ccf2f111e469a93e2cce402cf0104ab0c4d4e",
+      "file": "audio-sfx/gore_tear_4.ogg",
+      "bytes": 13595,
+      "sha256": "5996f1836c4aecf87d5de9420679e416a87cacb325d313ed4443a798373349cf",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 0.92
     },
     {
-      "file": "audio-sfx/reload_1.wav",
-      "bytes": 98828,
-      "sha256": "e5457da11db3fa66ae5cc8f98ebeb547676a4f35105a797cea807ab95157294a",
+      "file": "audio-sfx/reload_1.ogg",
+      "bytes": 16301,
+      "sha256": "5c6abf30f7594dab647a63598709d61f82c633060452b1539693ec038167a05c",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
       "seconds": 1.12
     },
     {
-      "file": "audio-sfx/reload_2.wav",
-      "bytes": 82714,
-      "sha256": "d541c41ac4794b1f447a5e132fe1d028dae539a93a6fcea0fff8eb451bc4313e",
+      "file": "audio-sfx/reload_2.ogg",
+      "bytes": 13341,
+      "sha256": "ecc84623cc9fe0fedfc2502c13dd9168ce3972cf718f0d7f84a196184d6ec52c",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 0.937302
+      "seconds": 0.937312
     },
     {
-      "file": "audio-sfx/reload_3.wav",
-      "bytes": 113408,
-      "sha256": "29d7014f2dd2d4dd92400a9523fb03fa3c5f71452775b5dd71d9dc39b28a22f8",
+      "file": "audio-sfx/reload_3.ogg",
+      "bytes": 17531,
+      "sha256": "e31a57d3c8b5bba77c2c364682cbba169e2c7b95c54744441689bac9a8a166e6",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 1.285306
+      "seconds": 1.285313
     },
     {
-      "file": "audio-music/dark_minor_pad.wav",
-      "bytes": 5644844,
-      "sha256": "19a79e7c5c2802ee40110ea1397aafd1cedb34ac3692e6d8d47802935c7680a3",
+      "file": "audio-music/dark_minor_pad.ogg",
+      "bytes": 1212941,
+      "sha256": "c7ecdda054a550bf7cb7dda6b53ec6c879e5413782f5492a7f05bb55f5b5aef5",
       "status": "new",
-      "hz": 22050,
+      "hz": 24000,
       "channels": 2,
       "seconds": 64.0
     },
     {
-      "file": "audio-music/arnaout.wav",
-      "bytes": 1645758,
-      "sha256": "f35b627691f9c481f0d659219c4e26fd33d1769e1b7ec030ad250813912dd58f",
+      "file": "audio-music/arnaout.ogg",
+      "bytes": 450806,
+      "sha256": "872faaa108bef0d9a0d3d280fd9b1cfc3756a6bcf8be671b8fb41142894f45d8",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 34.285708
     },
     {
-      "file": "audio-zombie/zombie_1.wav",
-      "bytes": 484176,
-      "sha256": "ce6859e2054ebb0d57870be773dcdb317c0323bcf993b1b34a0ed7dc8102eeb7",
+      "file": "audio-zombie/zombie_1.ogg",
+      "bytes": 46280,
+      "sha256": "f18e1b0b39bdc7950e4869ac23315c701a7c010bc1b50766766a065c9d5d2824",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 5.489025
+      "seconds": 5.489042
     },
     {
-      "file": "audio-zombie/zombie_2.wav",
-      "bytes": 572006,
-      "sha256": "fdfc053fbad89d1fe66580b6a554df0b3abd5acc3eea64e887550219d0cab67c",
+      "file": "audio-zombie/zombie_2.ogg",
+      "bytes": 57719,
+      "sha256": "5a1ee67ebaa41fc95bd521cad41efb69655006d337b3637a9e3bc9f4f7e9deb2",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 6.48483
+      "seconds": 6.484833
     },
     {
-      "file": "audio-zombie/zombie_3.wav",
-      "bytes": 397218,
-      "sha256": "a08bbd8b43b74256961bd09c9ce16e45e8faebce8cec7a2d0abb92ca18d0cfb3",
+      "file": "audio-zombie/zombie_3.ogg",
+      "bytes": 38701,
+      "sha256": "8af77839d5f40a38d5238991de457e6ef4f77e3cf138f71a1bbe9dca7941142c",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 4.503107
+      "seconds": 4.503125
     },
     {
-      "file": "audio-zombie/zombie_4.wav",
-      "bytes": 544552,
-      "sha256": "352ed2f64a9d001ef4482972594cf99f9418e8db47b1fced13092bf66d930a6c",
+      "file": "audio-zombie/zombie_4.ogg",
+      "bytes": 50925,
+      "sha256": "720ec44d73b0a00263666d90311842e7e781f46dad5ab8a97a4953c462049073",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 6.17356
+      "seconds": 6.173563
     },
     {
-      "file": "audio-zombie/zombie_5.wav",
-      "bytes": 596428,
-      "sha256": "a926ee880665df68516c156e2cb54d8b262f46f81190bfa935b5fa15f40f8c0e",
+      "file": "audio-zombie/zombie_5.ogg",
+      "bytes": 56368,
+      "sha256": "4e46807dcceabdc8d37b3eddf7c39483209e00fd9bdd461f042887118af276ca",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 6.761723
+      "seconds": 6.761729
     },
     {
-      "file": "audio-boss/world_1.wav",
-      "bytes": 630458,
-      "sha256": "c9ac29847875a00fffec3bd2474573b777b4e892920528619b7afa6beff95ec2",
+      "file": "audio-boss/world_1.ogg",
+      "bytes": 55582,
+      "sha256": "372f5465fc39726ebe0991d333c05e3bb0020dc42b8e573e8aa90eceb9cc8cd2",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 7.147551
+      "seconds": 7.147563
     },
     {
-      "file": "audio-boss/world_2.wav",
-      "bytes": 608986,
-      "sha256": "b5ecbf41a63f148602383127a60b88533e8e6be874ef96c791749afa3390a144",
+      "file": "audio-boss/world_2.ogg",
+      "bytes": 55502,
+      "sha256": "4ed72f9e5c0eb777b720857850c46b4531c120c9ee88f2d5de8a667e2b9ec2f1",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 6.904104
+      "seconds": 6.904125
     },
     {
-      "file": "audio-boss/world_3.wav",
-      "bytes": 828500,
-      "sha256": "930063df33124f97ba2f2fef9a493afcb0bd556a4abc5ddd8ca1e3d24a06d6ac",
+      "file": "audio-boss/world_3.ogg",
+      "bytes": 71763,
+      "sha256": "36c59eebaeda8e5adc390ad9f6d55d01b28ec112c45138597bd2230648c041dc",
       "status": "new",
-      "hz": 44100,
+      "hz": 48000,
       "channels": 1,
-      "seconds": 9.392925
+      "seconds": 9.392938
     },
     {
-      "file": "audio-story/house-1.wav",
-      "bytes": 77804,
-      "sha256": "a91b9743ddb74a6b3dd0e9625896cd3c93fb789ab5f33aa4e26fecf109aeea2f",
+      "file": "audio-story/house-1.ogg",
+      "bytes": 9999,
+      "sha256": "4ebe1289073a24596bc21c69e2715ba39a8fea470549a9369b887c44ee3f6456",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 1.62
     },
     {
-      "file": "audio-story/house-2.wav",
-      "bytes": 435404,
-      "sha256": "555ccefe0cb73f743bdecf293d82c2c14570fd793041b271e3b5397ac6ca9994",
+      "file": "audio-story/house-2.ogg",
+      "bytes": 55930,
+      "sha256": "d41dcdd64d65f34d3a61d6c5669f83fd6e5ca94864112b47f9a67601b97c27d5",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 9.07
     },
     {
-      "file": "audio-story/house-3.wav",
-      "bytes": 320204,
-      "sha256": "b6bfbcb96a913db53c896a78761315bd09ed2dd76dc2ae67e74c3a2bbd4c7a99",
+      "file": "audio-story/house-3.ogg",
+      "bytes": 40518,
+      "sha256": "96846bf1c5f6a5891f0876fc213cb855a2b9c0bd9916e75e3fcb048041ccbce6",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 6.67
     },
     {
-      "file": "audio-story/ship-1.wav",
-      "bytes": 379244,
-      "sha256": "773771267cfe3de4d13d18a7f84a1641cf0587093101a1ff9bfd4dfc2ee6b927",
+      "file": "audio-story/ship-1.ogg",
+      "bytes": 47782,
+      "sha256": "d17547d33808b887336f7628948432f47692755633dffe007b62959c0d3bc2a6",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 7.9
     },
     {
-      "file": "audio-story/ship-2.wav",
-      "bytes": 310124,
-      "sha256": "565f4e7e9a6f17b24fa1bb4ea07ac9f8c8e3a732beb2061e7dcd2d5e27e505ab",
+      "file": "audio-story/ship-2.ogg",
+      "bytes": 40174,
+      "sha256": "a01f325ad7ee8474960f4dfe5a6d75526fe452815bf5c13d58688fc64c5b9256",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 6.46
     },
     {
-      "file": "audio-story/office-1.wav",
-      "bytes": 261164,
-      "sha256": "1f4025a04ba2cf99f9311324ca0e98632b89d97c2f2c5c58f46e8cbd25e365d8",
+      "file": "audio-story/office-1.ogg",
+      "bytes": 33159,
+      "sha256": "95966385b50d5ac95e8b69fc27929d9d755404288a63947e8d97d5b61ad1bc0f",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 5.44
     },
     {
-      "file": "audio-story/office-2.wav",
-      "bytes": 233324,
-      "sha256": "3d7efb18d112ad43ec1109cbb52bdd70fc5d45e778c740b630dc5fc6ea287983",
+      "file": "audio-story/office-2.ogg",
+      "bytes": 30973,
+      "sha256": "8a277fbe48878591d0532bf1d9cc95befc715c5cf7ba01e56e5926476d5edec4",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 4.86
     },
     {
-      "file": "audio-story/parliament-1.wav",
-      "bytes": 349004,
-      "sha256": "a48ce753078a45d4c742a4a788a36f825f10187297c174da8a357eded1b5898f",
+      "file": "audio-story/parliament-1.ogg",
+      "bytes": 44293,
+      "sha256": "28b19626671c74bc0128179175a830006a82cc2192836879eff1cd6261ea3261",
       "status": "new",
       "hz": 24000,
       "channels": 1,
       "seconds": 7.27
     },
     {
-      "file": "audio-story/parliament-2.wav",
-      "bytes": 598604,
-      "sha256": "1bdd6567e221a157b492675cc4ffd5f5544b691b42cda419016b74bb063037c8",
+      "file": "audio-story/parliament-2.ogg",
+      "bytes": 75994,
+      "sha256": "abc9d7ef87e5b79f8028f5b0cb5cd7aaf8a01309004ab1882bf2835c56b7afef",
       "status": "new",
       "hz": 24000,
       "channels": 1,

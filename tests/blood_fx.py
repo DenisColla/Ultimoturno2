@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from game_harness import visit
+from game_harness import add_modules, visit
 
 opts = argparse.ArgumentParser(description=__doc__)
 opts.add_argument('source', type=Path)
@@ -11,8 +11,7 @@ opts.add_argument('--images', type=Path)
 args = opts.parse_args()
 base = 'https://appassets.androidplatform.net/assets/'
 with visit(args.source, 'phone', args.browser, render=False) as (_, page, errors, remote):
-    for src in ['actor-data.js', 'arcade-fx.js', 'actors.js']:
-        page.add_script_tag(url=base + src)
+    add_modules(page)
     page.evaluate("""() => {
       const T=THREE;
       const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
