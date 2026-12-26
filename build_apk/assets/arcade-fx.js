@@ -1184,6 +1184,14 @@
       [-.5,-.46],[.55,-.15],[.19,.06],[-.23,.52]],.15));
     const chip=pool('schegge',182,matte,shardGeometry([
       [-.5,-.29],[.46,-.49],[.35,.23],[-.23,.51],[-.41,.2]],.68));
+    // Libri, faldoni, scatoloni, server e cassette: cadono interi e restano a terra.
+    const loose={};
+    if(host.UTKit?.material)for(const [name,cap] of [['tome',96],['carton',22],['blade',34],['tray',30]]){
+      const geo=host.UTKit.geometry(T,name),m=geo&&host.UTKit.size(name),v=[];if(!m)continue;
+      for(let i=0;i<8;i++)v.push([m.lo[0]+(i&1)*m.span[0],m.lo[1]+(i>>1&1)*m.span[1],m.lo[2]+(i>>2)*m.span[2]]);
+      loose[name]=pool(name,cap,host.UTKit.material(T),{geo,vertices:v});
+    }
+    const cloths=[0x7d2a2c,0x2b4a35,0x23365e,0x6b4a2c,0x8a8378,0x3a3f45];
     const tones={wood:0xb08861,metal:0x708287,ceramic_foliage:0xbf7954,
       glass:0x9ecfd6,glass_tech:0x486873,fabric:0x667c79};
     let total=0,moving=0,revision=world?.floorRevision;
@@ -1215,7 +1223,8 @@
       const nick=kind==='chip',vase=kind==='vase'||materialType==='ceramic_foliage';
       const glass=kind==='glass'||kind==='pane'||materialType==='glass',table=kind==='table';
       const min=nick?2:glass?36:vase?34:table?25:16;
-      const n=Math.round(Math.min(nick?3:56,Math.max(min,count||0))*(low ? .64 : host.UTQuality?.medium ? .82 : 1));
+      const heap=kind==='module'&&loose[part.loose],whole=!heap?0:part.loose==='tome'?6:part.loose==='tray'?4:2;
+      const n=Math.round((heap?whole+5:Math.min(nick?3:56,Math.max(min,count||0)))*(low ? .64 : host.UTQuality?.medium ? .82 : 1));
       const w=part?.width||(glass?1.8:table?1.7:.54),d=part?.depth||(glass?.03:table?.94:.54);
       const h=part?.height||(vase?1.08:glass?1.8:.86),base=center.y-h*.5;
       const tint=part?.tint??tones[materialType]??tones.wood;
@@ -1226,7 +1235,11 @@
         let batch=chip,shade=tint;
         let x=0,y=0,z=0,sx=.07+random()*.11,sy=.014+random()*.023,sz=.015+random()*.04;
         let pitch=random()*2.9,yaw=a,roll=(random()-.5)*2.5;
-        if(nick){
+        if(heap&&i<whole){
+          batch=heap;sx=sy=sz=.85+random()*.25;pitch=(random()-.5)*.6;roll=(random()-.5)*.6;
+          yaw=(part.facing||0)+(random()-.5)*.9;shade=part.loose==='tome'?cloths[Math.floor(random()*6)]:0xffffff;
+          x=(random()-.5)*w*.7;y=(random()-.3)*h*.5;z=(random()-.5)*d*.7;
+        }else if(nick){
           sx*=.67;sy*=.52;sz*=.61;
         }else if(table&&i<10){
           batch=board;
@@ -1274,7 +1287,7 @@
             batch=pane;sy=.008;sz*=2;shade=0x93d1d9;
           }else if(materialType==='fabric'){sx*=1.6;sz*=2;sy*=2}
         }
-        const f=reserve(batch),heavy=batch===board;
+        const f=reserve(batch),heavy=batch===board||batch===heap;
         f.p.set(center.x+x,center.y+y,center.z+z);f.s.set(sx,sy,sz);
         f.q.setFromEuler(euler.set(pitch,yaw,roll,'YXZ'));
         f.settled.setFromEuler(euler.set((random()-.5)*.1,yaw+random()*1.7,(random()-.5)*.1,'YXZ'));
@@ -1356,7 +1369,7 @@
       }
     }
     function dispose(){
-      for(const b of batches){b.mesh.dispose();b.mesh.geometry.dispose()}
+      for(const b of batches){b.mesh.dispose();if(!b.mesh.geometry.userData.shared)b.mesh.geometry.dispose()}
       grain.dispose();matte.dispose();timber.dispose();glaze.dispose();crystal.dispose();
     }
     return {spawn,step,get count(){return total},dispose};

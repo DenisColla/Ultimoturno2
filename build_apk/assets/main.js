@@ -283,6 +283,8 @@
   const floorSample=(x,z,y)=>world.footHeight?world.footHeight(x,z,y):world.support(x,z,y);
 
   // WebView permits local audio on boot. Gesture listeners also support mobile browsers.
+  const hands=window.UTHands?.create();
+  let handWork=null;
   let audio=null,noise=null,ambienceSeed=727;
   let menuAudio=null,environmentAudio=null;
   const soundBus=key=>window.UTAccess.bus(audio,key);
@@ -1088,6 +1090,7 @@
     if(type==='wave'||type==='waveClear'||type==='twinPower'&&data.on||type==='mission'&&data.phase!=='end')type='stage';
     else if(type==='immune')type='hit';
     if(['shot','burst','hurt','pickup'].includes(type)){window.ArcFX.playAudio(audio,type,data);return;}
+    if(type==='wade'||type==='turn'||type==='type'){handCue(type,data);return;}
     if(type==='swing'||type==='miss'||type==='crumble'){noiseCue(type,data);return;}
     if(type==='overdrive'||type==='unlock'||type==='purchase'||type==='adrenaline')type='stage';
     if(!['hit','kill','reload','step','stage','lift','win','lose'].includes(type))return;
@@ -1107,6 +1110,34 @@
     volume.gain.exponentialRampToValueAtTime(.0001,t+d);volume.connect(soundBus('effects'));
     source.start(t);source.stop(t+d+.012);
     source.onended=()=>{source.disconnect();volume.disconnect();};
+  }
+
+  // Passo nell'acqua, scatto del volante, tasto battuto. Tutto sintetico, mai due volte uguale.
+  function handCue(type,data){
+    const t=audio.currentTime,near=clamp(data?.near??1,.05,1),r=Math.random(),out=audio.createGain();
+    out.gain.value=near;out.connect(soundBus('effects'));let last=null;
+    const hiss=(at,freq,to,q,d,gain,kind='bandpass')=>{
+      const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+      s.buffer=noise;s.loop=true;s.playbackRate.value=.8+.4*Math.random();f.type=kind;f.Q.value=q;
+      f.frequency.setValueAtTime(freq,t+at);f.frequency.exponentialRampToValueAtTime(to,t+at+d);
+      g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(gain,t+at+d*.14);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);
+      s.connect(f);f.connect(g);g.connect(out);s.start(t+at);s.stop(t+at+d+.02);last=s;
+    };
+    const tone=(at,wave,from,to,d,gain)=>{
+      const s=audio.createOscillator(),g=audio.createGain();s.type=wave;s.frequency.setValueAtTime(from,t+at);s.frequency.exponentialRampToValueAtTime(to,t+at+d);
+      g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(gain,t+at+d*.2);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);
+      s.connect(g);g.connect(out);s.start(t+at);s.stop(t+at+d+.02);last=s;
+    };
+    if(type==='wade'){
+      // Lo schiaffo della suola, l'acqua che si apre e le gocce che ricadono.
+      hiss(0,620+r*260,210,.8,.15,.17);hiss(.045,1500+r*700,520,.9,.24,.085);hiss(.17,2600+r*900,1300,2.2,.13,.028);
+      tone(.05+r*.03,'sine',310+r*120,720+r*260,.07,.022);tone(.15+r*.05,'sine',480+r*200,980,.05,.013);
+    }else if(type==='turn'){
+      hiss(0,1900+r*500,900,5,.07,.05);tone(0,'triangle',170+r*30,120,.11,.03);tone(.02,'sawtooth',620+r*160,440+r*90,.16,.0055);
+    }else{
+      hiss(0,3100+r*1400,1700,2.4,.028,.075);hiss(.045+r*.02,2200+r*500,1500,3,.022,.03);
+    }
+    if(last)last.onended=()=>out.disconnect();
   }
 
   // Something light leaves the head: a rising chirp, with two taps where it lands.
@@ -1792,7 +1823,9 @@
   }
   function footfall(){
     if(player.speed>.12&&heroTime-lastStepTime>.08){
-      lastStepTime=heroTime;cue('step');
+      lastStepTime=heroTime;
+      if(world.waterAt?.(player.x,player.z,player.y)!=null){world.splash(player.x,player.z,Math.min(1.25,.6+player.speed*.16));cue('wade')}
+      else cue('step');
     }
   }
   function updateLaser(){
@@ -1833,7 +1866,9 @@
     const down=session?.mode==='coop'&&player.hp<=0;
     const canAim=!down&&section==='playing'&&!combat?.motion.rolling;
     const slashProgress=down?-1:combat?.slashProgress??-1;
-    const facing=slashProgress>=0?combat.slashYaw:yaw;
+    handWork=section==='playing'?hands?.step(dt,world,player,!canAim||slashProgress>=0||!!ui.input.fire||player.speed>.9)||null:null;
+    if(handWork?.sound)cue(handWork.sound);
+    const facing=slashProgress>=0?combat.slashYaw:handWork?yaw+shortest(handWork.yaw-yaw)*handWork.weight:yaw;
     // Samurai moves: Iaido charge (-1 idle) and the Twin Power aura on the blade.
     // 2.0: Skanderbeg's fury and the power-up aura (shield bubble, ring) in the city.
     const mask=down?0:combat?.powerMask|0;
@@ -1842,9 +1877,9 @@
     hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,fury:!down&&!!combat?.fury,
       charge:down?-1:combat?.swordCharge??-1,power:down?0:combat?.swordAura||0,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
-      reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0?facing:pose.yaw,vx:player.vx,vz:player.vz,speed:player.speed,
+      reloadProgress:combat?.reloadProgress??-1,x:pose.x,y:pose.y,z:pose.z,yaw:slashProgress>=0||handWork?facing:pose.yaw,work:handWork,vx:player.vx,vz:player.vz,speed:player.speed,
       moving:player.speed>.035,footHeight:floorSample,aiming:canAim&&!player.sword,
-      aimYaw:facing,aimPitch:pitch,aimTarget:canAim&&!player.sword?impact:null,
+      aimYaw:facing,aimPitch:pitch,aimTarget:canAim&&!player.sword&&!handWork?impact:null,
       cameraPos:section==='playing'?camera.position:null,
       onFootfall:canAim?footfall:null,firing:kick,dead:down?1:0,attacking:0,
       hurtWave,hurtSide,hurtFront,time:heroTime});

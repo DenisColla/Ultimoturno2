@@ -7,7 +7,7 @@ Fase 3 del [piano generale](MASTER_REFACTOR_PLAN.md). Vale nei 13 livelli dell�
 | `satire-props.js` | Oggetti politici, vita di ciascuno, posti nei livelli |
 | `paper-fx.js` | Banconote (150) e fogli (140) in volo: pool fissi, attrito dell’aria, sfarfallio, appoggio sul pavimento |
 | `combat-politics.js` | Avidità, lampadari, cinque figure del potere, tattiche di gruppo |
-| `combat-missions.js` | Sabotaggi, imposte, carico in movimento, fughe a tempo |
+| `combat-missions.js` | Lavori a mano, imposte, carico in movimento, fughe a tempo |
 | `worlds.js` | `hitProp`, `setConvoy`, evento `onSatire` quando un oggetto si rompe |
 
 Nessuna allocazione nei cicli. La casualità usa semi fissi.
@@ -25,7 +25,7 @@ Ogni livello ha almeno un oggetto pieno di soldi. I posti sono controllati da `t
 
 | Tipo | Come si completa |
 |---|---|
-| `sabotage` | L’impianto ha una sua vita: spari, fendenti o circa quattro spallate restandogli accanto. Il progresso non cala |
+| `turn`, `type` | Fermi davanti a un volante (2,2 s) o a una tastiera (2,6 s): le mani lavorano da sole. Il progresso non cala. Sparare toglie le mani dal lavoro. Vedi [REALISMO.md](REALISMO.md) |
 | `slam` | Imposta della villa: 1,55 s accanto, si chiude di colpo e respinge chi sta entrando |
 | `break` | Distruggere l’oggetto |
 | `hold` | Presidiare 25 s |
@@ -58,7 +58,7 @@ Il Segugio corre a quattro zampe ed è alto un metro. Il fendente orizzontale gl
 
 ## Co-op
 
-Dalla Fase 6 `GAME` è 6 ([ECONOMIA_E_STORIA.md](ECONOMIA_E_STORIA.md)). Dalla Fase 4 replica `VERSION` 6 e `GAME` 5 ([BOSS_ED_EROI.md](BOSS_ED_EROI.md)): i due telefoni devono avere la stessa versione. Ogni riga porta tipo, scudo o megafono e posa di avidità. Il fotogramma porta la posizione del carico (`m`, centimetri). Slogan e fogli sono ricostruiti sul telefono dell’ospite. Il conto alla rovescia arriva all’ospite nel testo dell’obiettivo; la sirena suona solo dall’host.
+Oggi `GAME` è 7 ([REALISMO.md](REALISMO.md)). Dalla Fase 6 era 6 ([ECONOMIA_E_STORIA.md](ECONOMIA_E_STORIA.md)). Dalla Fase 4 replica `VERSION` 6 e `GAME` 5 ([BOSS_ED_EROI.md](BOSS_ED_EROI.md)): i due telefoni devono avere la stessa versione. Ogni riga porta tipo, scudo o megafono e posa di avidità. Il fotogramma porta la posizione del carico (`m`, centimetri). Slogan e fogli sono ricostruiti sul telefono dell’ospite. Il conto alla rovescia arriva all’ospite nel testo dell’obiettivo; la sirena suona solo dall’host.
 
 ## Verifiche
 

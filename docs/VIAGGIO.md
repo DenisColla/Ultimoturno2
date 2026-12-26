@@ -4,14 +4,14 @@ I 13 livelli sono 13 luoghi diversi e consecutivi. Ogni livello comincia dove fi
 
 | Liv. | Luogo | Settori | Missioni | Uscita |
 |---|---|---|---|---|
-| 1 | Le fogne | Collettore, cisterna, condotto nord | Spaccare le valvole | Scala |
+| 1 | Le fogne | Collettore, cisterna, condotto nord | Girare le valvole | Scala |
 | 2 | La villa | Ala ovest, salone e cucina | Finestre da sbarrare di colpo | Giardino |
-| 3 | Il giardino | Giardino, frutteto | Sfasciare gli argani, corto al portone | Strada del porto |
-| 4 | Il porto | Container, banchina, molo | Schedari, gru, carrello dei Sigilli in movimento | Portellone |
-| 5 | La stiva | Sala macchine, corridoi, stiva | Sabotare i generatori, casse di sigilli | Scala per la coperta |
-| 6 | Ponte e prua | Ponte, prua | SOS da presidiare, ultimo carico | Scialuppa |
-| 7 | Il garage | Parcheggio, pompe, sala macchine | Valvole del vapore, fuga a tempo | Ascensore |
-| 8 | La server farm | Ingresso CED, server | Corto al CED, copia delle prove | Scale |
+| 3 | Il giardino | Giardino, frutteto | Girare gli argani, comando del portone | Strada del porto |
+| 4 | Il porto | Container, banchina, molo | Registri del carico al terminale, gru, carrello dei Sigilli in movimento | Portellone |
+| 5 | La stiva | Sala macchine, corridoi, stiva | Fermare i generatori dal quadro, casse di sigilli | Scala per la coperta |
+| 6 | Ponte e prua | Ponte, prua | SOS da presidiare, argani della scialuppa | Scialuppa |
+| 7 | Il garage | Parcheggio, pompe, sala macchine | Girare le valvole del vapore, fuga a tempo | Ascensore |
+| 8 | La server farm | Ingresso CED, server | Codice al terminale del CED, copia delle prove | Scale |
 | 9 | Laboratorio attico | Uffici, laboratorio | Capsule d’inchiostro, fuga sul tetto sotto assedio | Tetto |
 | 10 | Il viale | Viale, barricate, piazza | Altoparlanti | Gradini del Parlamento |
 | 11 | Atrio e corridoi | Atrio, corridoi, passi perduti | Porte di sicurezza, carrello delle schede false | Archivi |
@@ -21,7 +21,7 @@ I 13 livelli sono 13 luoghi diversi e consecutivi. Ogni livello comincia dove fi
 ## Regole
 
 - Un varco si apre quando sono finite sia la quota di zombie del settore (`share`) sia le missioni. I percorsi oltre i varchi chiusi non esistono.
-- Missioni: `sabotage`, `slam`, `hold`, `break`, più carico in movimento e fuga a tempo. Regole in [SATIRA.md](SATIRA.md). Non servono pulsanti nuovi.
+- Missioni: `turn` (volante), `type` (tastiera), `slam`, `hold`, `break`, più carico in movimento e fuga a tempo. Regole in [SATIRA.md](SATIRA.md). Non servono pulsanti nuovi.
 - L’HUD mostra un solo obiettivo alla volta con la freccia; gli zombie mancanti stanno sotto.
 - Quote: 12, 18, 22, 26, 28, 30, 32, 34, 36, 38, 40, 42, 45 (co-op +20%).
 - Curva: velocità +5% e danno +7,6% per livello; vita dei comuni quasi ferma dal livello 7, compensata da nemici speciali e gruppi ([SATIRA.md](SATIRA.md)). Boss: 60 colpi base di pistola, +6 per livello; 116 ciascuno nel duello.

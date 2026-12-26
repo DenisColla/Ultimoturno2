@@ -50,6 +50,8 @@ ROLES = {
     "combat-politics.js": "Avidità, figure del potere e tattiche di gruppo",
     "satire-posters.js": "Manifesti, striscioni e schermi della propaganda",
     "satire-props.js": "Oggetti politici distruttibili e loro posti",
+    "prop-kit.js": "Modelli fotografici degli oggetti di scena e loro materiale unico",
+    "hands.js": "Mani al lavoro su volanti e tastiere",
     "paper-fx.js": "Banconote e fogli in volo",
     "combat.js": "Combattimento", "ragdoll.js": "Cadute e articolazioni",
     "boss-stage.js": "Tre atti dei boss, palco e terminali di voto",

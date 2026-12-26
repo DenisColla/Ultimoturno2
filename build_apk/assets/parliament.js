@@ -464,7 +464,7 @@ function boulevard(T,parent,resources,clock){
 }
 
 function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,slabs,stairs,stairZones,akAmmoSpawns,
- lightSites,registerProp,shape,box,cyl,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
+ lightSites,registerProp,shape,box,cyl,kit,stack,addSolid,solidBox,wall,glass,sign,plant,surface,layers,resources,solids}){
  const wings=stage>=2,outside=stage>=3,PI=Math.PI,rise=.24,upper=rise*6;
  const cream='#dfc7a2',ivory='#fff0cc',wood='#87482f',mahogany='#653328',leather='#9e2335',
   red='#941e31',brass='#dda956',lamp='#ffc06a',dark='#292433',stone='#918b84',blue='#537685';
@@ -517,23 +517,11 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   lightSites.push({x,y:y-.10,z,k:0,room:name});
  }
  // A row of raised desks follows the shallow bow of the chamber. Position the
- // backrests, lecterns, screens and reading lights in each seat's local frame.
+ // photographic seat model in its local frame: one instance for each deputy.
  let seats=0;
  function bench(x,y,z,yaw){
-  const co=Math.cos(yaw),si=Math.sin(yaw);
-  const piece=(c,h,d,w,th,depth,m='matte',dx=0)=>
-   shape(0,'box',m,c,x+co*dx+si*d,y+h,z+co*d-si*dx,w,th,depth,0,yaw);
   registerProp(0,56,'wood',null,()=>{
-   piece(wood,.79,.27,1.06,.105,.48,'walnut');
-   piece(mahogany,.39,.45,.99,.73,.11,'walnut');
-   piece(brass,.855,.49,1.02,.04,.04);
-   piece('#271f27',.865,.32,.4,.06,.22);
-   piece(seats%5?'#7fb5af':'#ffc667',.90,.32,.34,.015,.15,'glow');
-   piece(leather,.45,-.22,.82,.16,.51);
-   piece(mahogany,.23,-.22,.57,.45,.42,'walnut');
-   piece(leather,.78,-.47,.84,.83,.135);
-   piece(brass,1.20,-.47,.86,.036,.14);
-   for(const side of [-.42,.42])piece(wood,.66,-.20,.085,.12,.58,'walnut',side);
+   kit(0,'bench',leather,x,y,z,yaw);
    addSolid(x,y,z,1.02,1.18,1.03);
   },'table').satire='bench';
   seats++;
@@ -628,14 +616,7 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   }
   addSolid(0,.83,11,8.5,1.1,1.6);
   registerProp(0,94,'wood',null,()=>{
-   block(mahogany,0,0,7.3,1.55,1.15,.84,'walnut');
-   b(wood,0,1.15,7.3,1.86,.13,1.12,'walnut');
-   b(brass,0,1.05,6.85,1.56,.04,.04);
-   for(const s of [-1,1])b('#ec934b',s*.69,.51,6.865,.032,.88,.036,'glow');
-   for(const x of [-.45,.45]){
-    shape(0,'cyl','metal',dark,x,1.43,7.31,.04,.55,.04,.49);
-    b('#ffb52e',x,1.66,7.43,.07,.07,.12,'beacon');
-   }
+   kit(0,'tribune','#ffffff',0,0,7.3,PI);addSolid(0,0,7.3,1.7,1.24,.9);
   },'table');
   // Warm inset light below each platform. These are colour strips and
   // pooled light impressions, with no extra real-time shadow maps.
@@ -729,34 +710,23 @@ function build({T,clock,stage,H,paint,ROOM,STONE,zone,point,location,foodSites,s
   portals('z',s*22,mid-length/2,mid+length/2,[[mid,y]],true,cream,7.3,3.24);
   sign(0,name,s*21.78,y+3.44,mid,-s*PI/2,2.65);
   if(high){
-   for(const end of [-1,1]){
-    for(let i=0;i<5;i++){
-     b(mahogany,x,y+.10+.51*i,mid+end*(length*.5-.51),4.4,.09,.65,'walnut');
-     for(let j=0;j<12;j++){
-      const tag=j+3*i;
-      b([leather,blue,brass,cream][tag%4],x-1.94+.355*j,y+.38+.51*i,mid+end*(length*.5-.51),.31,.45,.53);
-     }
-    }
-    block(wood,x,y,mid+end*(length*.5-.58),4.55,.20,.74,'walnut');
-    addSolid(x,y,mid+end*(length*.5-.58),4.55,2.72,.72);
-   }
+   // Librerie a moduli: si spacca il ripiano colpito, poi viene giù il resto.
+   for(const end of [-1,1])stack(0,{x,y,z:mid+end*(length*.5-.58),yaw:end>0?PI:0,cols:4,rows:5,w:1.13,h:.53,d:.6,
+    names:s<0?['bind0','old1','cart0','bind1']:['old0','new0','old1','new1','old2','new2'],seed:end+s*3+9,hp:42,matter:'wood',tint:'#8a5a34'});
    writingTable(x+.45*s,y,mid,1.3,3.3);
   }else if(mid>5){
    writingTable(x+.3*s,y,mid,1.28,4.3);
    for(const side of [-1,1])for(const offset of [-1.4,0,1.4]){
     const cx=x+.30*s+1.1*side,cz=mid+offset;
     registerProp(0,40,'fabric',null,()=>{
-     b(leather,cx,.45,cz,.69,.14,.67);
-     b(leather,cx+.31*side,.78,cz,.11,.73,.68);
-     cyl(0,dark,cx,.20,cz,.31,.40,.31,'metal');
+     kit(0,'chair',leather,cx,0,cz,-side*PI/2);
      addSolid(cx,0,cz,.69,1.12,.68);
     });
    }
   }else{
    plant(0,x+1.7*s,mid+length/2-.94);
    for(const dz of [-1.7,1.7]){
-    block(leather,x+1.7*s,0,mid+dz,1.15,.51,2.3);
-    b(wood,x+2.17*s,.76,mid+dz,.26,.56,2.42,'walnut');
+    kit(0,'sofa','#a8323f',x+1.7*s,0,mid+dz,-s*PI/2,.69,1,1.1);addSolid(x+1.7*s,0,mid+dz,1.08,.8,2.35);
    }
   }
   lantern(x,y+3.66,mid,7.24-y-3.66,name);
