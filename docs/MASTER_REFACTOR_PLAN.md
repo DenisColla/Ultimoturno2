@@ -8,7 +8,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | 1 | Firma, salvataggi, diagnostica, audio, `combat.js` | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 2 | Reazioni ai colpi, telecamera, controller, giroscopio, vibrazione | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 3 | Oggetti satirici, missioni, nemici speciali nell’Arcade | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
-| 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Da iniziare |
+| 4 | Boss a tre fasi, Mondo 4, abilità di Edo, Salo e Aaron | Fatta nel codice, 26 dicembre 2026. Restano le prove sul telefono |
 | 5 | Luce, materiali, ambienti, musica a tre strati | Da iniziare |
 | 6 | Economia, co-op, filmati, epilogo, lingue e sottotitoli | Da iniziare |
 
@@ -29,6 +29,7 @@ Lista viva del lavoro descritto in [ultimo.md](../ultimo.md). Si aggiorna alla f
 | `claude/fase-1-infrastruttura` | Fasi 0 e 1 | PR in bozza verso `claude/viaggio-arcade` |
 | `claude/fase-2-sensazione` | Fase 2 | PR in bozza verso `claude/fase-1-infrastruttura` |
 | `claude/fase-3-oggetti` | Fase 3 | PR in bozza verso `claude/fase-2-sensazione` |
+| `claude/fase-4-boss-eroi` | Fase 4 | PR in bozza verso `claude/fase-3-oggetti` |
 | `claude/samurai-prova` | Solo APK di prova, con eroi sbloccati | Non si unisce |
 
 Le PR sono impilate: vanno unite nell’ordine della tabella.
@@ -51,7 +52,7 @@ Le PR sono impilate: vanno unite nell’ordine della tabella.
 - [x] **Registro errori.** Errori non gestiti, promesse, perdita del contesto grafico e chiusure improvvise durante una partita. Al massimo 30 voci, solo sul telefono.
 - [x] **Audio.** 92 registrazioni da WAV a Ogg Opus. Voci spaziali invariate.
 - [x] **`combat.js`.** Diviso in economia, missioni, AI e boss. Sei partite complete simulate prima e dopo danno gli stessi numeri: uccisioni, danni, punteggio e tempi.
-- [ ] **Benchmark su telefoni veri.** Serve il rapporto JSON di almeno un telefono medio e uno economico.
+- [ ] **Benchmark su telefoni veri.** Primo rapporto di Deno il 26 dicembre, Galaxy S25 Ultra: 118,7 FPS medi, 1% low 63,9, 125 draw call, 78 MB, nessun errore, 68 secondi di prova. Mancano una sessione da 20 minuti e un telefono medio o economico.
 
 ### Misure
 
@@ -103,6 +104,24 @@ Regole e numeri in [SATIRA.md](SATIRA.md).
 | Test Node | 78 | 80 |
 | Test nel browser | 38 | 38 |
 | Moduli JavaScript | 59 | 62 |
+
+## Fase 4
+
+Regole e numeri in [BOSS_ED_EROI.md](BOSS_ED_EROI.md).
+
+- [x] **Grafica automatica.** Il rapporto dell’S25 Ultra mostrava la qualità Bassa: la prova iniziale durava troppo poco e un singolo rallentamento bastava a declassare il telefono. Corretta.
+- [x] **Boss in tre atti.** 14 boss, sequenze tutte diverse, soglie non saltabili, finestre e punto debole visibili, valigette respinte, podi e schermi.
+- [x] **Mondo 4.** Volti, abiti, accessori e voci propri per i livelli 10–13. Scudo di Immunità con i terminali di voto, duello incrociato, furia di chi resta.
+- [x] **Livelli 3 e 7.** Il Magnate e Il Comandante rivisti su appalti e tangenti.
+- [x] **Edo, Salo e Aaron.** Abiti e ritratti diversi, un’abilità ciascuno con pulsante e ricarica, voci di Salo e Aaron, 39 indizi personali.
+- [x] **Co-op.** Abilità, atti e valigette su entrambi i telefoni. Replica 6, `GAME` 5.
+- [ ] **Telefono vero.** Durata dei boss con un giocatore vero, comodità del pulsante, voci sintetiche di Salo e Aaron.
+
+| Misura | Fase 3 | Fase 4 |
+|---|---:|---:|
+| Test Node | 80 | 83 |
+| Test nel browser | 38 | 39 |
+| Moduli JavaScript | 62 | 65 |
 
 ## Domande aperte
 

@@ -1,0 +1,3 @@
+Voci di Salo Beriso e Aaron Velai (audio-hero) e dei boss dei livelli 7 e 10-13 (audio-boss):
+sintesi locale con Piper (https://github.com/OHF-Voice/piper1-gpl), modello sq_AL-edon-medium.
+Rigenerazione: tools/build_speech.py --engine piper.
