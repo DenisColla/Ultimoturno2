@@ -101,8 +101,9 @@
     const open=mode==='open',OW=open?window.UTOpenWaves:null;
     // Without sword-moves.js the sword keeps the four-stroke cycle of 1.8.
     const MOVES=window.UTSwordMoves||null;
-    // 2.0 power-ups exist only in the open world (docs/V2_0.md D5).
-    const PW=open?window.UTPowerUps||null:null;
+    // Power-ups lie around the open world only (docs/V2_0.md D5); in the levels the
+    // special enemies leave piercing or explosive rounds.
+    const PW=window.UTPowerUps||null;
     if(open&&(!OW||!world.open))throw new Error('Il mondo aperto richiede ow-waves.js e la mappa openworld');
     level = open?1:clamp(Math.floor(level) || 1, 1, levels.length);
     const training=mode==='training',coop=mode==='coop'||open&&partner!=null;
@@ -116,7 +117,7 @@
     let ak47UnlockedInStage=false,stagePistolKills=0;
     const available = ['pistol'];
     // Both co-op inventories start equally, independent of either campaign.
-    if(coop)available.push(...SHOP_WEAPONS.slice(0,open?OW.COOP_WEAPONS:Math.floor(level/2)));
+    if(coop)available.push(...SHOP_WEAPONS.slice(0,open?OW.COOP_WEAPONS:Math.floor(level*.85)));
     else for(const id of economy.owned)if(id!=='launcher'&&!available.includes(id))available.push(id);
     // The appearance stream never consumes a Runner or level-layout draw.
     const appearanceRng=seeded(7919*level+(training?101:0)+String(world.kind).length*137);
@@ -193,6 +194,7 @@
     }
     const host=inventory(player,false),mate=coop?inventory(partner,true):null;
     const inventories=coop?[host,mate]:[host];
+    const STOCK={dmg:1,rate:1,reload:1};
     // Skanderbeg's tier (0..3, docs/V2_0.md §2.3): owner.stats.tier from the
     // local upgrades or, for the partner, from the co-op kit.
     function tierOf(owner){const t=owner?.stats?.tier;return Number.isInteger(t)?clamp(t,0,3):0}
@@ -243,7 +245,9 @@
     }
     // The blade burns in the overdrive or with the «Lama ardente» power-up.
     const flameOn=gear=>overdrive>0||!!gear?.power&&PW.blade(gear.power);
-    const reloadTime=id=>kit[id].reload*(!coop&&economy.has('speed')?.75:1);
+    // Weapon upgrades (upgrades.js) are personal: co-op gives both the same gear.
+    const tuned=id=>!coop&&window.UTUpgrades?.armStats?.(id)||STOCK;
+    const reloadTime=id=>kit[id].reload*(!coop&&economy.has('speed')?.75:1)*tuned(id).reload;
     function reloadProgress(m){
       return m&&m.duration>0&&m.until>age?clamp(1-(m.until-age)/m.duration,0,1):-1;
     }
@@ -255,7 +259,8 @@
     const group=new THREE.Group();
     group.name='Arcade';scene.add(group);
     const fx=window.ArcFX?.createWorldFX(scene,world);
-    let cuts=host.sword||mate?.sword?window.UTSwordFX?.create(scene,world,fx):null;
+    // Guns need it too: buckshot can take a body in two and the flamethrower sets it alight.
+    let cuts=host.sword||mate?.sword||!open&&!coop||available.includes('flamer')?window.UTSwordFX?.create(scene,world,fx):null;
     let waveFX=host.sword||mate?.sword?window.UTWaveFX?.create(scene,world,fx):null;
     function setSword(on,style=player.swordStyle){
       if(coop||finished)return false;
@@ -518,7 +523,15 @@
     const drops=createAmmoDrops(group,groundFoot,seeded(lootSeed+937));
     const loot=createPickups(world,group,coop?world.spawn:player,level,(kind,p,food,value,who)=>{
       const gear=who===partner?mate:host;
-      if(gear.sword&&kind!=='health'&&kind!=='lek'&&kind!=='supply')return false;
+      if(gear.sword&&kind!=='health'&&kind!=='lek'&&kind!=='supply'&&kind!=='rounds')return false;
+      if(kind==='rounds'){
+        if(!PW||who.hp<=0)return false;
+        gear.pickupGain=0;
+        // Piercing rounds mean nothing to a blade: it burns instead.
+        givePower(gear,gear.sword&&food.power==='pierce'?'blade':food.power,-1,food.seconds);
+        gear.pickupSerial++;gear.lastPickup='rounds';gear.pickupFood=null;
+        emit('pickup',{partner:gear.guest,kind,gain:0,hp:who.hp,at:{x:p.x,y:p.y,z:p.z}});return true;
+      }
       if(kind==='supply'){
         // Open-world crate: 40% health, two magazines per finite gun, Lek alone.
         let gained=false;gear.pickupGain=0;
@@ -614,9 +627,9 @@
       return open?openStatus(out,gear):out;
     }
     // 2.0 HUD fields (docs/V2_0.md §5.4, §6): Skanderbeg's tier moves and fury,
-    // the timed power-ups (pw0..pw9 seconds, mask, up to 5 chips) and the
+    // the timed power-ups (pw0..pw10 seconds, mask, up to 5 chips) and the
     // upgrade factors in use.
-    const pwSeconds=new Float32Array(10),pwTop=new Float32Array(10);
+    const pwSeconds=new Float32Array(11),pwTop=new Float32Array(10);
     function heroStatus(out,gear){
       const mv=gear.sword?gear.moves:null;
       out.swordTier=mv?mv.tier:0;out.swordStyle=mv?mv.style|0:0;out.fury=!!mv&&mv.fury>0;
@@ -631,7 +644,7 @@
       PW?.numbers(pw,pwSeconds);
       out.powerMask=pw?PW.mask(pw):0;
       out.pw0=PW?pwSeconds[0]:0;out.pw1=PW?pwSeconds[1]:0;out.pw2=PW?pwSeconds[2]:0;out.pw3=PW?pwSeconds[3]:0;out.pw4=PW?pwSeconds[4]:0;
-      out.pw5=PW?pwSeconds[5]:0;out.pw6=PW?pwSeconds[6]:0;out.pw7=PW?pwSeconds[7]:0;out.pw8=PW?pwSeconds[8]:0;out.pw9=PW?pwSeconds[9]:0;
+      out.pw5=PW?pwSeconds[5]:0;out.pw6=PW?pwSeconds[6]:0;out.pw7=PW?pwSeconds[7]:0;out.pw8=PW?pwSeconds[8]:0;out.pw9=PW?pwSeconds[9]:0;out.pw10=PW?pwSeconds[10]:0;
       const list=[];
       if(pw){
         const n=PW.top(pw,pwTop);
@@ -735,6 +748,7 @@
     }
     function addWeapon(id,gear=host) {
       if(!SHOP_WEAPONS.includes(id)||available.includes(id))return;
+      if(id==='flamer'&&!cuts)cuts=window.UTSwordFX?.create(scene,world,fx)||null;
       available.push(id);gear.magazines[id]=magazine(id);if(finiteGun(id)&&!gear.lastFinite)gear.lastFinite=id;
     }
     function startReload(id,guest=false) {
@@ -820,6 +834,15 @@
       m.reserve+=gain;gear.pickupSerial++;gear.lastPickup='ammo';gear.pickupGain=gain;gear.pickupFood=null;
       banner('+'+gain+' MUNIZIONI ('+kit[id].name+')',gear.guest);
       emit('pickup',{partner:gear.guest,kind:'ammo',gain,weapon:id,hp:who.hp,at:{...who}});notify();return true;
+    }
+    // Special enemies carry special rounds; a common zombie hardly ever does.
+    const roundsRandom=seeded(lootSeed+3167);let roundsDry=0;
+    function dropRounds(e){
+      if(open||training||!PW)return false;
+      const special=e.isBoss||e.isElite||e.elite||e.heavy||e.mega||e.ambush;
+      const roll=roundsRandom(),kind=roundsRandom()<.5?'pierce':'boom';
+      if(roll>=(special?.55+.25*roundsDry:.025)){if(special)roundsDry++;return false}
+      roundsDry=0;return loot.dropRounds(e.p,kind);
     }
     function maybeDropAmmo(e) {
       if(!available.some(finiteGun)||host.sword&&(!mate||mate.sword))return false;
@@ -1300,7 +1323,7 @@
       if(!cinematic)emit('goreSplash',{at,cinematic:false});
       fx?.burst?.(at,direction,floor,count,partial);
     }
-    const bladeOut=new THREE.Vector3();
+    const bladeOut=new THREE.Vector3(),exitAt=new THREE.Vector3(),tearPlane=new THREE.Vector3();
     function bodyImpact(e,source,contact,amount,life,extra) {
       const victim=e?'zombie':'player',lethal=life===0;
       // Hollow points tear harder: bigger wounds and more severed limbs.
@@ -1309,7 +1332,13 @@
         bone:boneForZone[contact.zone]||contact.zone,damage:amount*(torn?1.4:1),hp:life,killed:lethal,lethal,
         heavy:source==='launcher'||source==='shotgun'||!!kit[source]?.heavy||torn&&cosmetic()<.4,...extra};
       if(e&&!data.split&&(!(e.isBoss||e.elite||e.heavy)||lethal)){
-        if(!data.burst)e.model.damageLook?.hit(data);
+        const wound=data.burst?null:e.model.damageLook?.hit(data);
+        // Out through the back, with what was in the way.
+        if(wound?.opened>.02&&fx?.exit){
+          const thick=zoneGroup(contact.zone)==='torso'?.24:.13,d=contact.direction;
+          exitAt.set(contact.at.x+d.x*thick,contact.at.y+d.y*thick,contact.at.z+d.z*thick);
+          data.lumps=fx.exit(exitAt,d,wound.opened,e.p.y);
+        }
         data.detached=!!bodyPieces?.detach(e.model,data,e.p.y);
         if(data.detachedParts)for(const part of data.detachedParts)addSpurt(e,part);
       }
@@ -1475,7 +1504,7 @@
       // (122) and opts.mult (charged ×3, counter ×2.5); the Twin Power is ×3 on everyone.
       const swordMult=bladeHit&&heavyBody(e)?(Number.isFinite(opts.mult)?opts.mult:opts.charged?3:1):1;
       const headHit=!bladeHit&&source!=='launcher'&&zoneGroup(contact.zone)==='head';
-      const hitPower=power*factor*cover*swordMult*(twinPower>0?3:1)*weaponEdge(source,e,headHit)*skills.edge(guest?mate:host,e,source,headHit);
+      const hitPower=power*factor*cover*swordMult*(twinPower>0?3:1)*weaponEdge(source,e,headHit)*skills.edge(guest?mate:host,e,source,headHit)*(source==='sword'?1:tuned(source).dmg);
       // Every zone accumulates gore-weighted damage (hollow points tear 40% more).
       // A limb that crosses its threshold comes off; the trunk bursts.
       const gore=GORE[source]||1,key=zoneGroup(contact.zone),kind=key==='head'||key==='torso'?key:key.slice(0,-1);
@@ -1543,6 +1572,18 @@
           impulse:still?CUT_STILL:split&&opts.tear?CUT_TEAR:cut?cut.impulse:.6,still,fury:!!opts.fury,kunai:!!opts.kunai,impale:!!opts.impale});
         emit('goreSplash',{at,cinematic:false,partner:guest});
       }
+      // Buckshot at arm's length, or a heavy round, can take the trunk in two.
+      const torn=killed&&!burst&&!bladeHit&&!protectedBody&&!coop&&kind==='torso'&&contact.zone!=='shoulders'&&source!=='launcher'&&
+        (WOUND_TIER[source]||1)>1&&flat(e.p,player)<(source==='shotgun'||source==='m870'?5:2.6)&&cosmetic()<(source==='shotgun'||source==='m870'?.36:.12);
+      if(torn){
+        const lean=(cosmetic()-.5)*.9;
+        tearPlane.set(-direction.z*lean+direction.x*.25,1,direction.x*lean+direction.z*.25).normalize();
+        split=!!cuts?.hit(e,at,tearPlane,direction,false,true,{charged:false,impulse:.35,force:false,still:0,tear:true});
+        if(split){
+          tearEffect(at,direction,e.p.y,9,true);
+          fx?.exit?.(exitAt.set(at.x+direction.x*.2,at.y,at.z+direction.z*.2),direction,.12,e.p.y);
+        }
+      }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
       if(limb||key==='head')extra.sever=sever;
       if(bladeHit&&!split){
@@ -1585,6 +1626,7 @@
         // Co-op pays the same value, without bundles to fight over.
         if(coop){team.earn(pointsGain,guest);pointsGain=0}
         loot?.drop(e,pointsGain);
+        dropRounds(e);
         if(!e.isExtra&&!e.isBoss&&source==='pistol'&&!ak47UnlockedInStage){
           stagePistolKills++;
           if(stagePistolKills===5)unlockAk();
@@ -1749,7 +1791,7 @@
     const team=M.team=TEAM.create(M);
     const politics=M.politics=window.UTPolitics.create(M);
     const {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
-      beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText}=window.UTCombatMissions.create(M);
+      beginWave,stepOpen,refreshPowers,givePower,stepPowers,flushWorldOut,openStatus,startEscape,stepEscape,escapeText}=window.UTCombatMissions.create(M);
     const {wake,ambushNear,pathBetween,waveAnchor,spawn,spawnExtra,enemyRecord,animate,strike,buildSeparationGrid,stepKnock,prey,track}=window.UTCombatAI.create(M);
     const {updateHeavyBars,focusedBoss,secondBoss,flushTaunt,bossCaption,prepareBoss,enterBoss,stepBoss,bossNote,reflect,intercept}=window.UTCombatBosses.create(M);
     const bossesIn=()=>bosses.length>0&&bosses[0].entered;
@@ -2898,14 +2940,15 @@
     // A penetrating round keeps flying through up to `pen` bodies, losing a
     // quarter of its power at each one, then marks the wall behind them.
     function pierce(start,ray,id,weapon,first,factor,guest) {
-      const wall=coverDistance(start,ray,45),pen=weapon.pen||1;
-      let h=first,power=weapon.power,n=0,end=first.end;pierced.length=0;
+      const special=(guest?mate:host).power,sharp=PW?.piercing(special)?PW.catalog[PW.PIERCE].values:null;
+      const wall=coverDistance(start,ray,45),pen=(weapon.pen||1)+(sharp?sharp.pen:0),keep=sharp?sharp.keep:.75;
+      let h=first,power=weapon.power*(sharp?sharp.damage:1),n=0,end=first.end;pierced.length=0;
       tauntBatch++;
       try {
         while(h.npc&&n<pen){
           end=shotEnd.copy(start).addScaledVector(ray,h.distance);
           damage(h.npc,power,id,surfaceContact(h.capsule,end,ray),null,start,factor,guest);
-          pierced.push(h.npc);n++;power*=.75;
+          pierced.push(h.npc);n++;power*=keep;
           if(n>=pen)break;
           h=actorsOnRay(start,ray,wall,pierced);
         }
@@ -2920,6 +2963,41 @@
       }
       pierced.length=0;if(!bulletCam.active)fx?.trace(start,end,id);return end;
     }
+    // Burning fuel: a short cone that wets every body it reaches. Whoever is
+    // caught keeps burning for a few seconds after the jet has moved on.
+    const flameEnd=new THREE.Vector3(),burnFace=new THREE.Vector3(0,1,0),burnContact=makeContact(),FLAME_COS=Math.cos(.30);
+    function flame(start,ray,weapon,factor,guest){
+      const reach=Math.min(weapon.flame,coverDistance(start,ray,weapon.flame));
+      fx?.jet?.(start,ray,reach);
+      tauntBatch++;
+      try{
+        for(const e of npcs){
+          if(e.hp<=0||flat(start,e.p)>weapon.flame+.6)continue;
+          const contact=areaContact(e,start,weapon.flame,ray);
+          if(!contact||contact.direction.dot(ray)<FLAME_COS)continue;
+          setAlight(e,guest);
+          damage(e,weapon.power,'flamer',contact,null,null,factor,guest);
+        }
+      }finally{tauntBatch--;flushTaunt()}
+      return flameEnd.copy(start).addScaledVector(ray,reach);
+    }
+    function setAlight(e,guest){
+      if(!(e.burning>0)){e.burnTick=.3;cuts?.hit?.(e,e.p,burnFace,burnFace,true,false)}
+      e.burning=3.2;e.burnGuest=guest;
+    }
+    function stepBurning(dt){
+      for(const e of npcs){
+        if(!(e.burning>0))continue;
+        if(e.hp<=0||e.falling){e.burning=0;continue}
+        e.burning-=dt;e.burnTick-=dt;
+        if(e.burnTick>0)continue;
+        e.burnTick+=.4;
+        burnContact.at.set(e.p.x,e.p.y+1.05*(e.scale||1),e.p.z);burnContact.direction.set(0,1,0);burnContact.normal.set(0,1,0);
+        burnContact.zone='torso';burnContact.capsuleT=.5;
+        cuts?.hit?.(e,e.p,burnFace,burnFace,true,false);
+        damage(e,9,'flamer',burnContact,null,null,1,!!e.burnGuest);
+      }
+    }
     function fire(origin,direction){return shootAs(origin,direction,false)}
     function firePartner(origin,direction){return shootAs(origin,direction,true)}
     function shootAs(origin,direction,guest){
@@ -2932,7 +3010,7 @@
       ray.normalize();
       const freeBlast=overdriving(gear);
       if(id==='launcher'&&!freeBlast)return false;
-      gear.shotWait=(freeBlast?.55:weapon.wait)*skills.rate(gear);
+      gear.shotWait=(freeBlast?.55:weapon.wait*tuned(id).rate)*skills.rate(gear);
       // The AK climbs after eight rounds without a pause: fire in bursts.
       gear.burst=age-(gear.lastShot??-9)<.3?(gear.burst||0)+1:1;gear.lastShot=age;
       const climb=id==='ak'?Math.min(.05,Math.max(0,gear.burst-8)*.007):0;
@@ -2967,7 +3045,8 @@
         }else if(id==='shotgun')rays=shotgun(start,ray,factor,guest);
         else if(caught){end=shotEnd.copy(start).addScaledVector(ray,caught);if(!bulletCam.active)fx?.trace(start,end,id)}
         else if(weapon.pellets)rays=pellets(start,ray,id,weapon,factor,guest);
-        else if((weapon.pen||1)>1&&hit.npc)end=pierce(start,ray,id,weapon,hit,factor,guest);
+        else if(weapon.flame)end=flame(start,ray,weapon,factor,guest);
+        else if(((weapon.pen||1)>1||PW?.piercing(gear.power))&&hit.npc)end=pierce(start,ray,id,weapon,hit,factor,guest);
         else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
           end=body.end;hitCorpse(body.e,weapon.power,id,surfaceContact(body.capsule,end,ray),start,guest);
           if(!bulletCam.active)fx?.trace(start,end,id);
@@ -3034,6 +3113,8 @@
         if(gear.pinCount&&(gear.slashProgress<0||gear.slash!==gear.pinMove))releasePins(gear);
       }
       for(const w of waves)if(w.active)stepWave(w,dt);
+      if(PW&&!open)stepPowers(dt);
+      stepBurning(dt);
       stepKunaiPool(dt);stepBlasts(dt);skills.update(dt);skillShow.update(dt);
       if(finished)return;
       drops.update(dt,age,player,collectAmmo,partner);
@@ -3136,7 +3217,7 @@
     // Wave 1 power-up sites (later waves refresh in beginWave).
     if(open)refreshPowers(1);
     const testOrigin=new THREE.Vector3(),testRay=new THREE.Vector3();
-    return {prepareStage,_npcs:npcs,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_bosses:bosses,_enterBoss:()=>{enterBoss();return !arrivalPending},_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
+    return {prepareStage,_npcs:npcs,_fx:fx,_world:world,_politics:politics,_spawnExtra:M.spawnExtra,_bosses:bosses,_enterBoss:()=>{enterBoss();return !arrivalPending},_damage:(e,a,c,src,o)=>damage(e,a,src||"ak",c,o),_corpses:corpses,_explode:(at,power=122)=>explosion(testOrigin.copy(at),power,null,null),
       _ragdolls:()=>rags?rags.stats():null,_propsList:props,
       _props:()=>({count:props.length,lying:props.filter(e=>!e.pinned).length,pinned:props.filter(e=>e.pinned).length,
         ambush:props.filter(e=>e.ambush).length,woken:ambushWoken,rebars:rebarCount,

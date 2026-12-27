@@ -6,15 +6,15 @@ const M=globalThis.UTMusic;
 function mock(fail,late){
  const starts=[],gains=[],waiting={};
  const audio={currentTime:10,
-  createGain(){const g={connect(){},gain:{value:0,end:0,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(v,t){this.value=v;this.end=t}}};gains.push(g);return g},
-  createBiquadFilter(){return {connect(){},frequency:{},Q:{}}},
+  createGain(){const g={connect(){},disconnect(){},gain:{value:0,end:0,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(v,t){(this.steps??=[]).push([t,v]);this.value=v;this.end=t}}};gains.push(g);return g},
+  createBiquadFilter(){return {connect(){},disconnect(){},frequency:{},Q:{}}},
   createBufferSource(){return {connect(){},disconnect(){},start(at,offset){Object.assign(this,{at,offset});starts.push(this)},stop(t){this.end=t}}}};
  const load=file=>new Promise((yes,no)=>{
   const name=file.split('/').pop().slice(0,-4),done=()=>fail===name?no(Error(name)):yes({name,duration:fail==='length'&&name==='climax'?63:64});
   if(late)waiting[name]=done;else done();
  });
  const music=M.create({audio,bus:{},load,onReady:()=>music&&music.start()});
- return {audio,music,starts,master:gains[0].gain,layer:gains.slice(1).map(g=>g.gain),waiting};
+ return {audio,music,starts,gains,get master(){return gains.at(-4).gain},get layer(){return gains.slice(-3).map(g=>g.gain)},waiting};
 }
 const settle=()=>new Promise(setImmediate);
 (async()=>{
@@ -45,8 +45,11 @@ const settle=()=>new Promise(setImmediate);
  a.music.duck(true);assert.equal(a.master.value,M.DUCK);a.music.duck(false);assert.equal(a.master.value,1);
  // Pause keeps bar and level, a new level begins from the top.
  a.music.feed(1);a.audio.currentTime=50;const bar=(50-a.starts[0].at)%64;a.music.stop(true);
- assert(a.starts.every(s=>s.end>50));assert.equal(a.master.value,0);
- a.audio.currentTime=90;a.music.start();
+ assert(a.starts.every(s=>s.end>=50+M.LEAVE));assert.equal(a.master.value,0);
+ // No gate: the tail lasts seconds and slows down towards silence.
+ const old=a.master,tail=old.steps.slice(-5);assert.equal(tail.at(-1)[0],50+M.LEAVE);assert(M.LEAVE>=2&&M.ENTER>=2&&M.RISE>=2);
+ assert(tail[0][1]-tail[1][1]>3*(tail[3][1]-tail[4][1]));
+ a.audio.currentTime=90;a.music.start();assert.notEqual(a.master,old,'crossfade: the new bed has its own volume');
  assert.equal(a.starts.length,6);for(const s of a.starts.slice(3))assert.ok(Math.abs(s.offset-bar)<1e-9);
  assert.equal(a.music.level,1);a.music.stop();assert.equal(a.music.level,0);
  a.music.start();assert.ok(a.starts.slice(6).every(s=>s.offset===0));

@@ -31,18 +31,64 @@
   const muzzlePositions={pistol:[0,.043,.184],ak:[0,.046,.388],launcher:[0,.047,.330],shotgun:[0,.054,.409],
     mp5:[0,.046,.392],m870:[0,.054,.409],python:[0,.047,.252],scar:[0,.046,.420],barrett:[0,.046,.600],m249:[0,.046,.472]};
   // Purchased guns share the hand pose of the base family they are built from.
-  const weaponForm={mp5:'ak',scar:'ak',m249:'ak',barrett:'ak',m870:'shotgun',python:'pistol'};
+  const weaponForm={mp5:'ak',scar:'ak',m249:'ak',barrett:'ak',m870:'shotgun',python:'pistol',
+    uzi:'pistol',sawn:'pistol',crossbow:'shotgun',minigun:'launcher',flamer:'ak'};
+  // Shapes and photographs of every gun (weapon-data.js, weapon-media/). The
+  // forward hand rests on the wood, the tube or the clamp each photograph shows.
+  const shapes=host.UTWeaponData||{};
+  const foreGrip={ak:[.050,-.008,.215],mp5:[.052,.004,.215],shotgun:[.050,-.030,.250],m870:[.050,-.030,.250],
+    scar:[.052,.012,.250],barrett:[.054,-.012,.230],m249:[.054,.012,.245],launcher:[.054,-.048,.110],
+    uzi:[.055,-.030,-.020],sawn:[.052,-.040,.170],crossbow:[.052,-.010,.200],minigun:[.040,.075,.205],flamer:[.050,-.060,.160]};
+  for(const id in shapes)muzzlePositions[id]=shapes[id].muzzle;
+  const unpack=(text,Kind)=>{const raw=atob(text),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Kind(bytes.buffer)};
+  let plain=null;
+  // The photographs of a gun are read the first time it is drawn.
+  function weaponMaterial(id){
+    if(!plain){
+      const dot=(r,g,b,srgb)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,255]),1,1);if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t};
+      plain={map:dot(58,60,62,true),normalMap:dot(128,128,255),orm:dot(255,130,150)};
+    }
+    const m=new T.MeshStandardMaterial({map:plain.map,normalMap:plain.normalMap,roughnessMap:plain.orm,metalnessMap:plain.orm,
+      roughness:1,metalness:1,envMapIntensity:1.25});
+    m.name='Arma · '+id;
+    let asked=false;
+    m.userData.load=()=>{
+      if(asked||typeof document==='undefined')return;asked=true;
+      const loader=new T.TextureLoader(),read=(kind,put)=>loader.load('weapon-media/'+id+'-'+kind+'.webp',t=>{t.anisotropy=4;put(t)},undefined,()=>{});
+      read('albedo',t=>{t.colorSpace=T.SRGBColorSpace;m.map=t});read('normal',t=>{m.normalMap=t});read('orm',t=>{m.roughnessMap=m.metalnessMap=t});
+    };
+    return m;
+  }
+  const loadOnSight=function(){this.material.userData.load()};
+  function photoWeapon(id){
+    const model=new T.Group(),material=weaponMaterial(id);
+    for(const [name,pivot,p,u,index] of shapes[id].parts){
+      const from=unpack(p,Int16Array),coords=unpack(u,Uint16Array);
+      if(!from.length)continue;
+      const geo=new T.BufferGeometry(),at=new Float32Array(from.length),uv=new Float32Array(coords.length);
+      for(let i=0;i<from.length;i++)at[i]=from[i]/32767;
+      for(let i=0;i<coords.length;i++)uv[i]=coords[i]/65535;
+      geo.setAttribute('position',new T.BufferAttribute(at,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+      geo.setIndex(new T.BufferAttribute(unpack(index,Uint16Array),1));geo.computeVertexNormals();geo.computeBoundingSphere();
+      const mesh=new T.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;
+      if(name){const node=new T.Group();node.name='cycle-'+name;node.position.set(...pivot);node.add(mesh);model.add(node)}
+      else model.add(mesh);
+    }
+    model.name='Attrezzatura · '+id;return model;
+  }
   function hasWeapon(id){return !!muzzlePositions[id]}
   function createWeapon(id) {
     if(!muzzlePositions[id])return null;
     if(!attachments.has(id))attachments.set(id,buildWeapon(id));
-    const group=attachments.get(id).clone(true),form=weaponForm[id]||id;
-    group.userData={weapon:id,form,muzzle:new T.Vector3(...muzzlePositions[id]),gripR:new T.Vector3(-.025,-.03,-.078),
-      gripL:new T.Vector3(form==='pistol'?.055:.060,form==='pistol'?-.048:-.046,
+    const group=attachments.get(id).clone(true),form=weaponForm[id]||id,fore=foreGrip[id];
+    group.traverse(o=>{if(o.material?.userData.load)o.onBeforeRender=loadOnSight});
+    group.userData={weapon:id,form,low:id==='minigun'?.27:0,muzzle:new T.Vector3(...muzzlePositions[id]),gripR:new T.Vector3(-.025,-.03,-.078),
+      gripL:fore?new T.Vector3(...fore):new T.Vector3(form==='pistol'?.055:.060,form==='pistol'?-.048:-.046,
         {pistol:-.048,ak:.141,launcher:.135,shotgun:.182}[form])};
     return group;
   }
   function buildWeapon(id) {
+    if(shapes[id])return photoWeapon(id);
     // Bake static surfaces together, keeping the handful of articulated
     // silhouettes on their own pivots. Geometry is shared between clones.
     const model=new T.Group(),parts=new Map();
@@ -613,7 +659,7 @@
         d.v.normalize().multiplyScalar(speed*(near?.16+random()*.28:.66+random()*.87)
             *(head?1.36:limb&&lead?1.23:1));
         d.p.copy(hit).addScaledVector(n,.022+random()*.012);
-        d.width=size*(lead?.043+random()*.018:.014+random()*(near?.017:.024))*(head?1.23:1);
+        d.width=size*(lead?.019+random()*.013:.009+random()*(near?.012:.016))*(head?1.23:1);
         d.stretch=(lead?1.18+random()*.34:.90+random()*.66)*(!player&&lead?1.68:1);
         // At a metre from the lens the leading jets must still read as fine
         // filaments. Their length follows velocity, not the width of the head.
@@ -663,6 +709,7 @@
           if(!d.sampled&&Number.isFinite(d.floor)&&d.v.y<0&&d.p.y<d.floor+.40){
             d.floor=world?.bloodFloor?.(d.p.x,d.p.z,d.floor)??d.floor;d.sampled=true;
           }
+          if(d.p.y<-.06&&world?.bleed?.(d.p.x,d.p.z,d.p.y,.12)){spares.push(d);active.splice(i,1);continue;}
           if(d.p.y<=d.floor+.008){
             d.p.y=d.floor+.008;d.settled=true;
             d.life=Math.max(d.life,d.t+.47+(.21*d.color/5));
@@ -839,6 +886,11 @@
             stopped=true;break;
           }
           P[o]+=V[o]*h;P[o+1]+=(V[o+1]+4.905*h)*h;P[o+2]+=V[o+2]*h;
+          // Through the surface: a ring, and the drop opens in the water.
+          if(P[o+1]<-.06&&world?.bleed?.(P[o],P[o+2],P[o+1],G[i]===JET?.34:G[i]===LEAD?.16:.05)){
+            if(G[i]===JET)world.splash(P[o],P[o+2],.22);
+            kill(i);stopped=true;break;
+          }
         }
         if(stopped||world?.bloodProbe)continue;
         // The isolated FX preview supplies a floor but no world grid.
@@ -1468,6 +1520,11 @@
       scar:{w:.24,l:.30,glow:1.8,smoke:1,tint:0xffc070},
       barrett:{w:.55,l:.46,glow:3.6,smoke:3,tint:0xffa850},
       m249:{w:.21,l:.27,glow:1.5,smoke:1,tint:0xffc77a},
+      uzi:{w:.17,l:.17,glow:1.3,smoke:1,tint:0xffbe72},
+      sawn:{w:.56,l:.38,glow:3.5,smoke:3,tint:0xffa050},
+      minigun:{w:.24,l:.33,glow:1.7,smoke:1,tint:0xffc77a},
+      crossbow:{w:0,l:0,glow:0,smoke:0,tint:0x9fb4c0},
+      flamer:{w:.10,l:.12,glow:1.6,smoke:0,tint:0xff8a3a},
       launcher:{w:.34,l:.20,glow:2.55,smoke:3,tint:0x9debd9},
       shotgun:{w:.43,l:.32,glow:3.10,smoke:3,tint:0xffa45f}
     };
@@ -1498,6 +1555,8 @@
     }
     function shot(id,start,forward){
       const s=specs[id]||specs.pistol;
+      // A crossbow has no powder: no flash, no smoke.
+      if(!(s.glow>0))return;
       direction.copy(forward).normalize();
       flames.add(start,direction,s);
       origin.copy(start).addScaledVector(direction,.026);
@@ -1509,12 +1568,29 @@
       }
       muzzleLight(start,s.glow);
     }
+    // Flamethrower: fat burning puffs that slow down, climb and turn to soot.
+    function jet(start,ray,reach){
+      for(let i=0;i<5;i++){
+        const speed=reach*(1.7+cosmetic()*.9),life=.30+cosmetic()*.16,side=.075*speed;
+        // Spread over the way travelled between two bursts, so the jet has no gaps.
+        origin.copy(start).addScaledVector(ray,.05+speed*.05*(i+cosmetic())/5);
+        velocity.copy(ray).multiplyScalar(speed);
+        velocity.x+=(cosmetic()-.5)*side;velocity.y+=(cosmetic()-.35)*side;velocity.z+=(cosmetic()-.5)*side;
+        const w=.17+cosmetic()*.13;
+        glints.push(origin,velocity,life,w,w*1.1,3.6,i?0xff6a1c:0xffc05a,i?.62:.8,0,1.1);
+      }
+      if(cosmetic()<.4){
+        origin.copy(start).addScaledVector(ray,reach*(.55+cosmetic()*.35));
+        velocity.copy(ray).multiplyScalar(.9);velocity.y+=.9;
+        cloud(origin,velocity,.34,.75,0x2b2622,.30,.6);
+      }
+    }
     function trace(start,end,id){
-      if(id==='launcher')return;
+      if(id==='launcher'||id==='flamer')return;
       tmp.copy(end).sub(start);const len=tmp.length();if(len<.12)return;
       const t=tracerPool.pop()||tracers.shift();
       t.start.copy(start);t.direction.copy(tmp).multiplyScalar(1/len);t.length=len;
-      t.t=0;t.life=.082+cosmetic()*.022;t.radius=id==='shotgun'||id==='m870'?.006:id==='barrett'?.018:.010;
+      t.t=0;t.life=.082+cosmetic()*.022;t.radius=id==='shotgun'||id==='m870'||id==='sawn'?.006:id==='barrett'?.018:.010;
       t.color.set((specs[id]||specs.pistol).tint);tracers.push(t);
     }
     function impact(at,forward,kind='surface'){
@@ -1632,6 +1708,8 @@
     }
     function pool(x,y,z,size=.85,grow=7){
       if(typeof document==='undefined'||!Number.isFinite(x+y+z))return null;
+      // Under water there is no puddle: the blood rises and drifts as a cloud.
+      if(world?.bleed?.(x,z,y,1.1+size))return null;
       const stretch=.78+floorRandom()*.44,r=Math.max(1,stretch);
       if(world?.bloodPoolRadius)size=world.bloodPoolRadius(x,y,z,size*r)/r;
       if(!(size>.025))return null;
@@ -1689,6 +1767,24 @@
       }
       if(partial)return;
       if(Number.isFinite(floor))pool(at.x,floor,at.z,1.05+random()*.3,3.5);
+    }
+    // What a round carries out through the far side: a cone of blood behind the
+    // body and, when the exit is wide, lumps of muscle and splinters of bone.
+    // `width`: half width of the exit in metres (damage-look.js).
+    function exit(at,dir,width,floor,bone=true){
+      if(!at||!(width>0)||!Number.isFinite(at.x+at.y+at.z))return 0;
+      goreDir.set(dir?.x||0,dir?.y||0,dir?.z??1);if(goreDir.lengthSq()<1e-6)goreDir.set(0,0,1);goreDir.normalize();
+      gorePoint.copy(at).addScaledVector(goreDir,.03);
+      drops.impact(gorePoint,goreDir,goreDir);
+      drops.spray(gorePoint,goreDir,14+width*260,3.4,.34,floor);
+      const lumps=width<.035?1:Math.min(7,2+Math.round(width*38));
+      for(let i=0;i<lumps;i++){
+        const big=i<lumps*.45,kind=big?[0,1,3][(fragmentCursor++)%3]:bone&&i===lumps-1?4:[3,0,1][(fragmentCursor++)%3];
+        goreV.set(random()-.5,random()*.7-.1,random()-.5).multiplyScalar(1.7).addScaledVector(goreDir,1.5+random()*2.6);goreV.y+=.7+random()*1.2;
+        gorePoint.set(at.x+(random()-.5)*width,at.y+(random()-.5)*width,at.z+(random()-.5)*width);
+        gibs.add(kind,gorePoint,goreV,big?Math.min(.105,.045+width*.42)*(.8+random()*.4):.022+random()*.028,floor);
+      }
+      return lumps;
     }
     const blastNormal=new T.Vector3(),side1=new T.Vector3(),side2=new T.Vector3();
     // A layered detonation: white flash, rolling fireball, shock ring, sparks,
@@ -1755,7 +1851,7 @@
       group.removeFromParent();glints.dispose();haze.dispose();flames.dispose();drops.dispose();gibs.dispose();mist.dispose();propFrags.dispose();papers?.dispose();gadgets.dispose();liquid.dispose();trail.dispose();traceGeo.dispose();traceMat.dispose();
       rubble.dispose();rubbleGeo.dispose();rubbleMat.dispose();poolGeo.dispose();for(const m of poolMats)m.dispose();for(const t of poolTextures)t.dispose();group.clear();
     }
-    return {shot,trace,impact,impactMist,gadget,paper,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
+    return {shot,jet,trace,impact,impactMist,gadget,paper,bulletCamPose,hideBulletCam,blood:liquid.splash,spray:drops.spray,slash:drops.slash,gore,burst,exit,splatter,explode,debris,propDebris:propFrags.spawn,dust,collapseDust,pool,light,update,dispose,
       get stats(){return {droplets:drops.count,gibs:gibs.count,mist:mist.count,pools:pools.length,gadgets:gadgets.count,papers:papers?.count||0,propFragments:propFrags.count,muzzleActive:muzzlePool.slots.filter(s=>s.active).length}}};
   }
   // Horror atmosphere. Every light it owns is created once, here, and stays in the
@@ -1886,6 +1982,11 @@
       if(s.faulty){const stutter=Math.sin(t*1.9+s.ph)+Math.sin(t*3.7+s.ph*.7);if(stutter>1.35)f*=Math.sin(t*61+s.ph)>0?.18:.95;f-=.08}
       return Math.max(0,Math.min(1.1,f));
     }
+    function setOutage(v,player){
+      const was=outage;outage=Math.max(0,Math.min(1,+v||0));
+      // The nearest tubes spit as the line goes.
+      if(player&&was<1&&outage===1){const k=storeyOf(player.y);let n=0;for(const s of sites)if(s.k===k&&n<3&&(s.x-player.x)**2+(s.z-player.z)**2<90){sparks(s.x,s.y,s.z,s.k*storeyH,7);n++}}
+    }
     function storeyOf(y){return Math.max(0,Math.floor((y+.03)/storeyH))}
     // 2.0: a street lamp knocked down in the open world goes dark for good.
     function killLight(i){
@@ -1894,6 +1995,8 @@
       if(tubes){tubes.setColorAt(i,dead);tubes.instanceColor.needsUpdate=true}
       return true;
     }
+    // 0 normal, 1 every tube dead (blackout.js).
+    let outage=0;
     const ranked=[],want=[],free=[],byRank=(a,b)=>a.rank-b.rank;
     // A few times a second: the LAMPS fixtures nearest the player (own storey first).
     function assign(player){
@@ -1918,7 +2021,7 @@
           if(player&&s.k===k&&(s.x-player.x)**2+(s.z-player.z)**2<18*18)sparks(s.x,s.y,s.z,s.k*storeyH,5);
           s.popUntil=t+.07;
         }
-        s.level=t<s.popUntil?1.5:t<s.outUntil?0:flicker(s,t);
+        s.level=(t<s.popUntil?1.5:t<s.outUntil?0:flicker(s,t))*(1-outage);
         if(tubes){
           if(s.level<=0)tubeColor.copy(dead);else tubeColor.copy(warm).multiplyScalar(.25+1.15*s.level);
           tubes.setColorAt(i,tubeColor);
@@ -1948,7 +2051,7 @@
         if(aimNow.distanceToSquared(aimGoal)>400||spot.intensity===0)aimNow.copy(aimGoal);
         else aimNow.lerp(aimGoal,1-Math.exp(-dt*14));
         spot.target.position.copy(aimNow);spot.target.updateMatrixWorld();
-        spot.intensity=SPOT_POWER;
+        spot.intensity=SPOT_POWER*(1+.35*outage);
       }else spot.intensity=0;
       if(!low)stepSparks(dt);
     }
@@ -1960,7 +2063,7 @@
       poolGeo.dispose();poolMat.dispose();
       tubeGeo.dispose();tubeMat.dispose();sparkGeo.dispose();sparkMat.dispose();sparkMesh.dispose();
     }
-    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,update,dispose,sparks,killLight,
+    return {spot,lamps:lamps.map(l=>l.light),setWorld,setHorror,setLowQuality,setOutage,update,dispose,sparks,killLight,
       get stats(){return {lamps:lamps.map(l=>l.site?{room:l.site.room,k:l.site.k,i:+l.light.intensity.toFixed(2)}:null),sites:sites.length,
         blackouts,sparks:sparksAlive,out:sites.filter(s=>s.outUntil>clock).length,spot:+spot.intensity.toFixed(2)}},
       _sites:()=>sites,_force(i){const s=sites[i];if(s){s.next=clock;s.outUntil=0}}};
@@ -1978,6 +2081,11 @@
     scar:{duration:.28,hit:1.16,body:.80,punch:205,thump:92,dust:.70,decay:.058},
     barrett:{duration:.70,hit:1.25,body:1.05,punch:120,thump:48,dust:1.05,decay:.16},
     m249:{duration:.22,hit:1.08,body:.66,punch:236,thump:104,dust:.62,decay:.042},
+    uzi:{duration:.18,hit:1.0,body:.52,punch:262,thump:122,dust:.52,decay:.034},
+    sawn:{duration:.52,hit:1.22,body:1.05,punch:166,thump:62,dust:1.04,decay:.112},
+    crossbow:{duration:.20,hit:.30,body:.42,punch:318,thump:128,dust:.12,decay:.046},
+    flamer:{duration:.26,hit:.03,body:.10,punch:92,thump:58,dust:.42,decay:.13},
+    minigun:{duration:.15,hit:1.05,body:.60,punch:250,thump:98,dust:.50,decay:.036},
     burst:{duration:.77,hit:.83,body:1,punch:132,thump:53,dust:1.08,decay:.14},
     hurt:{duration:.26,hit:.38,body:.78,punch:116,thump:67,dust:.39,decay:.069},
     pickup:{duration:.33}
@@ -2012,7 +2120,7 @@
       const snap=s.hit*(edge*edgeMix+bodyNoise*.79)*Math.exp(-t/.016);
       const texture=s.dust*bodyNoise*Math.exp(-t/s.decay);
       let flares=0;
-      if(key==='shotgun'||key==='m870'||key==='burst'){
+      if(key==='shotgun'||key==='m870'||key==='sawn'||key==='burst'){
         const scale=key==='burst'?1.9:1;
         for(const [offset,strength] of [[.014,.40],[.029,.30],[.053,.17]]){
           const age=t-offset*scale;

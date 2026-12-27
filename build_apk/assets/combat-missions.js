@@ -270,8 +270,8 @@
       emit('powerSites',{wave:w,count:n});
       return n;
     }
-    function givePower(gear,kind,site=-1){
-      const o=gear.owner,k=PW.give(gear.power,kind,gear.sword);
+    function givePower(gear,kind,site=-1,length=0){
+      const o=gear.owner,k=PW.give(gear.power,kind,gear.sword,length);
       if(k<0)return -1;
       const c=PW.catalog[k];
       let gain=0;
@@ -324,6 +324,7 @@
         }
       }
       if(!coop&&PW.magnet(host.power)){const v=PW.catalog[PW.MAGNET].values;loot.magnet?.(player,v.radius,v.pull,dt)}
+      if(!world.open)return;
       powerClock-=dt;
       if(powerClock>0)return;
       const step=.1-powerClock;powerClock=.1;
@@ -376,7 +377,7 @@
       return out;
     }
     return {objective,tasksLeft,stepTasks,tryPassage,nextTask,taskText,endMission,sentinelArrived,sentinelDown,startPower,
-      beginWave,stepOpen,refreshPowers,givePower,flushWorldOut,openStatus,startEscape,stepEscape,escapeText};
+      beginWave,stepOpen,refreshPowers,givePower,stepPowers,flushWorldOut,openStatus,startEscape,stepEscape,escapeText};
   }
   host.UTCombatMissions={create};
 })(typeof window==='undefined'?globalThis:window);

@@ -1389,7 +1389,7 @@
    chest.updateWorldMatrix(true,false);chest.getWorldQuaternion(jointWorld);inverseChest.copy(jointWorld).invert();
    const shoulderHeight=d.joints.armR[1]-d.joints.spine[1];
    const carryX=weapon==='pistol'?arms.R.first.position.x*.94:-.085;
-   const carryHeight=weapon==='pistol'?(d.eyes[0][1]-d.joints.armR[1])*.38:.007;
+   const carryHeight=weapon==='pistol'?(d.eyes[0][1]-d.joints.armR[1])*.38:.007-(device.userData.low||0);
    sightSource.set(carryX,shoulderHeight+carryHeight,.021).applyMatrix4(chest.matrixWorld);
    const distanceToSight=sightSource.distanceTo(goal);
    if(distanceToSight<.004)return false;

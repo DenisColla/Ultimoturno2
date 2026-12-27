@@ -2,7 +2,9 @@
 (function(host){
   'use strict';
   const T=host.THREE;
-  const ids=['pistol','ak','mp5','scar','barrett','m870','shotgun','python','launcher','m249'];
+  const ids=['pistol','ak','mp5','scar','barrett','m870','shotgun','python','launcher','m249','uzi','sawn','crossbow','flamer','minigun'];
+  // Bolts, fuel and break-open barrels leave no case behind at the shot.
+  const CASELESS=['launcher','barrett','python','shotgun','sawn','crossbow','flamer'];
   const ramp=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
   const windowed=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
   const tilt=32*Math.PI/180;
@@ -77,35 +79,37 @@
     const rigs=new Map();
     for(const id of ids){
       const d=host.ArcFX.createWeapon(id);
+      if(!d)continue;
       devices.set(id,d);
       const parts={};
-      for(const name of ['slide','pump','latch','mag','hinge','drum','cover']){
+      for(const name of ['slide','pump','latch','mag','hinge','drum','cover','spin']){
         const node=d.getObjectByName('cycle-'+name);
         if(node){parts[name]=node;node.userData.rest=node.position.clone()}
       }
       rigs.set(id,parts);
     }
     let id='',d=null,parts=null,t=-1,previous=-1,auto=-1,clock=0,ground=0;
-    let spring=0,springV=0,slideTime=1,pending=false,handStrength=0,relax=0;
+    let spring=0,springV=0,slideTime=1,spinV=0,pending=false,handStrength=0,relax=0;
     function springImpulse(value){springV+=value}
     function resetPose(){
       if(!parts)return;
       for(const key in parts){
-        const o=parts[key];o.position.copy(o.userData.rest);o.rotation.set(0,0,0);o.visible=true;
+        const o=parts[key];o.position.copy(o.userData.rest);if(key!=='spin')o.rotation.set(0,0,0);o.visible=true;
       }
       token.rotation.set(0,0,0);token.visible=false;handStrength=relax=0;
     }
     function equip(key){
       resetPose();token.removeFromParent();
       id=key;d=devices.get(key);parts=rigs.get(key);
-      t=previous=auto=-1;clock=spring=springV=0;slideTime=1;pending=false;
+      t=previous=auto=-1;clock=spring=springV=spinV=0;slideTime=1;pending=false;
       if(d&&(parts.pump||parts.hinge))d.add(token);
     }
     function cycleShot(key){
       if(!d||key!==id)return;
       if(id==='shotgun'){clock=0;auto=0}
       if(id==='pistol')slideTime=0;
-      if(id!=='launcher'&&id!=='barrett'&&id!=='python'&&id!=='shotgun'){
+      if(id==='minigun')spinV=52;
+      if(!CASELESS.includes(id)){
         shells.drop(d,root.position.y,.045,.055,.02,id==='m870'?1.42:.91);
       }
     }
@@ -115,6 +119,8 @@
       if(!d)return;
       ground=root.position.y;
       slideTime+=dt;
+      // The barrels coast down after the trigger is released.
+      if(spinV>.2){parts.spin.rotation.z+=spinV*dt;spinV*=Math.exp(-2.6*dt)}
       if(auto>=0){clock+=dt;auto=clock<.62?clock/.62:-1}
       const pct=state.reloadProgress;
       t=auto>=0?auto:Number.isFinite(pct)&&pct>=0&&pct<1?pct:-1;
@@ -161,7 +167,7 @@
         mag.rotation.x=bend;
         if(parts.cover)parts.cover.rotation.x=-1.24*windowed(t,.115,.22,.528,.64);
         mag.visible=t<.286||t>=.37;
-        if(crossed(.286))mags.drop(d,ground,0,pistol?-.201:-.203,pistol?-.082:0,pistol?.81:id==='m249'?1.31:1);
+        if(crossed(.286)&&id!=='flamer'&&id!=='minigun')mags.drop(d,ground,0,pistol?-.201:-.203,pistol?-.082:0,pistol?.81:id==='m249'?1.31:1);
         const reach=windowed(t,.07,.215,.522,.645);
         pos.set(.042+.075*windowed(t,.277,.33,.365,.45),mag.position.y-(pistol?.025:.071),mag.position.z-.021);
         hand.lerp(pos,reach);
@@ -193,7 +199,7 @@
         parts.pump.position.z=-.094*pump;
         hand.z+=parts.pump.position.z;
         const inserting=windowed(t,.097,.225,.565,.683);
-        const pulse=ramp(t,.224,.566)*(id==='shotgun'?1:3);
+        const pulse=ramp(t,.224,.566)*(id==='shotgun'||id==='crossbow'?1:3);
         const lift=.5-.5*Math.cos(pulse*2*Math.PI);
         token.visible=inserting>.84&&lift<.94;
         token.position.set(.013,-.162+.134*lift,.047);
@@ -207,14 +213,14 @@
         const release=windowed(t,.18,.30,.34,.44),load=windowed(t,.4,.52,.68,.79);
         token.visible=t>.42&&t<.67;
         const insert=ramp(t,.45,.669);
-        token.scale.setScalar(2.05);
+        token.scale.setScalar(id==='sawn'?1:2.05);
         token.position.set(.11*(1-insert),.14+.078*(1-insert),-.02-.109*(1-insert));
         token.rotation.x=.9*open;
-        if(crossed(.305))shells.drop(d,ground,.046,.11,-.06,2.1);
+        if(crossed(.305))for(let i=0;i<(id==='sawn'?2:1);i++)shells.drop(d,ground,.046,.11-i*.02,-.06,id==='sawn'?1.42:2.1);
         pos.set(.044,.094,-.043);hand.lerp(pos,release);
         pos.copy(token.position);pos.x+=.059;pos.z-=.035;hand.lerp(pos,load);
         palm=load*.45;
-      }else{
+      }else if(parts.latch){
         const pull=windowed(t,.64,.741,.758,.817);
         parts.latch.position.z=.018-.097*pull;
         palm=windowed(t,.53,.648,.813,.91);

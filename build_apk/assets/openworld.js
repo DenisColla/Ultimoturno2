@@ -1966,7 +1966,7 @@ function create(scene,options={}){
   if(prop.id!==id||prop.destroyed)return null;
   const out={propBreaks:[]};destroyProp(prop,out);return out.propBreaks[0];
  }
- const DAMAGE={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140};
+ const DAMAGE={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140,uzi:20,sawn:30,crossbow:90,flamer:2,minigun:28};
  function shoot(hit,weapon,dist=3){
   const out=blank();if(!hit)return out;
   const p=hit.point,n=hit.normal,shotgun=weapon==='shotgun';

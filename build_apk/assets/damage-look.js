@@ -401,7 +401,7 @@
    marks[slot].set(rec.rest.x,rec.rest.y,rec.rest.z,radius);
    const torn=(heavy||tier===3)&&rec.surface==='cloth'&&(lethal||tier===3);
    normals[slot].set(rec.n.x,rec.n.y,rec.n.z,(torn?1:0)+(tier===3&&!zombie?2:0));
-   let pierced=false;
+   let pierced=false,opened=0;
    if(zombie&&!event.mild){
     const rnd=k=>{const v=Math.sin((seed+k)*12.9898+uniforms.dmgSeed.value*78.233)*43758.5453;return v-Math.floor(v)};
     const trunk=event.zone==='torso'||event.zone==='pelvis'||event.zone==='shoulders',hand=/^(hand|foot)/.test(event.zone||''),head=event.zone==='head';
@@ -427,6 +427,7 @@
       const width=blade?size:EXIT[tier-1]*(.85+.45*rnd(6))*(hand?.55:trunk?1:.72);
       marks[k].set(far.x,far.y,far.z,Math.min(.24,Math.max(.075,width*(gash?3.4:2.4))));
       normals[k].set(farN.x,farN.y,farN.z,0);
+      if(!blade)opened=gash?width*3:width;
       openHole(k,width,blade?stretch:gash?2.4+1.4*rnd(7):1.15+.5*rnd(7),gash?(rnd(8)-.5)*.9:6.283*rnd(8),false);
       if(gash&&k!==slot&&rnd(9)<.55){
        // The tear also runs across the front.
@@ -437,7 +438,7 @@
     }
    }
    event.surface=rec.surface;useDirty();
-   return {zone:event.zone,bone:bone.name,surface:rec.surface,tear:torn,tier,pierced,rest:hitRest[slot].copy(rec.rest)};
+   return {zone:event.zone,bone:bone.name,surface:rec.surface,tear:torn,tier,pierced,opened,rest:hitRest[slot].copy(rec.rest)};
   }
   const oldDispose=actor.dispose;
   function dispose(){

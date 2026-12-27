@@ -9,7 +9,9 @@
    const value=parameter.value;
    parameter.cancelScheduledValues(t);parameter.setValueAtTime(value,t);
   }
-  parameter.linearRampToValueAtTime(target,t+seconds);
+  // Eased, with a long tail towards silence: a straight ramp sounds cut off.
+  const from=parameter.value,curve=target<from?[.34,.62,.82,.95,1]:[.05,.23,.55,.86,1];
+  for(let i=0;i<5;i++)parameter.linearRampToValueAtTime(i===4?target:from+(target-from)*curve[i],t+seconds*(i+1)/5);
  }
  function create(ctx,read,decode,music=ctx.destination,effects=ctx.destination){
   const bank=Object.create(null),next=Object.create(null);
@@ -50,7 +52,7 @@
    sound.start();
   }
 
-  let buffer=null,track=null,wanted=false,fade=.9;
+  let buffer=null,track=null,wanted=false,fade=2.2;
   function start(){
    if(!wanted||!buffer||track||ctx.state!=='running')return;
    const source=ctx.createBufferSource(),mix=ctx.createGain();
@@ -61,6 +63,8 @@
    source.start();envelope(ctx,mix.gain,LEVEL,fade);
   }
   function menu(visible,seconds=.9){
+   // Under a tenth of a second the page is leaving: only then it is a cut.
+   if(seconds>.1)seconds=Math.max(visible?2.2:2.4,seconds);
    wanted=visible;fade=seconds;
    if(visible){start();return}
    if(!track)return;
