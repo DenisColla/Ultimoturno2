@@ -173,7 +173,7 @@
   for(const side of [0,1])sheet(24,LINES+2,(u,v,r)=>{
    const turn=(u-.5)*Math.PI+side*Math.PI,open=Math.abs(u-.5)*2,s=Math.min(1,Math.max(0,(open-.52)/.26)),edge=top-(top-pit)*s*s*(3-2*s);
    const k=Math.min(1,Math.max(0,(r-1)/LINES)),y=bottom+(edge-bottom)*k,fold=r===0||r===LINES+2;
-   const d=radius(turn,y)+(fold?.001:THICK*(r===1||r===LINES+1?.78:1));
+   const d=radius(turn,Math.max(y,bottom+.10-.03*Math.min(1,Math.max(0,(r-1)/4))))+(fold?.001:THICK*(r===1||r===LINES+1?.78:1));
    return [Math.sin(turn)*d,y,axis+Math.cos(turn)*d,side*.5+.02+u*.46,(top-y)/(top-bottom)*.96+.02];
   });
   // Shoulder straps, from the top of one panel over the trapezius to the other.
