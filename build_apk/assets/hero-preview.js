@@ -16,7 +16,7 @@
   light(0xa6cfff,1.07,3,.6,3);
   light(0xffbf84,4.35,2.5,2,-3);
   const pose={slash:3,slashProgress:-1,flaming:false};
-  let actor=null,id='',baseHeight=2,knight=false,style=0,tier=0;
+  let actor=null,id='',baseHeight=2,knight=false,style=0,tier=0,arm=0;
   function release(){
    actor?.dispose();actor=null;id='';
    pose.slashProgress=-1;
@@ -26,7 +26,7 @@
    const key=lookKey(look);
    if(id===key)return;
    release();
-   knight=!!look.sword;style=look.style|0;tier=look.tier|0;
+   knight=!!look.sword;style=look.style|0;tier=look.tier|0;arm=look.arm|0;
    actor=host.ArcActors.create(look,false);
    id=key;
    pivot.add(actor.root);
@@ -35,10 +35,10 @@
    actor.update(0,pose);
   }
   // Demo: Skanderbeg's fourth stroke; for the Samurai the whole combo, then
-  // the moves of the tiers already bought. Cue {slash,t,all}, null at the end.
+  // the moves of the tiers already bought. Knives and sai show their own four. Cue {slash,t,all}, null at the end.
   const cue={slash:3,t:0,all:0};
   function demo(elapsed){
-   const M=host.UTSwordMoves,list=style===1&&M?.samurai?[12,13,14,22,23,15,...(tier>0?[18]:[]),...(tier>1?[19,20]:[])]:null;
+   const M=host.UTSwordMoves,list=arm>0&&M?.duration?[24,25,26,27]:style===1&&M?.samurai?[12,13,14,22,23,15,...(tier>0?[18]:[]),...(tier>1?[19,20]:[])]:null;
    if(!list){cue.slash=3;cue.t=cue.all=elapsed/host.UTSword.duration;return cue.t<1?cue:null}
    let total=0,at=elapsed;
    for(const i of list)total+=M.duration(i,tier);

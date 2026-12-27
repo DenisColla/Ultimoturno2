@@ -39,7 +39,14 @@
    const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
    if(inside(a)&&inside(b)&&inside(c))keep.push(a,b,c);
   }
-  g.setIndex(keep);return g;
+  g.setIndex(keep);
+  // The cut ring of the forearm goes in under the photographed wrist.
+  const p=at.position.clone(),n=at.normal;
+  for(const v of new Set(keep)){
+   let w=0;for(let k=0;k<4;k++)if(hand[at.skinIndex.getComponent(v,k)])w+=at.skinWeight.getComponent(v,k);
+   const d=.011*Math.max(0,Math.min(1,(.97-w)/.5));if(d)p.setXYZ(v,p.getX(v)-n.getX(v)*d,p.getY(v)-n.getY(v)*d,p.getZ(v)-n.getZ(v)*d);
+  }
+  g.setAttribute('position',p);return g;
  }
  const textures=new Map();
  function photo(T,file,colour){
