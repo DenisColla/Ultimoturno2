@@ -1080,11 +1080,11 @@
   const female=!zombie&&!knight&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:knight?0:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
-   backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
+   shirtPick:hexColour(settings.shirtPick),pantsPick:hexColour(settings.pantsPick),backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
    pantsColor:hexColour(settings.pantsColor)||'#334554',hat:knight||zombie?0:pick('hat',0,5,0),accessory:knight||zombie?0:pick('accessory',0,4,0),
    armorFinish:knight?pick('armorFinish',0,3,0):0,cloakColor:knight?hexColour(settings.cloakColor):null,helm:knight?pick('helm',0,2,0):0,
    tunicColors:knight&&Array.isArray(settings.tunicColors)&&settings.tunicColors.length===4&&settings.tunicColors.every(hexColour)?settings.tunicColors.slice():null,
-   tier:knight?pick('tier',0,3,0):0,bladeColor:samurai?pick('bladeColor',0,3,0):0,
+   tier:knight?pick('tier',0,3,0):0,bladeColor:samurai?pick('bladeColor',0,3,0):0,arm:knight?pick('arm',0,3,0):0,
    hero:!zombie&&!female&&['edo','salo','aaron'].includes(settings.id)?settings.id:null};
   const scaleY=zombie?1:clamp(Number(settings.scaleY)||1,.78,1.25);
   const widthScale=zombie?1:clamp(Number(settings.widthScale)||1,.75,1.25);
@@ -1171,10 +1171,22 @@
   let tailLift=0,tailSwing=0;
   const mouthWeights=!zombie&&!female?model.getObjectByName('body').morphTargetInfluences:null;
   const mouthRig=mouthWeights?speechMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
-  const mouthDepth=mouthRig?.position.z;
   const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_sneakers'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
+  // Photographic figure (hero-suit.js). Without its data the drawn body stays.
+  const heroId=zombie||samurai?null:knight?'skanderbeg':look.hero,photographed=!!heroId&&!!window.UTHeroSuit?.has(heroId)&&variant===(heroId==='aaron'?'male0':'male1');
+  const suit=photographed?window.UTHeroSuit.dress({T,id:heroId,model,bones,geo,mat,joints:d.joints,keys:data.keys,
+   look:{shirtPick:look.shirtPick,pantsPick:look.pantsPick,steel:knight?[null,[.42,.46,.60],[1.5,1.55,1.62],[1.9,1.42,.62]][look.armorFinish]:null,
+    crest:!knight&&look.backEagle?{y:d.joints.armL[1]-.12,size:.24}:null}}):null;
+  if(suit){
+   for(const m of model.children)if(m.isMesh&&(m.name==='eagle-decal'||m.name.startsWith('giacca-')))m.visible=false;
+   for(const b of [bones.spine,bones.hips,bones.foreL])for(const m of b.children)if(m.isMesh&&!['gold-chain','zaino','bandoliera'].includes(m.name))m.visible=false;
+   if(mouthRig){
+    const [mx,my,mz]=suit.mouth,h=d.joints.head,k=suit.mouthWidth*.5/(data.mouth.halfWidth*widthScale);
+    mouthRig.position.set(mx-h[0],my-h[1],mz-h[2]-.012);mouthRig.children[0].scale.multiplyScalar(k);
+   }
+  }
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:boss?false:options.kinds||false,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
@@ -1285,7 +1297,7 @@
    contactsFresh=false;
   }
   const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,style:samurai?1:0,
-   look:{armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor}}):null;
+   look:{arm:look.arm,armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor,photographed}}):null;
   const feet={};
   for(const side of ['L','R'])feet[side]={position:v(),start:v(),goal:v(),pitch:0,wing:0,swinging:false,fromPitch:0,heading:0,fromHeading:0};
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
@@ -1295,7 +1307,7 @@
   let posture=0,grabbing=0;
   let gaitPhase=0, travelling=false, restingLeg=null,restProgress=0,danceMove=-1,danceAt=0;
   let pelvisDrop=0,lastHeadingX=0,lastHeadingZ=1;
-  let gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
+  let strideLevel=0,gaitSpeed=0,atRestFor=0,filteredVX=0,filteredVZ=0;
   const swingHome=v();
   const smooth=t=>t*t*(3-2*t);
   // A supporting ankle rotates around the toe or heel without dragging that contact.
@@ -1303,6 +1315,9 @@
   function solePivot(pitch){return pitch>0?toePoint:heelPoint}
   function ankleLift(pitch){return soleDepth*Math.cos(pitch)+solePivot(pitch)*Math.sin(pitch)}
   function ankleTravel(pitch){return solePivot(pitch)*(1-Math.cos(pitch))+soleDepth*Math.sin(pitch)}
+  // Heroes walk with the pelvis, heel strike and push-off measured on motion
+  // capture (docs/PERSONAGGI.md). The Samurai keeps his own gliding step.
+  const natural=!zombie&&!samurai;
   const variation=zombie?(archetypeId*2.39996323)%(2*Math.PI):look.face*2.0943951;
   const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const weaponRot=new T.Euler(),handRot=new T.Euler();
@@ -1310,11 +1325,11 @@
   let tauntTimer=-1,tauntHold=0,tauntWeight=0,tauntSign=0,tauntYaw=-2.65,tauntPitch=0;
   const TAUNT_IN=.14,TAUNT_OUT=.18;
   let tauntClock=null,voiceStart=0,lipCues=LIP_CUES[0];
-  let articulation=null;
+  let articulation=null;const mouthDepth=mouthRig?.position.z;
   function setMouth(amount,round=0){
    if(!mouthRig)return;
    mouthRig.visible=amount>.028;mouthRig.scale.y=mouthWeights[1]=amount;
-   mouthWeights[2]=round;
+   mouthWeights[2]=round;suit?.setJaw(amount);
    mouthRig.scale.x=1-.23*round;
    mouthRig.position.z=mouthDepth+(.0027*round-.001*amount)*widthScale;
   }
@@ -1374,7 +1389,7 @@
    const gaitTwist=upper.swing*effort;
    bones.spine.rotation.order='YXZ';
    bones.spine.rotation.set(.022+upper.drive*.025-pitch*.40-.036*visualKick,
-    turn*.59-bones.hips.rotation.y*.76-.023*gaitTwist,-.016*turn-.018*visualKick,'YXZ');
+    turn*.59-bones.hips.rotation.y*(natural?1.32:.76)-.023*gaitTwist*(natural?0:1),-.016*turn-.018*visualKick-(natural?bones.hips.rotation.z*1.22:0),'YXZ');
    bones.neck.rotation.set(-.018-pitch*.16,turn*.16,0,'YXZ');
    bones.head.rotation.set(-.016-pitch*.29+.006*upper.idle,turn*.20,.007*upper.swing,'YXZ');
    bones.spine.rotation.x+=upper.hurtFront*.17;
@@ -1386,7 +1401,7 @@
    chest.updateWorldMatrix(true,false);chest.getWorldQuaternion(jointWorld);inverseChest.copy(jointWorld).invert();
    const shoulderHeight=d.joints.armR[1]-d.joints.spine[1];
    const carryX=weapon==='pistol'?arms.R.first.position.x*.94:-.085;
-   const carryHeight=weapon==='pistol'?(d.eyes[0][1]-d.joints.armR[1])*.38:.007;
+   const carryHeight=weapon==='pistol'?(d.eyes[0][1]-d.joints.armR[1])*.38:.007-(device.userData.low||0);
    sightSource.set(carryX,shoulderHeight+carryHeight,.021).applyMatrix4(chest.matrixWorld);
    const distanceToSight=sightSource.distanceTo(goal);
    if(distanceToSight<.004)return false;
@@ -1677,7 +1692,9 @@
    // A compact jog and a shuffle have shorter steps than a full sprint. Shorten the
    // contact time across the body and keep the extra reach along the line of travel.
    const jogRate=.49+.56*Math.sqrt(footSpeed)+.083*footSpeed+.22*shuffle+.08*run;
-   const cadence=((zombie?npcRate:jogRate)/Math.sqrt(anatomyScale))*animRate;
+   // Long steps when walking, quicker ones only once the run begins.
+   const strideRate=.50+1.05*(1-Math.exp(-footSpeed/1.9))+.36*shuffle;
+   const cadence=((zombie?npcRate:natural?strideRate:jogRate)/Math.sqrt(anatomyScale))*animRate;
    const stance=zombie?.60-.235*run-.079*shuffle:.60-.176*run-.14*shuffle;
    const stride=footSpeed/Math.max(.45,cadence);
    const lead=stride*stance*mix(.46-(zombie?.135:.050)*run,.5,lateral), directionRoll=clamp(ahead,-1,1);
@@ -1745,8 +1762,8 @@
     travelling=true;gaitPhase=(gaitPhase+dt*cadence)%1;walkPhase=gaitPhase*Math.PI*2;
     for(const side of ['L','R']){
      const f=feet[side],phase=(gaitPhase+(side==='L'?0:.5))%1;
-     const toeOff=zombie?(.56+.51*run)*directionRoll:directionRoll>=0?(.33+.30*run)*directionRoll:.19*directionRoll;
-     const heelStrike=zombie?(-.21+.18*run)*directionRoll:directionRoll>=0?(-.12+.05*run)*directionRoll:-.26*directionRoll;
+     const toeOff=zombie?(.56+.51*run)*directionRoll:directionRoll>=0?(natural?.24+.52*Math.min(1,footSpeed/1.5)+.22*run:.33+.30*run)*directionRoll:.19*directionRoll;
+     const heelStrike=zombie?(-.21+.18*run)*directionRoll:directionRoll>=0?(natural?-.13-.21*Math.min(1,footSpeed/1.5)+.20*run:-.12+.05*run)*directionRoll:-.26*directionRoll;
      if(phase<stance){
       if(f.swinging){
        if(zombie)f.position.copy(f.goal);
@@ -1758,7 +1775,8 @@
        f.heading=shoeYaw;f.swinging=false;state.onFootfall?.(side);
       }
       const u=phase/stance;
-      f.pitch=heelStrike*(1-smooth(clamp(u/.30,0,1)))+toeOff*smooth(clamp((u-.58)/.42,0,1));
+      f.pitch=natural?heelStrike*(1-smooth(clamp(u/.20,0,1)))+toeOff*Math.pow(clamp((u-.50+.12*run)/(.50-.12*run),0,1),1.55):
+       heelStrike*(1-smooth(clamp(u/.30,0,1)))+toeOff*smooth(clamp((u-.58)/.42,0,1));
       f.wing=0;
      }else{
       const u=(phase-stance)/(1-stance);
@@ -1775,7 +1793,7 @@
        nominal(side,swingHome);
        const dx=f.position.x-swingHome.x,dz=f.position.z-swingHome.z;
        const along=dx*lastHeadingX+dz*lastHeadingZ,across=dx*lastHeadingZ-dz*lastHeadingX;
-       const travelLimit=(.24+.085*run-.045*shuffle)*anatomyScale;
+       const travelLimit=((natural?.24+.23*Math.max(0,1-1.5*lateral)*Math.min(1,footSpeed/1.4)+.05*run:.24+.085*run)-.045*shuffle)*anatomyScale;
        const nextAlong=clamp(along,-travelLimit,travelLimit);
        const nextAcross=clamp(across,-.095*anatomyScale,.095*anatomyScale);
        const settle=smooth(clamp(u/.30,0,1));
@@ -1789,9 +1807,11 @@
       if(dragging)clearance*=side==='L'?.44:.75;
       if(limp===side)clearance*=.3;
       if(unsteady)clearance*=1.08;
+      // Running, the heel folds up towards the thigh before the knee comes through.
+      if(natural)clearance=clearance*.72+.15*run*(1-lateral)*Math.max(0,ahead)*anatomyScale*Math.sin(Math.PI*Math.pow(u,.72));
       f.position.y=Math.max(f.position.y,tread(f.position.x,f.position.z,f.heading))+arc*(clearance+.34*upStep);
       // The heel recovers early; the toes lift again immediately before landing.
-      f.pitch=mix(f.fromPitch,heelStrike,smooth(u))+(zombie?.30:.12)*directionRoll*Math.sin(2*Math.PI*u)*arc;
+      f.pitch=mix(f.fromPitch,heelStrike,natural?smooth(clamp((u-.06)/.76,0,1)):smooth(u))+(zombie?.30:natural?.05:.12)*directionRoll*Math.sin(2*Math.PI*u)*arc;
       f.wing=arc;
      }
     }
@@ -1837,13 +1857,27 @@
    const factor=look.gait==='nervoso'?1.5:look.gait==='incerto'?.79:1;
    const idle=Math.sin(elapsed*1.55+variation),swing=Math.sin(walkPhase);
    const off=zombie?(Math.sin(walkPhase*.5+variation)*(unsteady?.066:.024)+.012*idle):.003*idle;
-   bones.hips.rotation.set(.025+effort*(zombie?.05:.025)+(zombie?.12:0),swing*(zombie?.055:.031)*effort,-swing*(zombie?.032:.009)*effort+off);
+   // Phase 0 is the left heel strike: the left hip leads and dips, the pelvis
+   // is lowest just after contact and passes over the supporting leg.
+   const gaitTurn=gaitPhase*Math.PI*2,paceLevel=natural?Math.min(1,gaitSpeed/1.45)*clamp(Math.abs(ahead)*1.35-.2,.25,1)*(travelling?1:effort):0;
+   strideLevel=mix(strideLevel,natural&&travelling?paceLevel:0,1-Math.exp(-dt*9));
+   if(natural){
+    const g=strideLevel,back=ahead<-.2?-1:1;
+    bones.hips.rotation.set(.025+effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
+     -back*(.145-.035*run)*g*Math.cos(gaitTurn-.28),-(.074+.012*run)*g*Math.cos(gaitTurn-.18)+off);
+   }else bones.hips.rotation.set(.025+effort*(zombie?.05:.025)+(zombie?.12:0),swing*(zombie?.055:.031)*effort,-swing*(zombie?.032:.009)*effort+off);
    bones.hips.position.copy(hipRest);
    // Stand tallest over the supporting leg; during running, the pelvis rises through toe-off.
    const walkBounce=-Math.cos((gaitPhase-.08)*Math.PI*4),runBounce=-Math.cos((gaitPhase-.13)*Math.PI*4);
    const lift=zombie?.021*walkBounce*(1-run)+.048*runBounce*run:.007*walkBounce*(1-run)+.011*runBounce*run;
+   if(natural){
+    const g=strideLevel,bob=mix(-.0215*Math.cos(gaitTurn*2-.75),-.036*Math.cos(gaitTurn*2-2.55),run);
+    bones.hips.position.y+=-.022+g*(bob-.018-.012*run)-.16*fall;
+    bones.hips.position.x+=(.026-.010*run)*g*Math.sin(gaitTurn+.15)+.004*idle*(1-g);
+   }else{
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
    bones.hips.position.x+=swing*(zombie?.018:.007)*effort+(zombie?.005:.001)*idle;
+   }
    // A crouching kind sinks and tips the pelvis; leg IK below folds the knees.
    // Le mani sul mucchio dei soldi: il corpo si butta in avanti, le ginocchia cedono.
    grabbing=zombie&&!dead?clamp(Number(state.grab)||0,0,1)*(1-fall):0;
@@ -1964,7 +1998,7 @@
     const high=clamp(Number.isFinite(state.impactHeight)?state.impactHeight:.62,0,1);
     const bend=flinch*(.13+.16*high);
     bones.spine.rotation.set(.014+.028*drive+(zombie?.10:0)-.16*fall+fallZ*bend,
-     -swing*.101*effort+fallX*flinch*.12,(zombie?.046*idle:0)-fallX*bend,'YXZ');
+     (natural?-bones.hips.rotation.y*1.62:-swing*.101*effort)+fallX*flinch*.12,(zombie?.046*idle:natural?-bones.hips.rotation.z*1.18:0)-fallX*bend,'YXZ');
     bones.neck.rotation.set(-.018+(zombie?.045:0)+fallZ*flinch*.10,0,(zombie?off*1.2:0)-fallX*flinch*.09,'YXZ');
     bones.head.rotation.set(-.024+.018*idle+(zombie?.043*Math.sin(elapsed*factor+variation):0)+fallZ*bend*.43,
      zombie?.077*Math.sin(elapsed*.83+variation):-.023*swing*effort,-off-fallX*bend*.45,'YXZ');
@@ -2168,7 +2202,7 @@
    for(const name of ['spine','neck','head','handL','handR','footL','footR'])bones[name].quaternion.identity();
    lastX=NaN;
   }
-  const dispose=()=>{regalia?.dispose();reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
+  const dispose=()=>{regalia?.dispose();suit?.dispose();reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
   function voicePosition(out){
    bones.head.updateWorldMatrix(true,false);
    return out.setFromMatrixPosition(bones.head.matrixWorld)
@@ -2181,7 +2215,7 @@
   // Apply uniform scale after binding the shared skin in its rest pose.
   root.scale.setScalar(actorScale);
   update(0,{x:0,y:0,z:0,yaw:0,speed:0});
-  const actor={root,archetypeId,eyeHeight:d.eyes[0][1]*actorScale,eyePosition,voicePosition,equip,cycleShot,update,pointAt,getMuzzleWorld,contactBody,dispose,playTaunt,finishTaunt,stopTaunt,ragdollCapture,ragdollPose,ragdollRelease,
+  const actor={root,archetypeId,setVest:on=>suit?.setVest(on),eyeHeight:d.eyes[0][1]*actorScale,eyePosition,voicePosition,equip,cycleShot,update,pointAt,getMuzzleWorld,contactBody,dispose,playTaunt,finishTaunt,stopTaunt,ragdollCapture,ragdollPose,ragdollRelease,
    ragdollRest:actorScale===1?ragRest:ragRest.map(n=>n*actorScale),
    get ragdollActive(){return ragActive}};
   if(regalia){

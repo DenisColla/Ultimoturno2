@@ -41,14 +41,19 @@
     python: {name:'Colt Python .44',capacity:6,wait:60/140,reload:2.2,power:110,pen:2,reserve:24,maxReserve:60,price:2400,heavy:true,wall:'pistol'},
     scar: {name:'FN SCAR-H',capacity:20,wait:60/580,reload:2.0,power:48,pen:2,auto:true,reserve:80,maxReserve:180,price:3200,wall:'pistol'},
     barrett: {name:'Barrett M82 .50',capacity:5,wait:60/48,reload:3.1,power:285,pen:3,reserve:15,maxReserve:40,price:4500,heavy:true,obliterate:true,wall:'pistol'},
-    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:42,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,walk:.8,wall:'ak'}
+    m249: {name:'M249 SAW',capacity:100,wait:60/850,reload:3.9,power:42,pen:2,auto:true,reserve:200,maxReserve:400,price:6000,walk:.8,wall:'ak'},
+    uzi: {name:'Mini Uzi',capacity:32,wait:60/1100,reload:1.45,power:17,spread:.032,pen:1,auto:true,reserve:160,maxReserve:320,price:1500,wall:'pistol'},
+    sawn: {name:'Lupara',capacity:2,wait:.24,reload:1.75,power:19,pellets:12,spread:.135,close:4.5,pen:1,reserve:24,maxReserve:48,price:2000,heavy:true,wall:'shotgun'},
+    crossbow: {name:'Balestra tattica',capacity:1,wait:.34,reload:1.15,power:230,pen:4,reserve:24,maxReserve:48,price:2800,heavy:true,silent:true,wall:'pistol'},
+    flamer: {name:'Lanciafiamme',capacity:120,wait:.05,reload:3.2,power:7.5,flame:6.2,auto:true,reserve:240,maxReserve:360,price:5200,walk:.88,wall:'pistol'},
+    minigun: {name:'Minigun',capacity:200,wait:60/1500,reload:4.6,power:27,spread:.036,pen:2,auto:true,reserve:400,maxReserve:600,price:8500,walk:.68,wall:'ak'}
   };
-  const SHOP_WEAPONS=['mp5','m870','python','scar','barrett','m249'];
+  const SHOP_WEAPONS=['mp5','m870','python','scar','barrett','m249','uzi','sawn','crossbow','flamer','minigun'];
   // Gore: how much a weapon tears (droplets, splatter size, zone damage) and the wound tier it leaves.
-  const GORE={pistol:1,mp5:1.15,ak:1.55,m870:2.4,python:2.1,scar:1.85,barrett:3.8,m249:1.75,launcher:6,shotgun:2.4,sword:4.5};
+  const GORE={pistol:1,mp5:1.15,ak:1.55,m870:2.4,python:2.1,scar:1.85,barrett:3.8,m249:1.75,uzi:1.1,sawn:2.6,crossbow:2.2,flamer:.5,minigun:1.7,launcher:6,shotgun:2.4,sword:4.5};
   // Campaign curve per level (pursuit speed, claw damage) and head multiplier.
   const PACE=1.05,BITE=1.076,HEADSHOT=2.5;
-  const WOUND_TIER={pistol:1,mp5:1,ak:2,m870:2,scar:2,m249:2,shotgun:2,python:3,barrett:3,launcher:3,sword:3};
+  const WOUND_TIER={pistol:1,mp5:1,ak:2,m870:2,scar:2,m249:2,uzi:1,sawn:2,crossbow:3,flamer:1,minigun:2,shotgun:2,python:3,barrett:3,launcher:3,sword:3};
   // Accumulated (gore-weighted) damage at which a zone gives way.
   const ZONE_LIMIT={head:95,arm:70,thigh:85,torso:260};
   function zoneGroup(zone){
@@ -121,7 +126,7 @@
       grantWeapon(id){if(SHOP_WEAPONS.includes(id)&&!data.owned.includes(id)){data.owned.push(id);save('owned',data.owned)}},
       grantUpgrade(id){if(ACCESSORIES[id]?.scope==='perm'&&!data.upgrades.includes(id)){data.upgrades.push(id);save('upgrades',data.upgrades)}},
       setAdrenaline(n){data.adrenaline=Math.max(0,Math.min(2,n|0));save('adrenaline',data.adrenaline)},
-      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills','heroUpgrades','wardrobe','wardrobeOwned'])try{localStorage.removeItem('turno.'+k)}catch(e){}
+      reset(){for(const k of ['points','lek','owned','upgrades','adrenaline','akUnlocked','pistolKills','heroUpgrades','armsUpgrades','wardrobe','wardrobeOwned'])try{localStorage.removeItem('turno.'+k)}catch(e){}window.UTUpgrades?.refreshArms?.();
         Object.assign(data,{points:0,skanderbeg:false,samurai:false,owned:[],upgrades:[],adrenaline:0})}
     };
   })();
@@ -173,6 +178,12 @@
     {id:'qengji',label:'Pezzetto di carne d’agnello',tierPct:.025},
     {id:'byrek',label:'Boccone di Byrek',tierPct:.035}
   ];
+  // Special rounds dropped by special enemies: 40 seconds of piercing or
+  // explosive bullets (powerups.js). They share the food slots, so a guest
+  // already receives them with the pickup frame.
+  const BITES=foods.length,ROUND_SECONDS=40;
+  foods.push({id:'pierce',label:'Proiettili perforanti',power:'pierce',seconds:ROUND_SECONDS},
+    {id:'boom',label:'Proiettili esplosivi',power:'boom',seconds:ROUND_SECONDS});
   // Bake one bite per type and one bound stack of banknotes at level load.
   // The atlas has a neutral texel for folds, bands and other unpainted detail.
   function foodGeometry(tile){
@@ -212,6 +223,15 @@
         if(i<3)part(disc(.145,.009,3),0,-.023+i*.023,0,i===1?0x9a692f:0xffdf91);
       }
       for(let i=-2;i<=2;i++)part(oval(.006,.003,.011),i*.027,.044,Math.cos(i*2)*.035,0xffe6a9);
+    }else if(tile===4||tile===5){
+      // An open steel box with three big cartridges standing in it.
+      const tip=tile===4?0x9fe8ff:0xff7a1a,shell=0xd9a441;
+      part(new THREE.BoxGeometry(.25,.10,.15),0,-.05,0,tile===4?0x2f4a5c:0x5c3323);
+      part(new THREE.BoxGeometry(.262,.018,.162),0,.004,0,0x9aa3a6);
+      for(let i=-1;i<=1;i++){
+        part(disc(.028,.13,12),i*.075,.06,0,shell);part(disc(.030,.012,12),i*.075,.115,0,0x7a5a22);
+        part(new THREE.ConeGeometry(.026,.085,12),i*.075,.163,0,tip);
+      }
     }else{
       for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.295,.014,.143).rotateY((i-2)*.024),
         0,-.022+i*.016,0,i===3?0x588775:i%2?0xcbd1ae:0xf2e5b3);
@@ -254,10 +274,19 @@
       const slot=slots[cursor],p=enemy.p;
       if(slot.value)economy.addPoints(slot.value);
       cursor=(cursor+1)%cap;
-      const floor=groundFoot(p.x,p.z,p.y),roll=lootRandom(),kind=Math.floor(lootRandom()*foods.length);
+      const floor=groundFoot(p.x,p.z,p.y),roll=lootRandom(),kind=Math.floor(lootRandom()*BITES);
       slot.x=p.x;slot.z=p.z;slot.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;
       slot.value=value;slot.food=enemy.isElite||roll<.38?foods[kind]:null;
       slot.phase=lootRandom()*Math.PI*2;
+    }
+    // A special enemy leaves its rounds beside the banknotes, in a slot of their own.
+    function dropRounds(p,kind){
+      const food=foods.find(f=>f.power===kind);if(!food)return false;
+      const slot=slots[cursor];if(slot.value)economy.addPoints(slot.value);
+      cursor=(cursor+1)%cap;
+      const floor=groundFoot(p.x,p.z,p.y);
+      slot.x=p.x;slot.z=p.z;slot.y=Number.isFinite(floor)&&Math.abs(floor-p.y)<.8?floor:p.y;
+      slot.value=0;slot.food=food;slot.phase=cursor;return true;
     }
     function present(batch,slot,age,medical){
       const a=age*2.7+slot.phase,offset=medical?.18:-.14;
@@ -272,7 +301,7 @@
     function takeDrop(slot,who){
       if(!who||who.hp<=0||Math.abs(who.y-slot.y)>.85||flat(slot,who)>1.36||!accessible(slot,who))return;
       if(slot.value&&collect('lek',slot,null,slot.value,who))slot.value=0;
-      if(slot.food&&collect('health',slot,slot.food,0,who))slot.food=null;
+      if(slot.food&&collect(slot.food.power?'rounds':'health',slot,slot.food,0,who))slot.food=null;
     }
     function updateDrops(age,player,partner){
       for(const batch of batches)batch.count=0;
@@ -365,7 +394,7 @@
       return who&&who.hp>0&&Math.abs(p.y-who.y)<=.75&&flat(p,who)<=.84&&accessible(p,who)&&collect(item.kind,p,item.food,0,who);
     }
     return {
-      drop,sweep,siteCount:sites.length,
+      drop,dropRounds,sweep,siteCount:sites.length,
       frame(){
         const food=[];
         for(const s of slots)if(s.food)food.push([rounded(s.x),rounded(s.y),rounded(s.z),foods.indexOf(s.food),rounded(s.phase)]);
@@ -415,7 +444,8 @@
         const out=items.map(i=>({kind:i.kind,...i.p,foodId:i.food?.id,tierPct:i.food?.tierPct}));
         for(const {x,y,z,value,food} of slots){
           if(value)out.push({kind:'lek',x,y,z,value});
-          if(food)out.push({kind:'health',x,y,z,foodId:food.id,tierPct:food.tierPct});
+          if(food?.power)out.push({kind:'rounds',x,y,z,power:food.power});
+          else if(food)out.push({kind:'health',x,y,z,foodId:food.id,tierPct:food.tierPct});
         }
         return out;
       },

@@ -12,7 +12,8 @@
   const STOP={critical:.038,parry:.05,delayed:.046},STOP_GAP=.28;
   // Rinculo della lente per arma: su, di lato, rotazione (radianti al secondo di spinta).
   const RECOIL={pistol:[.34,.05,.05],ak:[.27,.12,.09],mp5:[.16,.08,.05],scar:[.36,.1,.08],m249:[.26,.13,.1],
-    shotgun:[.86,.1,.16],m870:[.9,.1,.16],python:[.72,.07,.14],barrett:[1.25,.14,.24],launcher:[1.0,.1,.2]};
+    shotgun:[.86,.1,.16],m870:[.9,.1,.16],python:[.72,.07,.14],barrett:[1.25,.14,.24],launcher:[1.0,.1,.2],
+    uzi:[.19,.12,.08],sawn:[1.05,.14,.2],crossbow:[.3,.03,.04],flamer:[.035,.05,.02],minigun:[.17,.13,.08]};
   const clamp=(x,a,b)=>x<a?a:x>b?b:x;
   function create(options={}){
     const strength=options.strength||(()=>1),still=options.still||(()=>false);

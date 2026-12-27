@@ -11,7 +11,8 @@
   slash:[0,110,[8],36,0,.16],cut:[2,60,[12],58,.22,.5],parry:[4,60,[12,34,8],80,.2,.9],perfect:[6,120,[14,28,9,34,8],190,.45,1],
   wave:[6,200,[40,0,90],330,1,.55],hurt:[5,140,[52],190,.8,.3],blast:[4,220,[80],300,1,.35],critical:[3,120,[8,30,14],85,.15,.95]
  };
- const WEAPON={pistol:'pistol',ak:'ak',mp5:'smg',scar:'rifle',m249:'lmg',python:'magnum',shotgun:'shotgun',m870:'shotgun',barrett:'heavy',launcher:'launcher'};
+ const WEAPON={pistol:'pistol',ak:'ak',mp5:'smg',scar:'rifle',m249:'lmg',python:'magnum',shotgun:'shotgun',m870:'shotgun',barrett:'heavy',launcher:'launcher',
+  uzi:'smg',sawn:'shotgun',crossbow:'pistol',flamer:'smg',minigun:'lmg'};
  let level='full',lastAt=-1e9,lastPriority=-1;
  const sent={};for(const id in CUES)sent[id]=-1e9;
  try{const saved=host.localStorage?.getItem(KEY);if(saved in LEVELS)level=saved}catch(_){}

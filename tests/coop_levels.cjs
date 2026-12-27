@@ -25,7 +25,7 @@ function hit(game,e){
 function fell(game,e){for(let i=0;i<3&&e.hp>0;i++){for(const q of game._world._props)if(q.satire==='terminal'&&!q.destroyed)game._world.hitProp(q.id,999);game._world.update?.(1/60,[]);e.encounter.update(1/60,{...e.p,z:e.p.z+6,hp:100});hit(game,e)}}
 const totals=[14,22,26,31,34,36,38,41,43,46,48,50,54];
 const elites=[2,3,5,6,8,9,11,12];
-const gear=['mp5','m870','python','scar','barrett','m249'];
+const gear=['mp5','m870','python','scar','barrett','m249','uzi','sawn','crossbow','flamer','minigun'];
 function exercise(level,mode){
   const coop=mode==='coop',duel=level===13;
   const number=coop?totals[level-1]:ArcCombat.levels[level-1];
@@ -54,7 +54,7 @@ function exercise(level,mode){
     assert.equal(ArcCombat.hasElite(level),elites.includes(level));
     assert(!game.state().akUnlocked);
     if(coop){
-      const ids=['pistol',...gear.slice(0,Math.floor(level/2))];
+      const ids=['pistol',...gear.slice(0,Math.floor(level*.85))];
       assert.deepEqual(game.partnerState().weapons,ids);assert.deepEqual(game.state().weapons,ids);
       for(const id of ids){assert(game.equipPartner(id));assert.equal(game.mateWeapon,id);assert.equal(game.weapon,'pistol')}
       assert(game.equipPartner('pistol'));

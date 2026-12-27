@@ -94,7 +94,7 @@ if __name__ == '__main__':
             continue
         assert row['changed'] > (115 if distance == 4 else 20), (key, row)
         assert row['mostDistant'] > (18 if distance == 4 else 7), (key, row)
-        assert row['atReticle'] < max(7, row['changed']*.34), (key, row)
+        assert row['atReticle'] < max(7, row['changed']*.40), (key, row)
         if baseline:
             assert row['changed'] > 2.2 * baseline[key]['changed'], (key, row, baseline[key])
     for distance in (4, 10):

@@ -7,10 +7,10 @@ require('../build_apk/assets/powerups.js');
 const P=window.UTPowerUps;
 
 // ---- 1. Catalogo: ordine append-only, valori della tabella
-assert.deepEqual(P.KINDS,['boom','speed','double','shield','ammo','frost','magnet','heal','star','blade']);
-assert.equal(P.catalog.length,10);
+assert.deepEqual(P.KINDS,['boom','speed','double','shield','ammo','frost','magnet','heal','star','blade','pierce']);
+assert.equal(P.catalog.length,11);
 const table={boom:[15,12,'pwBoom','#ff7a1a'],speed:[12,14,'pwSpeed','#3ad1ff'],double:[15,12,'pwDouble','#ff3b3b'],shield:[20,12,'pwShield','#6aa8ff'],
- ammo:[15,12,'pwAmmo','#ffd23a'],frost:[12,10,'pwFrost','#9be8ff'],magnet:[30,8,'pwMagnet','#c06bff'],heal:[0,14,'pwHeal','#46e07a'],star:[8,4,'pwStar','#fff27a'],blade:[15,0,'pwBlade','#ff9a2a']};
+ ammo:[15,12,'pwAmmo','#ffd23a'],frost:[12,10,'pwFrost','#9be8ff'],magnet:[30,8,'pwMagnet','#c06bff'],heal:[0,14,'pwHeal','#46e07a'],star:[8,4,'pwStar','#fff27a'],blade:[15,0,'pwBlade','#ff9a2a'],pierce:[40,0,'pwPierce','#9fe8ff']};
 P.catalog.forEach((c,i)=>{
  assert.equal(c.index,i);assert.equal(c.id,P.KINDS[i]);
  const [sec,w,icon,col]=table[c.id];
@@ -56,7 +56,7 @@ assert(freq[P.SPEED]/total>.1&&freq[P.HEAL]/total>.1);
 
 // ---- 3. Stato: give, accumulo con limite 2×base, ammo→blade, heal istantaneo
 const st=P.createState();
-assert(st.left instanceof Float32Array&&st.left.length===10);
+assert(st.left instanceof Float32Array&&st.left.length===11);
 assert.equal(P.give(st,'speed',false),P.SPEED);assert.equal(P.left(st,'speed'),12);
 P.tick(st,5);assert(Math.abs(P.left(st,P.SPEED)-7)<1e-5);
 P.give(st,P.SPEED);assert(Math.abs(P.left(st,P.SPEED)-19)<1e-5,'accumulo');

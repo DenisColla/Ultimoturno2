@@ -4,7 +4,7 @@ import argparse, os, re
 from game_harness import visit
 
 # Proper names, codes and marks that are the same in every language.
-SAME = """ultimo turno|ultimo|turno|training|online|wi-fi|home|boss|hero|arcade|lek|co-op|raki|rakia|fps|radio|italiano|shqip|english|zombie|menu|no|edo ramo|edo|salo beriso|salo|aaron velai|aaron|skanderbeg|samurai|remington m870|colt python .44|fn scar-h|barrett m82 .50|m249 saw|stampa|record|radio"""
+SAME = """ultimo turno|ultimo|turno|training|online|wi-fi|home|boss|hero|arcade|lek|co-op|raki|rakia|fps|radio|italiano|shqip|english|zombie|menu|no|edo ramo|edo|salo beriso|salo|aaron velai|aaron|skanderbeg|samurai|remington m870|colt python .44|fn scar-h|barrett m82 .50|m249 saw|stampa|record|radio|mini uzi|minigun"""
 
 LEFT = """()=>{
  const out=new Set(),it=document.createTreeWalker(document.body,4);

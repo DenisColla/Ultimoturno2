@@ -90,6 +90,37 @@
  // entering and leaving the loop goes through the rig's carry.
  const turbineKeys=[[0,-.30,1.16,.40,-1.25,-.04],[.25,-.30,1.22,.40,-1.25,.10],[.50,-.30,1.12,.40,-1.25,-.12],
   [.75,-.30,1.20,.40,-1.25,.06],[1,-.30,1.16,.40,-1.25,-.04]];
+ // Twin blades of Skanderbeg (T2), strokes 0-3. Both hands are written in the
+ // coordinates of the right one (x<0: own side, heading<0: outwards); the left
+ // is mirrored. Neither hand ever crosses the midline: the arms alternate,
+ // open together or close at two heights, so blades and forearms never meet.
+ // WINGS is their guard: hands at the width of the shoulders, points apart.
+ const WINGS=[-.20,1.09,.33,-.30,.62];
+ const same=(rows,dz)=>rows.map((r,i)=>i&&i<rows.length-1?[r[0],r[1],r[2],r[3]+dz,r[4],r[5]]:r);
+ const crossGuard=[[0,...WINGS],[.07,-.25,1.27,.42,.58,.86],[.20,-.25,1.29,.45,.62,.84],[.74,-.25,1.28,.45,.60,.84],[1,...WINGS]];
+ const wingDash=[[0,...WINGS],[.09,-.33,.98,.02,-2.55,-.42],[.40,-.34,.97,0,-2.60,-.45],[.49,-.30,1.00,.22,-1.60,-.30],[.57,-.19,1.16,.55,-.20,.05],[.65,-.34,1.46,.38,-1.00,.80],[.76,-.36,1.52,.28,-1.20,.98],[1,...WINGS]];
+ const twinKeys=[
+  // Right forehand down, backhand out; the left comes down as it clears.
+  {R:[[0,...WINGS],[.14,-.35,1.58,.06,-1.75,1.05],[.27,-.35,1.48,.20,-1.25,.50],[.39,-.18,1.24,.54,-.05,-.02],[.48,-.12,.98,.43,.80,-.52],[.60,-.26,.95,.34,-.45,-.40],[.76,-.34,1.02,.20,-1.35,-.05],[1,...WINGS]],
+   L:[[0,...WINGS],[.18,-.32,1.20,.08,-1.80,.35],[.38,-.35,1.58,.08,-1.60,1.00],[.49,-.33,1.40,.28,-1.18,.34],[.59,-.18,1.21,.54,0,-.04],[.69,-.12,.97,.43,.80,-.50],[.84,-.20,1.04,.37,-.25,.10],[1,...WINGS]],
+   right:[.27,.50],left:[.47,.71]},
+  // From a deep crouch both edges rise and open like wings.
+  {R:[[0,...WINGS],[.15,-.15,1.00,.14,-.15,-1.05],[.26,-.14,.95,.28,-.08,-.90],[.39,-.19,1.20,.54,-.30,.02],[.50,-.34,1.54,.36,-1.00,.82],[.70,-.37,1.57,.24,-1.25,1.00],[1,...WINGS]],
+   L:[[0,...WINGS],[.20,-.15,1.00,.12,-.15,-1.05],[.33,-.14,.95,.28,-.08,-.90],[.46,-.19,1.20,.54,-.30,.02],[.57,-.34,1.50,.36,-1.00,.78],[.74,-.36,1.52,.26,-1.20,.92],[1,...WINGS]],
+   right:[.26,.54],left:[.33,.61]},
+  // Scissors: the right closes at the neck, the left at the waist.
+  {R:[[0,...WINGS],[.15,-.44,1.40,.10,-1.85,.06],[.27,-.42,1.42,.25,-1.45,.02],[.40,-.23,1.43,.55,-.12,0],[.50,-.14,1.41,.46,.86,.02],[.66,-.24,1.34,.42,-.25,.22],[1,...WINGS]],
+   L:[[0,...WINGS],[.20,-.42,1.00,.06,-1.85,-.14],[.32,-.40,.98,.23,-1.45,-.10],[.46,-.23,.97,.53,-.12,-.08],[.57,-.15,.98,.43,.80,-.08],[.73,-.25,1.04,.38,-.30,.12],[1,...WINGS]],
+   right:[.27,.52],left:[.32,.60]},
+  // Both blades overhead, parallel, then down together: the wave.
+  {R:[[0,...WINGS],[.18,-.21,1.60,.16,-.10,1.62],[.34,-.18,1.70,.10,0,2.05],[.42,-.17,1.62,.28,0,1.15],[.50,-.16,1.32,.52,0,.02],[.59,-.16,1.00,.47,0,-.78],[.76,-.18,.99,.42,-.10,-.66],[1,...WINGS]],
+   L:[[0,...WINGS],[.20,-.21,1.60,.16,-.10,1.62],[.36,-.18,1.70,.10,0,2.05],[.44,-.17,1.62,.28,0,1.15],[.52,-.16,1.32,.52,0,.02],[.61,-.16,1.00,.47,0,-.78],[.78,-.18,.99,.42,-.10,-.66],[1,...WINGS]],
+   right:[.34,.63],left:[.36,.65]}
+  // Iaido (4) keeps the crossed draw; the dash ends with both wings open;
+  // the parry crosses the swords in front, one behind the other.
+  ,null,{R:wingDash,L:wingDash,right:[.46,.68],left:[.46,.68]},
+  {R:crossGuard,L:same(crossGuard,.075),right:[0,0],left:[0,0]}
+ ];
  // Monotone cubic Hermite (Fritsch-Butland): C1, never overshoots a key, so
  // holds stay still and the arms never reach past a planned grip.
  function track(rows){
@@ -103,6 +134,14 @@
    tan[i*5+c]=(w1+w2)/(w1/d0+w2/d1);
   }
   return {n,key,tan};
+ }
+ const twinTracks=twinKeys.map(k=>k&&({R:track(k.R),L:track(k.L),right:Object.freeze(k.right),left:Object.freeze(k.left)}));
+ function twinSample(tr,t,out){
+  if(!(t>=0&&t<1)){out.x=WINGS[0];out.y=WINGS[1];out.z=WINGS[2];frame[3]=WINGS[3];frame[4]=WINGS[4]}
+  else{sample(tr,t);out.x=frame[0];out.y=frame[1];out.z=frame[2]}
+  const az=frame[3],el=frame[4],ce=Math.cos(el);
+  out.dx=Math.sin(az)*ce;out.dy=Math.sin(el);out.dz=Math.cos(az)*ce;
+  return out;
  }
  const SAM=host.UTSamuraiMoves||null,TOTAL=SAM?SAM.END:COUNT;
  const samKeys=SAM?SAM.build({rest:REST,sheathed:SHEATHED,slid:SLID}):null;
@@ -262,14 +301,33 @@
   if(twin(index,tier))for(let k=0;k<m.stabsOff.length;k++)if(Math.abs(t-m.stabsOff[k])<=m.stabHalf)return m.stabs.length+k;
   return -1;
  }
+ // How far the hands part in the moves that were written for a single grip:
+ // the leap holds the swords side by side, the draw passes one over the other.
+ const twinGap=t=>smooth(t/.10)*(1-smooth((t-.76)/.24));
+ // Main blade of Skanderbeg's pair; pose() stays the single-sword stroke.
+ function twinMain(index,t,out){
+  if(twinTracks[index])return twinSample(twinTracks[index].R,t,out);
+  if(!(t>=0&&t<1)||!(index>=0&&index<COUNT))return twinSample(null,-1,out);
+  pose(index,t,out);
+  if(index===FLYKICK){out.x-=.15*twinGap(t);out.z+=.12*smooth(t/.10)*(1-smooth((t-.22)/.12))}
+  else if(index===FLURRY){const w=twinGap(t);out.x-=.09*w;out.y-=.10*w;out.z+=.14*w*clamp01((.62-out.z)/.44)}
+  else if(index===IAIDO)out.y+=.08*smooth((t-.06)/.08)*(1-smooth((t-.30)/.16));
+  return index===TURBINE?out:toWings(index,t,out);
+ }
+ // Moves written around the single guard open into the wider one at the ends.
+ function toWings(index,t,out){
+  const w=(index===IAIDO?0:1-smooth(t/.10))+smooth((t-.84)/.16);
+  if(!(w>0))return out;
+  out.x+=(WINGS[0]-REST[0])*w;out.y+=(WINGS[1]-REST[1])*w;out.z+=(WINGS[2]-REST[2])*w;
+  const ce=Math.cos(WINGS[4]),dx=out.dx+(Math.sin(WINGS[3])*ce-out.dx)*w,dy=out.dy+(Math.sin(WINGS[4])-out.dy)*w,dz=out.dz+(Math.cos(WINGS[3])*ce-out.dz)*w,n=Math.hypot(dx,dy,dz)||1;
+  out.dx=dx/n;out.dy=dy/n;out.dz=dz/n;
+  return out;
+ }
+ // Contact window of a stroke for one of the two blades.
+ function twinWindow(index,second){const w=twinTracks[index];return w?second?w.left:w.right:(moves[index]||moves[TURBINE]).trail}
  // Second blade (T2) in player space, same format as pose(). Mirror means
  // x -> -x and heading -> -heading (dx -> -dx).
  function mirror(out){out.x=-out.x;out.dx=-out.dx;return out}
- function setHeading(out,delta){
-  const ce=Math.hypot(out.dx,out.dz),az=Math.atan2(out.dx,out.dz)+delta;
-  out.dx=Math.sin(az)*ce;out.dz=Math.cos(az)*ce;
-  return out;
- }
  function offhand(index,t,out){
   index=index|0;
   const live=t>=0&&t<1;
@@ -286,24 +344,51 @@
    }
    return out;
   }
-  if(!live||index<0||index>=COUNT)return mirror(pose(IAIDO,-1,out));
-  if(index<SLASHES)return mirror(host.UTSword.pose(index,clamp01(t-.12),out));
-  if(index===PARRY)return setHeading(mirror(pose(PARRY,t,out)),-.35*smooth(t/.07)*(1-smooth((t-.74)/.26)));
+  if(!live||index<0||index>=COUNT)return mirror(twinSample(null,-1,out));
+  if(twinTracks[index])return mirror(twinSample(twinTracks[index].L,t,out));
+  if(index===IAIDO){
+   mirror(toWings(IAIDO,t,pose(IAIDO,t,out)));
+   const under=smooth((t-.06)/.08)*(1-smooth((t-.30)/.16));out.y-=.09*under;out.z-=.07*under;return out;
+  }
   if(index===COUNTER||index===TURBINE){
    pose(index,t,out);
    // Opposite side of the turn; the counter blends in and out of the guard.
    const w=index===COUNTER?smooth(t/.14)*(1-smooth((t-.70)/.28)):1;
    const rx=-out.x,rz=-out.z,rdx=-out.dx,rdz=-out.dz;
    if(w>=1){out.x=rx;out.z=rz;out.dx=rdx;out.dz=rdz;return out}
-   const mx=-REST[0],my=REST[1],mz=REST[2],ce=Math.cos(REST[4]),mdx=-Math.sin(REST[3])*ce,mdy=Math.sin(REST[4]),mdz=Math.cos(REST[3])*ce;
+   const mx=-WINGS[0],my=WINGS[1],mz=WINGS[2],ce=Math.cos(WINGS[4]),mdx=-Math.sin(WINGS[3])*ce,mdy=Math.sin(WINGS[4]),mdz=Math.cos(WINGS[3])*ce;
    out.x=mx+(rx-mx)*w;out.y=my+(out.y-my)*w;out.z=mz+(rz-mz)*w;
    const dx=mdx+(rdx-mdx)*w,dy=mdy+(out.dy-mdy)*w,dz=mdz+(rdz-mdz)*w,n=Math.hypot(dx,dy,dz)||1;
    out.dx=dx/n;out.dy=dy/n;out.dz=dz/n;
    return out;
   }
-  if(index===FLURRY)return mirror(pose(FLURRY,t+.06,out));
-  return mirror(pose(index,t,out));
+  if(index===FLURRY)return mirror(twinMain(FLURRY,Math.min(.9999,t+.06),out));
+  return mirror(twinMain(index,t,out));
  }
+ // The Samurai shares dash and parry but keeps his single guard, mirrored.
+ function mirrored(index,t,out){
+  if(index>=COUNT&&t>=0&&t<1)return offhand(index,t,out);
+  mirror(pose(t>=0&&t<1?index:SLASHES,t,out));
+  if(index===PARRY&&t>=0&&t<1){
+   const d=-.35*smooth(t/.07)*(1-smooth((t-.74)/.26)),ce=Math.hypot(out.dx,out.dz),az=Math.atan2(out.dx,out.dz)+d;
+   out.dx=Math.sin(az)*ce;out.dz=Math.cos(az)*ce;
+  }
+  return out;
+ }
+ // Short blades: the shared moves open and close in the knife guard.
+ function toGuard(index,t,out,side){
+  const live=t>=0&&t<1,w=!live?1:index>=KNIFE.FIRST||index===SAM.ARASHI?0:(index===IAIDO||index===SAM.IAI?0:1-smooth(t/.10))+smooth((t-.84)/.16);
+  if(!(w>0))return out;
+  const G=KNIFE.GUARD,ce=Math.cos(G[4]);
+  out.x+=side*(G[0]-REST[0])*w;out.y+=(G[1]-REST[1])*w;out.z+=(G[2]-REST[2])*w;
+  const rx=side*Math.sin(REST[3])*Math.cos(REST[4]),ry=Math.sin(REST[4]),rz=Math.cos(REST[3])*Math.cos(REST[4]);
+  if(!live){out.dx=side*Math.sin(G[3])*ce;out.dy=Math.sin(G[4]);out.dz=Math.cos(G[3])*ce;return out}
+  const dx=out.dx+(side*Math.sin(G[3])*ce-rx)*w,dy=out.dy+(Math.sin(G[4])-ry)*w,dz=out.dz+(Math.cos(G[3])*ce-rz)*w,n=Math.hypot(dx,dy,dz)||1;
+  out.dx=dx/n;out.dy=dy/n;out.dz=dz/n;
+  return out;
+ }
+ const knifeMain=(index,t,out)=>toGuard(index,t,pose(index<SLASHES?-1:index,index<SLASHES?-1:t,out),1);
+ const knifeOff=(index,t,out)=>toGuard(index,t,mirrored(index<SLASHES?SLASHES:index,index<SLASHES?-1:t,out),-1);
  function kunaiFan(tier){return KUNAI_FAN[tier>=2?1:0]}
  // ---- Input state machine. One state per swordsman, owned by combat.
  const ACT=Object.freeze({NONE:0,SLASH:1,IAIDO:2,DASH:3,PARRY:4,COUNTER:5,CHARGE:6,END:7,CANCEL:8,
@@ -312,11 +397,15 @@
  // hero: 0 Skanderbeg, 1 Samurai. Each style maps the inputs to its moves.
  const KIT=[{SLASH:0,IAIDO,COUNTER,KUNAI,FLYKICK,FLURRY,TURBINE,leapTier:1}];
  KIT.push(SAM?{SLASH:SAM.KESA,IAIDO:SAM.IAI,COUNTER:SAM.HIKINUKI,KUNAI:SAM.FUTATSU,FLYKICK:SAM.HAYABUSA,FLURRY:SAM.RENGEKI,TURBINE:SAM.ARASHI,leapTier:2}:KIT[0]);
- const kitOf=s=>KIT[s.style===1?1:0];
+ // Short blades (s.arm 1..3, see knife-moves.js): four strokes of their own,
+ // the rest of the Samurai's repertoire for both heroes.
+ const KNIFE=host.UTKnifeMoves||null;
+ if(KNIFE)KIT.push(Object.assign({},KIT[1],{SLASH:KNIFE.FIRST}));
+ const kitFor=(style,arm)=>arm>0&&KNIFE?KIT[2]:KIT[style===1?1:0],kitOf=s=>kitFor(s.style,s.arm);
  function createState(){
   return {move:-1,t:-1,elapsed:0,combo:0,charge:-1,used:0,held:false,hold:0,
    pending:false,swallow:false,buffer:0,cooldown:0,counter:0,
-   tier:0,style:0,idle:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
+   tier:0,style:0,arm:0,idle:0,kunaiCooldown:0,fury:0,furyGauge:0,furyLock:0,tick:0,dashEnded:9};
  }
  function start(s,index){
   s.move=index;s.t=0;s.elapsed=0;s.buffer=0;s.pending=false;
@@ -535,10 +624,10 @@
   }
   return live;
  }
- host.UTSwordMoves={moves,pose,active,invulnerable,spinYaw,dashDistance,dashOffset,dashStep,
+ host.UTSwordMoves={twinMain,twinWindow,mirrored,moves,pose,active,invulnerable,spinYaw,dashDistance,dashOffset,dashStep,
   chargeFraction,parryResult,heavyDamage,createState,chain,block,cancel,ACT,
   lift,duration,offhand,stabActive,gain,kunaiFan,createKunai,throwKunai,stepKunai,
-  twin,kit:style=>KIT[style===1?1:0],total:TOTAL,samurai:SAM,body,steps:i=>samBody?.[i-COUNT]||null,DIR,
+  twin,knife:KNIFE,knifeMain,knifeOff,kit:kitFor,total:TOTAL,samurai:SAM,body,steps:i=>samBody?.[i-COUNT]||null,DIR,
   SLASHES,IAIDO,DASH,PARRY,COUNTER,FLYKICK,KUNAI,FLURRY,TURBINE,COUNT,first:SLASHES,count:COUNT,
   kunaiCooldown:KUNAI_COOLDOWN,kunaiSpeed:KUNAI_SPEED,kunaiRange:KUNAI_RANGE,kunaiHeight:KUNAI_HEIGHT,
   flykickWindow:FLYKICK_WINDOW,furySeconds:FURY_SECONDS,furyLock:FURY_LOCK,furyTick:FURY_TICK,furyRadius:FURY_RADIUS,

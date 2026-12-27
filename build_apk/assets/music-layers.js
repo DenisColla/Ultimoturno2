@@ -14,7 +14,7 @@ const LAYERS=Object.freeze([
 ]);
 // How much of each layer is heard at each level of danger.
 const MIX=Object.freeze([Object.freeze([1,0,0]),Object.freeze([.85,1,0]),Object.freeze([.6,.5,1])]);
-const DUCK=.41,NEAR=16,CLOSE=7,CROWD=3,CALM=6,RISE=.9,FALL=3.2;
+const DUCK=.41,NEAR=16,CLOSE=7,CROWD=3,CALM=6,RISE=2.4,FALL=5.5,ENTER=3.2,RESUME=1.6,LEAVE=2.4;
 /** Danger from the HUD state and the living enemies: 0 calm, 1 horde, 2 boss. */
 function danger(state,player,actors){
  if(state.bossHp>0&&!state.bossFalling)return 2;
@@ -27,56 +27,67 @@ function danger(state,player,actors){
  }
  return 0;
 }
+// Every change of volume eases in and out: a straight line is heard as a
+// switch, most of all where it reaches silence.
+const EASE=Object.freeze([.05,.23,.55,.86,1]),TAIL=Object.freeze([.34,.62,.82,.95,1]);
 function ramp(gain,audio,value,seconds){
- const t=audio.currentTime;
- if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(t);
- else{const now=gain.value;gain.cancelScheduledValues(t);gain.setValueAtTime(now,t)}
- gain.linearRampToValueAtTime(value,t+seconds);
+ const t=audio.currentTime,now=gain.value,curve=value<now?TAIL:EASE;
+ gain.cancelScheduledValues(t);gain.setValueAtTime(now,t);
+ for(let i=0;i<curve.length;i++)gain.linearRampToValueAtTime(i===4?value:now+(value-now)*curve[i],t+seconds*(i+1)/curve.length);
 }
 /** `load(file)` resolves to a seamless AudioBuffer, `bus` is the music volume. */
 function create({audio,bus,load,onReady}){
- const master=audio.createGain();
- master.gain.value=0;master.connect(bus);
- const parts=LAYERS.map(layer=>{
-  const filter=audio.createBiquadFilter(),gain=audio.createGain();
-  filter.type='lowpass';filter.frequency.value=layer.cutoff;filter.Q.value=-3;
-  gain.gain.value=0;gain.connect(filter);filter.connect(master);
-  return {layer,gain,buffer:null,source:null};
- });
- let playing=false,origin=0,offset=0,level=0,calmSince=-1,ducked=false;
- const length=()=>parts[0].buffer.duration;
- function join(part,at){
-  if(!part.buffer||part.source)return;
+ const buffers=LAYERS.map(()=>null);
+ let bed=null,playing=false,origin=0,offset=0,level=0,calmSince=-1,ducked=false;
+ const length=()=>buffers[0].duration;
+ // One bed per entrance: the old one keeps its own tail while the next comes
+ // in, so leaving and coming back is a crossfade and never a cut.
+ function lay(){
+  const master=audio.createGain();
+  master.gain.value=0;master.connect(bus);
+  return {master,parts:LAYERS.map(layer=>{
+   const filter=audio.createBiquadFilter(),gain=audio.createGain();
+   filter.type='lowpass';filter.frequency.value=layer.cutoff;filter.Q.value=-3;
+   gain.gain.value=0;gain.connect(filter);filter.connect(master);
+   return {gain,filter,source:null};
+  })};
+ }
+ function join(i,at){
+  const part=bed.parts[i],made=bed;
+  if(!buffers[i]||part.source)return;
   const source=audio.createBufferSource();
-  source.buffer=part.buffer;source.loop=true;source.connect(part.gain);
-  source.onended=()=>source.disconnect();
+  source.buffer=buffers[i];source.loop=true;source.connect(part.gain);
+  source.onended=()=>{source.disconnect();part.gain.disconnect();part.filter.disconnect();if(!i)made.master.disconnect()};
   part.source=source;source.start(at,(at-origin)%length());
  }
  function blend(seconds){
-  for(let i=0;i<parts.length;i++)ramp(parts[i].gain.gain,audio,LAYERS[i].gain*MIX[level][i],seconds);
+  for(let i=0;i<LAYERS.length;i++)ramp(bed.parts[i].gain.gain,audio,LAYERS[i].gain*MIX[level][i],seconds);
  }
  function start(){
-  if(playing||!parts[0].buffer)return false;
-  playing=true;calmSince=-1;
+  if(playing||!buffers[0])return false;
+  playing=true;calmSince=-1;bed=lay();
   const at=audio.currentTime+.03;origin=at-offset;
-  for(const part of parts)join(part,at);
-  blend(.03);ramp(master.gain,audio,ducked?DUCK:1,offset?.35:.86);
+  for(let i=0;i<LAYERS.length;i++)join(i,at);
+  // The bed carries the entrance; inside it the layers are already mixed.
+  for(let i=0;i<LAYERS.length;i++)bed.parts[i].gain.gain.value=LAYERS[i].gain*MIX[level][i];
+  ramp(bed.master.gain,audio,ducked?DUCK:1,offset?RESUME:ENTER);
   return true;
  }
  function stop(keep=false){
   if(playing){
    playing=false;
    offset=Math.max(0,audio.currentTime-origin)%length();
-   ramp(master.gain,audio,0,.045);
-   for(const part of parts){const old=part.source;part.source=null;if(old)old.stop(audio.currentTime+.05)}
+   ramp(bed.master.gain,audio,0,LEAVE);
+   for(const part of bed.parts)part.source?.stop(audio.currentTime+LEAVE+.05);
+   bed=null;
   }
   if(!keep){offset=0;level=0}
  }
  function duck(speaking,seconds=.15){
   ducked=!!speaking;
-  if(playing)ramp(master.gain,audio,ducked?DUCK:1,seconds);
+  if(playing)ramp(bed.master.gain,audio,ducked?DUCK:1,ducked?Math.max(.3,seconds):Math.max(1.1,seconds));
  }
- /** Rises at once, falls one step only after some seconds of real quiet. */
+ /** Rises in a couple of seconds, falls one step only after some seconds of real quiet. */
  function feed(wanted){
   if(!playing||!(wanted>=0))return level;
   const now=audio.currentTime;
@@ -90,14 +101,14 @@ function create({audio,bus,load,onReady}){
  }
  // The carpet comes first; the other two join it in time when they are ready.
  const ready=load(LAYERS[0].file).then(buffer=>{
-  parts[0].buffer=buffer;onReady?.();
-  return Promise.all(parts.slice(1).map(part=>load(part.layer.file).then(found=>{
+  buffers[0]=buffer;onReady?.();
+  return Promise.all(LAYERS.slice(1).map((layer,k)=>load(layer.file).then(found=>{
    // A loop of another length would drift away from the carpet.
    if(Math.abs(found.duration-buffer.duration)>.001)throw Error('Durata');
-   part.buffer=found;if(playing)join(part,audio.currentTime+.03);
+   buffers[k+1]=found;if(playing)join(k+1,audio.currentTime+.03);
   }).catch(()=>console.warn('Strato musicale non disponibile'))));
  }).catch(()=>console.warn('Colonna sonora non disponibile'));
  return {start,stop,duck,feed,ready,get playing(){return playing},get level(){return level}};
 }
-globalThis.UTMusic=Object.freeze({create,danger,LAYERS,MIX,DUCK,CALM});
+globalThis.UTMusic=Object.freeze({create,danger,LAYERS,MIX,DUCK,CALM,ENTER,RESUME,LEAVE,RISE,FALL});
 })();

@@ -147,8 +147,50 @@
   return [STAT_NAMES.dmg+' +'+pct(STEP.dmg*l.dmg)+'%',STAT_NAMES.hp+' '+Math.round(100*(1+STEP.hp*l.hp)),
    STAT_NAMES.spd+' +'+pct(STEP.spd*l.spd)+'%'];
  }
- function reset(){try{store()?.removeItem(KEY)}catch(_){}}
+ // Weapon workshop: damage, fire rate and reload of each gun, three levels each.
+ // Saved apart from the heroes; combat.js reads armStats every shot, so the
+ // parsed record is kept until the stored text changes through buyArm.
+ const ARMS_KEY='turno.armsUpgrades',ARM_MAX=3,ARM_STATS=Object.freeze(['dmg','rate','reload']);
+ const ARM_NAMES=Object.freeze({dmg:'Danno',rate:'Cadenza',reload:'Ricarica'});
+ const ARM_STEP=Object.freeze({dmg:.10,rate:.08,reload:.12}),ARM_GROWTH=Object.freeze([1,1.7,2.8]),ARM_FLOOR=600;
+ let arms=null;const armFactors=new Map();
+ function armRecord(){
+  if(arms)return arms;
+  arms={};armFactors.clear();
+  try{
+   const raw=JSON.parse(store()?.getItem(ARMS_KEY)||'null');
+   if(raw&&typeof raw==='object'&&!Array.isArray(raw))for(const id of Object.keys(raw)){
+    const r=raw[id];if(!Array.isArray(r))continue;
+    arms[id]=ARM_STATS.map((_,i)=>level(r[i],ARM_MAX));
+   }
+  }catch(_){}
+  return arms;
+ }
+ const armLevels=id=>{const r=armRecord()[id];return {dmg:r?r[0]:0,rate:r?r[1]:0,reload:r?r[2]:0}};
+ function armStats(id){
+  const r=armRecord()[id];if(!r)return null;
+  let f=armFactors.get(id);
+  if(!f)armFactors.set(id,f=Object.freeze({dmg:1+ARM_STEP.dmg*r[0],rate:1/(1+ARM_STEP.rate*r[1]),reload:1-ARM_STEP.reload*r[2]}));
+  return f;
+ }
+ const armPrice=id=>{const w=host.ArcCombat?.catalog?.weapons?.find(w=>w.id===id);return w?w.price:0};
+ function armCost(id,stat){
+  if(!ARM_STATS.includes(stat))return null;
+  const l=armLevels(id)[stat];
+  return l>=ARM_MAX?null:Math.round(Math.max(ARM_FLOOR*LEK,armPrice(id)*.3)*ARM_GROWTH[l]/10000)*10000;
+ }
+ function buyArm(id,stat){
+  if(!host.ArcCombat?.order?.includes(id)||id==='sword')return {ok:false,reason:'Arma sconosciuta.'};
+  if(!ARM_STATS.includes(stat))return {ok:false,reason:'Statistica sconosciuta.'};
+  const price=armCost(id,stat);if(price===null)return {ok:false,reason:'Livello massimo raggiunto.'};
+  const next={...armRecord()},l=armLevels(id);l[stat]++;next[id]=ARM_STATS.map(k=>l[k]);
+  const r=charge(price,()=>{const s=store();if(!s)throw new Error('no storage');s.setItem(ARMS_KEY,JSON.stringify(next))});
+  if(!r.ok)return r;
+  arms=next;armFactors.clear();return {ok:true,level:l[stat],price};
+ }
+ function reset(){arms=null;armFactors.clear();try{store()?.removeItem(KEY);store()?.removeItem(ARMS_KEY)}catch(_){}}
  const api={KEY,MAX,TIER_MAX,LEK,HUMANS,KNIGHT,SAMURAI,SWORDS,SWORD_NAMES,tierNames,STATS,PRICES,TIER_PRICES,TIER_NAMES,STEP,SPEED_CAP,TIER_STATS,STAT_NAMES,
-  levels,cost,tierCost,buy,buyTier,stats,kit,validKit,fromKit,describe,reset,unlocked:unlockedDefault};
+  levels,cost,tierCost,buy,buyTier,stats,kit,validKit,fromKit,describe,reset,
+  ARMS_KEY,ARM_MAX,ARM_STATS,ARM_NAMES,ARM_STEP,armLevels,armStats,armCost,buyArm,refreshArms(){arms=null;armFactors.clear()},unlocked:unlockedDefault};
  host.UTUpgrades=api;
 })(typeof window==='undefined'?globalThis:window);
