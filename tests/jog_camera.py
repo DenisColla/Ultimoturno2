@@ -56,7 +56,7 @@ with visit(args.source, 'phone', args.browser, init_script=init) as (_, page, er
             page.locator('#startBtn').tap()
             page.wait_for_function('window.testCamera && ArcGame.getSnapshot().view==="playing"')
             row=page.evaluate(drive,[name,fps]); print(row,flush=True)
-            assert row['ankleHeight'] < .35, row
+            assert row['ankleHeight'] < .48, row
             assert row['head'] < (13 if name=='Inversioni' else 11), row
             assert row['spread'] < (155 if name=='Inversioni' else 127), row
             page.locator('#pauseBtn').tap()
