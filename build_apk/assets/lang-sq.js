@@ -1258,5 +1258,6 @@ UTLang.add('sq',{
 "Balestra tattica":"Hark taktik",
 "Lanciafiamme":"Flakëhedhës",
 "Minigun":"Minigun",
-"Mini Uzi":"Mini Uzi"
+"Mini Uzi":"Mini Uzi",
+"Tocca per continuare":"Prek për të vazhduar"
 });

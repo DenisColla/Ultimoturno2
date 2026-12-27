@@ -176,6 +176,13 @@
   if(film===active)return;
   film=active;$('hud').classList.toggle('film',active);
  }
+ // Ripresa degli obiettivi: bande nere, nome di ciò che si vede e invito a saltare.
+ function setTour(text,place=''){
+  const n=$('tour');if(!text){if(!n.hidden){n.hidden=true;$('hud').classList.remove('tour')}return}
+  if(n.hidden){n.hidden=false;$('hud').classList.add('tour')}
+  if($('tourText').textContent!==text)$('tourText').textContent=text;
+  if($('tourPlace').textContent!==place)$('tourPlace').textContent=place;
+ }
  function setBulletCam(active){
   if(bulletCam===active)return;
   bulletCam=active;
@@ -1822,6 +1829,6 @@
  }
  const pad={state:padState,move:movement,neutral(){padNeutral();movement()},free:()=>!bulletCam&&!(game.mode==='coop'&&game.down),blade:swordReady,
   roll:startRoll,reload:reloadGun,store:openStore,adrenaline:takeAdrenaline,cycle:cycleGun};
- window.ArcUI={init,banner,coach,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,banner,setTour,coach,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

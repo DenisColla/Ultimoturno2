@@ -1505,10 +1505,12 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(let j=0;j<28;j++){
    const x=j<17?-12.5+j*1.93:21.25,z=j<17?20.43:-11+(j-17)*2.36;
    const size=.68+.54*rnd(),color=bushes[Math.floor(rnd()*3)];
-   shade(x,z,2.45,2.4);
+   // Davanti ad argani e tastiere niente siepe: si deve vedere che cosa toccare.
+   const clear=journey&&[[2.6,20.2],[20.9,-6],[20.9,17]].some(p=>Math.hypot(p[0]-x,p[1]-z)<1.75);
+   if(!clear)shade(x,z,2.45,2.4);
    for(let i=0;i<22;i++){
     const a=2.4*i,r=rnd()*.75;
-    quad(i<10?leaves:i<17?extra:fine,1,x+Math.cos(a)*r,-.025,z+Math.sin(a)*r,
+    quad(clear?[]:i<10?leaves:i<17?extra:fine,1,x+Math.cos(a)*r,-.025,z+Math.sin(a)*r,
      a+Math.PI*.5,.53+.56*rnd(),size*(1.15-.59*r)*(.68+rnd()*.52),-r*.51,color,.61+rnd()*.81);
    }
   }
@@ -2011,7 +2013,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  // Il lavoro a mano che questa persona sta facendo: ferma davanti a una valvola o a una tastiera.
  function workAt(p){
-  if(!tasks||!p||!(p.hp>0)||p.speed>.9||p.busyHands>clock.value)return null;
+  if(!tasks||!p||!(p.hp>0)||p.speed>.9||(busyHands.get(p)||0)>clock.value)return null;
   const list=tasks[opened];if(!list)return null;
   for(const q of list){
    if(q.done||!q.hand||Math.abs(p.y-q.y)>=1.2||(p.x-q.x)**2+(p.z-q.z)**2>q.radius*q.radius)continue;
@@ -2020,11 +2022,14 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return null;
  }
  // Chi spara o colpisce ha le mani occupate per un attimo.
- function takeHands(p){p.busyHands=clock.value+.7}
+ // Il segno appartiene a questo luogo: scritto sulla persona, l'orologio nuovo della partita seguente la bloccava per minuti.
+ const busyHands=new WeakMap();
+ function takeHands(p){busyHands.set(p,clock.value+.7)}
  function stepHands(dt){
   if(!tasks)return;
   for(const list of tasks)for(const q of list){
    if(!q.hand||q.turned>=1)continue;
+   q.working=!q.done&&clock.value-q.workedAt<.15;
    if(q.done)q.turned=Math.min(1,(q.turned||0)+dt*2);
    else if(clock.value-q.workedAt<.15)q.turned=Math.min(.985,(q.turned||0)+dt/q.seconds);
    else continue;
@@ -2489,6 +2494,11 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    }
   }
   return hit;
+ }
+ // La ripresa degli obiettivi guarda anche un altro piano: al primo passo di gioco torna tutto com'era.
+ function showPlace(p){
+  const k=nearestStorey(p.y);layers[k].visible=true;
+  for(const m of nearbyModels)if(m.k===k)m.m.visible=(m.x-p.x)**2+(m.z-p.z)**2<34*34;
  }
  function update(dt,actors){
   clock.value+=dt;
@@ -3952,7 +3962,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(out?.cells.length)fx.debris(out,out.cells[0]);
  }
  return {spawn,stepFalls,_stacks:stacks,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},
-  wet:wetPlace,journey,tasks,workAt,takeHands,waterAt,splash,bleed,basins,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
+  wet:wetPlace,journey,tasks,workAt,takeHands,showPlace,waterAt,splash,bleed,basins,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
   gateTarget:n=>crossings.find(c=>c.name===journey?.gates[n])?.target||null,
   get gatesOpen(){return journey?opened:+sectorGate.open},get crossing(){return journey?crossingPoint():null},taskPoint,
   sectorGate,openSectorGate,sectorAt,foodSites,

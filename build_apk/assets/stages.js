@@ -10,7 +10,7 @@ const PI=Math.PI;
 // 'slam' chiude un'imposta al volo. 'turn' gira un volante e 'type' digita su una tastiera, con le
 // mani: basta fermarsi davanti, il lavoro fatto non si perde (world.workAt, actors.js).
 // Un oggetto da rompere cede a spari, lama o spallate, un colpo ogni BLOW secondi (combat-missions.js).
-const KINDS={slam:{radius:1.55,seconds:.32},hold:{radius:3.4,seconds:25},break:{radius:1.45,seconds:2.4},turn:{radius:1.25,seconds:2.2},type:{radius:1.25,seconds:2.6}};
+const KINDS={slam:{radius:1.55,seconds:.32},hold:{radius:3.4,seconds:25},break:{radius:1.45,seconds:2.4},turn:{radius:1.6,seconds:2.2},type:{radius:1.6,seconds:2.6}};
 const BLOW=.6;
 
 // ---- Pezzi comuni -----------------------------------------------------------
