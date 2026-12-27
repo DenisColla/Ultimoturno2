@@ -31,13 +31,15 @@
     item('Rosso albanese',1000,{color:'#d4111e'}),item('Bianco',2000,{color:'#e6e1d6'}),item('Blu notte',1000,{color:'#1f2f52'})]},
    {id:'helm',name:'Elmo',items:[item('Originale'),item('Senza elmo'),item('Elmo con pennacchio rosso',4000)]},
    {id:'tunic',name:'Tunica',items:[item('Originale',0,{color:'#421823'}),item('Nera',0,{color:'#1c1a1d'}),
-    item('Verde bosco',500,{color:'#24371f'}),item('Grigio pietra',500,{color:'#55565a'})]}
+    item('Verde bosco',500,{color:'#24371f'}),item('Grigio pietra',500,{color:'#55565a'})]},
+   {id:'arma',name:'Arma da taglio',items:[item('Spada di Skanderbeg'),item('Coltello da caccia'),item('Coppia di coltelli',2000),item('Coppia di sai',4000)]}
   ].map(s=>Object.freeze({id:s.id,name:s.name,items:Object.freeze(s.items)}))),
   samurai:Object.freeze([
    {id:'armor',name:'Armatura',items:[item('Lacca originale'),item('Acciaio notturno',3000,{color:'#3d4a6b'}),item('Lacca rossa',6000,{color:'#a3241c'}),
     item('Avorio cerimoniale',12000,{color:'#d8c9a4'})]},
    {id:'blade',name:'Katana',items:[item('Acciaio'),item('Acciaio nero',2000,{color:'#4a4f5c'}),item('Lama cremisi',4000,{color:'#d4381f'}),
-    item('Giada',4000,{color:'#5fd8ab'})]}
+    item('Giada',4000,{color:'#5fd8ab'})]},
+   {id:'arma',name:'Arma da taglio',items:[item('Katana'),item('Coltello da caccia'),item('Coppia di coltelli',2000),item('Coppia di sai',4000)]}
   ].map(s=>Object.freeze({id:s.id,name:s.name,items:Object.freeze(s.items)})))
  });
  const human=id=>HUMANS.includes(id);
@@ -140,11 +142,11 @@
    out.armorFinish=a[0];
    out.cloakColor=a[1]?cloak.color:null;
    out.helm=a[2];
-   out.tunic=a[3];
+   out.tunic=a[3];out.arm=a[4];
    out.tunicColors=KNIGHT_TUNICS[a[3]].slice();
   }else if(id===SAMURAI){
    out.armorFinish=a[0];
-   out.bladeColor=a[1];
+   out.bladeColor=a[1];out.arm=a[2];
   }else{
    const shirt=CATALOG.human[0].items[a[0]],pants=CATALOG.human[1].items[a[1]];
    out.shirtColor=a[0]?shirt.color:hero.shirtColor;
@@ -163,6 +165,11 @@
   const a=valid(id,arr)?arr:known(id)?list(id).map(()=>0):[];
   return id+':'+a.join('.')+':t'+(Number.isInteger(tier)&&tier>0?tier:0);
  }
+ // Blade in the hands of a sword hero: 0 sword, 1 knife, 2 two knives, 3 sai.
+ function arm(id,arr){
+  const k=id===KNIGHT?4:id===SAMURAI?2:-1;
+  return k<0?0:(valid(id,arr)?arr:look(id))[k]|0;
+ }
  function reset(){try{const s=store();s?.removeItem(KEY);s?.removeItem(OWNED_KEY)}catch(_){}}
- host.UTWardrobe={KEY,OWNED_KEY,CATALOG,KNIGHT_TUNICS,group,slots,look,owns,buy,set,valid,compose,key,reset};
+ host.UTWardrobe={KEY,OWNED_KEY,CATALOG,KNIGHT_TUNICS,group,slots,look,owns,buy,set,valid,compose,key,arm,reset};
 })(typeof window==='undefined'?globalThis:window);

@@ -13,26 +13,40 @@ for(const name of ['actor-data','roster','reload-rig','arcade-fx','damage-look',
 const M=UTSwordMoves,dt=1/60,near=(a,b,e=1e-9)=>Math.abs(a-b)<e;
 
 // ---- Pure offhand pose: unit, finite, mirrored rules.
-const o={},m={},rest=UTSword.pose(0,-1,{});
+const o={},m={},rest=M.twinMain(0,-1,{}),single=UTSword.pose(0,-1,{});
+assert.ok(rest.x<single.x-.05,'the pair stands wider than one sword');
 for(const t of [-1,1,NaN])assert.ok(near(M.offhand(4,t,o).x,-rest.x)&&near(o.dx,-rest.dx)&&near(o.y,rest.y));
+assert.ok(near(M.mirrored(4,-1,o).x,-single.x)&&near(o.dx,-single.dx),'the Samurai keeps the narrow guard');
 assert.ok(near(M.offhand(99,.5,o).x,-rest.x),'unknown move: mirrored guard');
 for(let i=0;i<M.count;i++)for(let k=0;k<=400;k++){
  const t=k/400*.999;M.offhand(i,t,o);
  assert.ok([o.x,o.y,o.z,o.dx,o.dy,o.dz].every(Number.isFinite)&&near(Math.hypot(o.dx,o.dy,o.dz),1,1e-9),'offhand '+i+'/'+t);
 }
-// Slashes: the main pose 0.12 later, mirrored across the body.
-for(const t of [.2,.5,.8]){UTSword.pose(1,t-.12,m);M.offhand(1,t,o);assert.ok(near(o.x,-m.x)&&near(o.y,m.y)&&near(o.dx,-m.dx)&&near(o.dz,m.dz))}
-// Iaido, dash, kick, fan: plain mirror.
-for(const i of [4,5,8,9])for(const t of [.1,.5,.9]){M.pose(i,t,m);M.offhand(i,t,o);assert.ok(near(o.x,-m.x)&&near(o.z,m.z)&&near(o.dy,m.dy))}
-// Parry: crossed X, the second blade turned 0.35 rad inwards mid-guard.
-M.pose(6,.4,m);M.offhand(6,.4,o);
-assert.ok(near(o.y,m.y)&&near(o.x,-m.x)&&near(Math.atan2(o.dx,o.dz),Math.atan2(-m.dx,m.dz)-.35,1e-9));
+// The blades never touch and no hand crosses the body in the strokes, the
+// dash, the leap and the thrusts (the parry crosses on purpose, 7 cm apart).
+const apart=(p,q)=>{
+ let best=9;
+ for(let i=0;i<=30;i++)for(let j=0;j<=30;j++){
+  const a=-.12+i*.045,b=-.12+j*.045;
+  best=Math.min(best,Math.hypot(p.x+a*p.dx-q.x-b*q.dx,p.y+a*p.dy-q.y-b*q.dy,p.z+a*p.dz-q.z-b*q.dz));
+ }
+ return best;
+};
+for(const [i,gap] of [[0,.25],[1,.25],[2,.25],[3,.25],[4,.09],[5,.18],[7,.08],[8,.15],[10,.12]])for(let k=0;k<100;k++){
+ const t=k/100;M.twinMain(i,t,m);M.offhand(i,t,o);
+ assert.ok(apart(m,o)>gap,`blades apart ${i}/${t}: ${apart(m,o)}`);
+ if(i!==4&&i!==7)assert.ok(m.x<-.05&&o.x>.05,`hands on their own side ${i}/${t}`);
+}
+// Every stroke cuts with both blades, the left one after the right.
+for(let i=0;i<4;i++){const r=M.twinWindow(i,false),l=M.twinWindow(i,true);assert.ok(r[0]<l[0]&&r[1]<l[1]&&l[1]<.75)}
+M.twinMain(6,.4,m);M.offhand(6,.4,o);
+assert.ok(near(o.y,m.y)&&near(o.x,-m.x)&&o.z-m.z>.06&&m.dx>.3&&o.dx<-.3,'crossed guard');
 // Counter and whirlwind: opposite side of the turn.
 M.pose(11,.3,m);M.offhand(11,.3,o);assert.ok(near(o.x,-m.x)&&near(o.z,-m.z)&&near(o.dx,-m.dx)&&near(o.dz,-m.dz));
 M.pose(7,.4,m);M.offhand(7,.4,o);assert.ok(near(o.x,-m.x)&&near(o.z,-m.z));
 // Flurry: alternating thrusts (offhand out while the main hand retracts).
-M.pose(10,.24,m);M.offhand(10,.24,o);assert.ok(m.z>.6&&o.z<.3);
-M.pose(10,.30,m);M.offhand(10,.30,o);assert.ok(o.z>.6&&m.z<.3);
+M.twinMain(10,.24,m);M.offhand(10,.24,o);assert.ok(m.z>.6&&o.z<m.z-.25,"left drawn back");
+M.twinMain(10,.30,m);M.offhand(10,.30,o);assert.ok(o.z>.6&&m.z<o.z-.25,"right drawn back");
 // Durations: slashes ×0.9 from T2 only.
 for(let i=0;i<12;i++){
  assert.equal(M.duration(i,0),M.moves[i].duration);assert.equal(M.duration(i,1),M.moves[i].duration);

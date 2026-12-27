@@ -31,8 +31,8 @@ assert.equal(W.group('edo'),'human');assert.equal(W.group('aaron'),'human');asse
 const human=W.slots('salo'),knight=W.slots('skanderbeg');
 assert.deepEqual(human.map(s=>s.id),['shirt','pants','hat','acc','print']);
 assert.deepEqual(human.map(s=>s.items.length),[8,5,6,5,2]);
-assert.deepEqual(knight.map(s=>s.id),['armor','cloak','helm','tunic']);
-assert.deepEqual(knight.map(s=>s.items.length),[4,5,3,4]);
+assert.deepEqual(knight.map(s=>s.id),['armor','cloak','helm','tunic','arma']);
+assert.deepEqual(knight.map(s=>s.items.length),[4,5,3,4,4]);
 assert.deepEqual(human[2].items.map(i=>i.name),['Nessuno','Berretto di lana','Cappellino','Plis albanese','Elmetto militare','Bandana rossa']);
 assert.deepEqual(human[2].items.map(i=>i.price),[0,500000,500000,2000000,3000000,1000000]);
 assert.deepEqual(knight[0].items.map(i=>i.price),[0,3000000,6000000,12000000]);
@@ -43,7 +43,7 @@ for(const list of [human,knight])for(const s of list)assert.equal(s.items[0].pri
 // ---- Default look reproduces HEROES exactly.
 for(const h of HEROES){
  const look=W.look(h.id);
- assert.deepEqual(look,h.sword?[0,0,0,0]:[0,0,0,0,0]);
+ assert.deepEqual(look,h.sword?[0,0,0,0,0]:[0,0,0,0,0]);
  const c=W.compose(h,look);
  for(const [k,v] of Object.entries(h))assert.deepEqual(c[k],v,h.id+'.'+k+' unchanged');
  if(h.sword){assert.equal(c.armorFinish,0);assert.equal(c.cloakColor,null);assert.equal(c.helm,0);assert.equal(c.tunic,0)}
@@ -51,17 +51,17 @@ for(const h of HEROES){
  assert.equal(W.key(h.id,look),h.id+':'+look.join('.')+':t0');
 }
 assert.equal(W.key('edo',[0,3,2,0,0]),'edo:0.3.2.0.0:t0');
-assert.equal(W.key('skanderbeg',[1,0,2,0],3),'skanderbeg:1.0.2.0:t3');
-assert.notEqual(W.key('skanderbeg',[0,0,0,0],2),W.key('skanderbeg',[0,0,0,0],0));
+assert.equal(W.key('skanderbeg',[1,0,2,0,3],3),'skanderbeg:1.0.2.0.3:t3');
+assert.notEqual(W.key('skanderbeg',[0,0,0,0,0],2),W.key('skanderbeg',[0,0,0,0,0],0));
 const styled=W.compose(hero('edo'),[1,4,3,1,1]);
 assert.equal(styled.shirtColor,'#1d1d20');assert.equal(styled.pantsColor,'#47553a');assert.equal(styled.hat,3);
 assert.equal(styled.goldChain,false);assert.equal(styled.backEagle,false);assert.deepEqual(styled.wardrobe,[1,4,3,1,1]);
-assert.equal(W.compose({...hero('skanderbeg'),tier:2},[0,2,0,0]).tier,2,'compose keeps the tier');
-assert.equal(W.compose(hero('skanderbeg'),[0,2,0,0]).cloakColor,'#d4111e');
+assert.equal(W.compose({...hero('skanderbeg'),tier:2},[0,2,0,0,0]).tier,2,'compose keeps the tier');
+assert.equal(W.compose(hero('skanderbeg'),[0,2,0,0,0]).cloakColor,'#d4111e');
 
 // ---- valid() checks shape only.
-assert.ok(W.valid('edo',[7,4,5,4,1])&&W.valid('skanderbeg',[3,4,2,3]));
-for(const [id,a] of [['edo',[8,0,0,0,0]],['edo',[0,0,0,0]],['skanderbeg',[0,0,3,0]],['edo',[0,0,0,0,-1]],
+assert.ok(W.valid('edo',[7,4,5,4,1])&&W.valid('skanderbeg',[3,4,2,3,0]));
+for(const [id,a] of [['edo',[8,0,0,0,0]],['edo',[0,0,0,0]],['skanderbeg',[0,0,3,0,0]],['edo',[0,0,0,0,-1]],
  ['edo',[0,0,1.5,0,0]],['mario',[0,0,0,0,0]],['edo','00000']])assert.equal(W.valid(id,a),false,JSON.stringify(a));
 
 // ---- Ownership, purchases and equipping.
@@ -82,13 +82,13 @@ failWrites=false;
 assert.deepEqual(W.set('salo','hat',3),{ok:true});assert.deepEqual(W.set('salo','shirt',2),{ok:true});
 assert.deepEqual(W.look('salo'),[2,0,3,0,0]);assert.deepEqual(W.look('edo'),[0,0,0,0,0]);
 assert.equal(W.buy('skanderbeg','armor',1).ok,true);W.set('skanderbeg','armor',1);W.set('skanderbeg','helm',1);
-assert.deepEqual(W.look('skanderbeg'),[1,0,1,0]);
-assert.deepEqual(JSON.parse(data.get(W.KEY)),{edo:[0,0,0,0,0],salo:[2,0,3,0,0],aaron:[0,0,0,0,0],skanderbeg:[1,0,1,0]});
+assert.deepEqual(W.look('skanderbeg'),[1,0,1,0,0]);
+assert.deepEqual(JSON.parse(data.get(W.KEY)),{edo:[0,0,0,0,0],salo:[2,0,3,0,0],aaron:[0,0,0,0,0],skanderbeg:[1,0,1,0,0]});
 assert.deepEqual(JSON.parse(data.get(W.OWNED_KEY)).sort(),['human.hat.3','knight.armor.1']);
 // Tolerant reads: an item no longer owned or an invalid index falls back to 0.
-data.set(W.KEY,JSON.stringify({edo:[7,'x',3,99,1],salo:'bad',skanderbeg:[3,1,2,9]}));
+data.set(W.KEY,JSON.stringify({edo:[7,'x',3,99,1],salo:'bad',skanderbeg:[3,1,2,9,0]}));
 assert.deepEqual(W.look('edo'),[0,0,3,0,1]);assert.deepEqual(W.look('salo'),[0,0,0,0,0]);
-assert.deepEqual(W.look('skanderbeg'),[0,0,0,0]);
+assert.deepEqual(W.look('skanderbeg'),[0,0,0,0,0]);
 data.set(W.OWNED_KEY,'{oops');assert.deepEqual(W.look('edo'),[0,0,0,0,1]);
 data.set(W.KEY,'nope');assert.deepEqual(W.look('aaron'),[0,0,0,0,0]);
 W.reset();assert.ok(!data.has(W.KEY)&&!data.has(W.OWNED_KEY));
@@ -120,7 +120,7 @@ const pantsOf=a=>a.root.getObjectByName('cloth').material[1].color.getHexString(
 assert.equal(pantsOf(plainEdo),new T.Color('#334554').getHexString());
 assert.equal(pantsOf(build(hero('aaron'),[0,1,0,0,0])),new T.Color('#2e4a78').getHexString());
 // Knight: finishes, cloak, helm, tunic and the tier reach the rig.
-const k0=build(hero('skanderbeg'),[0,0,0,0]),k1=build(hero('skanderbeg'),[3,3,2,2],2),k2=build(hero('skanderbeg'),[1,1,1,1],1);
+const k0=build(hero('skanderbeg'),[0,0,0,0,0]),k1=build(hero('skanderbeg'),[3,3,2,2,0],2),k2=build(hero('skanderbeg'),[1,1,1,1,0],1);
 assert.equal(k0.root.getObjectByName('Corazza').material,k0.root.getObjectByName('Corazza').material);
 assert.notEqual(k1.root.getObjectByName('Corazza').material,k0.root.getObjectByName('Corazza').material,'finish material');
 assert.equal(k1.root.getObjectByName('Corazza').geometry,k0.root.getObjectByName('Corazza').geometry,'shared armour geometry');

@@ -2,7 +2,7 @@
 (function(host){
  'use strict';
  const T=host.THREE;
- const slots=10, cell=.105, sampleLimit=54;
+ const slots=12, cell=.105, sampleLimit=54;
  const grids=new WeakMap();
  let plate=null,sampleSerial=0;
  const vec=()=>new T.Vector3(), clamp=T.MathUtils.clamp;
@@ -95,6 +95,7 @@
  uniform int dmgCount;
  uniform vec4 dmgP[${slots}];
  uniform vec4 dmgN[${slots}];
+ uniform vec4 dmgH[${slots}];
  `;
  const shade=`
  vec3 p=dmgRest, n=normalize(dmgNorm);
@@ -102,11 +103,12 @@
  vec3 sw=texture2D(dmgPlate,uv).rgb;
  float coat=smoothstep(1.-dmgAmount-.024,1.-dmgAmount+.024,sw.r)*smoothstep(0.,.025,dmgAmount);
  coat=mix(coat,1.,smoothstep(.97,1.,dmgAmount));
- float mark=0., tear=0., edge=0., wet=sw.b, bone=0., boneRim=0.;
+ float mark=0., tear=0., edge=0., wet=sw.b, bone=0., boneRim=0., hole=0., raw=0., cav=0.;
  for(int k=0;k<${slots};k++){
    if(k>=dmgCount)break;
    vec3 d=p-dmgP[k].xyz;
    float r=dmgP[k].w;
+   if(dmgH[k].x>0.)cav=max(cav,1.-smoothstep(.26,.38,length(d)));
    if(dot(d,d)>r*r*3.4)continue;
    vec3 face=dmgN[k].xyz;
    vec3 u=normalize(cross(abs(face.y)>.94?vec3(0.,0.,1.):vec3(0.,1.,0.),face));
@@ -124,6 +126,24 @@
    float pigment=max(mass,max(drops,streak*.92))*depth*facing;
    wet=mix(wet,max(spot.b,.68*mass),pigment);
    mark=max(mark,pigment);
+   // Real openings: x half width, y length over width, z its turn, w 1 for
+   // buckshot. The rim follows the plate, so no two holes share an outline.
+   if(dmgH[k].x>0.&&!(gl_FrontFacing&&dot(face,n)<-.1)){
+     float ca=cos(dmgH[k].z),sa=sin(dmgH[k].z);
+     vec2 m=vec2(dot(d,u),dot(d,w));
+     m=vec2(ca*m.x+sa*m.y,ca*m.y-sa*m.x);
+     vec3 rag=texture2D(dmgPlate,m*5.5+vec2(.31*float(k),.57*float(k)+dmgSeed)).rgb;
+     float a=atan(m.y,m.x),jag=.78+.30*rag.r+.16*rag.g+.11*sin(3.*a+float(k)*2.1)+.08*sin(7.*a+float(k));
+     float taper=max(.16,1.-.62*pow(min(1.,abs(m.x)/(dmgH[k].x*dmgH[k].y)),2.));
+     float open=length(vec2(m.x/dmgH[k].y,m.y/mix(1.,taper,step(1.5,dmgH[k].y))))/(dmgH[k].x*jag);
+     if(dmgH[k].w>.5)for(int j=0;j<6;j++){
+       float t=float(j)*1.047+float(k)*.7,far=dmgH[k].x*(1.45+.55*fract(sin(t*7.3)*43.7));
+       open=min(open,length(m-far*vec2(cos(t),sin(t)))/(dmgH[k].x*(.20+.16*rag.r)));
+     }
+     float through=1.-smoothstep(.9,1.6,abs(dot(d,face))/max(.05,dmgH[k].x*2.4));
+     hole=max(hole,step(open,1.)*step(.35,through));
+     raw=max(raw,(1.-smoothstep(1.02,1.42+.4*rag.b,open))*through*depth);
+   }
    // w: +1 torn cloth, +2 a heavy round that opened the wound to the bone.
    if(dmgN[k].w>1.5){
      float core=length(q*vec2(1.,1.25)+vec2(spot.g-.5,spot.r-.5)*.12);
@@ -144,6 +164,17 @@
  diffuseColor.rgb=mix(diffuseColor.rgb,pigment,ink*(.88+.12*max(dmgAmount,mark)));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.004,.01),boneRim*.92);
  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78,.70,.56),vec3(1.,.95,.84),sw.g)*(.85+.3*sw.b),bone);
+ if(hole>.5)discard;
+ vec3 meat=mix(vec3(.13,.004,.008),vec3(.52,.035,.040),clamp(sw.r*.7+sw.b*.6-.1,0.,1.));
+ diffuseColor.rgb=mix(diffuseColor.rgb,meat,raw*.94);
+  `;
+ const cavity=`
+ if(!gl_FrontFacing&&cav>0.){
+   float rib=smoothstep(.55,.9,sin(p.y*92.+4.*p.x*p.x*30.+sw.g*1.6))*smoothstep(1.02,1.08,p.y)*(1.-smoothstep(1.36,1.42,p.y))*(1.-smoothstep(.17,.20,abs(p.x)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(vec3(.16,.006,.010),vec3(.66,.060,.055),clamp(sw.r*sw.r+.45*sw.b,0.,1.)),vec3(.80,.62,.48),rib*.8),cav);
+   totalEmissiveRadiance+=diffuseColor.rgb*.16*cav;
+   ink=max(ink,cav);wet=mix(wet,.85,cav);bone=0.;
+ }
  `;
  // The same weights drive the renderer's cut plane and the frozen fragment topology.
  // Keep shared data on the geometry; the selected regions belong to each actor.
@@ -187,15 +218,17 @@
   while(palette.length<skeleton.bones.length)palette.push(new T.Matrix4());
   const hitRest=Array.from({length:slots},vec);
   let seed=1;
-  const marks=Array.from({length:slots},()=>new T.Vector4()),normals=Array.from({length:slots},()=>new T.Vector4());
+  const marks=Array.from({length:slots},()=>new T.Vector4()),normals=Array.from({length:slots},()=>new T.Vector4()),holes=Array.from({length:slots},()=>new T.Vector4(0,1,0,0));
   const cut=new T.Vector4(0,0,0,0),cutTips=new T.Vector3(),removed=new Set(),hiddenAttachments=new Map();
-  const uniforms={dmgP:{value:marks},dmgN:{value:normals},dmgCount:{value:0},dmgAmount:{value:0},dmgSeed:{value:zombie?(actor.archetypeId*.173)%1:.173},dmgCut:{value:cut},dmgCutTips:{value:cutTips}};
+  const uniforms={dmgP:{value:marks},dmgN:{value:normals},dmgH:{value:holes},dmgCount:{value:0},dmgAmount:{value:0},dmgSeed:{value:zombie?(actor.archetypeId*.173)%1:.173},dmgCut:{value:cut},dmgCutTips:{value:cutTips}};
   let health=100,stage=0,coverage=0,active=false,materialsReady=false,disposed=false,cleanFace=false;
   const bindings=[],owned=new Set(),mapped=[body,cloth],rec={at:vec(),rest:vec(),n:vec(),score:Infinity,surface:''};
   const getKind=m=>m===body?'skin':m===cloth?'cloth':m.parent.name==='head'?'hair':'shoe';
   function pigmentMaterial(base,kind,transform){
    const material=base.clone(),setup=base.onBeforeCompile,priorKey=base.customProgramCacheKey();
    const rigid=!!transform;
+   // Through a hole the far wall of the body shows: wet flesh and ribs.
+   if(zombie&&!rigid)material.side=T.DoubleSide;
    material.onBeforeCompile=shader=>{
     setup.call(base,shader);
     Object.assign(shader.uniforms,uniforms,{dmgPlate:{value:getPlate()}});
@@ -211,9 +244,9 @@
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.065,.036)*(.85+.42*fiber*threadFade),edge*.56);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.012,.016)*(.82+.55*fiber*threadFade),tear*.89);`:'';
     shader.fragmentShader=shaderHead+(rigid?'':'varying float dmgHidden;\n')+shader.fragmentShader.replace('#include <metalnessmap_fragment>',
-     (rigid?'':'if(dmgHidden>.52)discard;\n')+'if(dmgAmount>0.0||dmgCount>0){\n'+shade+clothTear+'\nroughnessFactor=mix(roughnessFactor,mix(.79,'+(kind==='cloth'?'.49':kind==='hair'?'.39':'.29')+',wet),ink*.88);\nroughnessFactor=mix(roughnessFactor,.55,bone);\n}\n#include <metalnessmap_fragment>');
+     (rigid?'':'if(dmgHidden>.52)discard;\n')+'if(dmgAmount>0.0||dmgCount>0){\n'+shade+clothTear+(zombie&&!rigid?cavity:'')+'\nroughnessFactor=mix(roughnessFactor,mix(.79,'+(kind==='cloth'?'.49':kind==='hair'?'.39':'.29')+',wet),ink*.88);\nroughnessFactor=mix(roughnessFactor,.55,bone);\n}\n#include <metalnessmap_fragment>');
    };
-   material.customProgramCacheKey=()=>priorKey+'-arc-damage-8-'+kind;
+   material.customProgramCacheKey=()=>priorKey+'-arc-damage-9-'+(zombie?'z':'')+kind;
    owned.add(material);return material;
   }
   function prepare(){
@@ -307,6 +340,55 @@
     const c=marks[i],dist=(c.x-rec.rest.x)**2+(c.y-rec.rest.y)**2+(c.z-rec.rest.z)**2;
     if(dist<near){near=dist;replace=i}
    }
+   return place(event,bone,count,replace,near);
+  }
+  // Size of the opening for a calibre tier (entry, exit), metres.
+  // Half length of the longest tear: it must not reach the arms.
+  const LONGEST=.118;
+  const ENTRY=[.016,.026,.040],EXIT=[.027,.046,.072];
+  const rayO=vec(),rayD=vec(),out=vec(),far=vec(),farN=vec();
+  // Where a round leaves the body: along its path in the bind pose, the
+  // first wall that faces away from the entry.
+  function exitPoint(dir,limit){
+   rayO.copy(rec.rest).addScaledVector(dir,.012);
+   let best=limit,found=false;
+   // The skin is open under the clothes: either layer can be the wall.
+   for(const mesh of mapped){
+   const g=mesh.geometry,grid=surfaceGrid(g),pos=g.attributes.position,idx=g.index.array,seen=++sampleSerial;
+   if(!grid.tri)grid.tri=new Uint32Array(idx.length/3);
+   for(let s=0;s<=limit;s+=cell*.5){
+    out.copy(rayO).addScaledVector(dir,s);
+    const ix=Math.floor(out.x/cell),iy=Math.floor(out.y/cell),iz=Math.floor(out.z/cell);
+    for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)for(let z=iz-1;z<=iz+1;z++){
+     const bucket=grid.bins.get(cellKey(x,y,z));if(!bucket)continue;
+     for(const i of bucket){
+      if(grid.tri[i/3]===seen)continue;grid.tri[i/3]=seen;
+      tri.a.fromBufferAttribute(pos,idx[i]);tri.b.fromBufferAttribute(pos,idx[i+1]);tri.c.fromBufferAttribute(pos,idx[i+2]);
+      tri.getNormal(normal);const facing=normal.dot(dir);if(facing<.08)continue;
+      const t=rayD.subVectors(tri.a,rayO).dot(normal)/facing;
+      if(t<.02||t>=best)continue;
+      nearest.copy(rayO).addScaledVector(dir,t);
+      if(!tri.containsPoint(nearest))continue;
+      best=t;found=true;far.copy(nearest);farN.copy(normal);
+     }
+    }
+    if(found&&s>best+cell)break;
+   }
+   }
+   return found;
+  }
+  function openHole(slot,size,stretch,turn,shot){
+   const h=holes[slot],w=Math.max(size,h.x*1.12);
+   h.x=Math.min(.062,w);h.y=Math.min(Math.max(stretch,h.y),LONGEST/h.x);h.z=turn;h.w=shot?1:0;
+  }
+  function freeSlot(){
+   const n=uniforms.dmgCount.value;
+   if(n<slots){uniforms.dmgCount.value=n+1;holes[n].set(0,1,0,0);return n}
+   // The smallest wound gives way.
+   let k=0;for(let i=1;i<slots;i++)if(holes[i].x+marks[i].w*.1<holes[k].x+marks[k].w*.1)k=i;
+   holes[k].set(0,1,0,0);return k;
+  }
+  function place(event,bone,count,replace,near){
    const heavy=!!event.heavy,lethal=!!(event.lethal||event.killed);
    // Wound tier by calibre: 1 pistol/SMG, 2 rifles and buckshot, 3 magnum, .50 and blast.
    const tier=event.tier>=1&&event.tier<=3?Math.round(event.tier):heavy?2:1;
@@ -315,12 +397,47 @@
    let slot=count;
    if(count===slots||near<.00028){
     slot=replace;radius=Math.min(tier===3?.21:.185,Math.max(radius,marks[slot].w)*1.12);
-   }else uniforms.dmgCount.value=count+1;
+   }else {uniforms.dmgCount.value=count+1;holes[slot].set(0,1,0,0)}
    marks[slot].set(rec.rest.x,rec.rest.y,rec.rest.z,radius);
    const torn=(heavy||tier===3)&&rec.surface==='cloth'&&(lethal||tier===3);
-   normals[slot].set(rec.n.x,rec.n.y,rec.n.z,(torn?1:0)+(tier===3?2:0));
+   normals[slot].set(rec.n.x,rec.n.y,rec.n.z,(torn?1:0)+(tier===3&&!zombie?2:0));
+   let pierced=false;
+   if(zombie&&!event.mild){
+    const rnd=k=>{const v=Math.sin((seed+k)*12.9898+uniforms.dmgSeed.value*78.233)*43758.5453;return v-Math.floor(v)};
+    const trunk=event.zone==='torso'||event.zone==='pelvis'||event.zone==='shoulders',hand=/^(hand|foot)/.test(event.zone||''),head=event.zone==='head';
+    const shot=event.source==='shotgun',blade=!!event.blade;
+    let size=ENTRY[tier-1]*(.85+.4*rnd(1))*(heavy?1.2:1)*(hand?.6:head?.8:trunk?1.1:.85),stretch=1+.35*rnd(2),turn=6.283*rnd(3);
+    if(blade&&event.planeNormal){
+     // The lips of a cut follow the blade across the surface it met.
+     const n=event.planeNormal;axis.set(n.x,n.y,n.z).cross(worldNormal);
+     turn=Math.atan2(axis.y,axis.x*worldNormal.z-axis.z*worldNormal.x);
+     if(turn>1.5708)turn-=Math.PI;else if(turn<-1.5708)turn+=Math.PI;
+    }
+    if(blade){size=.013+.006*rnd(1);stretch=event.gash?event.gash/size:4.2;if(event.stab){size=.017+.007*rnd(1);stretch=2.1}}
+    openHole(slot,size,stretch,turn,shot);
+    marks[slot].w=Math.min(.24,Math.max(marks[slot].w,size*Math.min(stretch,9)*1.15));
+    const travel=event.direction&&rayD.set(event.direction.x,event.direction.y,event.direction.z);
+    if(travel&&travel.lengthSq()>1e-6&&(!blade||event.through)&&(tier>1||lethal||rnd(4)<.45)){
+     // boneScratch still maps the struck bone to its bind pose.
+     const dir=axis.copy(travel).normalize().transformDirection(boneScratch);
+     if(exitPoint(dir,trunk?.42:head?.30:.24)){
+      pierced=true;const k=freeSlot();
+      // A round that crosses the belly on its way out can open half of it.
+      const gash=!blade&&trunk&&event.zone!=='shoulders'&&(tier===3||lethal&&rnd(5)<.35||heavy&&rnd(5)<.5);
+      const width=blade?size:EXIT[tier-1]*(.85+.45*rnd(6))*(hand?.55:trunk?1:.72);
+      marks[k].set(far.x,far.y,far.z,Math.min(.24,Math.max(.075,width*(gash?3.4:2.4))));
+      normals[k].set(farN.x,farN.y,farN.z,0);
+      openHole(k,width,blade?stretch:gash?2.4+1.4*rnd(7):1.15+.5*rnd(7),gash?(rnd(8)-.5)*.9:6.283*rnd(8),false);
+      if(gash&&k!==slot&&rnd(9)<.55){
+       // The tear also runs across the front.
+       openHole(slot,size*.8,3+2*rnd(10),(rnd(11)-.5)*.8,shot);
+       marks[slot].w=Math.min(.24,Math.max(marks[slot].w,size*4));
+      }
+     }
+    }
+   }
    event.surface=rec.surface;useDirty();
-   return {zone:event.zone,bone:bone.name,surface:rec.surface,tear:torn,tier,rest:hitRest[slot].copy(rec.rest)};
+   return {zone:event.zone,bone:bone.name,surface:rec.surface,tear:torn,tier,pierced,rest:hitRest[slot].copy(rec.rest)};
   }
   const oldDispose=actor.dispose;
   function dispose(){
@@ -344,7 +461,7 @@
   }
   const detachHand=side=>removePart('hand'+side);
   const missing=zone=>removed.has(zone)||removed.has(bodyParts[zone]);
-  actor.damageLook={hit,health:setHealth,reset:clear,dispose,prepare:prewarm,protectFace,usePhaseMaterials,detachHand,removePart,missing,get cutCount(){return removed.size},get stage(){return stage},get coverage(){return coverage},get markCount(){return uniforms.dmgCount.value}};
+  actor.damageLook={hit,health:setHealth,reset:clear,dispose,prepare:prewarm,protectFace,usePhaseMaterials,detachHand,removePart,missing,get cutCount(){return removed.size},get stage(){return stage},get coverage(){return coverage},get markCount(){return uniforms.dmgCount.value},get holes(){return holes}};
   return actor.damageLook;
  }
  host.ArcDamageLook={attach,partWeights};

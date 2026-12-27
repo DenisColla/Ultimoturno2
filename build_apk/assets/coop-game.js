@@ -238,7 +238,7 @@
   const mateTier=mateLook.sword&&mateStats?mateStats.tier:0;
   const localTier=player.sword&&Number.isInteger(player.stats?.tier)?player.stats.tier:0;
   const styleOf=look=>look?.sword&&look.style===1?1:0,mateStyle=styleOf(mateLook),localStyle=player.sword&&player.swordStyle===1?1:0;
-  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
+  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,swordArm:mateLook.sword?mateLook.arm|0:0,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
    stats:mateStats||undefined};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);

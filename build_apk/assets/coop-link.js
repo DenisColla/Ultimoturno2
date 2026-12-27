@@ -31,7 +31,7 @@
  // test harnesses) the defaults and the same range rules are used.
  const GAME=7;
  const knight=id=>id==='skanderbeg'||id==='samurai';
- const slotCount=id=>id==='samurai'?2:knight(id)?4:5;
+ const slotCount=id=>id==='samurai'?3:5;
  function localKit(id){
   const up=host.UTUpgrades,wd=host.UTWardrobe;
   let k=[0,0,0,0],look=new Array(slotCount(id)).fill(0);

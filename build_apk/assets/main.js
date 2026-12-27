@@ -1249,7 +1249,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
+    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.swordArm=base.sword?window.UTWardrobe?.arm(base.id)||0:0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1487,7 +1487,7 @@
       makeWorld(kind,level,mode);
     }
     placeAtSpawn();
-    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
+    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.swordArm=activeHero().sword?window.UTWardrobe?.arm(activeHero().id)||0:0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();

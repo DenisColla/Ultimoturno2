@@ -309,7 +309,7 @@
   }
   return {update,dispose:()=>g.dispose()};
  }
- function fire(T,handle,geo){
+ function fire(T,handle,geo,span=1.17){
   const count=21,g=geo('skanderbeg-flame',()=>{
    const p=[],idx=[];
    for(let i=0;i<count;i++){
@@ -321,14 +321,15 @@
    b.setAttribute('position',new T.Float32BufferAttribute(p,3));b.setIndex(idx);return b;
   });
   const shader=new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
-   uniforms:{clock:{value:0}},vertexShader:`
+   uniforms:{clock:{value:0},span:{value:span}},vertexShader:`
     varying vec2 uvFire;
     varying float phase;
     uniform float clock;
+    uniform float span;
     void main(){
      float a=position.z/20.;
      phase=position.z*2.39+clock*17.;
-     vec4 origin=modelMatrix*vec4(0.,.216+a*1.17,0.,1.);
+     vec4 origin=modelMatrix*vec4(0.,min(.216,.2*span)+a*span,0.,1.);
      vec4 view=viewMatrix*origin;
      float f=position.y,h=.26+.10*sin(phase)+.055*cos(phase*1.52);
      view.xy+=vec2(.078*position.x*(1.-.78*f)+.043*f*sin(phase*1.31),-.052+f*h);
@@ -372,6 +373,8 @@
   function update(index,proc,facing,burning,tone=0,sampler=host.UTSword.pose,shift=0,always=false,rise=0){
    const move=index>=4?host.UTSwordMoves?.moves[index]:null;
    let a=(move?move.trail[0]:.30)+shift,b=Math.min(1,(move?move.trail[1]:.72)+shift);
+   const own=!move&&sampler!==host.UTSword.pose&&index<4?host.UTSwordMoves.twinWindow(index,sampler!==host.UTSwordMoves.twinMain):null;
+   if(own){a=own[0];b=own[1]}
    if(always&&proc>=0&&proc<1){a=Math.min(a,-1e-6);b=Math.max(b,1)}
    ribbon.visible=proc>a&&proc<b;
    if(!ribbon.visible)return;
@@ -379,7 +382,7 @@
    material.color.setHex(burning?0xff932d:tone===3?0xff5a1e:tone===2?0xffb347:tone===1?0xfff1cf:tint);
    const smooth=T.MathUtils.smoothstep,w=b-a;
    material.opacity=always?.85:move?smooth(proc,a,a+.3*w)*(1-smooth(proc,a+.62*w,b)):
-    smooth(proc,.30+shift,.445+shift)*(1-smooth(proc,.56+shift,.72+shift));
+    smooth(proc,a,a+.35*w)*(1-smooth(proc,a+.62*w,b));
    const span=Math.min(Math.max(0,proc-a),move?move.span:index===3?.083:.096);
    for(let i=0;i<=slices;i++){
     sampler(index,proc-span*i/slices,q);
@@ -407,7 +410,10 @@
   const sam=style===1?host.UTSamurai:null;
   const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),Y=V().set(0,1,0);
   const finish=Math.max(0,Math.min(3,Math.round(Number(look?.armorFinish)||0))),helmStyle=Math.max(0,Math.min(2,Math.round(Number(look?.helm)||0)));
-  const dual=(Number(tier)|0)>=(sam?1:2);
+  // Short blades from the wardrobe (knives.js): 1 one hunting knife, 2 a pair,
+  // 3 a pair of sai. The free hand of the single knife keeps its guard.
+  const arm=host.UTKnives&&host.UTKnifeMoves?Math.max(0,Math.min(3,Math.round(Number(look?.arm)||0))):0,short=arm?host.UTKnives.of(arm):null;
+  const dual=arm>0||(Number(tier)|0)>=(sam?1:2),second=dual&&arm!==1,trained=!!sam||arm>0;
   const metal=finish?mat('skanderbeg-metal:'+finish,()=>{
    const f=FINISHES[finish];
    return new T.MeshStandardMaterial({vertexColors:true,color:new T.Color().setRGB(...f.color),metalness:f.metalness,roughness:f.roughness,side:T.DoubleSide});
@@ -437,20 +443,22 @@
   const moves=host.UTSwordMoves,sheathed=moves?.sheath||SHEATH,stance=moves?.stance||STANCE;
   // The scabbard rides on the pelvis; a sheathed blade copies its frame.
   const lacquer=sam?mat('samurai-fittings',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.35,roughness:.34,side:T.DoubleSide})):null;
-  const mountHilt=group=>sam?mount(group,'Tsuka',sam.hilt,lacquer):mount(group,'Elsa',falchion);
-  const mountSaya=name=>sam?mount(bones.hips,'Saya',sam.saya,lacquer):mount(bones.hips,name,scabbard,hair);
+  const horn=short?mat('knife-grip',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.52,side:T.DoubleSide})):null;
+  const mountHilt=group=>short?mount(group,'Manico '+arm%3,short.hilt,horn):sam?mount(group,'Tsuka',sam.hilt,lacquer):mount(group,'Elsa',falchion);
+  const mountSaya=name=>short?mount(bones.hips,'Guaina '+arm%3,short.sheath,horn):sam?mount(bones.hips,'Saya',sam.saya,lacquer):mount(bones.hips,name,scabbard,hair);
   const saya=mountSaya('Fodero'),sayaAxis=V().set(sheathed.dx,sheathed.dy,sheathed.dz).normalize();
   saya.position.set(sheathed.x,sheathed.y,sheathed.z);saya.quaternion.setFromUnitVectors(Y,sayaAxis);
   // Worn edge up: the curve of the katana rises behind the hip.
   if(sam)saya.quaternion.multiply(Q().setFromAxisAngle(Y,Math.PI/2));
   const cloakMesh=sam?{update(){},dispose(){}}:cloak(T,bones.spine,mat,typeof look?.cloakColor==='string'?look.cloakColor:null);
-  const bladeBase=sam?sam.start:.19,bladeTip=sam?sam.tip:1.4,trailOf=()=>sam?bladeTrail(T,model,bladeTip,sam.edgeTint(look)):bladeTrail(T,model),trail=trailOf();
+  const mouth=short?short.mouth:sheathed.mouth;
+  const bladeBase=short?short.start:sam?sam.start:.19,bladeTip=short?short.tip:sam?sam.tip:1.4,trailOf=()=>short?bladeTrail(T,model,bladeTip,sam?sam.edgeTint(look):0xdff0ff):sam?bladeTrail(T,model,bladeTip,sam.edgeTint(look)):bladeTrail(T,model),trail=trailOf();
   const sword=new T.Group();sword.name='Spada';sword.userData.weapon='sword';model.add(sword);
   const bright=mat('skanderbeg-burning',()=>new T.MeshStandardMaterial({color:0xffe9aa,emissive:0xff6717,
    emissiveIntensity:2,roughness:.2,metalness:.26,side:T.DoubleSide}));
   const sharp=sam?sam.steel(T,mat,look):mat('skanderbeg-blade',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.56,roughness:.25,emissive:0x384356,side:T.DoubleSide}));
-  const bladeOf=group=>sam?mount(group,'Katana',sam.katana,sharp):mount(group,'Lama',blade,sharp);
-  const grip=mountHilt(sword),point=bladeOf(sword),f=fire(T,sword,geo);
+  const bladeOf=group=>short?mount(group,short.name,short.blade,sharp):sam?mount(group,'Katana',sam.katana,sharp):mount(group,'Lama',blade,sharp);
+  const grip=mountHilt(sword),point=bladeOf(sword),f=fire(T,sword,geo,short?bladeTip:1.17);
   // Per-rig: the charge glow and the Twin Power aura must not light the
   // partner's blade, which shares the cached materials.
   const glowing=sharp.clone(),steelGlow=sharp.emissive.clone(),goldGlow=new T.Color(0xffc56b);
@@ -467,12 +475,13 @@
    saya2.quaternion.setFromUnitVectors(Y,V().set(-sheathed.dx,sheathed.dy,sheathed.dz).normalize());
    if(sam)saya2.quaternion.multiply(Q().setFromAxisAngle(Y,Math.PI/2));
    sword2=new T.Group();sword2.name='Spada sinistra';sword2.userData.weapon='sword';model.add(sword2);
-   grip2=mountHilt(sword2);point2=bladeOf(sword2);f2=fire(T,sword2,geo);
+   grip2=mountHilt(sword2);point2=bladeOf(sword2);f2=fire(T,sword2,geo,short?bladeTip:1.17);
    aura2=new T.Mesh(point.geometry,auraMat);
    aura2.name='Aura gemella sinistra';aura2.visible=false;aura2.renderOrder=4;aura2.frustumCulled=false;sword2.add(aura2);
    trail2=trailOf();trail2.ribbon.name='Scia della seconda lama';
+   if(!second)saya2.visible=grip2.visible=point2.visible=false;
   }
-  const offhand=(i,t,out)=>host.UTSwordMoves?host.UTSwordMoves.offhand(i,t,out):host.UTSword.pose(i,t,out);
+  const offhand=arm?host.UTSwordMoves.knifeOff:(i,t,out)=>host.UTSwordMoves?host.UTSwordMoves[sam?'mirrored':'offhand'](i,t,out):host.UTSword.pose(i,t,out);
   const PAIR=['L','R'],SAM_SIDES=['R','L'];
   const bladePose2={},local2=V(),swordQ2=Q(),lastPos2=V(),lastQ2=Q(),carryPos2=V(),carryQ2=Q(),throwBack=V(),throwOut=V(),reachShift=V();
   let carry2=false;
@@ -491,7 +500,9 @@
   const body=new Float64Array(12),carry=new Float64Array(12),last=new Float64Array(12);
   let lastIndex=0,lastProc=-1,jump=false,carrySword=false,carryAge=9,carrySpan=.2,fade=0,gaze=0;
   const fadeQ=Q();
-  const rig={steps,stepSize:0,lift:0,toeOff:0,jump:0,dual,tier:Number(tier)|0,step,pose,getBladeWorld,getBladeWorld2,getTorchWorld,dispose};
+  // Skanderbeg's two swords have strokes of their own (sword-moves.js).
+  const pair=dual&&!trained&&!!host.UTSwordMoves?.twinMain,mainPose=arm?host.UTSwordMoves.knifeMain:pair?host.UTSwordMoves.twinMain:host.UTSword.pose;
+  const rig={steps,stepSize:0,lift:0,toeOff:0,jump:0,dual:second,arm,tier:Number(tier)|0,step,pose,getBladeWorld,getBladeWorld2,getTorchWorld,dispose};
   const ease=(value,goal,rate)=>value+(goal-value)*(1-Math.exp(-frameDt*rate));
   function slashBody(plant){
    const enter=smooth(proc,.052,.427),exit=smooth(proc,.724,.99),p=enter-exit;
@@ -514,6 +525,35 @@
    body[10]=-((wave?.151:cross?.093:.111)*strike+.033*load);
    body[11]=(wave?.17:cross?.102:.123)*strike-.023*load;
    return (smooth(proc,.302,.52)-smooth(proc,.526,.71))*(wave?1:.72);
+  }
+  // Twin blades: one beat of the hips per blade, low like a ninja. Hips lead,
+  // chest follows, the arms arrive last.
+  function twinBody(plant){
+   load=0;
+   const at=(a,b)=>smooth(proc,a,b);
+   let step=0,y=0,z=0,x=0,cape=0;
+   strike=at(.04,.24)-at(.74,1);
+   if(index===0){
+    const first=at(.24,.46)-at(.50,.70),wind=at(0,.20)-at(.24,.42),second=at(.44,.66)-at(.76,1);
+    hipTurn=-.17*wind+.20*(at(.21,.42)-at(.46,.64))-.19*(at(.42,.62)-at(.74,1));
+    twist=-.26*wind+.30*first-.30*second;bank=.05*first-.05*second;bend=.13*strike;
+    step=.40*strike;x=.03*first-.03*second;y=-.15*strike-.03*(first+second);z=.13*strike;cape=.9*(first+second);
+   }else if(index===1){
+    const low=at(0,.20)-at(.28,.50),up=at(.28,.50)-at(.74,1);
+    hipTurn=.07*up;twist=.10*up;bank=0;bend=.30*low-.12*up;
+    step=.30*strike;y=-.27*low-.05*up;z=.05*low+.10*up;cape=1.2*up;
+   }else if(index===2){
+    const open=at(0,.20)-at(.26,.44),shut=at(.27,.48)-at(.70,1);
+    hipTurn=-.10*open+.13*shut;twist=-.12*open+.14*shut;bank=-.05*shut;bend=-.06*open+.19*shut;
+    step=.42*strike;y=-.10*open-.19*shut;z=-.03*open+.16*shut;cape=.9*shut;
+   }else{
+    const rise=at(.04,.32)-at(.38,.50),chop=at(.40,.57)-at(.74,1);
+    hipTurn=0;twist=0;bank=0;bend=-.17*rise+.36*chop;
+    step=.50*(at(.26,.50)-at(.76,1));y=.015*rise-.22*chop;z=-.05*rise+.19*chop;cape=1.4*chop;
+   }
+   const p=index===3?at(.26,.50)-at(.76,1):strike;
+   body[6]=step*plant;body[7]=.09*plant*4*p*(1-p);body[8]=.27*plant*p;body[9]=x*plant;body[10]=y;body[11]=z;
+   return cape;
   }
   // Samurai moves 4-7. Terms are differences of smoothsteps on the stroke
   // clock, so every move starts and ends at the neutral guard.
@@ -597,14 +637,14 @@
    aim=Number.isFinite(state.aimYaw)?state.aimYaw-state.yaw:0;
    if(!Number.isFinite(aim))aim=0;
    const plant=1-smooth(drive,.04,.99);
-   const special=index>=4&&index<(sam?host.UTSwordMoves?.total:host.UTSwordMoves?.count||8)&&!!host.UTSwordMoves;
-   const own=!!sam&&index>=12&&special;
+   const special=index>=4&&index<(trained?host.UTSwordMoves?.total:host.UTSwordMoves?.count||8)&&!!host.UTSwordMoves;
+   const own=trained&&index>=12&&special;
    let impulse=0;
    if(own){
-    gaze=sam.body(index,proc,body);
+    gaze=host.UTSamurai.body(index,proc,body);
     load=body[0];strike=body[1];hipTurn=body[2];twist=body[3];bank=body[4];bend=body[5];spinRate=0;
     spin=proc>=0?host.UTSwordMoves.spinYaw(index,proc):0;
-   }else impulse=special?moveBody(plant):slashBody(plant);
+   }else impulse=special?moveBody(plant):pair?twinBody(plant):slashBody(plant);
    if(!own)gaze=0;
    if(!special){spin=0;spinRate=0}
    // Iaido charge (state.charge 0..1, negative when idle): low stance, weight
@@ -626,7 +666,7 @@
     for(let k=0;k<12;k++)carry[k]=last[k]-body[k];
     jump=true;carryAge=0;carrySpan=proc<0?.36:.20;
    }
-   if(sam){
+   if(trained){
     // Leaves the old pose slowly and settles into the new one: no snap.
     carryAge+=frameDt;
     const u=Math.min(1,carryAge/carrySpan);fade=1-u*u*u*(u*(6*u-15)+10);
@@ -673,7 +713,7 @@
    f.plume.material.uniforms.clock.value=time;
    point.material=state.flaming?bright:glow?glowing:sharp;
    if(dual){
-    sword2.visible=sword.visible;f2.plume.visible=f.plume.visible;
+    sword2.visible=sword.visible;f2.plume.visible=f.plume.visible&&second;
     f2.plume.material.uniforms.clock.value=time;point2.material=point.material;
    }
    if(glow){
@@ -687,14 +727,14 @@
   // Scabbard frame in model space; the blade is drawn out by `out` metres.
   function sheathFrame(out){
    sayaQ.copy(hips.quaternion).multiply(saya.quaternion);
-   hold.set(0,-sheathed.mouth-out,0).applyQuaternion(saya.quaternion).add(saya.position)
+   hold.set(0,-mouth-out,0).applyQuaternion(saya.quaternion).add(saya.position)
     .applyQuaternion(hips.quaternion).add(hips.position);
    holdQ.copy(sayaQ);
   }
   // Right scabbard (T2), same convention as sheathFrame.
   function sheathFrame2(out){
    sayaQ.copy(hips.quaternion).multiply(saya2.quaternion);
-   hold.set(0,-sheathed.mouth-out,0).applyQuaternion(saya2.quaternion).add(saya2.position)
+   hold.set(0,-mouth-out,0).applyQuaternion(saya2.quaternion).add(saya2.position)
     .applyQuaternion(hips.quaternion).add(hips.position);
    holdQ.copy(sayaQ);
   }
@@ -721,7 +761,7 @@
   // before the legs are placed).
   function steps(state){
    const t=state.slashProgress;
-   return sam&&t>=0&&t<1&&state.slash>=12?host.UTSwordMoves?.steps(state.slash|0)||null:null;
+   return trained&&t>=0&&t<1&&state.slash>=12?host.UTSwordMoves?.steps(state.slash|0)||null:null;
   }
   function pose(upper,applyHeadTaunt){
    const lean=.055+.044*upper.drive+bend;
@@ -732,8 +772,8 @@
    bones.neck.rotation.set(-lean*.4,-counter*.45+gaze*.42,-bank*.48);
    bones.head.rotation.set(-lean*.39+.01*upper.idle,-counter*.45+gaze*.58,.023*upper.hurtSide-bank*.5);
    if(proc<0||proc>.9)applyHeadTaunt();
-   const q=host.UTSword.pose(index,proc,bladePose);
-   trail.update(index,proc,facing,f.plume.visible,tone,host.UTSword.pose,0,furyOn,jumpY);
+   const q=mainPose(index,proc,bladePose);
+   trail.update(index,proc,facing,f.plume.visible,tone,mainPose,0,furyOn,jumpY);
    turn.setFromAxisAngle(Y,facing);
    sword.position.set(q.x,q.y,q.z).applyQuaternion(turn);sword.position.y+=jumpY;
    forward.set(q.dx,q.dy,q.dz);
@@ -749,16 +789,16 @@
     carryPos.copy(lastPos).sub(sword.position);
     carryQ.copy(sword.quaternion).invert().premultiply(lastQ);
     carrySword=carryPos.lengthSq()>1e-12||1-Math.abs(carryQ.w)>1e-9;
-   }else if(carrySword&&sam)carrySword=fade>0;
+   }else if(carrySword&&trained)carrySword=fade>0;
    else if(carrySword){
     const decay=Math.exp(-frameDt*18);
     carryPos.multiplyScalar(decay);carryQ.slerp(still,1-decay);
     carrySword=carryPos.lengthSq()>1e-10||1-Math.abs(carryQ.w)>1e-8;
    }
-   if(carrySword&&sam){sword.position.addScaledVector(carryPos,fade);sword.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ,fade))}
+   if(carrySword&&trained){sword.position.addScaledVector(carryPos,fade);sword.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ,fade))}
    else if(carrySword){sword.position.add(carryPos);sword.quaternion.premultiply(carryQ)}
    lastPos.copy(sword.position);lastQ.copy(sword.quaternion);
-   if(sam)grip.rotation.y=point.rotation.y=aura.rotation.y=roll1=edgeRoll(sword,host.UTSword.pose,roll1);
+   if(trained)grip.rotation.y=point.rotation.y=aura.rotation.y=roll1=edgeRoll(sword,mainPose,roll1);
    aura.visible=auraW>0;
    if(auraW){
     const beat=Math.sin(time*11);
@@ -770,7 +810,7 @@
    }
    if(dual){
     const o=offhand(index,proc,bladePose2);
-    trail2.update(index,proc,facing,f2.plume.visible,tone,offhand,index<4?.12:sam&&host.UTSwordMoves?.moves[index]?.offShift||0,furyOn,jumpY);
+    trail2.update(index,second?proc:-1,facing,f2.plume.visible,tone,offhand,trained&&host.UTSwordMoves?.moves[index]?.offShift||0,furyOn,jumpY);
     sword2.position.set(o.x,o.y,o.z).applyQuaternion(turn);sword2.position.y+=jumpY;
     forward.set(o.dx,o.dy,o.dz);
     sword2.quaternion.setFromUnitVectors(Y,forward).premultiply(turn);
@@ -782,17 +822,17 @@
      carryPos2.copy(lastPos2).sub(sword2.position);
      carryQ2.copy(sword2.quaternion).invert().premultiply(lastQ2);
      carry2=carryPos2.lengthSq()>1e-12||1-Math.abs(carryQ2.w)>1e-9;
-    }else if(carry2&&sam)carry2=fade>0;
+    }else if(carry2&&trained)carry2=fade>0;
     else if(carry2){
      const decay=Math.exp(-frameDt*18);
      carryPos2.multiplyScalar(decay);carryQ2.slerp(still,1-decay);
      carry2=carryPos2.lengthSq()>1e-10||1-Math.abs(carryQ2.w)>1e-8;
     }
-    if(carry2&&sam){sword2.position.addScaledVector(carryPos2,fade);sword2.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ2,fade))}
+    if(carry2&&trained){sword2.position.addScaledVector(carryPos2,fade);sword2.quaternion.premultiply(fadeQ.copy(still).slerp(carryQ2,fade))}
     else if(carry2){sword2.position.add(carryPos2);sword2.quaternion.premultiply(carryQ2)}
     lastPos2.copy(sword2.position);lastQ2.copy(sword2.quaternion);
-    if(sam)grip2.rotation.y=point2.rotation.y=aura2.rotation.y=roll2=edgeRoll(sword2,offhand,roll2);
-    aura2.visible=aura.visible;aura2.scale.copy(aura.scale);
+    if(trained)grip2.rotation.y=point2.rotation.y=aura2.rotation.y=roll2=edgeRoll(sword2,offhand,roll2);
+    aura2.visible=aura.visible&&second;aura2.scale.copy(aura.scale);
    }
    // Express the sword in the chest's moving coordinate frame. Wrist and
    // elbow targets move with the hilt; no independent hand interpolation.
@@ -807,7 +847,7 @@
     chestInv.copy(chest.quaternion).invert();
     local2.applyQuaternion(chestInv);swordQ2.copy(inv).multiply(sword2.quaternion);
    }
-   for(const side of sam?SAM_SIDES:PAIR){
+   for(const side of trained?SAM_SIDES:PAIR){
     const s=side==='L'?1:-1;
     // One hand per blade with twin blades: each palm at its grip's centre.
     const lefty=dual&&s===1,hilt=lefty?swordQ2:swordQ;
@@ -847,7 +887,7 @@
       trail2.ribbon.position.add(reachShift);
      }
     }
-    if(sam&&s===-1){
+    if((trained||pair)&&s===-1){
      // The long lunges can carry the grip past the arm: keep the palm on it.
      reachShift.copy(target).sub(arms.R.first.position);
      const span=reachShift.length(),reach=arms.R.a+arms.R.b-.002;
@@ -869,7 +909,7 @@
   }
   // Second blade (T2); false without it.
   function getBladeWorld2(base,tip){
-   if(!sword2||!sword2.visible)return false;
+   if(!second||!sword2.visible)return false;
    sword2.updateWorldMatrix(true,false);
    base.set(0,bladeBase,0).applyMatrix4(sword2.matrixWorld);
    tip.set(0,bladeTip,0).applyMatrix4(sword2.matrixWorld);return true;

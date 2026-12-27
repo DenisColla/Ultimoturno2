@@ -197,8 +197,15 @@
     // local upgrades or, for the partner, from the co-op kit.
     function tierOf(owner){const t=owner?.stats?.tier;return Number.isInteger(t)?clamp(t,0,3):0}
     // Which sword hero: owner.swordStyle 0 Skanderbeg, 1 Samurai (moves 12-23).
-    const styleOf=owner=>owner?.swordStyle===1?1:0,kitOf=gear=>MOVES.kit?MOVES.kit(gear.moves.style):MOVES;
-    for(const gear of inventories)if(gear.moves){gear.moves.tier=gear.sword?tierOf(gear.owner):0;gear.moves.style=styleOf(gear.owner)}
+    const styleOf=owner=>owner?.swordStyle===1?1:0,kitOf=gear=>MOVES.kit?MOVES.kit(gear.moves.style,gear.moves.arm):MOVES;
+    // Short blades (wardrobe): 0 sword, 1 knife, 2 two knives, 3 sai. A pair
+    // cuts with both hands at any tier, the single knife never does.
+    const armOf=owner=>MOVES?.knife?owner?.swordArm|0:0;
+    const pairTier=gear=>{const a=gear.moves.arm,t=gear.moves.tier;return a===1?0:a>1?Math.max(2,t):t};
+    const reachOf=(gear,spec)=>spec.reach*(gear.moves.arm&&!spec.knife?MOVES.knife.REACH[gear.moves.arm]:1);
+    const mainBlade=(gear,index,t,out)=>gear.moves.arm?MOVES.knifeMain(index,t,out):index<12&&MOVES.twin(index,gear.moves.tier)?MOVES.twinMain(index,t,out):MOVES.pose(index,t,out);
+    const offBlade=(gear,index,t,out)=>gear.moves.arm?MOVES.knifeOff(index,t,out):gear.moves.style===1&&MOVES.mirrored?MOVES.mirrored(index,t,out):MOVES.offhand(index,t,out);
+    for(const gear of inventories)if(gear.moves){gear.moves.tier=gear.sword?tierOf(gear.owner):0;gear.moves.style=styleOf(gear.owner);gear.moves.arm=armOf(gear.owner)}
     // Store effects. Armour and hollow points last for this game/level only.
     let armor=0,hollow=false,overdrive=0,odClock=0,bulletTime=0,pointsGain=0;
     const OVERDRIVE_EVERY=60,OVERDRIVE_TIME=15,pierced=[];
@@ -882,7 +889,7 @@
       if(source!=='launcher'){
         const key=zoneGroup(contact.zone);
         tone=ragTone;ragTone.limp=RAG_LIMBS.indexOf(key);
-        ragTone.clutch=key==='torso'&&!(source==='sword')?clamp((contact.at.y-e.p.y)/(e.scale||1)*2-1.95,.2,.9):NaN;
+        ragTone.clutch=key==='torso'&&!(source==='sword'&&!opts?.knife)?clamp((contact.at.y-e.p.y)/(e.scale||1)*2-1.95,.2,.9):NaN;
       }
       const rag=rags.add(e.model,{floor:e.p.y,where:e.p,owner:e,onSleep:settled,tone});
       if(!rag)return null;
@@ -1526,7 +1533,10 @@
         // sword-fx keeps its legacy budget when no cut options are given.
         const cut=opts.charged!==undefined||opts.impulse!==undefined||opts.force?cutOptions(opts):undefined;
         if(cut&&killed&&opts.still&&!flaming&&!protectedBody)cut.still=standAfterCut(guest?mate:host,e,opts.still);
-        split=(!opts.impale||!!opts.tear&&!protectedBody)&&!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
+        // A short blade opens and drains: it takes off a head, a hand or a leg
+        // now and then, but never halves a body.
+        const whole=opts.knife&&!(killed&&!opts.impale&&key!=='torso'&&cosmetic()<.34);
+        split=!whole&&(!opts.impale||!!opts.tear&&!protectedBody)&&!!cuts?.hit(e,at,planeNormal,direction,flaming,killed,cut);
         still=split?cut?.still||0:0;
         emit('swordHit',{targetId:e.id,lookIndex:e.lookIndex,elite:!!e.isElite,yaw:e.yaw,center:e.p,at,
           planeNormal,direction,flaming,killed,split,wave:!!opts.wave,partner:guest,charged:!!opts.charged&&!still&&!opts.tear,kind:e.kind,
@@ -1535,6 +1545,13 @@
       }
       const extra={gore,partner:guest,tier:WOUND_TIER[source]||1,burst,split};
       if(limb||key==='head')extra.sever=sever;
+      if(bladeHit&&!split){
+        // Where and how the steel opened the flesh (damage-look.js).
+        extra.blade=true;extra.planeNormal=opts.planeNormal;extra.stab=!!opts.impale&&!killed;
+        extra.gash=opts.impale?killed?opts.place==='gola'?.075:.115:0:opts.knife?key==='torso'?.105:.062:.112;
+        extra.through=!!opts.impale&&!killed;
+        if(opts.knife&&killed&&!protectedBody)addSpurt(e,opts.place==='coscia'&&kind==='thigh'?key:opts.place==='ventre'?'spine':'neck');
+      }
       if(obliterate)extra.obliterate=true;
       const detail=bodyImpact(e,source,contact,lost,e.hp,extra);
       // Shooting a zombie at close range spatters the lens.
@@ -2170,7 +2187,7 @@
     const strokeDuration=(i,tier=0)=>MOVES?MOVES.duration(i,tier):window.UTSword.duration;
     function syncMoves(gear){
       const s=gear.moves;
-      s.tier=gear.sword?tierOf(gear.owner):0;s.style=styleOf(gear.owner);
+      s.tier=gear.sword?tierOf(gear.owner):0;s.style=styleOf(gear.owner);s.arm=armOf(gear.owner);
       if(gear.slashProgress>=0){s.move=gear.slash;s.t=gear.slashProgress;s.elapsed=s.t*strokeDuration(gear.slash,s.tier)}
       else if(s.move>=0){s.move=-1;s.t=-1;s.elapsed=0}
       return s;
@@ -2251,9 +2268,10 @@
         at:{x:victim.x+Math.sin(gear.slashYaw)*.45,y:victim.y+1.6,z:victim.z+Math.cos(gear.slashYaw)*.45}});
       return perfect?0:MOVES.parryFactor;
     }
-    const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1,still:0};
+    const moveHit={planeNormal:null,flaming:false,charged:false,impulse:.6,mult:1,still:0,knife:false,place:''};
     function moveOptions(gear,spec,plane){
       moveHit.planeNormal=plane;moveHit.flaming=flameOn(gear);moveHit.charged=spec.charged;moveHit.mult=spec.damage;moveHit.still=spec.still||0;
+      moveHit.knife=gear.moves.arm>0;moveHit.place=spec.knife||'';
       // A full Iaido throws the halves hardest; the counter is a strong spin.
       moveHit.impulse=gear.slash===kitOf(gear).IAIDO?.35+.65*clamp(gear.used,0,1):spec.charged?.8:.6;
       return moveHit;
@@ -2291,12 +2309,12 @@
       const stop=(spec.arc||spec.active)[1]-.035;
       if(from>=stop||to<stop||!gear.struck.size||!fx?.slash)return;
       const o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw);
-      for(let b=MOVES.twin(index,gear.moves.tier)?1:0;b>=0;b--){
-        if(b){MOVES.offhand(index,stop,grip);MOVES.offhand(index,stop-.012,previousGrip)}
-        else{MOVES.pose(index,stop,grip);MOVES.pose(index,stop-.012,previousGrip)}
-        const vx=grip.x-previousGrip.x+1.1*(grip.dx-previousGrip.dx),vy=grip.y-previousGrip.y+1.1*(grip.dy-previousGrip.dy),vz=grip.z-previousGrip.z+1.1*(grip.dz-previousGrip.dz);
+      const long=gear.moves.arm?.45:1.1;
+      for(let b=MOVES.twin(index,pairTier(gear))?1:0;b>=0;b--){
+        const at=b?offBlade:mainBlade;at(gear,index,stop,grip);at(gear,index,stop-.012,previousGrip);
+        const vx=grip.x-previousGrip.x+long*(grip.dx-previousGrip.dx),vy=grip.y-previousGrip.y+long*(grip.dy-previousGrip.dy),vz=grip.z-previousGrip.z+long*(grip.dz-previousGrip.dz);
         blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
-        edge.set(o.x+cs*grip.x+sn*grip.z,o.y+grip.y,o.z+cs*grip.z-sn*grip.x).addScaledVector(blade,1.1);
+        edge.set(o.x+cs*grip.x+sn*grip.z,o.y+grip.y,o.z+cs*grip.z-sn*grip.x).addScaledVector(blade,long);
         sweep.set(cs*vx+sn*vz,vy,cs*vz-sn*vx);
         fx.slash(edge,sweep,blade,.38,o.y,.75);
       }
@@ -2305,7 +2323,7 @@
     // (1.5 / 2.6 m) of the path covered this tick is cut at the waist; at the
     // two ends of the run only what is not behind it.
     function pathCut(gear,spec,x0,z0){
-      const o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),struck=gear.struck;
+      const o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),struck=gear.struck,reach=reachOf(gear,spec);
       const sx=o.x-x0,sz=o.z-z0,run=sx*sx+sz*sz;
       // The dash cuts along the run, the Iaido's draw sweeps left to right.
       if(gear.slash===kitOf(gear).IAIDO)sweep.set(-cs,0,sn);else sweep.set(sn,0,cs);
@@ -2315,7 +2333,7 @@
         if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65)continue;
         const u=run>1e-8?clamp(((e.p.x-x0)*sx+(e.p.z-z0)*sz)/run,0,1):1;
         const px=x0+sx*u,pz=z0+sz*u,ex=e.p.x-px,ez=e.p.z-pz;
-        if(ex*ex+ez*ez>(spec.reach+.3*(e.scale||1))**2)continue;
+        if(ex*ex+ez*ez>(reach+.3*(e.scale||1))**2)continue;
         if((u>=1-1e-6||u<=1e-6)&&ex*sn+ez*cs<-.2)continue;
         let shape=null;
         for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
@@ -2331,7 +2349,7 @@
         if(target.cooldown>0||struck.has(target))continue;
         const u=run>1e-8?clamp(((target.p.x-x0)*sx+(target.p.z-z0)*sz)/run,0,1):1;
         const ex=target.p.x-x0-sx*u,ez=target.p.z-z0-sz*u;
-        if(ex*ex+ez*ez>spec.reach*spec.reach)continue;
+        if(ex*ex+ez*ez>reach*reach)continue;
         center.set(target.p.x,target.p.y+1.28,target.p.z);torso.set(x0+sx*u,o.y+1.1,z0+sz*u);
         if(canSee(torso,center)){struck.add(target);markTarget(target)}
       }
@@ -2346,19 +2364,18 @@
     const grip2={},previousGrip2={},HOUND_DIP=.45;
     function bladeArc(gear,spec,lo,hi){
       const o=gear.owner,index=gear.slash,struck=gear.struck;
-      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),length=Math.max(1.21,spec.reach-.55);
-      const blades=(MOVES.twin?MOVES.twin(index,gear.moves.tier):gear.moves.tier>=2)?2:1,cone=spec.cone>0?Math.cos(spec.cone):-2,factor=damageFactor(gear);
+      const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),short=gear.moves.arm,reach=reachOf(gear,spec),length=short?MOVES.knife.EDGE[short]:Math.max(1.21,reach-.55);
+      const blades=(MOVES.twin?MOVES.twin(index,pairTier(gear)):gear.moves.tier>=2)?2:1,cone=spec.cone>0?Math.cos(spec.cone):-2,factor=damageFactor(gear);
       torso.set(o.x,o.y+1.23,o.z);
       const samples=Math.ceil((hi-lo)/.004);
       for(let b=0;b<blades;b++){
         const g=b?grip2:grip,pg=b?previousGrip2:previousGrip;
         for(let i=1;i<=samples;i++){
           const u=lo+(hi-lo)*i/samples;
-          if(b){MOVES.offhand(index,u,g);MOVES.offhand(index,u-.003,pg)}
-          else{MOVES.pose(index,u,g);MOVES.pose(index,u-.003,pg)}
+          const at=b?offBlade:mainBlade;at(gear,index,u,g);at(gear,index,u-.003,pg);
           const up=spec.lift?MOVES.lift(index,u):0,upPrev=spec.lift?MOVES.lift(index,u-.003):0;
           blade.set(cs*g.dx+sn*g.dz,g.dy,cs*g.dz-sn*g.dx);
-          edge.set(o.x+cs*g.x+sn*g.z,o.y+g.y+up,o.z+cs*g.z-sn*g.x).addScaledVector(blade,.19);
+          edge.set(o.x+cs*g.x+sn*g.z,o.y+g.y+up,o.z+cs*g.z-sn*g.x).addScaledVector(blade,short?.05:.19);
           const vx=g.x-pg.x+(g.dx-pg.dx)*length*.5,
             vy=g.y-pg.y+up-upPrev+(g.dy-pg.dy)*length*.5,
             vz=g.z-pg.z+(g.dz-pg.dz)*length*.5;
@@ -2372,7 +2389,7 @@
           const opts=moveOptions(gear,spec,plane);
           for(const e of npcs){
             if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65||
-              flat(e.p,o)>spec.reach+.4+.55*(e.scale||1))continue;
+              flat(e.p,o)>reach+.4+.55*(e.scale||1))continue;
             if(cone>-2){
               const tx=e.p.x-o.x,tz=e.p.z-o.z,d=Math.hypot(tx,tz);
               if(d>.35&&tx*sn+tz*cs<cone*d)continue;
@@ -2417,14 +2434,14 @@
     // earlier if the move is broken off. Heavy bodies take the thrust and
     // keep standing; the Sentinel's shield still turns it.
     const pinPlane=new THREE.Vector3(),pinDir=new THREE.Vector3(),pinCut=makeContact(),
-      pinOpts={planeNormal:pinPlane,flaming:false,charged:true,impulse:.8,mult:1,impale:true,tear:false};
+      pinOpts={planeNormal:pinPlane,flaming:false,charged:true,impulse:.8,mult:1,impale:true,tear:false,knife:false,place:''};
     let tears=0;
     function pinContact(gear,e,out){
       const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),o=gear.owner,K=kitOf(gear);
       let shape=null;
       for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
       if(!shape)return false;
-      const {a,b}=shape,k=Math.abs(b.y-a.y)<.001?.5:clamp((o.y+1.2+(e.hop||0)-a.y)/(b.y-a.y),.1,.9);
+      const {a,b}=shape,k=Math.abs(b.y-a.y)<.001?.5:clamp((o.y+(MOVES.moves[gear.slash].impale?.at||1.2)+(e.hop||0)-a.y)/(b.y-a.y),.1,.97);
       point.lerpVectors(a,b,k);
       // In: along the blade. Out: off the steel, sideways when the body turns.
       if(!out)pinDir.set(sn,gear.slash===K.FLYKICK?-1.4:.05,cs);
@@ -2440,11 +2457,13 @@
       const both=gear.slash===K.KUNAI,dive=gear.slash===K.FLYKICK;
       pinOpts.tear=dive||!!out&&(both||gear.tearing||(tears++&1)===0);
       surfaceContact(shape,point,pinDir,pinCut);pinCut.at.copy(point);
+      pinOpts.knife=gear.moves.arm>0;pinOpts.place=MOVES.moves[gear.slash].knife||'';
+      if(out&&gear.slash===MOVES.knife?.BELLY)pinPlane.set(-cs*.12,1,sn*.12).normalize();
       pinOpts.flaming=flameOn(gear);pinOpts.mult=MOVES.moves[gear.slash].damage;
       return true;
     }
     function stepImpale(gear,spec,from,to){
-      const im=spec.impale,o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),struck=gear.struck,before=struck.size;
+      const im=spec.impale,far=im.reach*(reachOf(gear,spec)/spec.reach),o=gear.owner,sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),struck=gear.struck,before=struck.size;
       if(from<im.in+.09&&to>=im.in){
         torso.set(o.x,o.y+1.23,o.z);
         tauntBatch++;
@@ -2452,7 +2471,7 @@
           for(const e of npcs){
             if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.2)continue;
             const tx=e.p.x-o.x,tz=e.p.z-o.z,u=tx*sn+tz*cs,v=Math.abs(tx*cs-tz*sn),r=.3*(e.scale||1);
-            if(u<-r||u>im.reach+r||v>im.half+r)continue;
+            if(u<-r||u>far+r||v>im.half+r)continue;
             const held=im.hold!==false&&!heavyBody(e)&&!(e.shielded&&twinPower<=0);
             if(held&&gear.pinCount>=im.max||!pinContact(gear,e,false)||!canSee(torso,point))continue;
             struck.add(e);
@@ -2465,7 +2484,7 @@
           for(const target of targets){
             if(target.cooldown>0||struck.has(target))continue;
             const tx=target.p.x-o.x,tz=target.p.z-o.z,u=tx*sn+tz*cs;
-            if(u<0||u>im.reach||Math.abs(tx*cs-tz*sn)>im.half+.3)continue;
+            if(u<0||u>far||Math.abs(tx*cs-tz*sn)>im.half+.3)continue;
             center.set(target.p.x,target.p.y+1.28,target.p.z);
             if(canSee(torso,center)){struck.add(target);markTarget(target)}
           }
@@ -2481,7 +2500,7 @@
             const e=gear.pins[i];
             if(e.hp<=0)continue;
             // Side by side on the points, an arm's length and a hilt away.
-            const side=i?(i===1?.42:-.42):0,ahead=1.12+.10*i;
+            const side=i?(i===1?.42:-.42):0,ahead=(gear.moves.arm?.90:1.12)+.10*i;
             const dx=o.x+sn*ahead+cs*side-e.p.x,dz=o.z+cs*ahead-sn*side-e.p.z;
             const moved=world.move(e.p,dx*near,dz*near,e.radius||.27,false,e.height);
             if(validPoint(moved))e.p=moved;
@@ -2524,7 +2543,7 @@
       tauntBatch++;
       try{
         for(let i=1;i<=n;i++){
-          const k=MOVES.stabActive(gear.slash,from+(to-from)*i/n,tier);
+          const k=MOVES.stabActive(gear.slash,from+(to-from)*i/n,pairTier(gear));
           if(k<0)continue;
           if(k!==gear.stab){gear.stab=k;struck.clear()}
           stabHits(gear,spec,o,k>=spec.stabs.length);
@@ -2540,7 +2559,7 @@
       for(const e of npcs){
         if(e.hp<=0||e.falling||e.pendingImpact||struck.has(e)||Math.abs(e.p.y-o.y)>1.65)continue;
         const tx=e.p.x-o.x,tz=e.p.z-o.z,u=tx*sn+tz*cs,v=Math.abs(tx*cs-tz*sn),r=.3*(e.scale||1);
-        if(u<-r||u>spec.reach+r||v>Math.max(0,u)*slope+r)continue;
+        if(u<-r||u>reachOf(gear,spec)+r||v>Math.max(0,u)*slope+r)continue;
         let shape=null;
         for(const part of npcBody(e))if(part.zone==='torso'){shape=part;break}
         if(!shape)continue;
@@ -2711,9 +2730,10 @@
       const release=window.UTSword.waveStart;
       if(special&&from<release&&to>=release)launchWave(w,gear,(to-release)*strokeDuration(gear.slash,tier));
       if(from<.51&&to>=.51)swordProps(gear,1.4);
-      // T2: the second blade cuts in its own window, .12 later (MOVES.offhand).
+      // T2: each blade of the pair cuts in its own window (MOVES.twinWindow).
       const twin=tier>=2&&!!MOVES;
-      const lo=Math.max(.30,from),hi=Math.min(.72,to),lo2=twin?Math.max(.42,from):1,hi2=twin?Math.min(.84,to):0;
+      const w1=twin?MOVES.twinWindow(gear.slash,false):null,w2=twin?MOVES.twinWindow(gear.slash,true):null;
+      const lo=Math.max(twin?w1[0]:.30,from),hi=Math.min(twin?w1[1]:.72,to),lo2=twin?Math.max(w2[0],from):1,hi2=twin?Math.min(w2[1],to):0;
       if(hi<=lo&&hi2<=lo2)return;
       const sn=Math.sin(gear.slashYaw),cs=Math.cos(gear.slashYaw),factor=damageFactor(gear),flaming=flameOn(gear);
       torso.set(owner.x,owner.y+1.23,owner.z);
@@ -2727,6 +2747,7 @@
           for(let i=1;i<=samples;i++){
           const u=a0+(a1-a0)*i/samples;
           if(bladeIndex){MOVES.offhand(gear.slash,u,grip);MOVES.offhand(gear.slash,u-.003,previousGrip)}
+          else if(twin){MOVES.twinMain(gear.slash,u,grip);MOVES.twinMain(gear.slash,u-.003,previousGrip)}
           else{window.UTSword.pose(gear.slash,u,grip);window.UTSword.pose(gear.slash,u-.003,previousGrip)}
           blade.set(cs*grip.dx+sn*grip.dz,grip.dy,cs*grip.dz-sn*grip.dx);
           edge.set(owner.x+cs*grip.x+sn*grip.z,owner.y+grip.y,owner.z+cs*grip.z-sn*grip.x).addScaledVector(blade,.19);
