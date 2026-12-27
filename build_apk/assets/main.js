@@ -294,6 +294,7 @@
   const pivot=new T.Vector3(), forward=new T.Vector3(), right=new T.Vector3(), arm=new T.Vector3();
   const camGoal=new T.Vector3(), focus=new T.Vector3();
   const shotFrom=new T.Vector3(), shotDirection=new T.Vector3(), impact=new T.Vector3();
+  let asideYaw=0;
   const reticleNode=document.getElementById('reticle'), screenAim=new T.Vector2(), aimRay=new T.Raycaster();
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const shakenReticle=new T.Vector3(), cleanRotation=new T.Quaternion(), hitRotation=new T.Quaternion(), identityRotation=new T.Quaternion();
@@ -1833,7 +1834,11 @@
     // Strafe with the feet while the eyes and hands track the lens. During a
     // sudden camera turn, let the hips catch up before the spine overtwists.
     const sideways=player.vx*Math.cos(yaw)-player.vz*Math.sin(yaw);
-    const bias=(player.sword?.60:.42)*clamp(sideways/Math.max(1.0,player.speed),-1,1);
+    // Il mirino sta a destra della spalla: su un muro vicino la mira gira molto. Da fermi si volta
+    // tutta la persona, piedi compresi, e la schiena resta dritta.
+    const beside=player.sword||cinematic?0:clamp(shortest(Math.atan2(impact.x-player.x,impact.z-player.z)-yaw),-.75,.75);
+    asideYaw+=(beside*.85*(1-.6*Math.min(1,player.speed/1.6))-asideYaw)*(1-Math.exp(-dt*7));
+    const bias=asideYaw+(player.sword?.60:.42)*clamp(sideways/Math.max(1.0,player.speed),-1,1);
     const oldOffset=clamp(shortest(player.yaw-yaw),-1.08,1.08);
     const turn=(bias-oldOffset)*(1-Math.exp(-dt*12));
     player.yaw=rolling?rollYaw:shortest(yaw+oldOffset+clamp(turn,-dt*6.8,dt*6.8));

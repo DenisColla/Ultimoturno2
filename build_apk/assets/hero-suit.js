@@ -13,11 +13,40 @@
   return b.buffer;
  }
  const JAW_DROP=.017,JAW_BACK=.004;
- function figure(T,d){
+ /* Upright trunk. The photographed volumes rest with the seat pushed back and
+  * the belly forward; standing people carry a nearly straight back. Rows, from
+  * the thigh up: height, back and front as sculpted, back and front wanted,
+  * width. Between rows everything runs smoothly and the arms stay out of it. */
+ const UPRIGHT=Object.freeze({
+  edo:[[.60,-.08,.12,-.08,.12,1],[.80,-.091,.124,-.092,.126,.87],[.92,-.110,.122,-.102,.132,.82],[1.02,-.148,.124,-.112,.142,.80],[1.10,-.160,.148,-.116,.150,.85],[1.20,-.117,.219,-.114,.164,.97],[1.32,-.107,.215,-.122,.170,1.03],[1.42,-.109,.210,-.128,.172,1.02],[1.52,-.098,.180,-.106,.158,1],[1.58,-.08,.14,-.08,.14,1]],
+  salo:[[.55,-.09,.10,-.09,.10,1],[.75,-.095,.105,-.095,.110,.90],[.90,-.129,.136,-.110,.146,.85],[1.0,-.118,.189,-.112,.178,.87],[1.10,-.105,.227,-.112,.194,.95],[1.22,-.108,.207,-.118,.184,1.01],[1.32,-.100,.200,-.110,.178,1],[1.42,-.06,.15,-.06,.15,1]],
+  aaron:[[.60,-.07,.10,-.07,.10,1],[.80,-.076,.111,-.080,.112,.93],[.95,-.099,.111,-.092,.120,.88],[1.05,-.135,.122,-.102,.132,.88],[1.12,-.133,.184,-.104,.144,.91],[1.22,-.099,.195,-.104,.152,.98],[1.35,-.100,.191,-.114,.158,1.02],[1.45,-.108,.177,-.116,.156,1],[1.54,-.12,.17,-.12,.168,1],[1.60,-.1,.1,-.1,.1,1]]});
+ function straighten(out,normal,joints,weights,rows,arms){
+  // back→back', front→front': one stretch and one shift of the depth at each height.
+  const at=(y,o)=>{
+   let k=1;while(k<rows.length-1&&rows[k][0]<y)k++;
+   const a=rows[k-1],b=rows[k],t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))),u=t*t*(3-2*t),v=i=>a[i]+(b[i]-a[i])*u;
+   o[0]=(v(4)-v(3))/(v(2)-v(1));o[1]=v(3)-o[0]*v(1);o[2]=v(5);return o;
+  };
+  const m=[1,0,1],up=[1,0,1],lo=[1,0,1],low=rows[0][0],high=rows[rows.length-1][0];
+  for(let i=0;i<out.length/3;i++){
+   const y=out[i*3+1];if(y<=low||y>=high)continue;
+   let arm=0;for(let k=0;k<4;k++)if(arms[joints[i*4+k]])arm+=weights[i*4+k];
+   const w=1-Math.min(1,arm/255);if(w<=0)continue;
+   at(y,m);at(y+.02,up);at(y-.02,lo);
+   const x=out[i*3],z=out[i*3+2],sz=1+(m[0]-1)*w,sx=1+(m[2]-1)*w,slope=w*((up[0]-lo[0])*z+up[1]-lo[1])/.04;
+   out[i*3]=x*sx;out[i*3+2]=z*sz+m[1]*w;
+   const nx=normal[i*3]/sx,nz=normal[i*3+2]/sz,ny=normal[i*3+1]-slope*nz,l=127/(Math.hypot(nx,ny,nz)||1);
+   normal[i*3]=Math.round(nx*l);normal[i*3+1]=Math.round(ny*l);normal[i*3+2]=Math.round(nz*l);
+  }
+ }
+ function figure(T,d,id,keys){
   const g=new T.BufferGeometry(),pos=new Int16Array(bytes(d.pos)),out=new Float32Array(pos.length);
   for(let i=0;i<pos.length;i++)out[i]=pos[i]*1e-4;
+  const normal=new Int8Array(bytes(d.n)),rows=UPRIGHT[id];
+  if(rows&&keys)straighten(out,normal,new Uint8Array(bytes(d.joints)),new Uint8Array(bytes(d.weights)),rows,keys.map(k=>/^(arm|fore|hand|f)[LR]/.test(k)));
   g.setAttribute('position',new T.BufferAttribute(out,3));
-  g.setAttribute('normal',new T.BufferAttribute(new Int8Array(bytes(d.n)),3,true));
+  g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
   g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(bytes(d.uv)),2,true));
   g.setAttribute('skinIndex',new T.BufferAttribute(new Uint8Array(bytes(d.joints)),4));
   g.setAttribute('skinWeight',new T.BufferAttribute(new Uint8Array(bytes(d.weights)),4,true));
@@ -210,7 +239,7 @@
  function dress({T,id,model,bones,geo,mat,look,joints,keys}){
   const d=data(id);if(!d)return null;
   const body=model.getObjectByName('body'),cloth=model.getObjectByName('cloth'),skeleton=body.skeleton;
-  const suit=suitMaterial(T,id,d,look),mesh=new T.SkinnedMesh(geo('hero-figure:'+id,()=>figure(T,d)),suit);
+  const suit=suitMaterial(T,id,d,look),mesh=new T.SkinnedMesh(geo('hero-figure:'+id,()=>figure(T,d,id,keys)),suit);
   mesh.name='Figura di '+id;mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);mesh.bind(skeleton,body.bindMatrix);
   mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.60);
   cloth.visible=false;

@@ -26,7 +26,7 @@ import build_speech
 import build_combat_music
 import build_horror_audio
 import compress_audio
-import render_arnaout
+import render_valle
 
 
 def require(condition, msg):
@@ -143,7 +143,7 @@ def main(check_only=False, engine='auto'):
         expected=list(build_speech.jobs())
         require(len(records)==len(expected) and all(all(c[k]==v for k,v in j.items())
                  for j,c in zip(expected,records)), 'Battute o lingue diverse dal roster')
-    menu=render_arnaout.generate(ASSETS,check_only)
+    menu=render_valle.generate(ASSETS,check_only)
     # The generators write WAV masters: only the compressed copies are shipped.
     packed=[]
     for p in (*sounds,menu):

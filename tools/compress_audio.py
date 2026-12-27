@@ -1,6 +1,6 @@
 """Comprime in Ogg/Opus le registrazioni WAV presenti negli asset.
 
-I generatori (render_arnaout, build_horror_audio, build_speech, prepare_story_audio)
+I generatori (render_valle, build_horror_audio, build_speech, prepare_story_audio)
 scrivono WAV PCM. Questo passaggio li converte, sostituisce ogni WAV con il file
 .ogg accanto e aggiorna ASSET_MANIFEST.json. Durata in campioni e canali restano
 quelli dell'originale. Richiede ffmpeg con libopus.

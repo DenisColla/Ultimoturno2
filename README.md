@@ -26,7 +26,7 @@ In co-op copia il codice stanza o usa il pannello di condivisione Android. La sc
 
 ## Suono e movimento
 
-Il menu usa un adattamento a corde pizzicate di *Arnaout, The Albanian Dance*. La musica entra con la bandiera e sfuma quando la partita inizia. Le rotture e il fuoco si sentono dalla posizione di ciascun giocatore. La [scheda audio](docs/AUDIO.md) contiene fonte, tempi e verifiche.
+Il menu usa una valle popolare originale per çifteli, sharki, lodra, def e fyell. La musica entra con la bandiera e sfuma quando la partita inizia. Le rotture e il fuoco si sentono dalla posizione di ciascun giocatore. La [scheda audio](docs/AUDIO.md) contiene fonte, tempi e verifiche.
 
 ## Skanderbeg
 
