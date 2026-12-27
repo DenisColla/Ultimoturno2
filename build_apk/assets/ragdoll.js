@@ -330,5 +330,5 @@
     return {add:make,remove,update,settle,stats,list,dispose(){list.length=0}};
   }
   host.ArcRagdoll={createSystem,NODES:{pelvis:P,neck:NK,head:HD,shoulderL:SL,elbowL:EL,handL:HL,shoulderR:SR,elbowR:ER,handR:HR,kneeL:KL,footL:FL,kneeR:KR,footR:FR},
-    IMPULSE:{pistol:22,ak:38,mp5:19,m870:68,shotgun:68,python:62,scar:52,barrett:125,m249:36,launcher:165}};
+    IMPULSE:{pistol:22,ak:38,mp5:19,m870:68,shotgun:68,python:62,scar:52,barrett:125,m249:36,launcher:165,uzi:20,sawn:84,crossbow:70,flamer:4,minigun:30}};
 })(typeof window==='undefined'?globalThis:window);

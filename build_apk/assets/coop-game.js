@@ -37,7 +37,7 @@
   bit(p[11])&&Math.abs(p[12])<3.15&&Math.abs(p[13])<=.8&&Math.abs(p[14])<=32&&
   Number.isInteger(p[15])&&p[15]>=0&&p[15]<=MOVE_LAST&&moveAllowed(p[15],tier,style)&&(p[16]===-1||p[16]>=0&&p[16]<=1)&&bit(p[17])&&
   (p[18]===-1||p[18]>=0&&p[18]<=1)&&Number.isInteger(p[19])&&p[19]>=0&&p[19]<=3&&(!(p[19]&2)||tier>=3)&&
-  (p[16]===-1||p[18]===-1)&&Number.isInteger(p[20])&&p[20]>=0&&p[20]<=1023;
+  (p[16]===-1||p[18]===-1)&&Number.isInteger(p[20])&&p[20]>=0&&p[20]<=2047;
  const percent=a=>a.hp>0?Math.max(1,Math.min(100,Math.round(100*a.hp/(a.maxHp>0?a.maxHp:100)))):0;
  const pose=(a,m,reload,yaw,pitch,stroke,progress,heading,flaming,charge,aura,fury,mask)=>[
   a.x,a.y,a.z,short(a.yaw),clamp(a.vx,-12,12),clamp(a.vz,-12,12),percent(a),reload,
@@ -56,7 +56,7 @@
   'specialAmmo reserve revive mateRevive reloadDuration akKills overdrive overdriveIn finiteAmmo ammoBoxes '+
   'pickupSerial pickupGain hpPacks shotgunPacks bossHp bossMaxHp bossPhase rivalHp rivalMaxHp exitDistance sectorHalf dashCooldown '+
   // 2.0, append only (docs/V2_0.md §5.4): fury, kunai and power-up seconds.
-  'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9 '+
+  'furyGauge furyLeft furyLock kunaiCooldown pw0 pw1 pw2 pw3 pw4 pw5 pw6 pw7 pw8 pw9 pw10 '+
   // Fase 6 (combat-team.js): Lek propri e del compagno, intese riuscite, secondi di brindisi.
   'earned mateEarned pairs toast').split(' ');
  const LEK=new Set(['earned','mateEarned']); // gli incassi superano il milione
@@ -149,7 +149,7 @@
   // Fury gauge 0..1, fury and lock seconds, kunai recharge, power-ups up to 2× base.
   const top=(name,max)=>n[numbers.indexOf(name)]<=max;
   if(!top('furyGauge',1)||!top('furyLeft',FURY_SECONDS+.01)||!top('furyLock',FURY_LOCK+.01)||!top('kunaiCooldown',KUNAI_COOLDOWN+.01))return false;
-  for(let i=0;i<10;i++)if(!top('pw'+i,PW_MAX))return false;
+  for(let i=0;i<11;i++)if(!top('pw'+i,PW_MAX))return false;
   for(const k of ['boss','rival'])if(n[numbers.indexOf(k+'Hp')]>n[numbers.indexOf(k+'MaxHp')])return false;
   const seen=new Set();
   for(const row of s.m){
@@ -188,7 +188,7 @@
  // «Invincibile», a glowing ring at the feet for the others. Built once,
  // updated without allocation (colour by setHex, visibility, scale).
  // Mask bits follow UTPowerUps.KINDS: boom speed double shield ammo frost magnet heal star blade.
- const RING_ORDER=[8,2,1,0,5,6,4],RING_COLORS=[0xff7a1a,0x3ad1ff,0xff3b3b,0x6aa8ff,0xffd23a,0x9be8ff,0xc06bff,0x46e07a,0xfff27a,0xff9a2a];
+ const RING_ORDER=[8,2,1,10,0,5,6,4],RING_COLORS=[0xff7a1a,0x3ad1ff,0xff3b3b,0x6aa8ff,0xffd23a,0x9be8ff,0xc06bff,0x46e07a,0xfff27a,0xff9a2a,0x9fe8ff];
  function createAura(scene,name='Potenziamenti attivi'){
   if(!T||!scene)return null;
   const group=new T.Group();group.name=name;group.visible=false;
@@ -238,7 +238,7 @@
   const mateTier=mateLook.sword&&mateStats?mateStats.tier:0;
   const localTier=player.sword&&Number.isInteger(player.stats?.tier)?player.stats.tier:0;
   const styleOf=look=>look?.sword&&look.style===1?1:0,mateStyle=styleOf(mateLook),localStyle=player.sword&&player.swordStyle===1?1:0;
-  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
+  const partner={...origin,sword:!!mateLook.sword,swordStyle:mateStyle,swordArm:mateLook.sword?mateLook.arm|0:0,hero:mateLook.id,hp:100,maxHp:100,invulnerable:false,vx:0,vz:0,vy:0,speed:0,heroBonus:mateLook.bonus,
    stats:mateStats||undefined};
   player.hp=player.maxHp=100;player.invulnerable=false;
   player.x=origin.x+(authority?-.55:.55);partner.x=origin.x+(authority?.55:-.55);
@@ -370,12 +370,12 @@
   }
   // Power-up halo of the partner (open world only; the local hero's lives in main.js).
   const mateAura=open?createAura(scene,'Potenziamenti del compagno'):null;
-  // Guest HUD chips from the pw0..pw9 seconds of the host's status block.
-  const PW=open?host.UTPowerUps:null,pwState=PW?.createState?.()||null,pwTop=new Float32Array(10);
+  // Guest HUD chips from the pw0..pw10 seconds of the host's status block.
+  const PW=host.UTPowerUps||null,pwState=PW?.createState?.()||null,pwTop=new Float32Array(10);
   function badges(out){
    const list=[];
    if(pwState){
-    for(let i=0;i<10;i++)pwState.left[i]=out['pw'+i]||0;
+    for(let i=0;i<11;i++)pwState.left[i]=out['pw'+i]||0;
     const n=PW.top(pwState,pwTop);
     for(let i=0;i<n;i++){
      const c=PW.catalog[pwTop[2*i]];

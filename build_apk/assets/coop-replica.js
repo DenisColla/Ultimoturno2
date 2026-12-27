@@ -71,7 +71,7 @@
     }else if(type==='power'){
       // Heal is instant: 0 deciseconds.
       const k=d.kind|0;
-      if(k<0||k>9)return;
+      if(k<0||k>10)return;
       a=[0,POWER,+!!d.partner,k,Math.max(0,Math.min(600,Math.round((Number(d.seconds)||0)*10)))];
     }else if(type==='kunai'&&p){
       a=[0,KUNAI,+!!d.partner,q(p.x),q(p.y),q(p.z),q(wrapped(d.yaw||0),1000),Math.max(1,Math.min(8,d.count|0))];
@@ -328,7 +328,7 @@
       if(a[1]===SLOGAN&&(open||!foe(a[2])||!int(a[3],0,slogans().length-1)))return false;
       if(a[1]===ABILITY&&(!int(a[2],0,1)||!int(a[3],1,3)||a.slice(4).some(v=>!int(v,-A,A))))return false;
       if(a[1]===STAGE&&(!int(a[2],0,2)||!int(a[3],0,recipes.length-1)||!int(a[4],0,3)||!int(a[5],-A,A)||!int(a[6],-A,A)||!int(a[7],-A,A)))return false;
-      if(a[1]===POWER&&(!open||!int(a[2],0,1)||!int(a[3],0,9)||!int(a[4],0,600)||a[3]===7&&a[4]!==0))return false;
+      if(a[1]===POWER&&(!int(a[2],0,1)||!int(a[3],0,10)||!int(a[4],0,600)||a[3]===7&&a[4]!==0))return false;
       if(a[1]===KUNAI&&(!int(a[2],0,1)||!int(a[3],-A,A)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-3142,3142)||!int(a[7],1,8)))return false;
       if(a[1]===PARRY&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;
       if(a[1]===WAVE&&(!int(a[2],0,1)||!int(a[3],0,1)||!int(a[4],-A,A)||!int(a[5],-A,A)||!int(a[6],-A,A)))return false;

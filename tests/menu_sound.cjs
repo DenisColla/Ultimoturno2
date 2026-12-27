@@ -24,9 +24,9 @@ function mock(state){
  assert.equal(b.sources.length,0);
  b.ready();b.ready();b.bank.menu(true);
  assert.equal(b.sources.length,1);const opening=b.sources[0];
- assert.equal(opening.dest.gain.end,.9);assert.equal(opening.dest.gain.value,.20);
+ assert.equal(opening.dest.gain.end,2.2);assert.equal(opening.dest.gain.value,.20);
  b.context.currentTime=.33;b.bank.menu(false,.76);
- assert.equal(opening.dest.gain.value,0);assert.ok(Math.abs(opening.dest.gain.end-1.09)<.0001);
+ assert.equal(opening.dest.gain.value,0);assert.ok(Math.abs(opening.dest.gain.end-2.73)<.0001);
  b.bank.menu(true);opening.onended();b.ready();
  assert.equal(b.sources.length,2,'a freed source must not release the next one');
  b.bank.play('tap');b.bank.play('tap');b.bank.motion(true);b.bank.team(true,false);

@@ -107,6 +107,21 @@ function boot(storage){
     ui.showLoading('house',level+1,3000);
     assert($('levelInterlude').hidden&&!$('levelLoading').hidden);
   }
+  // Reminders between levels: hero at a new place, weapon now and then, never in play.
+  for(const sword of [false,true]){
+    ui.setHeroes([{id:sword?'samurai':'edo',name:'Edo Ramo',active:true,unlocked:true,sword}]);
+    for(let level=1;level<=13;level++){
+      const wanted=[4,7,10].includes(level)?/personaggio/:[2,5,8,11,13].includes(level)?sword?/lama/:/arma/:/^$/;
+      ui.showLoading('house',level,3000);
+      assert.match($('loadingTip').textContent,wanted,`level ${level}`);
+      assert.equal($('loadingTip').hidden,wanted.source==='^$');
+      if(level===1)continue;
+      ui.finish(true,{level:level-1});
+      assert.match($('resultTip')?.textContent||'',wanted,`result ${level-1}`);
+      ui.finish(false,{level:level-1});assert(!$('resultTip'));
+    }
+  }
+  ui.showLoading('openworld',4,3000);assert($('loadingTip').hidden);
   for(const [won,level] of [[true,13],[false,1]]){
     ui.finish(won,{level});assert(!$('nextBtn')&&$('retryBtn'));
   }

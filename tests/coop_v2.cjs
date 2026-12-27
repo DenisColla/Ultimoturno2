@@ -16,8 +16,8 @@ function memory(seed={}){
 // Saved profiles: Salo with upgrades and a free outfit; Skanderbeg at tier 3 with a bought cloak.
 const HOST_SAVE={'turno.heroUpgrades':{edo:{dmg:0,hp:0,spd:0},salo:{dmg:2,hp:3,spd:1},aaron:{dmg:0,hp:0,spd:0},skanderbeg:{tier:0}},
  'turno.wardrobe':{salo:[1,2,0,0,0]},'turno.heroes':['edo','salo']};
-const GUEST_SAVE={'turno.heroUpgrades':{skanderbeg:{tier:3}},'turno.wardrobe':{skanderbeg:[0,1,0,1]},'turno.wardrobeOwned':['knight.cloak.1']};
-const HOST_KIT=[7,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[7,3,0,0,0,[0,1,0,1]];
+const GUEST_SAVE={'turno.heroUpgrades':{skanderbeg:{tier:3}},'turno.wardrobe':{skanderbeg:[0,1,0,1,0]},'turno.wardrobeOwned':['knight.cloak.1']};
+const HOST_KIT=[8,0,2,3,1,[1,2,0,0,0]],GUEST_KIT=[8,3,0,0,0,[0,1,0,1,0]];
 
 // ---------------------------------------------------------------- 1. coop-link: hello and kit
 const linkSource=load('coop-link.js');
@@ -85,10 +85,10 @@ for(const mutate of [h=>{h[3][1]=4;return h},h=>{h[3][2]=1;return h},h=>{h[3][5]
 {
  const win={};vm.runInNewContext(linkSource,{window:win,setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){}});
  const api=win.UTCoop;
- assert.equal(JSON.stringify(api.localKit('edo')),'[7,0,0,0,0,[0,0,0,0,0]]');
- assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[7,0,0,0,0,[0,0,0,0]]');
- assert(api.kitValid('skanderbeg',[7,3,0,0,0,[0,1,0,1]]));
- assert(!api.kitValid('edo',[7,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[7,4,0,0,0,[0,0,0,0]]));
+ assert.equal(JSON.stringify(api.localKit('edo')),'[8,0,0,0,0,[0,0,0,0,0]]');
+ assert.equal(JSON.stringify(api.localKit('skanderbeg')),'[8,0,0,0,0,[0,0,0,0,0]]');
+ assert(api.kitValid('skanderbeg',[8,3,0,0,0,[0,1,0,1,0]]));
+ assert(!api.kitValid('edo',[8,0,6,0,0,[0,0,0,0,0]])&&!api.kitValid('skanderbeg',[8,4,0,0,0,[0,0,0,0,0]]));
 }
 console.log('OK · hello 2.0 con kit ≤ '+KIT_MAX+' caratteri, kit applicato ai due telefoni, 1.9 rifiutata, 9 kit non validi rifiutati');
 
@@ -164,13 +164,13 @@ const H=p.host,G=p.guest,sim=p.sim;
  assert(H.scene.getObjectByName('Spada sinistra'),'il compagno T3 non impugna la seconda spada');
  assert(!G.scene.getObjectByName('Spada sinistra'),'seconda spada sul compagno umano');
  const look=H.game.mateActor.settings?.wardrobe??null;
- if(look)assert.deepEqual(clean(look),[0,1,0,1]);
+ if(look)assert.deepEqual(clean(look),[0,1,0,1,0]);
 }
 // An invalid kit leaves the partner with its 1.9 rules (no stats, tier 0).
 {
  const scene=new T.Scene(),world=ArcWorld.create('house',scene),h=hero('skanderbeg');
  const game=UTCoopGame.create({host:true,scene,world,player:{...world.spawn,yaw:0,vx:0,vy:0,vz:0,speed:0,sword:false,heroBonus:0},level:1,seed:1,
-  mateLook:dressed('skanderbeg',[7,0,0,0,0,[0,0,0,0]]),mateKit:[3,5,0,0,0,[0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
+  mateLook:dressed('skanderbeg',[8,0,0,0,0,[0,0,0,0,0]]),mateKit:[3,5,0,0,0,[0,0,0,0,0]],link:{sendFrame:()=>true,sendInput:()=>true},effect(){},onFinish(){}});
  assert.equal(game.partner.stats,undefined);assert.equal(game.mateSwordTier,0);
  game.dispose();world.dispose();void h;
 }
@@ -209,7 +209,7 @@ let mutations=0;
  p.probe=f=>{
   probed=true;
   const bad=[
-   x=>x.b[19]=4,x=>x.b[20]=1024,x=>x.b[20]=-1,x=>x.b[20]=1.5,x=>x.b[15]=12,x=>x.b.pop(),x=>x.a.pop(),
+   x=>x.b[19]=4,x=>x.b[20]=2048,x=>x.b[20]=-1,x=>x.b[20]=1.5,x=>x.b[15]=12,x=>x.b.pop(),x=>x.a.pop(),
    x=>x.a[15]=8,x=>x.a[15]=11,x=>x.a[19]=2,           // the human host (tier 0): no ninja move, no fury
    x=>x.b[6]=101,x=>x.b[6]=-1,
    x=>x.entities.e.push([0,19,0,7,50]),x=>x.entities.e.push([0,19,0,10,50]),x=>x.entities.e.push([0,19,2,1,50]),

@@ -54,6 +54,7 @@
   pwMagnet:'<path d="M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3ZM6 7h4m4 0h4"/>',
   pwHeal:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/>',
   pwStar:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>',
+  pwPierce:'<path d="M3 12h11M14 7l7 5-7 5V7ZM8 4v4M8 16v4"/>',
   pwBlade:'<path d="M12 22c-4 0-7.5-2.9-7.5-7.3 0-3.1 1.8-6.1 3.7-7.8-.2 2.2.6 3.2 1.8 3.7 2.5-2.2 3.1-5.9 1.1-9.1C17 4.3 20 9.6 19.5 15c-.4 3.8-3.4 7-7.5 7Z"/><path d="m9 18 6-8"/>'
  });
  const datasets = {
@@ -71,7 +72,8 @@
  const maps=['house','ship','office','parliament'],firstLevel=[1,4,7,10];
  const totals=window.ArcCombat?.levels||[12,18,22,26,28,30,32,34,36,38,40,42,45];
  const gunNames={sword:'Spada',pistol:'Pistola',ak:'AK-47',launcher:'Lanciagranate',shotgun:'Shotgun',
-  mp5:'MP5-SD',m870:'M870',python:'Python .44',scar:'SCAR-H',barrett:'Barrett M82',m249:'M249 SAW'};
+  mp5:'MP5-SD',m870:'M870',python:'Python .44',scar:'SCAR-H',barrett:'Barrett M82',m249:'M249 SAW',
+  uzi:'Mini Uzi',sawn:'Lupara',crossbow:'Balestra tattica',flamer:'Lanciafiamme',minigun:'Minigun'};
  const gunOrder=(window.ArcCombat?.order||Object.keys(gunNames)).filter(id=>id!=='sword');
  const fmt=n=>window.ArcEconomy.format(Number(n)||0);
  const copy = o => ({...o});
@@ -111,7 +113,7 @@
  const rollTouch={id:null};
  const joyState={id:null,x:0,y:0}, drag={id:null,x:0,y:0}, fireTouch={id:null,x:0,y:0};
  let fireKey=false,armed=false,persistControls=false,bulletCam=false;
- let storeFrom='pause',storeTab='ARMI',bannerTimer=0;const bannerQueue=[];
+ let storeFrom='pause',storeTab='ARMI',storeArm='pistol',bannerTimer=0;const bannerQueue=[];
  // coopKind: what the host offers in the co-op panel ('levels' or 'open').
  let coopKind='levels';
  const parryTouch={id:null},dashTouch={id:null},kunaiTouch={id:null},furyTouch={id:null};
@@ -173,6 +175,13 @@
  function setFilm(active){
   if(film===active)return;
   film=active;$('hud').classList.toggle('film',active);
+ }
+ // Ripresa degli obiettivi: bande nere, nome di ciò che si vede e invito a saltare.
+ function setTour(text,place=''){
+  const n=$('tour');if(!text){if(!n.hidden){n.hidden=true;$('hud').classList.remove('tour')}return}
+  if(n.hidden){n.hidden=false;$('hud').classList.add('tour')}
+  if($('tourText').textContent!==text)$('tourText').textContent=text;
+  if($('tourPlace').textContent!==place)$('tourPlace').textContent=place;
  }
  function setBulletCam(active){
   if(bulletCam===active)return;
@@ -819,6 +828,15 @@
   });
   return interlude
  }
+ // Promemoria tra un livello e l'altro (docs/VIAGGIO.md): personaggio quando cambia il luogo,
+ // arma al secondo livello di ogni luogo e prima della battaglia finale. Mai durante la partita.
+ function reminder(number){
+  const world=worldIndex(number);
+  if(number>1&&world!==worldIndex(number-1))return 'Luogo nuovo: puoi cambiare personaggio dal menu Pausa.';
+  if(number!==totals.length&&(number<2||worldIndex(number-1)!==world||number>2&&worldIndex(number-2)===world))return '';
+  return swordSelected()?'Prova un’altra lama: la scegli nel Guardaroba, dal menu principale.':
+   'Prova un’altra arma: tocca ARMI in partita o comprane una nell’Armeria.'
+ }
  function showLoading(kind,number,duration){
   const coop=game.mode==='coop';
   $('levelLoading').classList.toggle('inTeam',coop);
@@ -827,6 +845,8 @@
   $('loadingLevel').textContent=kind==='openworld'?(coop?'Co-op  /  Mondo aperto':'Mondo aperto  /  '+OPEN_WAVES+' ondate'):
    (coop?'Co-op':'Arcade')+'  /  Livello '+String(number).padStart(2,'0');
   $('loadingWorld').textContent=(datasets[kind]||datasets.empty)[0];
+  const tip=coop||kind==='openworld'?'':reminder(number);
+  $('loadingTip').textContent=tip;$('loadingTip').hidden=!tip;
   $('loadBar').style.animationDuration=duration+'ms';
   setScreen('loading')
  }
@@ -1122,7 +1142,7 @@
   if(storeFrom!=='home'&&game.armor>0)head.append(el('span','shopNote','Armatura '+Math.round(game.armor)));
   body().append(head);
   const tabs=el('div','tabs');
-  for(const t of ['ARMI','ACCESSORI']){const b=button(t,'tabBtn',()=>{storeTab=t;storePanel(storeFrom)});b.dataset.storeTab=t;selected(b,t===storeTab);tabs.append(b)}
+  for(const t of ['ARMI','OFFICINA','ACCESSORI']){const b=button(t,'tabBtn',()=>{storeTab=t;storePanel(storeFrom)});b.dataset.storeTab=t;selected(b,t===storeTab);tabs.append(b)}
   body().append(tabs);
   const active=storeFrom==='home'?'pistol':game.weapon,baseline=cat.stats?.[active];
   if(storeTab==='ARMI'&&baseline)body().append(window.UTCampaign.reference(el,gunNames[active],baseline,storeFrom==='home'));
@@ -1148,6 +1168,26 @@
    for(const w of cat.weapons){
     const x=w.stats,desc='Riserva '+x.reserve+(x.pen>1?' · Perforazione '+x.pen:'');
     row(w.id,w.name,desc,w.price,status[w.id],x)
+   }
+  }else if(storeTab==='OFFICINA'){
+   const U=window.UTUpgrades,pick=el('div','tabs armPick');pick.id='armPick';
+   if(!gunOrder.includes(storeArm))storeArm=gunOrder.includes(game.weapon)?game.weapon:'pistol';
+   const choose=d=>{storeArm=gunOrder[(gunOrder.indexOf(storeArm)+d+gunOrder.length)%gunOrder.length];storePanel()};
+   const prev=button('‹','tabBtn',()=>choose(-1),'armPrev'),next=button('›','tabBtn',()=>choose(1),'armNext');
+   prev.setAttribute('aria-label','Arma precedente');next.setAttribute('aria-label','Arma successiva');
+   pick.append(prev,el('strong','',gunNames[storeArm]),next);list.append(pick);
+   const levels=U.armLevels(storeArm),gain={dmg:'+10% a livello',rate:'+8% a livello',reload:'−12% di tempo a livello'};
+   for(const k of U.ARM_STATS){
+    const r=el('div','shopRow'),info=el('div','shopInfo'),price=U.armCost(storeArm,k);r.dataset.item='arm-'+k;
+    info.append(el('strong','',U.ARM_NAMES[k]),el('small','','●'.repeat(levels[k])+'○'.repeat(U.ARM_MAX-levels[k])),el('small','',gain[k]));
+    const b=button(price===null?'Massimo':fmt(price),'shopBuy',()=>{
+     const res=U.buyArm(storeArm,k);
+     if(!res.ok)notice(res.reason||'Acquisto non riuscito');
+     storePanel()
+    });
+    b.dataset.arm=k;b.disabled=price===null||!((eco?.points||0)>=price);if(price===null)b.classList.add('owned');
+    b.setAttribute('aria-label',U.ARM_NAMES[k]+' · '+b.textContent);
+    r.append(info,b);list.append(r)
    }
   }else{
    for(const a of cat.accessories){
@@ -1232,6 +1272,8 @@
   // The result says where the journey goes next, so it never reads as a replay.
   const nextStop=window.UTStages?.get(completed+1);
   if(won&&nextStop&&game.mode==='arcade')body().append(el('p','coopSignal','Prossima tappa · '+nextStop.title),el('p','sceneNote',nextStop.goal));
+  const tip=won&&completed<totals.length&&game.mode==='arcade'?reminder(completed+1):'';
+  if(tip){const line=el('p','sceneNote',tip);line.id='resultTip';body().append(line)}
   if(won&&completed>=totals.length)body().append(el('p','sceneNote','Hai sconfitto Idramo e Saliveriscia. Quattro mondi completati!'));
   if(won&&completed===9)body().append(el('p','sceneNote','Mondo 4 sbloccato · Parlamento'));
   if(won&&completed<totals.length&&game.mode==='arcade'){
@@ -1800,6 +1842,6 @@
  }
  const pad={state:padState,move:movement,neutral(){padNeutral();movement()},free:()=>!bulletCam&&!(game.mode==='coop'&&game.down),blade:swordReady,
   roll:startRoll,reload:reloadGun,store:openStore,adrenaline:takeAdrenaline,cycle:cycleGun};
- window.ArcUI={init,banner,coach,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
+ window.ArcUI={init,banner,setTour,coach,pad,back,notice,swordAction,powerBanner,upgradesPanel,wardrobePanel,setOpenWorld,openWorldSetup,setAutoQuality,openCoop,coopStatus,setCoopProgress,setProgress,setHeroes,input,resetInput:clearInput,setBulletCam,setFilm,updateHUD,feedback,lens,finish,openPause,confirmPause,openMenu,fadeBoot,revealMenu,showInterlude,showLoading,showGame,back,notice,banner,openStore,
   get settings(){return copy(config)},get screen(){return screen}}
 })();

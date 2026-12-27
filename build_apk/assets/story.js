@@ -3,25 +3,25 @@
 (function(host){
  'use strict';
  const chapters={
-  house:{level:1,lead:2.30,gaps:[.43,.53],tail:2.60,lengths:[1.62,9.07,6.67],cues:[
+  house:{level:1,lead:2.30,gaps:[.43,.53],tail:2.60,lengths:[1.576833,9.015625,6.579792],cues:[
    [0,'Po këta bythqirat…'],
    [0,'Perché noi promettiamo miglioramenti,',3.13,'miglioramenti, tasse in meno,',5.57,'e vogliamo un Paese libero,',7.83,'libero!'],
    [0,'Ça mutin po thotë bythqiri?',3.06,'Gli strappo la bocca, gli strappo,',4.93,'figlio di puttana!']
   ]},
-  ship:{level:5,lead:1.65,gaps:[.65],tail:1.20,lengths:[7.90,6.46],cues:[
+  ship:{level:5,lead:1.65,gaps:[.65],tail:1.20,lengths:[7.843375,6.359042],cues:[
    [0,'Bene, adesso che ho raggiunto la nave,',3.08,'piano piano andiamo verso il Parlamento,',5.48,'che gli strappiamo la bocca, gli strappiamo.'],
    [0,'Eh! Non ti lascerò mai andare!',2.20,'L’Albania è tutta mia!',3.46,'L’Albania è mia, è mia,',5.18,'non è tua, schifoso!']
   ]},
-  office:{level:8,lead:1.20,gaps:[.65],tail:1.10,lengths:[5.44,4.86],cues:[
+  office:{level:8,lead:1.20,gaps:[.65],tail:1.10,lengths:[5.397833,4.847125],cues:[
    [0,'Manca poco che li ho raggiunti,',1.96,'’sti figli di puttana,',3.05,'che gli strappo la bocca, gli strappo.'],
    [0,'[Risata]']
   ]},
-  parliament:{level:13,lead:1.85,gaps:[.90],tail:1.50,lengths:[7.27,12.47],cues:[
+  parliament:{level:13,lead:1.85,gaps:[.90],tail:1.50,lengths:[7.233917,12.395],cues:[
    [0,'Vi ho raggiunto, merde!',1.65,'E adesso facciamo i conti.',3.60,'Questa è una cosa tra me e voi.',5.72,'Bythqirat e mutit!'],
    [0,'No, no, no, non ti lascerò passare.',2.86,'Il Parlamento è nostro.',4.95,'Lo proteggeremo fino alla morte.',7.09,'Il Parlamento,',8.22,'l’Albania e la vostra anima',10.27,'è nostra!',11.20,'[Risata]']
   ]},
   // Dopo la vittoria del livello 13, sempre con Edo: vedi story-epilogue.js.
-  epilogue:{level:0,lead:4.20,gaps:[1.10,5.40,3.80],tail:9.20,title:3.6,lengths:[5.370667,4.385833,2.2855,3.283375],heroes:[false,true,false,true],cues:[
+  epilogue:{level:0,lead:4.20,gaps:[1.10,5.40,3.80],tail:9.20,title:3.6,lengths:[5.294875,4.324042,2.2145,3.205208],heroes:[false,true,false,true],cues:[
    [0,'Aspetta, Edo!',1.73,'Ti offro il Paese intero.',4.04,'Basta una firma.'],
    [0,'Mio padre non sapeva scrivere.',2.78,'E non ha mai venduto niente.'],
    [0,'Ripensaci! Tutti hanno un prezzo!'],

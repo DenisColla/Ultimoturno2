@@ -235,6 +235,7 @@ function create(kind,scene,options={}){
    // expensive wet-surface hooks, reflections, normal and roughness maps behind.
    T.Material.prototype.copy.call(simple,full);
    const key=full.customProgramCacheKey();
+   if(full.userData.sheet)simple.onBeforeCompile=full.onBeforeCompile;
    if(full.userData.worldUV)worldTexture(simple,full.userData.worldUV);
    if(full.userData.kit)host.UTKit.dress(simple);
    if(key.startsWith('wet-pbr'))simple.color.multiplyScalar(.78);
@@ -1504,10 +1505,12 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   for(let j=0;j<28;j++){
    const x=j<17?-12.5+j*1.93:21.25,z=j<17?20.43:-11+(j-17)*2.36;
    const size=.68+.54*rnd(),color=bushes[Math.floor(rnd()*3)];
-   shade(x,z,2.45,2.4);
+   // Davanti ad argani e tastiere niente siepe: si deve vedere che cosa toccare.
+   const clear=journey&&[[2.6,20.2],[20.9,-6],[20.9,17]].some(p=>Math.hypot(p[0]-x,p[1]-z)<1.75);
+   if(!clear)shade(x,z,2.45,2.4);
    for(let i=0;i<22;i++){
     const a=2.4*i,r=rnd()*.75;
-    quad(i<10?leaves:i<17?extra:fine,1,x+Math.cos(a)*r,-.025,z+Math.sin(a)*r,
+    quad(clear?[]:i<10?leaves:i<17?extra:fine,1,x+Math.cos(a)*r,-.025,z+Math.sin(a)*r,
      a+Math.PI*.5,.53+.56*rnd(),size*(1.15-.59*r)*(.68+rnd()*.52),-r*.51,color,.61+rnd()*.81);
    }
   }
@@ -2010,7 +2013,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  }
  // Il lavoro a mano che questa persona sta facendo: ferma davanti a una valvola o a una tastiera.
  function workAt(p){
-  if(!tasks||!p||!(p.hp>0)||p.speed>.9||p.busyHands>clock.value)return null;
+  if(!tasks||!p||!(p.hp>0)||p.speed>.9||(busyHands.get(p)||0)>clock.value)return null;
   const list=tasks[opened];if(!list)return null;
   for(const q of list){
    if(q.done||!q.hand||Math.abs(p.y-q.y)>=1.2||(p.x-q.x)**2+(p.z-q.z)**2>q.radius*q.radius)continue;
@@ -2019,11 +2022,14 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return null;
  }
  // Chi spara o colpisce ha le mani occupate per un attimo.
- function takeHands(p){p.busyHands=clock.value+.7}
+ // Il segno appartiene a questo luogo: scritto sulla persona, l'orologio nuovo della partita seguente la bloccava per minuti.
+ const busyHands=new WeakMap();
+ function takeHands(p){busyHands.set(p,clock.value+.7)}
  function stepHands(dt){
   if(!tasks)return;
   for(const list of tasks)for(const q of list){
    if(!q.hand||q.turned>=1)continue;
+   q.working=!q.done&&clock.value-q.workedAt<.15;
    if(q.done)q.turned=Math.min(1,(q.turned||0)+dt*2);
    else if(clock.value-q.workedAt<.15)q.turned=Math.min(.985,(q.turned||0)+dt/q.seconds);
    else continue;
@@ -2089,6 +2095,9 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  const basins=[],WATER=-.075,RINGS=8,rings=Array.from({length:RINGS},()=>new T.Vector4(0,0,-99,0));
  const lampAt=Array.from({length:6},()=>new T.Vector4(0,0,0,0));
  let waterMat=null,nextRing=0,nextWader=0,wadeClock=0;
+ // Sangue nell'acqua: nubi che si allargano, seguono la corrente e si diluiscono (x, z, nascita, quantità).
+ const CLOUDS=12,clouds=Array.from({length:CLOUDS},()=>new T.Vector4(0,0,-99,0));
+ let nextCloud=0;
  function basin(x1,x2,z1,z2,depth=.3,ends=3){
   const lip=.5,tread=.3,steps=3,mid=(z1+z2)/2,len=z2-z1,cx=(x1+x2)/2,wide=x2-x1-2*lip,mud='#3d4438';
   const south=ends&1?steps*tread:0,north=ends&2?steps*tread:0;
@@ -2119,10 +2128,10 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
  function waterMaterial(){
   const m=new T.ShaderMaterial({transparent:true,depthWrite:false,
    uniforms:{time:clock,uReflectionMap:refU.uReflectionMap,uReflectionMatrix:refU.uReflectionMatrix,uHasReflection:refU.uHasReflection,uMirrorPass:refU.uMirrorPass,
-    rings:{value:rings},lamps:{value:lampAt},lampColor:{value:new T.Color(journey?.light?.tint||0xffe2b4)},haze:{value:new T.Color(journey?.light?.haze||0x1d2721)}},
+    rings:{value:rings},clouds:{value:clouds},lamps:{value:lampAt},lampColor:{value:new T.Color(journey?.light?.tint||0xffe2b4)},haze:{value:new T.Color(journey?.light?.haze||0x1d2721)}},
    vertexShader:`attribute vec4 shore;uniform mat4 uReflectionMatrix;varying vec3 p;varying vec4 vShore,mirror;varying float far;
     void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;vShore=shore;mirror=uReflectionMatrix*w;vec4 v=viewMatrix*w;far=-v.z;gl_Position=projectionMatrix*v;}`,
-   fragmentShader:`uniform float time,uHasReflection,uMirrorPass;uniform sampler2D uReflectionMap;uniform vec4 rings[${RINGS}],lamps[6];uniform vec3 lampColor,haze;
+   fragmentShader:`uniform float time,uHasReflection,uMirrorPass;uniform sampler2D uReflectionMap;uniform vec4 rings[${RINGS}],clouds[${CLOUDS}],lamps[6];uniform vec3 lampColor,haze;
     varying vec3 p;varying vec4 vShore,mirror;varying float far;${WET_GLSL_NOISE}
     float swell(vec2 q){return wetVNoise(q*2.1+vec2(.0,-time*.55))*.55+wetVNoise(q*5.3+vec2(time*.5,-time*.8))*.24+wetVNoise(q*11.+vec2(-time*.9,time*.4))*.10;}
     void main(){
@@ -2150,13 +2159,29 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
      // Acqua di fogna: verde bruno torbido, più scura dove è fonda, con chiazze di schiuma che scorrono.
      float silt=wetVNoise(p.xz*.8+vec2(.0,-time*.16)),drift=wetVNoise(p.xz*vec2(3.4,1.5)+vec2(sin(time*.12),-time*.42));
      vec3 body=mix(vec3(.135,.125,.066),vec3(.046,.058,.028),deep)*(.7+.6*silt)*lit;
+     // Il sangue scende a filamenti, poi la nube si apre, sbiadisce al rosa bruno e scorre via.
+     float gore=0.;
+     vec2 curl=vec2(wetVNoise(p.xz*3.1+vec2(time*.21,-time*.13)),wetVNoise(p.xz*3.1+vec2(7.3-time*.17,time*.11)))-.5;
+     for(int i=0;i<${CLOUDS};i++){
+      float age=time-clouds[i].z,load=clouds[i].w;if(age<0.||age>26.||load<=0.)continue;
+      float wide=(.16+.17*sqrt(age)+.022*age)*(.55+.45*sqrt(load));
+      vec2 d=p.xz-clouds[i].xy-vec2(0.,age*.055);if(dot(d,d)>wide*wide*9.)continue;
+      d+=curl*wide*1.7;d.y*=.74;
+      float thread=wetVNoise(d*(5.2/(.35+wide))+clouds[i].xy*3.+vec2(0.,age*.16));
+      gore+=load*exp(-dot(d,d)/(wide*wide))*mix(.25+1.5*thread*thread,.75+.5*thread,clamp(age*.16,0.,1.))
+       *smoothstep(0.,.35,age)*(1.-smoothstep(14.,26.,age))/(1.+age*.22);
+     }
+     float murk=1.-exp(-gore*1.8);
+     body=mix(body*exp(-gore*vec3(.25,2.1,1.9)),mix(vec3(.30,.075,.052),vec3(.20,.012,.012),murk)*lit,murk*.86);
      vec3 sky=haze*.35+lampColor*.02;
      if(uHasReflection>.5){vec2 uv=clamp(mirror.xy/max(mirror.w,.0001)+slope*.16,vec2(.003),vec2(.997));sky=texture2D(uReflectionMap,uv).rgb;}
      float scum=smoothstep(.60,.80,drift*.72+silt*.34)*.38+(1.-smoothstep(.0,.13,deep))*smoothstep(.40,.62,h)*.30+foam;
      vec3 c=mix(body,sky,clamp(fres*1.15,0.,1.))+glint*(1.-min(scum,1.)*.8);
-     c=mix(c,vec3(.36,.36,.27)*lit*1.15,clamp(scum,0.,.72));
+     c=mix(c,mix(vec3(.36,.36,.27),vec3(.42,.20,.17),murk)*lit*1.15,clamp(scum,0.,.72));
+     // Il velo rosso si vede anche attraverso i riflessi, che ne prendono il colore.
+     c=mix(c,c*vec3(1.08,.30,.26)+vec3(.40,.030,.026)*lit,murk*.72);
      float fog=exp(-far*far*.0011);
-     gl_FragColor=vec4(mix(haze*.10,c,fog),clamp(lap*mix(.50,.93,deep)+fres*.4*lap+clamp(scum,0.,.5)*lap,0.,1.));
+     gl_FragColor=vec4(mix(haze*.10,c,fog),clamp(lap*mix(.50,.93,deep)+fres*.4*lap+clamp(scum,0.,.5)*lap+murk*.35*lap,0.,1.));
      #include <colorspace_fragment>
     }`});
   resources.push(m);return m;
@@ -2166,6 +2191,18 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(y>.1||y<-1)return null;
   for(const b of basins)if(x>b.x1+.13&&x<b.x2-.13&&z>b.z1&&z<b.z2&&support(x,z,y)<b.level-.02)return b.level;
   return null;
+ }
+ // Sangue in acqua in questo punto: true se c'era acqua. Le gocce vicine alimentano la stessa nube.
+ function bleed(x,z,y,amount){
+  if(!basins.length||waterAt(x,z,Math.min(.1,y))===null)return false;
+  let best=null;
+  for(const c of clouds){
+   const age=clock.value-c.z;
+   if(age>=0&&age<2.6&&(c.x-x)**2+(c.y+age*.055-z)**2<.10){best=c;break}
+  }
+  if(best){best.w=Math.min(1.7,best.w+amount*.5);return true}
+  if(amount<.05)return true;
+  const c=clouds[nextCloud];nextCloud=(nextCloud+1)%CLOUDS;c.set(x,z,clock.value,Math.min(1.7,amount));return true;
  }
  // Schizzi: un solo disegno, la caduta la fa la scheda grafica.
  const DROPS=96;let drops=null,nextDrop=0;
@@ -2457,6 +2494,11 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    }
   }
   return hit;
+ }
+ // La ripresa degli obiettivi guarda anche un altro piano: al primo passo di gioco torna tutto com'era.
+ function showPlace(p){
+  const k=nearestStorey(p.y);layers[k].visible=true;
+  for(const m of nearbyModels)if(m.k===k)m.m.visible=(m.x-p.x)**2+(m.z-p.z)**2<34*34;
  }
  function update(dt,actors){
   clock.value+=dt;
@@ -3069,23 +3111,11 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    }
    g.fillStyle=col(.35);g.fillRect(22,30,20,150);
   }else if(kind==='blood'||kind==='bloodDrop'){
-   // Blood: a dense wet core, satellite drops thrown outward and, on walls, runs
-   // that drip down (texture +y is up on vertical decals, which never spin).
-   const drop=kind==='bloodDrop',col=a=>'rgba('+(92+R()*40|0)+','+(3+R()*6|0)+','+(6+R()*8|0)+','+a+')';
-   const core=g.createRadialGradient(c,c,0,c,c,drop?30:26);core.addColorStop(0,col(.96));core.addColorStop(.75,col(.85));core.addColorStop(1,col(0));
-   g.fillStyle=core;g.beginPath();g.arc(c,c,drop?30:26,0,Math.PI*2);g.fill();
-   for(let i=0;i<(drop?9:16);i++){const a=R()*Math.PI*2,r=(drop?8:10)+R()*(drop?18:22);blob(c+Math.cos(a)*r,c+Math.sin(a)*r,(drop?5:7)+R()*(drop?9:11),col(.8+R()*.18))}
-   for(let i=0;i<(drop?12:46);i++){const a=R()*Math.PI*2,r=(drop?30:28)+Math.pow(R(),.7)*(drop?26:34);blob(c+Math.cos(a)*r,c+Math.sin(a)*r,.8+R()*(drop?2.6:3.6)*(1-r/66),col(.65+R()*.3))}
-   // Thin radial spikes, each ending in a heavier bead of liquid.
-   if(!drop)for(let i=0;i<18;i++){
-    const a=R()*Math.PI*2,r=38+R()*22,x=Math.cos(a),y=Math.sin(a),w=.7+R()*2;
-    g.fillStyle=col(.84);g.beginPath();g.moveTo(c+x*16-y*w,c+y*16+x*w);
-    g.lineTo(c+x*r,c+y*r);g.lineTo(c+x*16+y*w,c+y*16-x*w);g.fill();
-    blob(c+x*r,c+y*r,.5+w*.55,col(.94));
-   }
-   if(!drop)for(let i=0;i<5;i++){
-    const x=c-22+R()*44,len=16+R()*40,w=1.6+R()*3;g.fillStyle=col(.82);g.fillRect(x-w/2,c+8,w,len);blob(x,c+8+len,w*.9,col(.9));
-   }
+   // Four different splashes in one sheet: every mark picks its own quarter
+   // (markMaterial), so no two neighbours share an outline.
+   const drop=kind==='bloodDrop',Q=drop?64:256;
+   cv.width=cv.height=Q*2;
+   for(let v=0;v<4;v++)bloodSplash(g,(v&1)*Q,(v>>1)*Q,Q,R,drop);
   }else{
    const wood=kind==='wood';
    // Impact crater: a dark bore, a shadowed bowl, chipped lip and radial cracks.
@@ -3105,11 +3135,66 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   }
   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;resources.push(tex);return tex;
  }
+ // One splash of blood: a ragged pool with thin and thick areas and a darker
+ // rim, narrow rays thrown outward, and stretched droplets that follow them.
+ function bloodSplash(g,ox,oy,Q,R,drop){
+  const N=33,grid=new Float32Array(N*N);for(let i=0;i<grid.length;i++)grid[i]=R();
+  const noise=(x,y)=>{
+   const i=Math.floor(x),j=Math.floor(y),u=x-i,w=y-j,a=u*u*(3-2*u),b=w*w*(3-2*w),at=(p,q)=>grid[(q%N+N)%N*N+(p%N+N)%N];
+   return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+  };
+  const wave=Array.from({length:8},(_,k)=>[k+2,(.5+R()*.5)*.30/Math.pow(k+2,.55),R()*Math.PI*2]);
+  const lean=R()*Math.PI*2,rays=Array.from({length:drop?3:15},()=>{
+   const a=lean+(R()+R()-1)*Math.PI;return [a,.030+R()*.07,(.25+R()*R()*1.35)*(1+.5*Math.cos(a-lean))];
+  });
+  const TURNS=360,reach=new Float32Array(TURNS+1);
+  for(let i=0;i<=TURNS;i++){
+   const a=i/TURNS*Math.PI*2;let r=1+.22*Math.cos(a-lean);
+   for(const [k,amp,phase] of wave)r+=amp*Math.cos(k*a+phase);
+   for(const [at,width,length] of rays){const d=Math.atan2(Math.sin(a-at),Math.cos(a-at))/width;r+=length*Math.exp(-d*d)}
+   reach[i]=Math.max(.35,r);
+  }
+  const px=g.createImageData?.(Q,Q),data=px?.data;if(!data)return;
+  const c=Q/2,base=Q*(drop?.26:.195),f=9/Q*(drop?.6:1);
+  const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+  for(let y=0;y<Q;y++)for(let x=0;x<Q;x++){
+   const dx=x-c+.5,dy=y-c+.5,r=Math.hypot(dx,dy);if(r>c-2)continue;
+   const t=(Math.atan2(dy,dx)/(Math.PI*2)+1)%1*TURNS,i=Math.floor(t),edge=(reach[i]*(1-t+i)+reach[i+1]*(t-i))*base;
+   const fine=noise(x*f*3.1+7,y*f*3.1),broad=noise(x*f,y*f+11),d=r/edge+(fine-.5)*.34+(broad-.5)*.22;
+   const body=1-smooth(.90,1.0,d);if(body<=.004)continue;
+   // Where little liquid arrived the surface shows through.
+   const thick=clamp(.25+1.5*broad*(1.25-d)+.35*fine,0,1),rim=smooth(.70,.90,d)*.45;
+   const deep=clamp(thick*.75+rim,0,1),o=(y*Q+x)*4;
+   data[o]=142-88*deep;data[o+1]=9-7*deep;data[o+2]=12-7*deep;data[o+3]=255*body*(.42+.56*Math.max(thick,rim));
+  }
+  g.putImageData(px,ox,oy);
+  // Droplets: many tiny, few large, longer the further they flew.
+  g.save();g.beginPath();g.rect(ox+1,oy+1,Q-2,Q-2);g.clip();
+  for(let i=0;i<(drop?10:85);i++){
+   const ray=rays[Math.floor(R()*rays.length)],a=R()<.62?ray[0]+(R()-.5)*.24:R()*Math.PI*2;
+   const r=base*(1.05+Math.pow(R(),.8)*(drop?.85:1.75)),size=Math.min((c-r)*.4,Q*(.0028+.016*Math.pow(R(),3.2))*(drop?2.4:1));
+   if(size<.35)continue;
+   const long=1+R()*2.4*r/c;
+   g.fillStyle='rgba('+(70+R()*52|0)+','+(3+R()*5|0)+','+(6+R()*6|0)+','+(.72+R()*.26)+')';
+   g.beginPath();g.ellipse(ox+c+Math.cos(a)*r,oy+c+Math.sin(a)*r,size*long,size*(.75+R()*.3),a,0,Math.PI*2);g.fill();
+  }
+  g.restore();
+ }
  function markMaterial(kind){
   if(!markMats[kind]){
    const wet=kind==='blood'||kind==='bloodDrop'||kind==='streak';
    markMats[kind]=new T.MeshStandardMaterial({map:markTexture(kind),transparent:true,depthWrite:false,roughness:wet?.29:.96,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+   if(kind==='blood'||kind==='bloodDrop'){
+    // The quarter of the sheet comes from where the mark lies.
+    markMats[kind].userData.sheet=true;
+    markMats[kind].onBeforeCompile=shader=>{
+     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      vec2 quarter=fract(sin(vec2(dot(instanceMatrix[3].xyz,vec3(12.99,78.23,37.72)),dot(instanceMatrix[3].xyz,vec3(39.35,11.14,83.16))))*437.585);
+      vMapUv=vMapUv*.5+step(.5,quarter)*.5;`);
+    };
+    markMats[kind].customProgramCacheKey=()=>'blood-sheet';
+   }
    resources.push(markMats[kind]);
   }
   return markMats[kind];
@@ -3271,6 +3356,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return true;
  }
  function bloodMark(hit,size,aspect=1){
+  if(basins.length&&hit?.point&&hit.point.y<WATER+.01&&bleed(hit.point.x,hit.point.z,hit.point.y,.12+.35*(size||.3)))return false;
   const b=hit?.solid;
   if(!img||!b||!hit.point||!hit.normal||hit.kind==='door'||b.sectorGate||b.destroyed||b.broken)return false;
   const p=hit.point,n=hit.normal,s=Math.max(.05,size||.6);
@@ -3297,6 +3383,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   return wallBlood(bloodRuns,hit,runPoint,width,length);
  }
  function bloodStain(p,size){
+  if(basins.length&&p&&bleed(p.x,p.z,p.y,.10))return false;
   if(!img||!p||!Number.isFinite(p.x+p.y+p.z))return false;
   const b=bloodSurface(p);if(!b)return false;
   bloodTint.setRGB(1,1,1).multiplyScalar(.62+markRandom()*.3);
@@ -3677,7 +3764,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(hit.kind==='flag'&&chamber){
    chamber.presidencyFlag.hit(p,weapon);
   }else if(hit.kind==='prop'&&hit.prop&&!hit.prop.destroyed){
-   const dmg={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140}[weapon]||25;
+   const dmg={pistol:24,mp5:22,ak:28,scar:45,python:68,m870:26,shotgun:95,barrett:160,m249:32,launcher:140,uzi:20,sawn:30,crossbow:90,flamer:2,minigun:28}[weapon]||25;
    if(!hit.prop.locked)hit.prop.hp-=dmg;
    if(hit.prop.hp<=0)destroyProp(hit.prop,out,p,false);
    else{
@@ -3700,7 +3787,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    const cell=cellAt(leaf,u,v);
    if(!leaf.broken&&cell>=0&&leaf.alive[cell])leafMark(leaf,point(local.x,p.y-hit.door.y,0),local.z>=0?1:-1,shotgun?.2:.15);
   }else if(hit.kind==='slab'&&hit.coreCell&&hit.coreCell.k>=1){
-   const cell=hit.coreCell,dmg={barrett:85,shotgun:55,python:42,scar:30,ak:22,m249:24,pistol:16,mp5:15,m870:20}[weapon]||18;
+   const cell=hit.coreCell,dmg={barrett:85,shotgun:55,python:42,scar:30,ak:22,m249:24,pistol:16,mp5:15,m870:20,uzi:14,sawn:22,crossbow:35,flamer:1,minigun:22}[weapon]||18;
    cell.hp-=dmg;
    if(cell.hp<=0)breakFloorCell(cell,out);
    else addMark(p,n,shotgun?.17:.13,tint.set(cell.floorCol).lerp(white,.4),cell,0);
@@ -3875,7 +3962,7 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
   if(out?.cells.length)fx.debris(out,out.cells[0]);
  }
  return {spawn,stepFalls,_stacks:stacks,bindCoopPartner,bindReplica,sceneFrame,validScene,applyScene,parliamentStage,presidencyFlag:chamber?.presidencyFlag,get spawns(){return activeSpawns},
-  wet:wetPlace,journey,tasks,workAt,takeHands,waterAt,splash,basins,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
+  wet:wetPlace,journey,tasks,workAt,takeHands,showPlace,waterAt,splash,bleed,basins,completeTask,hitProp,setConvoy,get convoy(){return convoy},set onSatire(fn){satireHook=fn},get allSpawns(){return journey?spawnBanks.flat():activeSpawns},
   gateTarget:n=>crossings.find(c=>c.name===journey?.gates[n])?.target||null,
   get gatesOpen(){return journey?opened:+sectorGate.open},get crossing(){return journey?crossingPoint():null},taskPoint,
   sectorGate,openSectorGate,sectorAt,foodSites,

@@ -3,8 +3,8 @@
    L'indice di ogni tipo viaggia in rete e nella bitmask della posa: l'ordine è append-only. */
 (function(host){
 'use strict';
-const KINDS=['boom','speed','double','shield','ammo','frost','magnet','heal','star','blade'];
-const BOOM=0,SPEED=1,DOUBLE=2,SHIELD=3,AMMO=4,FROST=5,MAGNET=6,HEAL=7,STAR=8,BLADE=9,N=KINDS.length;
+const KINDS=['boom','speed','double','shield','ammo','frost','magnet','heal','star','blade','pierce'];
+const BOOM=0,SPEED=1,DOUBLE=2,SHIELD=3,AMMO=4,FROST=5,MAGNET=6,HEAL=7,STAR=8,BLADE=9,PIERCE=10,N=KINDS.length;
 const catalog=[
  {id:'boom',index:0,name:'Proiettili esplosivi',icon:'pwBoom',color:'#ff7a1a',seconds:15,weight:12,rarity:'comune',solo:false,
   values:{power:.45,structK:.4,cooldown:.12,swordCooldown:.2}},
@@ -25,7 +25,10 @@ const catalog=[
  {id:'star',index:8,name:'Invincibile',icon:'pwStar',color:'#fff27a',seconds:8,weight:4,rarity:'rara',solo:false,
   values:{contactRadius:1,contactDps:200}},
  {id:'blade',index:9,name:'Lama ardente',icon:'pwBlade',color:'#ff9a2a',seconds:15,weight:0,rarity:'—',solo:false,
-  values:{flaming:true}}];
+  values:{flaming:true}},
+ // Only from special enemies in the arcade levels (combat-economy.js dropRounds): never drawn for a site.
+ {id:'pierce',index:10,name:'Proiettili perforanti',icon:'pwPierce',color:'#9fe8ff',seconds:40,weight:0,rarity:'—',solo:false,
+  values:{pen:5,damage:1.25,keep:.95}}];
 const SITES_PER_WAVE={solo:24,coop:30},PICKUP_RADIUS=1.3,HUD_MAX=5;
 const BASE=new Float32Array(N);for(let i=0;i<N;i++)BASE[i]=catalog[i].seconds;
 // Same generator as openworld.js: identical on both co-op phones.
@@ -71,11 +74,12 @@ function pickSites(sites,wave,seed,coop,collapsedHouse,out){
 function createState(){return {left:new Float32Array(N)}}
 // Starts or stacks a power-up: remaining = min(2·base, remaining + base). `heal` has no
 // timer (the caller heals). `ammo` becomes `blade` for a sword user. Returns the effective kind.
-function give(state,kind,sword){
+// `seconds` replaces the usual length: the rounds of a special enemy last 40 s.
+function give(state,kind,sword,seconds){
  let k=kindOf(kind);if(k<0||!state)return -1;
  if(k===AMMO&&sword)k=BLADE;
  if(k===HEAL)return k;
- const b=BASE[k],l=state.left;l[k]=Math.min(2*b,l[k]+b);
+ const b=seconds>0?seconds:BASE[k],l=state.left;l[k]=Math.min(2*b,l[k]+b);
  return k;
 }
 // Advances the timers; returns the bitmask of the kinds that have just expired.
@@ -97,6 +101,7 @@ const frost=state=>on(state,FROST);
 const magnet=state=>on(state,MAGNET);
 const invulnerable=state=>on(state,STAR);
 const blade=state=>on(state,BLADE);
+const piercing=state=>on(state,PIERCE);
 // Up to 5 active kinds, longest first: out = [kind, seconds, kind, seconds, ...] (Float32Array(10)).
 function top(state,out){
  if(!out||!state)return 0;
@@ -119,6 +124,6 @@ function numbers(state,out){
 }
 function clear(state){if(state)state.left.fill(0)}
 host.UTPowerUps={KINDS,catalog,SITES_PER_WAVE,PICKUP_RADIUS,HUD_MAX,
- BOOM,SPEED,DOUBLE,SHIELD,AMMO,FROST,MAGNET,HEAL,STAR,BLADE,
- kindOf,pickSites,createState,give,tick,left,mask,speed,damage,taken,infinite,explosive,frost,magnet,invulnerable,blade,top,numbers,clear};
+ BOOM,SPEED,DOUBLE,SHIELD,AMMO,FROST,MAGNET,HEAL,STAR,BLADE,PIERCE,
+ kindOf,pickSites,createState,give,tick,left,mask,speed,damage,taken,infinite,explosive,frost,magnet,invulnerable,blade,piercing,top,numbers,clear};
 })(typeof window==='undefined'?globalThis:window);

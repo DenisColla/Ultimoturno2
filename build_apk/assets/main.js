@@ -158,6 +158,7 @@
   const mirrorClipArray=[mirrorClipPlane];
   const mirrorPos=new T.Vector3(),mirrorTarget=new T.Vector3(),mirrorForward=new T.Vector3(),mirrorUp=new T.Vector3();
   const reflectionBiasMatrix=new T.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
+  let litEnvironment=null,blindEnvironment=null;
   function prepareEnvironment(){
     if(typeof T.PMREMGenerator!=='function')return;
     const envScene=new T.Scene();
@@ -177,10 +178,14 @@
     addEnvBox(new T.Color(.15,.18,.22),6.5,.9,0,.3,3.2,14);
     const pmrem=new T.PMREMGenerator(renderer);
     const studioEnvRT=pmrem.fromScene(envScene,.015);
+    // The same map without lamps, for the seconds of a blackout: equal size, equal programs.
+    envScene.clear();envScene.background=new T.Color(0x000000);
+    const blindEnvRT=pmrem.fromScene(envScene,.015);
     pmrem.dispose();
     for(const d of envDispose)d.dispose();
     envScene.clear();
-    if(studioEnvRT?.texture)scene.environment=studioEnvRT.texture;
+    if(studioEnvRT?.texture)scene.environment=litEnvironment=studioEnvRT.texture;
+    blindEnvironment=blindEnvRT?.texture||null;
   }
   // The low profile has fewer lamps and no light pools: the sky makes up for them.
   const skyOf=place=>(place?.journey?.light?.sky||0)*(quality.low?1.6:1);
@@ -189,6 +194,37 @@
   const nightSky=new T.Color(NIGHT.fog),dayHemi=new T.Color(0xfff0da),dayGround=new T.Color(0xb5b7aa);
   const nightHemi=new T.Color(0x6f7f96),nightGround=new T.Color(0x2b241d);
   let horror=false;
+  // Blackout (blackout.js): `darkness` scales every light but the torch.
+  let darkness=0,hemiBase=-1;
+  const haze=new T.Color(),blackout=window.UTBlackout?.create({cue:name=>blackoutCue(name)})||null;
+  // Screens, signs and neon strips of the level hang on the same line.
+  const dimmed=new Map();
+  function setPowered(on){
+    if(on){for(const [m,v] of dimmed)if(v.isColor)m.color.copy(v);else m.emissiveIntensity=v;dimmed.clear();return}
+    for(const root of scene.children)if(root.name===worldKind||root.name==='openworld')root.traverse(o=>{
+      for(const m of Array.isArray(o.material)?o.material:[o.material]){
+        if(!m||dimmed.has(m))continue;
+        if(m.isMeshBasicMaterial&&m.blending!==T.AdditiveBlending){dimmed.set(m,m.color.clone());m.color.multiplyScalar(.012)}
+        else if(m.emissiveIntensity>0&&m.emissive?.getHex()){dimmed.set(m,m.emissiveIntensity);m.emissiveIntensity=0}
+      }
+    });
+  }
+  function setDarkness(v){
+    if(v===darkness)return;
+    const blind=v>=.5,was=darkness>=.5;darkness=v;
+    atmosphere?.setOutage?.(v,player);
+    if(blind!==was){
+      if(blindEnvironment&&litEnvironment)scene.environment=blind?blindEnvironment:litEnvironment;
+      window.ArcActors?.setRim?.(blind?0:1);setPowered(!blind);
+    }
+    nightSky.copy(haze).multiplyScalar(1-v);scene.fog?.color.copy(nightSky);
+    sun.intensity=NIGHT.sun*(1-v);sideLight.intensity=NIGHT.side*(1-v);
+  }
+  function endBlackout(){
+    blackout?.reset();setPowered(true);if(!horror){darkness=0;hemiBase=-1;atmosphere?.setOutage?.(0);if(litEnvironment)scene.environment=litEnvironment;return}
+    if(hemiBase>=0)hemisphere.intensity=hemiBase;
+    hemiBase=-1;setDarkness(0);
+  }
   const flashFrom=new T.Vector3(),flashDir=new T.Vector3();
   // Mira Laser: one thin additive beam and a dot, built once and only toggled.
   const laserMat=new T.MeshBasicMaterial({color:0xff1a0a,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
@@ -210,12 +246,13 @@
   const coveredFog=kind=>world?.journey?.fog||NIGHT.density[kind]||.085;
   const fogDensity=kind=>kind==='openworld'?openView()?.fogDensity||NIGHT.density.openworld:coveredFog(kind);
   function lightWorld(kind) {
+    endBlackout();
     const [top,bottom,fog] = climates[kind];
     sun.castShadow=!horror&&quality.high;
     if(horror){
       // Dark rooms in an exponential haze: a lit room reads to about 10-14 m.
       const mood=world?.journey?.light||{};
-      nightSky.set(mood.haze||NIGHT.fog);
+      nightSky.set(mood.haze||NIGHT.fog);haze.copy(nightSky);
       scene.background=nightSky;scene.fog=new T.FogExp2(mood.haze||NIGHT.fog,fogDensity(kind));
       // The open training floor has no lamps; the city's streets read like the outdoor parliament.
       hemisphere.intensity=skyOf(world)||(kind==='empty'?NIGHT.openHemi:kind==='openworld'?1.44:kind==='parliament'?1.12:NIGHT.hemi);
@@ -257,6 +294,7 @@
   const pivot=new T.Vector3(), forward=new T.Vector3(), right=new T.Vector3(), arm=new T.Vector3();
   const camGoal=new T.Vector3(), focus=new T.Vector3();
   const shotFrom=new T.Vector3(), shotDirection=new T.Vector3(), impact=new T.Vector3();
+  let asideYaw=0;
   const reticleNode=document.getElementById('reticle'), screenAim=new T.Vector2(), aimRay=new T.Raycaster();
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const shakenReticle=new T.Vector3(), cleanRotation=new T.Quaternion(), hitRotation=new T.Quaternion(), identityRotation=new T.Quaternion();
@@ -303,7 +341,7 @@
     for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text,line.caption)}
   }
   const tauntBank=mate=>TAUNT_BANKS[mate?mateHeroId:activeHero().id]||TAUNT_BANKS.edo;
-  let mateHeroId='edo',clue=null,dossier=null,coach=null;
+  let mateHeroId='edo',clue=null,dossier=null,coach=null,guide=null;
   // undefined while loading, null only after a failed fetch or both decoders failed.
   const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
   let tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
@@ -718,7 +756,7 @@
   }
   function playMechanism(id,seconds){
     if(audio?.state!=='running')return false;
-    const n=id==='pistol'||id==='python'?1:id==='barrett'||id==='m870'||id==='shotgun'?2:3;
+    const n=id==='pistol'||id==='python'?1:id==='barrett'||id==='m870'||id==='shotgun'||id==='sawn'||id==='crossbow'?2:3;
     const buffer=clips.get('audio-sfx/reload_'+n+'.ogg')?.buffer;
     if(!buffer)return false;
     const src=audio.createBufferSource(),gain=audio.createGain();
@@ -1073,7 +1111,7 @@
     if(type==='shot'){
       hero?.cycleShot?.(data.weapon);feel.shot(data.weapon);
       if(data.weapon==='shotgun')playMechanism(data.weapon,.66);
-      const amplitude={pistol:.71,ak:.57,launcher:.90,shotgun:1,mp5:.38,m870:1,python:.95,scar:.72,barrett:1,m249:.55};
+      const amplitude={pistol:.71,ak:.57,launcher:.90,shotgun:1,mp5:.38,m870:1,python:.95,scar:.72,barrett:1,m249:.55,uzi:.44,sawn:1,crossbow:.34,flamer:.10,minigun:.42};
       kick=Math.min(1,Math.max(kick,amplitude[data.weapon]||.71));
       if(data.at&&data.end)lastShot={weapon:data.weapon,origin:{...data.at},end:{...data.end},aim:{x:impact.x,y:impact.y,z:impact.z}};
     }
@@ -1249,7 +1287,7 @@
   function makeActor(base) {
     if(hero){scene.remove(hero.root);hero.dispose();}
     const look=dressed(base);
-    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.stats=heroStats(base);
+    player.hero=base.id;player.heroBonus=base.bonus;player.sword=!!base.sword;player.swordStyle=base.style|0;player.swordArm=base.sword?window.UTWardrobe?.arm(base.id)||0:0;player.stats=heroStats(base);
     hero=window.ArcActors.create(look,false);heroLook=lookKey(look);
     hero.equip(player.sword?'sword':'pistol');
     scene.add(hero.root);carried='';heroTime=0;heroHP=100;
@@ -1271,7 +1309,7 @@
   }
   function cleanCombat(){
     voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
-    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;playRadio(0);
+    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;guide?.dispose();guide=null;ui.setTour?.('');goalClock=-.5;if(tourLight){renderer.toneMappingExposure=tourLight;tourLight=0}playRadio(0);
   }
   function resetInput(){
     pendingYaw=pendingPitch=0;
@@ -1487,7 +1525,7 @@
       makeWorld(kind,level,mode);
     }
     placeAtSpawn();
-    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.stats=heroStats(activeHero());
+    player.hero=activeHero().id;player.heroBonus=activeHero().bonus;player.sword=!!activeHero().sword;player.swordStyle=activeHero().style|0;player.swordArm=activeHero().sword?window.UTWardrobe?.arm(activeHero().id)||0:0;player.stats=heroStats(activeHero());
     if(preparedHero!==selectedHeroId||heroLook!==lookKey(dressed(activeHero())))makeActor(activeHero());
     preparedHero=null;
     if(arcade)await nextFrame();
@@ -1557,6 +1595,7 @@
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
     if((session.mode==='training'||session.mode==='arcade'&&session.level===1))coach=window.UTCoach?.create({sense:coachSense,show:ui.coach})||null;
+    guide=world.tasks?window.UTGuide?.create({scene,world,quiet:session.mode==='coop'}):null;
     // Say where this place is and how it follows from the previous one.
     if(world.journey){
       ui.banner?.(world.journey.enter);
@@ -1785,7 +1824,7 @@
       if(Number.isFinite(groundY)&&(player.vy<0||next.y>groundY+.32)){
         player.vy-=18*dt;
         const ny=next.y+player.vy*dt;
-        if(ny<=groundY){player.y=groundY;player.vy=0;world.recoverLanding(player);cue('step')}
+        if(ny<=groundY){player.y=groundY;player.vy=0;world.recoverLanding(player);footstep(.55)}
         else player.y=ny;
       }else{player.y=next.y;player.vy=0}
     }else{
@@ -1795,7 +1834,11 @@
     // Strafe with the feet while the eyes and hands track the lens. During a
     // sudden camera turn, let the hips catch up before the spine overtwists.
     const sideways=player.vx*Math.cos(yaw)-player.vz*Math.sin(yaw);
-    const bias=.60*clamp(sideways/Math.max(1.0,player.speed),-1,1);
+    // Il mirino sta a destra della spalla: su un muro vicino la mira gira molto. Da fermi si volta
+    // tutta la persona, piedi compresi, e la schiena resta dritta.
+    const beside=player.sword||cinematic?0:clamp(shortest(Math.atan2(impact.x-player.x,impact.z-player.z)-yaw),-.75,.75);
+    asideYaw+=(beside*.85*(1-.6*Math.min(1,player.speed/1.6))-asideYaw)*(1-Math.exp(-dt*7));
+    const bias=asideYaw+(player.sword?.60:.42)*clamp(sideways/Math.max(1.0,player.speed),-1,1);
     const oldOffset=clamp(shortest(player.yaw-yaw),-1.08,1.08);
     const turn=(bias-oldOffset)*(1-Math.exp(-dt*12));
     player.yaw=rolling?rollYaw:shortest(yaw+oldOffset+clamp(turn,-dt*6.8,dt*6.8));
@@ -1821,11 +1864,83 @@
     hudClock+=dt;
     if(hudClock>=.09){hudClock=0;sendHUD();}
   }
+  // What is under the feet, level by level (stages.js).
+  const GROUND=[,'stone','wood','grass','stone','metal','metal','stone','tile','tile','asphalt','tile','stone','carpet'];
+  // Heel, sole and toe on six floors: thud (Hz, gain), body and scuff of the
+  // sole (Hz, Q, gain, seconds) and the ring of what lies under it.
+  const SOLES={
+    stone:{thud:92,low:.20,sole:[1150,.9,.115,.060],toe:[2300,1.1,.045,.045],ring:null},
+    asphalt:{thud:84,low:.19,sole:[820,.7,.120,.070],toe:[2900,.8,.060,.070],ring:null},
+    tile:{thud:118,low:.17,sole:[1900,1.5,.120,.042],toe:[3400,1.8,.050,.032],ring:[640,.018,.07]},
+    wood:{thud:104,low:.24,sole:[620,1.6,.130,.075],toe:[1500,1.4,.050,.050],ring:[196,.050,.12]},
+    metal:{thud:98,low:.20,sole:[1500,2.2,.110,.060],toe:[3100,2.4,.050,.050],ring:[412,.042,.26]},
+    grass:{thud:70,low:.13,sole:[2600,.5,.090,.120],toe:[4200,.5,.070,.110],ring:null},
+    carpet:{thud:78,low:.19,sole:[480,.7,.080,.070],toe:[900,.7,.025,.060],ring:null}
+  };
+  let stepSide=1;
+  function groundName(){
+    if(world?.open)return world.open.indoor?.(player)?'wood':'asphalt';
+    return GROUND[world?.journey?.level||0]||({ship:'metal',house:'wood',office:'tile',parliament:'tile'})[worldKind]||'stone';
+  }
+  function footstep(land=0){
+    if(!audio||audio.state!=='running'||!noise)return;
+    const s=SOLES[groundName()],t=audio.currentTime,run=clamp((player.speed-1.4)/3.4,0,1),r=Math.random();
+    const heavy=player.sword?1.16:1,power=(.62+.55*run+land)*heavy*(.88+.24*r),out=audio.createGain(),pan=audio.createStereoPanner?.();
+    stepSide=-stepSide;out.gain.value=power;
+    if(pan){pan.pan.value=.10*stepSide;out.connect(pan);pan.connect(soundBus('effects'))}else out.connect(soundBus('effects'));
+    const drum=audio.createOscillator(),body=audio.createGain(),f0=s.thud*(.93+.14*r)/Math.sqrt(heavy);
+    drum.frequency.setValueAtTime(f0*1.5,t);drum.frequency.exponentialRampToValueAtTime(f0*.55,t+.075);
+    body.gain.setValueAtTime(.0001,t);body.gain.exponentialRampToValueAtTime(s.low,t+.005);body.gain.exponentialRampToValueAtTime(.0001,t+.10);
+    drum.connect(body);body.connect(out);drum.start(t);drum.stop(t+.11);
+    const brush=(at,[hz,q,gain,d])=>{
+      const src=audio.createBufferSource(),band=audio.createBiquadFilter(),g=audio.createGain(),u=.85+.3*Math.random();
+      src.buffer=noise;src.loop=true;src.playbackRate.value=.8+.4*Math.random();band.type='bandpass';band.Q.value=q;band.frequency.value=hz*u;
+      g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(gain,t+at+d*.12);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);
+      src.connect(band);band.connect(g);g.connect(out);src.start(t+at,Math.random()*.1);src.stop(t+at+d+.02);return src;
+    };
+    brush(0,s.sole);
+    // Walking rolls onto the toe; at a run the whole sole lands together.
+    const last=brush(run>.6?.022:.085-.03*run,s.toe);
+    if(s.ring){
+      const bell=audio.createOscillator(),g=audio.createGain(),[hz,gain,d]=s.ring;
+      bell.type='triangle';bell.frequency.value=hz*(.9+.2*Math.random());
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      bell.connect(g);g.connect(out);bell.start(t);bell.stop(t+d+.01);
+    }
+    last.onended=()=>setTimeout(()=>{out.disconnect();pan?.disconnect()},220);
+  }
+  // The line hums, crackles and drops; later the relay closes with a clack.
+  function blackoutCue(name){
+    if(!audio||audio.state!=='running'||!noise)return;
+    const t=audio.currentTime,out=audio.createGain();out.connect(soundBus('effects'));
+    const tone=(type,from,to,at,d,gain,hold=0)=>{
+      const o=audio.createOscillator(),f=audio.createBiquadFilter(),g=audio.createGain();
+      o.type=type;o.frequency.setValueAtTime(from,t+at);if(hold)o.frequency.setValueAtTime(from,t+at+hold);o.frequency.exponentialRampToValueAtTime(to,t+at+d);
+      f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(gain,t+at+.02);
+      if(hold)g.gain.setValueAtTime(gain,t+at+hold);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);
+      o.connect(f);f.connect(g);g.connect(out);o.start(t+at);o.stop(t+at+d+.02);return o;
+    };
+    const crack=(at,hz,d,gain)=>{
+      const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+      s.buffer=noise;s.loop=true;f.type='highpass';f.frequency.value=hz;g.gain.setValueAtTime(gain,t+at);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);
+      s.connect(f);f.connect(g);g.connect(out);s.start(t+at,Math.random()*.1);s.stop(t+at+d+.01);
+    };
+    let last;
+    if(name==='buzz'){
+      tone('sawtooth',100,98,0,.64,.10,.5);last=tone('square',200,196,.02,.62,.045,.5);
+      for(let i=0;i<9;i++)crack(.03+i*.062+Math.random()*.03,2600+Math.random()*2500,.03+Math.random()*.03,.10+.09*Math.random());
+    }else if(name==='dead'){
+      crack(0,900,.09,.34);tone('sawtooth',98,24,0,.85,.12);last=tone('sine',64,30,0,1.2,.20);
+    }else{
+      crack(0,1400,.035,.30);crack(.11,1900,.025,.16);tone('sine',150,70,0,.14,.20);last=tone('sawtooth',62,100,.10,.9,.055,.0);
+    }
+    last.onended=()=>setTimeout(()=>out.disconnect(),700);
+  }
   function footfall(){
     if(player.speed>.12&&heroTime-lastStepTime>.08){
       lastStepTime=heroTime;
       if(world.waterAt?.(player.x,player.z,player.y)!=null){world.splash(player.x,player.z,Math.min(1.25,.6+player.speed*.16));cue('wade')}
-      else cue('step');
+      else footstep();
     }
   }
   function updateLaser(){
@@ -1843,6 +1958,7 @@
   }
   function updateAtmosphere(dt){
     if(!horror)return;
+    if(hemiBase>=0){hemisphere.intensity=hemiBase;hemiBase=-1}
     if(world&&world.open){
       // 2.0: inside an enterable house the city blends toward «coperto».
       const blend=1-Math.exp(-dt*3.2),inside=!!world.open.indoor?.(player);
@@ -1853,6 +1969,12 @@
       const density=covered?coveredFog(world.kind):world.journey?.air||(world.kind==='ship'?.025:.039);
       scene.fog.density+=(density-scene.fog.density)*blend;
       hemisphere.intensity+=((skyOf(world)||(covered?(world.kind==='parliament'?1.12:NIGHT.hemi):1.44))-hemisphere.intensity)*blend;
+    }
+    if(blackout&&section==='playing'){
+      const covered=session?.mode!=='training'&&player.hp>0&&!combat?.bulletCam.active&&atmosphere?.stats.sites>0&&
+        (world?.open?!!world.open.indoor?.(player):!!world?.hasCeiling?.(player));
+      setDarkness(blackout.step(dt,covered));
+      if(darkness>0){hemiBase=hemisphere.intensity;hemisphere.intensity*=1-darkness}
     }
     if(!atmosphere)return;
     const armed=section==="playing"&&player.hp>0&&!!combat&&!combat.motion.rolling&&
@@ -1874,6 +1996,8 @@
     const mask=down?0:combat?.powerMask|0;
     if(mask&&!heroAura&&session?.open)heroAura=window.UTCoopGame?.createAura?.(scene,'Potenziamenti del giocatore')||null;
     heroAura?.update(dt,pose.x,pose.y,pose.z,mask);
+    // The Kevlar vest bought in the armoury is worn until it is used up.
+    hero.setVest?.((combat?.armor||0)>0);
     hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,fury:!down&&!!combat?.fury,
       charge:down?-1:combat?.swordCharge??-1,power:down?0:combat?.swordAura||0,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,
@@ -2295,6 +2419,26 @@
     renderer.render(flagScene,flagCamera);
     if(showcase?.visible)showcase.draw(renderer,t);
   }
+  // Ripresa degli obiettivi: la partita aspetta, un tocco qualsiasi la salta.
+  let tourLight=0,goalClock=0;
+  function startGoals(){
+    if(!guide||section!=='playing'||defeat||session.mode==='coop'||player.hp<=0||combat.bulletCam.active||combat.motion.rolling||
+      (combat.slashProgress??-1)>=0||filmWeight||player.vy<0||!guide.due(combat.state())||!guide.begin(camera))return;
+    resetInput();acc=0;hero.root.visible=true;tourLight=renderer.toneMappingExposure;cue('mission',{phase:'start'});
+  }
+  function filmGoals(dt){
+    const on=guide.film(Math.min(dt,.05),camera);
+    if(!on){endGoals();return}
+    ui.setTour?.(guide.caption,guide.place);
+    if(tourLight)renderer.toneMappingExposure=tourLight*1.45;
+    guide.draw(dt,camera);drawScene();frames++;
+  }
+  function endGoals(){
+    guide?.skip(camera);if(tourLight){renderer.toneMappingExposure=tourLight;tourLight=0}
+    ui.setTour?.('');resetInput();clock=0;acc=0;if(world)world.showPlace?.(player);
+  }
+  function skipGoals(event){if(guide?.touring&&section==='playing'&&!event.target?.closest?.('#pauseBtn')){event.stopPropagation();endGoals()}}
+  document.addEventListener('pointerdown',skipGoals,true);
   function frame(t){
     requestAnimationFrame(frame);
     if(document.hidden||devicePaused||renderer.getContext().isContextLost()){clock=0;return;}
@@ -2321,6 +2465,7 @@
     const pace=cine.active?1:combat.stepSlow?.(realDelta)??1;
     let dt=Math.min(realDelta,.4),live=dt;
     if(filmWeight&&!cine.active)restoreShoulder();
+    if(guide?.touring){filmGoals(dt);if(guide?.touring)return}
     adaptive(dt);
     if(cine.active){
       dt=combat.advanceBulletCam(realDelta,tick);
@@ -2364,7 +2509,9 @@
         followFilm(filmHold>0,dt);
       }
     }else updateLaser();
+    guide?.draw(Math.min(flow,.1),camera);
     drawScene();frames++;
+    if(guide&&(goalClock+=realDelta)>.4){goalClock=0;startGoals()}
     if(probing&&measured)probe.frame(realDelta*1000,renderScale);
   }
   function getSnapshot(){
@@ -2386,7 +2533,7 @@
   }
   window.ArcGame={back,background,foreground,getSnapshot,
     // Diagnostics for automated checks; read-only access to the live scene.
-    debug:{scene,camera,renderer,atmosphere,finish,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
+    debug:{scene,camera,renderer,atmosphere,blackout,finish,get world(){return world},get combat(){return combat},get hero(){return hero},get guide(){return guide},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.UTDiag?.log('grafica','Contesto WebGL perso');background();});
   canvas.addEventListener('webglcontextrestored',()=>{devicePaused=false;clock=0;resize(true);});
   window.addEventListener('resize',()=>resize(true));

@@ -29,6 +29,8 @@ body:is([data-screen="home"],[data-screen="play"]) #menuShade{display:none}
 @keyframes breathe{from{opacity:.7;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 #loadingLevel{margin:3vh 0 5px;color:#afaeb3;letter-spacing:.22em;font:700 clamp(12px,2.7vmin,18px) 'Barlow Condensed',sans-serif;text-transform:uppercase}
 #loadingWorld{font:700 clamp(38px,9vmin,76px)/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+#loadingTip{max-width:min(84%,640px);margin:3vh 0 0;color:#e2c27a;font-size:clamp(14px,3.6vmin,20px);line-height:1.3;text-align:center}
+#loadingTip[hidden]{display:none}
 .loadRail{width:clamp(220px,38vw,480px);height:3px;margin-top:5vh;overflow:hidden;background:#343438}
 #loadBar{height:100%;background:#f2363c;transform-origin:left;animation:loadProgress linear both}
 @keyframes loadProgress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -122,6 +124,14 @@ h2{font-size:24px}
 #hud.film>:is(#reticle,#hudTop,#vitals){opacity:0}
 #hud.bulletCam>:not(#hudTop),#hud.bulletCam #objective,#hud.bulletCam .hudStart>:not(#pauseBtn){visibility:hidden;pointer-events:none}
 #hud.bulletCam #hudTop{z-index:2}
+#hud.tour::before,#hud.tour::after{transform:scaleY(1)}
+#hud.tour #hudTop{z-index:2}
+#hud.tour>:not(#hudTop,#tour),#hud.tour #objective,#hud.tour .hudStart>:not(#pauseBtn){visibility:hidden;pointer-events:none}
+#hud #tour{position:absolute;left:0;right:0;bottom:calc(clamp(16px,6vh,64px) + 16px);z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;text-align:center;text-shadow:0 2px 8px #000,0 0 2px #000;pointer-events:none}
+#hud #tour[hidden]{display:none}
+#tourPlace{color:#f4c864;font:700 18px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.08em}
+#tourText{font:700 clamp(22px,7vh,38px)/1.1 'Barlow Condensed',Impact,sans-serif}
+#tour small{opacity:.75;font-size:13px}
 #hud.bulletCam #pauseBtn:not(:focus-visible){opacity:.62}
 @media(prefers-reduced-motion:reduce){#hud::before,#hud::after{transition:none}}
 #lookzone{position:absolute;inset:0;touch-action:none}

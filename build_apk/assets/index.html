@@ -22,6 +22,7 @@
 <script defer src="voice-space.js"></script>
 <script defer src="reload-rig.js"></script>
 <script defer src="paper-fx.js"></script>
+<script defer src="weapon-data.js"></script>
 <script defer src="arcade-fx.js"></script>
 <script defer src="actor-data.js"></script>
 <script defer src="damage-look.js"></script>
@@ -30,7 +31,14 @@
 <script defer src="wardrobe.js"></script>
 <script defer src="sword-pose.js"></script>
 <script defer src="samurai-data.js"></script>
+<script defer src="hero-edo-data.js"></script>
+<script defer src="hero-salo-data.js"></script>
+<script defer src="hero-aaron-data.js"></script>
+<script defer src="hero-skan-data.js"></script>
+<script defer src="hero-suit.js"></script>
 <script defer src="samurai-moves.js"></script>
+<script defer src="knife-moves.js"></script>
+<script defer src="knives.js"></script>
 <script defer src="sword-moves.js"></script>
 <script defer src="samurai.js"></script>
 <script defer src="skanderbeg.js"></script>
@@ -52,6 +60,7 @@
 <script defer src="hero-stories.js"></script>
 <script defer src="dossier.js"></script>
 <script defer src="coach.js"></script>
+<script defer src="mission-guide.js"></script>
 <script defer src="boss-encounters.js"></script>
 <script defer src="sword-fx.js"></script>
 <script defer src="sword-wave.js"></script>
@@ -84,6 +93,7 @@
 <script defer src="coop-game.js"></script>
 <script defer src="menu-sound.js"></script>
 <script defer src="music-layers.js"></script>
+<script defer src="blackout.js"></script>
 <script defer src="environment-sfx.js"></script>
 <link rel="stylesheet" href="story.css">
 <script defer src="story-actors.js"></script>
@@ -109,6 +119,7 @@
  <span id="loadingLevel"></span>
  <strong id="loadingWorld"></strong>
  <div class="loadRail" aria-hidden="true"><div id="loadBar"></div></div>
+ <p id="loadingTip" hidden></p>
  <div id="coopLoading" hidden>
   <div class="coopPhones">
    <span id="coopSelf"><b>Tu</b><span id="coopSelfState"></span></span>
@@ -219,6 +230,7 @@
   </div>
   <span id="duelGold" class="duelTag" aria-hidden="true" hidden></span>
   <span id="duelSilver" class="duelTag" aria-hidden="true" hidden></span>
+  <div id="tour" role="status" aria-live="polite" hidden><span id="tourPlace"></span><strong id="tourText"></strong><small>Tocca per continuare</small></div>
   <div id="topCenter">
    <div id="overdrive" role="status" hidden><span id="overdriveText"></span><span class="odRail" aria-hidden="true"><b id="overdriveBar"></b></span></div>
    <div id="twinPower" role="status" hidden><span id="twinText"></span><span class="odRail" aria-hidden="true"><b id="twinBar"></b></span></div>
