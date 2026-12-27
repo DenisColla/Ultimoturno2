@@ -37,6 +37,13 @@ for f,r,d in (('',[1,0,0],[0,0,-1]),('_back',[-1,0,0],[0,0,1]),('_side',[0,0,-1]
             fx+=.6*cv2.GaussianBlur(-e*gx/nn*w,(0,0),sig)/W_;fy+=.6*cv2.GaussianBlur(-e*gy/nn*w,(0,0),sig)/W_
     FX=cv2.resize(fx,(W,H))*q;FY=cv2.resize(fy,(W,H))*q;mx2=cv2.remap(mx,u+FX,v+FY,1,borderMode=1);my2=cv2.remap(my,u+FX,v+FY,1,borderMode=1)
     k1=cv2.remap(af,mx2,my2,1)>.5;log(f or 'fronte','IoU',round((k0&M).sum()/(k0|M).sum(),3),round((k1&M).sum()/(k1|M).sum(),3),'max',round(float(np.hypot(FX,FY)[M].max()),1))
+    if f=='':
+        # tratti del volto: righe [y mesh, spostamento] nella vista frontale, sfumate verso le orecchie
+        sys.path.insert(0,'/tmp/hero');from marks import L as K
+        if 'face' in K[n]:
+            q=K[n]['face'];ry=np.array(q['rows'],np.float32);wx=np.clip((q['w'][1]-abs(u-q['cx']))/(q['w'][1]-q['w'][0]),0,1);wx=wx*wx*(3-2*wx)
+            dy=np.interp(v[:,0],ry[:,0],ry[:,1])[:,None].astype(np.float32);on=np.interp(v[:,0],[ry[0,0],ry[1,0],ry[-2,0],ry[-1,0]],[0,1,1,0])[:,None];dy=cv2.GaussianBlur(np.repeat(dy,W,1),(0,0),3)
+            a_,b_=(u+q['dx']*wx*on).astype(np.float32),(v+dy*wx).astype(np.float32);mx2,my2=cv2.remap(mx2,a_,b_,1),cv2.remap(my2,a_,b_,1)
     np.savez(f'{O}reg{f}.npz',mx=mx2,my=my2,M=M,ppu=ppu,cx=cx,cy=cy,r=r,d=d)
     w=cv2.remap(im[...,:3],mx2,my2,2);g=np.clip(N@(-d*.8+r*.3+np.array([0,.5,0])),0,1)*255;ed=cv2.Canny(cv2.GaussianBlur(g.astype(np.uint8),(0,0),1.5),40,100)>0
     g=np.repeat(g[...,None],3,2).astype(np.uint8);o=w.copy();o[ed]=(0,255,255);out+=[o[:,300:1236],g[:,300:1236]]

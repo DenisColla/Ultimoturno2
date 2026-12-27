@@ -262,6 +262,39 @@
  }
  // Each cape is independent. A spring carries the lag of running and turning
  // down successive rows; normals and the embroidered borders follow its folds.
+ /* Centuries of use on hand-made pieces: patina in the hollows, bright rubs
+  * and fine scratches on metal; weave, nap and faded dye on wool. Everything
+  * comes from the resting position, so it stays put while the piece moves. */
+ const AGED=`
+  float hx(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+   return mix(mix(mix(hx(i),hx(i+vec3(1,0,0)),f.x),mix(hx(i+vec3(0,1,0)),hx(i+vec3(1,1,0)),f.x),f.y),
+    mix(mix(hx(i+vec3(0,0,1)),hx(i+vec3(1,0,1)),f.x),mix(hx(i+vec3(0,1,1)),hx(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+ function aged(m,wool){
+  const first=wool?m.onBeforeCompile:null;
+  m.onBeforeCompile=shader=>{
+   first?.call(m,shader);
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorn;').replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nvWorn='+(wool?'vec3(uv*vec2(.9,1.2),0.)':'position')+';');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorn;'+AGED)
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    float broad=${wool?'vn(vWorn*9.)':'vn(vWorn*21.)*.55+vn(vWorn*57.+3.)*.45'},fine=vn(vWorn*${wool?'46.':'150.'}),near=1.-smoothstep(.0012,.006,fwidth(vWorn.x)+fwidth(vWorn.y));
+    ${wool?`float weave=sin(vWorn.x*1500.)*sin(vWorn.y*1500.),wear=mix(0.,weave*.5+fine*.6-.3,near);
+    float light=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(light),.14)*(.44+.34*broad+.12*wear);`
+    :`float scratch=smoothstep(.86,1.,vn(vec3(vWorn.x*40.+vWorn.y*700.,vWorn.y*60.-vWorn.z*20.,vWorn.z*520.)))*near;
+    float wear=broad*.6+fine*.4,light=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    vec3 patina=mix(diffuseColor.rgb*.34,vec3(.026,.02,.014),.38);
+    diffuseColor.rgb=mix(patina,mix(diffuseColor.rgb,vec3(light),.34)*vec3(.80,.76,.70),smoothstep(.24,.66,wear));
+    diffuseColor.rgb+=light*scratch*.35;`}`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=${wool?'.9+.08*fine':'clamp(.66-.42*smoothstep(.3,.7,wear)-.1*scratch,.2,.8)'};`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    {float bump=${wool?'(broad*1.2+wear*.8)*.0011':'(broad*.9+fine*.55)*.0016'};vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
+     float det=dot(px,r1)*faceDirection;normal=normalize(abs(det)*normal-sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2));}`);
+  };
+  m.customProgramCacheKey=()=>'aged:'+wool;return m;
+ }
  function cloak(T,spine,mat,colour=null){
   const nx=25,ny=19,n=nx*ny,idx=[],g=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(3*n),3),cs=new T.BufferAttribute(new Float32Array(3*n),3);
@@ -281,14 +314,14 @@
   pos.setUsage(T.DynamicDrawUsage);
   const fabric=mat('skanderbeg-cape',()=>{
    const emblem=new T.TextureLoader().load('ui-media/albanian_eagle.webp');
-   return new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide,
+   return aged(new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide,
     onBeforeCompile(shader){
      shader.uniforms.emblem={value:emblem};
      shader.fragmentShader='uniform sampler2D emblem;\n'+shader.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\nvec2 pE=(vUv-vec2(.5,.625))*vec2(1.58,2.38)+.5;\n'+
       'float stamp=texture2D(emblem,pE).a*step(0.,min(pE.x,pE.y))*step(max(pE.x,pE.y),1.);\n'+
       'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.007,.012),stamp*.95);');
-    },defines:{USE_UV:1}});
+    },defines:{USE_UV:1}}),true);
   });
   const mesh=new T.Mesh(g,fabric);mesh.name='Mantello dei Castriota';mesh.frustumCulled=false;mesh.castShadow=true;spine.add(mesh);
   let billow=0,velocity=0,sway=0,spin=0;
@@ -414,10 +447,11 @@
   // 3 a pair of sai. The free hand of the single knife keeps its guard.
   const arm=host.UTKnives&&host.UTKnifeMoves?Math.max(0,Math.min(3,Math.round(Number(look?.arm)||0))):0,short=arm?host.UTKnives.of(arm):null;
   const dual=arm>0||(Number(tier)|0)>=(sam?1:2),second=dual&&arm!==1,trained=!!sam||arm>0;
-  const metal=finish?mat('skanderbeg-metal:'+finish,()=>{
+  let metal=finish?mat('skanderbeg-metal:'+finish,()=>{
    const f=FINISHES[finish];
    return new T.MeshStandardMaterial({vertexColors:true,color:new T.Color().setRGB(...f.color),metalness:f.metalness,roughness:f.roughness,side:T.DoubleSide});
   }):mat('skanderbeg-metal',()=>new T.MeshStandardMaterial({vertexColors:true,metalness:.63,roughness:.39,side:T.DoubleSide}));
+  if(look?.photographed&&!sam)metal=mat('skanderbeg-worn:'+finish,()=>aged(metal.clone(),false));
   const hair=mat('skanderbeg-hair',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide}));
   function mount(parent,key,draw,material=metal){
    const m=new T.Mesh(geo('skanderbeg-'+key,()=>forge(T,draw)),material);
@@ -427,7 +461,7 @@
   else if(look?.photographed)wearHelm();
   else wearPlate();
   function wearHelm(){
-   if(helmStyle!==1)mount(bones.head,'Elmo di Skanderbeg',helmet);
+   if(helmStyle!==1)mount(bones.head,'Elmo di Skanderbeg',helmet).scale.set(1.05,1.02,1.06);
    if(helmStyle===2)mount(bones.head,'Pennacchio',plumage,hair);
   }
   function wearPlate(){

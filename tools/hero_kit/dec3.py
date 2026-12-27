@@ -32,3 +32,4 @@ while N<top:
     V,F,_,_=measure.marching_cubes(G.astype(np.float32),0);V=V*(2*B/N)-B
     m=trimesh.Trimesh(V,F,process=False);print(m.bounds,len(F),m.volume)
     m.export('/tmp/hero/m/'+sys.argv[2]+'.ply')
+    np.save('/tmp/hero/m/'+sys.argv[2]+'_G.npy',G.astype(np.float16))

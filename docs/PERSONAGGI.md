@@ -13,7 +13,7 @@ Richiesta di Deno del 27/12/2026. Il Samurai non cambia: aspetto, passo e mosse 
 
 ### Rigenerare
 
-Da `tools/hero_kit`, una figura per volta: `mask.py`, `den.py` (volume da TripoSG, MIT), `dec3.py 256 nome`, poi `h1.py`, `h2.py`, `hb.py` e `h3.py`. Le fotografie generate sono in `foto/`: gli script le cercano in PNG sotto `/tmp/hero`. `marks.py` contiene i punti di riferimento di ogni figura. `kevlar.py` disegna la stoffa del giubbotto.
+Da `tools/hero_kit`, una figura per volta: `mask.py`, `den.py` (volume da TripoSG, MIT), `dec3.py 256 nome`, `h0.py` (orli e scarpe), poi `h1.py`, `h2.py`, `hb.py` e `h3.py`. Le fotografie generate sono in `foto/`: gli script le cercano in PNG sotto `/tmp/hero`. `face.py` confronta i tratti del volto con la foto. `marks.py` contiene i punti di riferimento di ogni figura. `kevlar.py` disegna la stoffa del giubbotto.
 
 ## Lame corte (`knives.js`, `knife-moves.js`)
 

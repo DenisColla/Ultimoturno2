@@ -57,7 +57,7 @@ for s in 'LR':
     # suole a terra e punte appena aperte
     yw=-.13*(1 if s=='L' else -1);c_,s_=np.cos(yw),np.sin(yw);R=S*np.array([[c_,0,s_],[0,1,0],[-s_,0,c_]]);R[1]*= (G('foot')[1])/((p['foot'][1]-bot)*S);X['foot'+s]=(R,G('foot')-R@p['foot'])
 # via le mani: restano quelle del gioco, con le dita articolate
-ax=(j['hand']-j['fore'])/np.linalg.norm(j['hand']-j['fore']);VV=V.copy();VV[:,0]=np.where(VV[:,0]<cx,2*cx-VV[:,0],VV[:,0]);tw=(VV-j['hand'])@ax-q.get('wrist',.012);hand=(tw>0)&(VV[:,0]>j['fore'][0]-.02)&(VV[:,1]<j['fore'][1])
+ax=(j['hand']-j['fore'])/np.linalg.norm(j['hand']-j['fore']);VV=V.copy();VV[:,0]=np.where(VV[:,0]<cx,2*cx-VV[:,0],VV[:,0]);tw=(VV-j['hand'])@ax-q.get('wrist',.014);hand=(tw>0)&(VV[:,0]>j['fore'][0]-.02)&(VV[:,1]<j['fore'][1])
 # il polso finisce con un taglio netto: i vertici oltre il piano ci vengono riportati sopra
 keep=~hand[F].all(1);sn=np.zeros(len(V),bool);sn[F[keep]]=1;sn&=hand;AX=np.repeat(ax[None],len(V),0);AX[V[:,0]<cx,0]*=-1;V[sn]-=AX[sn]*tw[sn,None]
 F2=F[keep];use=np.unique(F2);re=np.full(len(V),-1);re[use]=np.arange(len(use));F2=re[F2]
@@ -90,7 +90,7 @@ head_=(yy>ylev(q['neck']))&(abs(ps[:,0]-cx)<.2)
 # rilievo fine dalla fotografia: trama, cuciture, barba
 hgt=np.clip(sm(Lim,1.0)-sm(Lim,6),-13,13);gy,gx=np.gradient(hgt);pl_=(ch<13)&(Lp>17)&~head_&(n=='skan');amp=np.where(head_,.028,np.where(pl_,.024,.055));nt/=np.linalg.norm(nt,axis=1)[:,None]+1e-9
 nt[:,0]-=amp*gx.ravel()[ok];nt[:,1]-=amp*gy.ravel()[ok];nt/=np.linalg.norm(nt,axis=1)[:,None]
-side=abs(ps[:,0]-cx);armz=side>abs(j['arm'][0]-cx)*.9
+side=abs(ps[:,0]-cx);armz=(side>np.interp(ps[:,1],[j['hand'][1],j['arm'][1]],[abs(j['hand'][0]-cx)-.075,abs(j['arm'][0]-cx)*.92]))&(ps[:,1]>j['hand'][1]-.17)
 rough=np.full(len(ok),.86);metal=np.zeros(len(ok));shirt=np.zeros(len(ok));pants=np.zeros(len(ok));skin=np.zeros(len(ok))
 isk=(ang>28)&(ang<78)&(ch>13)&(Lp>34)
 if n=='skan':
@@ -104,9 +104,32 @@ else:
     upper=(yy>ylev(belt))|armz;shirt=upper&~head_&~skin
     if n=='edo':shirt&=(ang<45)&(ch>9)
     if n=='salo':shirt&=~((ch>28)|((side<abs(j['arm'][0]-cx)*.98)&(Lp>42)));vest=upper&(ch>28)&(Lp>40);rough=np.where(vest,.78,rough)
-    pants=~upper&(yy<ylev(belt+28))&(yy>ylev(boot));shoes=yy<ylev(boot);rough=np.where(shoes,.62,rough)
+    pants=~upper&((yy<ylev(belt+34))|(Lp>17))&(yy>ylev(boot));shoes=yy<ylev(boot);rough=np.where(shoes,.62,rough)
     if n=='edo':
         watch=armz&(yy<ylev(660))&~isk;metal=np.where(watch,.8,metal);rough=np.where(watch,.35,rough);shirt&=~watch
+if n!='skan':
+    from scipy.spatial import cKDTree
+    slv=dict(edo=(430,99),salo=(99999,0),aaron=(99999,0))[n]
+    fa=armz&(yy<ylev(slv[0]+14))&(yy>ylev(645)) if slv[0]<9999 else np.zeros(len(ok),bool)
+    legs=~armz&(yy<ylev(belt+30))&(yy>ylev(boot-70));Lm=np.median(Lp[legs&(ch<12)])
+    jobs=[(fa,(ch<11)|(ang<33)|(Lp<30)),(legs,(Lp>Lm+17)|(isk&(Lp>Lm+8)))]
+    if n=='salo':
+        # lo scollo: niente arancione del gilet sul colletto
+        tl,bl,tr,br=[P(k) for k in ((452,262),(510,404),(582,262),(526,404))];xl=np.interp(yy,[bl[1],tl[1]],[bl[0],tl[0]]);xr=np.interp(yy,[br[1],tr[1]],[br[0],tr[0]])
+        vee=(yy>bl[1])&(yy<ylev(245))&(ps[:,0]>xl+.004)&(ps[:,0]<xr-.004)&(ps[:,2]>j['arm'][2])&((ch<14)|(ch>31));jobs.append((vee,ch>31))
+    if n=='aaron':
+        # il collo: via l'ombra del cappuccio presa dalla vista laterale
+        nk=(yy<ylev(165))&(yy>ylev(262))&(side<.12);lv=nk&isk&(yy<ylev(222))&(yy>ylev(240));hw=np.percentile(side[lv],96);zf=np.percentile(ps[lv,2],99);zc=zf-hw*1.05;nk&=(np.hypot((ps[:,0]-cx)/hw,(ps[:,2]-zc)/(hw*1.1))<1.13)&(ps[:,2]>zc-hw*.75)&((yy<ylev(205))|(ps[:,2]<zc+hw*.15));jobs.append((nk,(Lp<36)|(ch<12)));print('collo',hw,zf,nk.sum(),flush=True)
+    for zone,bad in jobs:
+        bad=zone&bad
+        if bad.sum()<50:continue
+        bi=np.zeros(R*R,np.uint8);bi[ok[bad]]=1;bi=cv2.dilate(bi.reshape(R,R),np.ones((9,9),np.uint8)).ravel()[ok]>0;bad=bi&zone;good=np.flatnonzero(zone&~bad)[::3]
+        dd,jj=cKDTree(ps[good]).query(ps[bad],k=24,workers=4);wv=1/(dd+.004);src=np.asarray(col)[good[jj]];col=np.array(col);col[bad]=(src*wv[...,None]).sum(1)/wv.sum(1)[:,None]
+        if zone is fa:skin=np.asarray(skin)|bad;shirt=np.asarray(shirt)&~bad
+        elif n=='aaron' and zone is nk:skin=np.asarray(skin)|bad;shirt=np.asarray(shirt)&~bad
+        elif zone is legs:pants=np.asarray(pants)|bad
+        else:shirt=np.asarray(shirt)|bad;rough=np.where(bad,.86,rough)
+        print('ripulito',int(bad.sum()),int(zone.sum()))
 skin=np.asarray(skin,float);rough=np.where(skin>.5,.56-.05*np.clip((Lp-60)/15,0,1),rough);hair=head_&(Lp<34);rough=np.where(hair,.62,rough)
 soft=lambda x,s:sm(put(x)[...,0],s)
 # attenua le ombre fotografate: l'occlusione vera la mette il motore
@@ -115,7 +138,7 @@ cv2.imwrite(O+'albedo_f.png',(np.clip(rgb*lift,0,1)*255).round().astype(np.uint8
 cv2.imwrite(O+'orm.png',(np.dstack([soft(metal,1.2),soft(rough,1.0),put(AO**1.15)[...,0]])*255).clip(0,255).astype(np.uint8))
 cv2.imwrite(O+'mask.png',(np.dstack([soft(skin,1.5),soft(np.asarray(pants,float),1.5),soft(np.asarray(shirt,float),1.5)])*255).clip(0,255).astype(np.uint8))
 w_=np.asarray(skin>.5)&armz&(yy<ylev(q['hand'][1]-20));m_=lambda k:[round(float(x),4) for x in np.clip(col[np.asarray(k)>.5],0,1).mean(0)[::-1]] if (np.asarray(k)>.5).sum()>50 else None
-out.update(hand=m_(w_) or m_(skin),shirt=m_(shirt),pants=m_(pants));out['handBase']=[.8395,.6321,.5187];print({k:out[k] for k in ('hand','shirt','pants','mouth','mouthWidth')})
+out.update(hand=m_(w_) or m_(skin),shirt=m_(shirt),pants=m_(pants));out['hand']=[.755,.598,.535] if n=='aaron' else out['hand'];out['handBase']=[.8395,.6321,.5187];print({k:out[k] for k in ('hand','shirt','pants','mouth','mouthWidth')})
 A='/home/user/ultimoturno2/build_apk/assets/'
 open(A+f'hero-{n}-data.js','w').write(f"/* {n}: figura originale legata allo scheletro {q['build']} (metri*1e4). Costruita con tools/hero_kit, vedi docs/PERSONAGGI.md. */\n(h=>{{(h.UT_HERO_MESH||(h.UT_HERO_MESH={{}})).{n}="+json.dumps(out,separators=(',',':'))+"})(typeof window==='undefined'?globalThis:window);\n")
 from PIL import Image

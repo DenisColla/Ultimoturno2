@@ -1,6 +1,6 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 563 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 575 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
 ## JavaScript · 100 file
 
@@ -13,7 +13,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `actors.js` | 130.8 | Modelli, abiti, capelli e labiale | 108 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
 | `arcade-fx.js` | 128.1 | Effetti arcade | 107 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `audio-decode.js` | 2.9 | Decodifica Opus alla frequenza originale e giunzione dei cicli | 6 · `wav`, `rate`, `decoder`, `decode`, `attempt` |
-| `blackout.js` | 1.7 | Libreria | Solo metadati |
+| `blackout.js` | 1.7 | Blackout improvviso nei livelli al chiuso | 5 · `create`, `pick`, `reset`, `stutter`, `step` |
 | `boss-encounters.js` | 34.0 | Colpi, telegrafi e finestre dei boss | 46 · `clamp`, `eliteBars`, `update`, `create`, `plain` |
 | `boss-stage.js` | 4.6 | Tre atti dei boss, palco e terminali di voto | 4 · `gates`, `note`, `create`, `count` |
 | `camera-feel.js` | 4.0 | Campo visivo, scossa direzionale e micro hit-stop | 11 · `clamp`, `create`, `reset`, `choose`, `step` |
@@ -42,17 +42,17 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `gyro.js` | 5.2 | Mira con il giroscopio | 11 · `angle`, `convert`, `steady`, `motion`, `listen` |
 | `hands.js` | 2.0 | Mani al lavoro su volanti e tastiere | 5 · `smooth`, `grip`, `keys`, `at`, `create` |
 | `haptics.js` | 4.2 | Vibrazione per arma ed evento, telefono o controller | 8 · `clock`, `native`, `available`, `play`, `cue` |
-| `hero-aaron-data.js` | 0.0 | Libreria | Solo metadati |
+| `hero-aaron-data.js` | 446.6 | Mesh, pesi e UV di Aaron | Solo metadati |
 | `hero-abilities.js` | 9.9 | Abilità di Edo, Salo e Aaron | 22 · `byId`, `indexOf`, `clamp`, `create`, `state` |
-| `hero-edo-data.js` | 0.0 | Libreria | Solo metadati |
-| `hero-preview.js` | 10.1 | Anteprima dei personaggi e posa dimostrativa | 20 · `studio`, `light`, `release`, `select`, `demo` |
-| `hero-salo-data.js` | 0.0 | Libreria | Solo metadati |
-| `hero-skan-data.js` | 593.7 | Libreria | Solo metadati |
+| `hero-edo-data.js` | 443.2 | Mesh, pesi e UV di Edo | Solo metadati |
+| `hero-preview.js` | 10.2 | Anteprima dei personaggi e posa dimostrativa | 20 · `studio`, `light`, `release`, `select`, `demo` |
+| `hero-salo-data.js` | 471.7 | Mesh, pesi e UV di Salo | Solo metadati |
+| `hero-skan-data.js` | 595.4 | Mesh, pesi e UV di Skanderbeg | Solo metadati |
 | `hero-stories.js` | 6.2 | Indizi personali degli eroi nei livelli | 6 · `read`, `keep`, `place`, `create`, `update` |
-| `hero-suit.js` | 13.6 | Libreria | Solo metadati |
+| `hero-suit.js` | 17.6 | Figure fotografiche di Edo, Salo, Aaron e Skanderbeg, pieghe, labiale e giubbotto | 18 · `data`, `has`, `bytes`, `figure`, `hands` |
 | `i18n.js` | 5.4 | Traduzione dell’interfaccia in albanese e inglese | 14 · `add`, `wordy`, `core`, `piece`, `t` |
-| `knife-moves.js` | 6.7 | Libreria | Solo metadati |
-| `knives.js` | 4.2 | Libreria | Solo metadati |
+| `knife-moves.js` | 6.7 | Mosse con coltelli e sai | 1 · `dash` |
+| `knives.js` | 4.2 | Forme di coltello da caccia e sai | 6 · `knife`, `handle`, `knifeSheath`, `sai`, `saiHandle` |
 | `lang-en.js` | 73.4 | Testi in inglese, generati da tools/lingue.tsv | Dati o proprietà |
 | `lang-sq.js` | 75.8 | Testi in albanese, generati da tools/lingue.tsv | Dati o proprietà |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
@@ -74,7 +74,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `satire-posters.js` | 10.6 | Manifesti, striscioni e schermi della propaganda | 10 · `face`, `text`, `poster`, `paper`, `foot` |
 | `satire-props.js` | 7.8 | Oggetti politici distruttibili e loro posti | 6 · `put`, `model`, `front`, `wide`, `decorate` |
 | `save-vault.js` | 8.8 | Copia interna dei salvataggi, esportazione, importazione, versione sul sito | 24 · `store`, `mine`, `collect`, `digest`, `open` |
-| `skanderbeg.js` | 50.2 | Armatura, mantello, spada e presa a due mani | 47 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
+| `skanderbeg.js` | 52.9 | Armatura, mantello, spada e presa a due mani | 48 · `create`, `helmet`, `beard`, `cuirass`, `cloak`, `blade`, `fire`, `step`, `pose`, `getBladeWorld` |
 | `stages.js` | 33.7 | Viaggio Arcade: i 13 ambienti, obiettivi, varchi e testi | 21 · `lamp`, `lit`, `valve`, `panel`, `breakable` |
 | `story-actors.js` | 13.8 | Pose, gesti e labiale dei protagonisti e di Idramo | 13 · `v`, `unit`, `wardrobe`, `finish`, `mesh` |
 | `story-chapters.js` | 26.2 | Stiva, ascensore della Compagnia, emiciclo ed Epilogo | 35 · `unit`, `smooth`, `linear`, `kit`, `rand` |
@@ -93,13 +93,13 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `wardrobe.js` | 9.0 | Libreria | Solo metadati |
 | `wave-hud.js` | 1.4 | Indicatori della sequenza al mirino e impulso tattile | 2 · `settings`, `update` |
-| `weapon-data.js` | 693.7 | Libreria | Solo metadati |
+| `weapon-data.js` | 693.7 | Forme fotografiche delle armi, generate da tools/weapon_kit | Solo metadati |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
 | `worlds.js` | 213.1 | Ambienti e distruzione | 264 · `wavePath`, `sceneFrame`, `applyScene`, `villaGarden`, `cameraCast`, `updateLift`, `bloodProbe`, `bloodMark`, `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
 | `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
 
-## Texture PBR · 199 mappe in 70 gruppi
+## Texture PBR · 208 mappe in 73 gruppi
 
 Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni sono in pixel. Un trattino indica un suffisso assente. Nella colonna Albedo compaiono anche i file colore senza suffisso, indicati con un asterisco.
 
@@ -111,6 +111,9 @@ Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni son
 | `actor-media/anatomical-malelight` | 2048×2048 | 2048×2048 | 2048×2048 | 2048×2048 | — |
 | `actor-media/cloth` | — | 2048×2048 | 2048×2048 | 2048×2048 | — |
 | `actor-media/hair-flow` | — | — | 2048×2048 | 2048×2048 | — |
+| `actor-media/hero-aaron` | 2048×2048 | — | 1024×1024 | — | orm |
+| `actor-media/hero-edo` | 2048×2048 | — | 1024×1024 | — | orm |
+| `actor-media/hero-salo` | 2048×2048 | — | 1024×1024 | — | orm |
 | `actor-media/hero-skan` | 2048×2048 | — | 1024×1024 | — | orm |
 | `actor-media/kevlar` | 1024×512 | — | 1024×512 | — | — |
 | `actor-media/outfit_baal` | 512×512\* | 512×512 | 512×512 | 512×512 | — |
@@ -178,7 +181,7 @@ Il suffisso segue il nome di base, per esempio `-normal.webp`. Le dimensioni son
 
 ## Altre risorse
 
-- `actor-media/` · 1 PNG, 1 TXT, 72 WEBP
+- `actor-media/` · 1 PNG, 1 TXT, 75 WEBP
 - `audio-boss/` · 60 OGG
 - `audio-hero/` · 10 OGG, 1 TXT
 - `audio-music/` · 5 OGG
