@@ -40,7 +40,21 @@ for(const id of Object.keys(UTHeroSuit.IDS)){
   for(let k=0;k<4;k++){const q=v.skinWeight.getComponent(i,k);w+=q;if(q)assert(['spine','hips','neck'].includes(bones[v.skinIndex.getComponent(i,k)].name),id+' giubbotto sul braccio')}
   assert(Math.abs(w-1)<1e-3);assert(Math.abs(v.position.getX(i))<.27&&Math.abs(v.position.getZ(i))<.30,id+' giubbotto largo')}
  actor.setVest(false);assert.equal(vest.visible,false);
+ // Schiena: la maglia fino a quasi metà spalla non segue le braccia, e in mira il busto resta in piedi.
+ {
+  const J=bones.map(q=>q.name),shoulder=mesh.skeleton.boneInverses[J.indexOf('armL')].clone().invert().elements,reach=Math.abs(shoulder[12]),pit=shoulder[13]-.13;let cloth=0;
+  for(let i=0;i<n;i++)if(Math.abs(at.position.getX(i))<reach*.45&&at.position.getY(i)>pit+.04){cloth++;for(let k=0;k<4;k++)if(/^(arm|fore)/.test(J[at.skinIndex.getComponent(i,k)]))assert.equal(at.skinWeight.getComponent(i,k),0,id+' schiena agganciata al braccio')}
+  assert(cloth>300,id+' '+cloth);
+ }
  if(!base.sword){
+  const aim=ArcActors.create(look(),false),p=k=>aim.root.getObjectByName(k).getWorldPosition(new T.Vector3());aim.equip('pistol');
+  for(const [speed,limit] of [[0,5],[2.4,12]])for(const side of [-1.5,0,1.5]){
+   const go={x:0,y:0,z:0,vx:0,vz:speed,yaw:0,speed,aimYaw:0,aimPitch:0,aiming:true,aimTarget:{x:side,y:1.4,z:4}};
+   for(let i=0;i<90;i++){go.z+=speed/60;go.aimTarget.z=go.z+4;aim.update(1/60,go)}
+   aim.root.updateMatrixWorld(true);const up=p('neck').sub(p('spine')),lean=Math.atan2(Math.hypot(up.x,up.z),up.y)*180/Math.PI;
+   assert(lean<limit,id+' busto inclinato '+lean.toFixed(1)+' a '+speed);
+  }
+  aim.dispose();
   const tinted=ArcActors.create(look([1,1,0,0,0]),false).root.getObjectByName('Figura di '+id).material.userData.folds;
   assert.equal(mesh.material.userData.folds.shirtTone.value.w,0);assert.equal(tinted.shirtTone.value.w,1);assert.equal(tinted.pantsTone.value.w,1);
  }

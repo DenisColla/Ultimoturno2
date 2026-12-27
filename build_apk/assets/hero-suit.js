@@ -18,9 +18,9 @@
   * the thigh up: height, back and front as sculpted, back and front wanted,
   * width. Between rows everything runs smoothly and the arms stay out of it. */
  const UPRIGHT=Object.freeze({
-  edo:[[.60,-.08,.12,-.08,.12,1],[.80,-.091,.124,-.092,.126,.87],[.92,-.110,.122,-.102,.132,.82],[1.02,-.148,.124,-.112,.142,.80],[1.10,-.160,.148,-.116,.150,.85],[1.20,-.117,.219,-.114,.164,.97],[1.32,-.107,.215,-.122,.170,1.03],[1.42,-.109,.210,-.128,.172,1.02],[1.52,-.098,.180,-.106,.158,1],[1.58,-.08,.14,-.08,.14,1]],
-  salo:[[.55,-.09,.10,-.09,.10,1],[.75,-.095,.105,-.095,.110,.90],[.90,-.129,.136,-.110,.146,.85],[1.0,-.118,.189,-.112,.178,.87],[1.10,-.105,.227,-.112,.194,.95],[1.22,-.108,.207,-.118,.184,1.01],[1.32,-.100,.200,-.110,.178,1],[1.42,-.06,.15,-.06,.15,1]],
-  aaron:[[.60,-.07,.10,-.07,.10,1],[.80,-.076,.111,-.080,.112,.93],[.95,-.099,.111,-.092,.120,.88],[1.05,-.135,.122,-.102,.132,.88],[1.12,-.133,.184,-.104,.144,.91],[1.22,-.099,.195,-.104,.152,.98],[1.35,-.100,.191,-.114,.158,1.02],[1.45,-.108,.177,-.116,.156,1],[1.54,-.12,.17,-.12,.168,1],[1.60,-.1,.1,-.1,.1,1]]});
+  edo:[[.60,-.08,.12,-.08,.12,1],[.80,-.091,.124,-.092,.126,.84],[.92,-.110,.122,-.102,.132,.80],[1.02,-.148,.124,-.112,.142,.77],[1.10,-.160,.148,-.116,.150,.78],[1.20,-.117,.219,-.114,.164,.85],[1.32,-.107,.215,-.122,.170,1.0],[1.42,-.109,.210,-.128,.172,1],[1.52,-.098,.180,-.106,.158,1],[1.58,-.08,.14,-.08,.14,1]],
+  salo:[[.55,-.09,.10,-.09,.10,1],[.75,-.095,.105,-.095,.110,.90],[.90,-.129,.136,-.110,.146,.84],[1.0,-.118,.189,-.112,.178,.82],[1.10,-.105,.227,-.112,.194,.96],[1.22,-.108,.207,-.118,.184,1.01],[1.32,-.100,.200,-.110,.178,1],[1.42,-.06,.15,-.06,.15,1]],
+  aaron:[[.60,-.07,.10,-.07,.10,1],[.80,-.076,.111,-.080,.112,.88],[.95,-.099,.111,-.092,.120,.82],[1.05,-.135,.122,-.102,.132,.82],[1.12,-.133,.184,-.104,.144,.83],[1.22,-.099,.195,-.104,.152,.86],[1.35,-.100,.191,-.114,.158,1.02],[1.45,-.108,.177,-.116,.156,1],[1.54,-.12,.17,-.12,.168,1],[1.60,-.1,.1,-.1,.1,1]]});
  function straighten(out,normal,joints,weights,rows,arms){
   // back→back', front→front': one stretch and one shift of the depth at each height.
   const at=(y,o)=>{
@@ -40,16 +40,36 @@
    normal[i*3]=Math.round(nx*l);normal[i*3+1]=Math.round(ny*l);normal[i*3+2]=Math.round(nz*l);
   }
  }
- function figure(T,d,id,keys){
+ /* The photographed shirt followed the arms as far as the backbone: with the
+  * gun up, the whole back bent and swelled at the shoulder blades. The arm now
+  * owns the cloth only from the shoulder joint outwards; the rest is chest. */
+ function freeBack(out,joints,weights,keys,joint){
+  const spine=keys.indexOf('spine'),arms=keys.map(k=>/^(arm|fore)[LR]/.test(k)),reach=Math.abs(joint.armL[0]),pit=joint.armL[1]-.13;
+  const soft=v=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t)};
+  for(let i=0;i<out.length/3;i++){
+   const high=soft((out[i*3+1]-pit+.05)/.08);if(!high)continue;
+   const keep=1-high*(1-soft((Math.abs(out[i*3])/reach-.46)/.50));if(keep>=1)continue;
+   let moved=0,to=-1,weak=0;
+   for(let k=0;k<4;k++){
+    const q=i*4+k;if(arms[joints[q]]){const w=Math.round(weights[q]*keep);moved+=weights[q]-w;weights[q]=w}
+    if(joints[q]===spine)to=q;
+   }
+   if(!moved)continue;
+   if(to<0){for(let k=1;k<4;k++)if(weights[i*4+k]<weights[i*4+weak])weak=k;to=i*4+weak;moved+=weights[to];joints[to]=spine;weights[to]=0}
+   weights[to]+=moved;
+  }
+ }
+ function figure(T,d,id,keys,joint){
   const g=new T.BufferGeometry(),pos=new Int16Array(bytes(d.pos)),out=new Float32Array(pos.length);
   for(let i=0;i<pos.length;i++)out[i]=pos[i]*1e-4;
-  const normal=new Int8Array(bytes(d.n)),rows=UPRIGHT[id];
-  if(rows&&keys)straighten(out,normal,new Uint8Array(bytes(d.joints)),new Uint8Array(bytes(d.weights)),rows,keys.map(k=>/^(arm|fore|hand|f)[LR]/.test(k)));
+  const normal=new Int8Array(bytes(d.n)),rows=UPRIGHT[id],joints=new Uint8Array(bytes(d.joints)),weights=new Uint8Array(bytes(d.weights));
+  if(rows)straighten(out,normal,joints,weights,rows,keys.map(k=>/^(arm|fore|hand|f)[LR]/.test(k)));
+  freeBack(out,joints,weights,keys,joint);
   g.setAttribute('position',new T.BufferAttribute(out,3));
   g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
   g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(bytes(d.uv)),2,true));
-  g.setAttribute('skinIndex',new T.BufferAttribute(new Uint8Array(bytes(d.joints)),4));
-  g.setAttribute('skinWeight',new T.BufferAttribute(new Uint8Array(bytes(d.weights)),4,true));
+  g.setAttribute('skinIndex',new T.BufferAttribute(joints,4));
+  g.setAttribute('skinWeight',new T.BufferAttribute(weights,4,true));
   g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(d.idx)),1));
   // The lower lip has vertices of its own: the mouth is a real opening.
   const jaw=new Uint8Array(bytes(d.jaw)),open=new Float32Array(pos.length);
@@ -239,7 +259,7 @@
  function dress({T,id,model,bones,geo,mat,look,joints,keys}){
   const d=data(id);if(!d)return null;
   const body=model.getObjectByName('body'),cloth=model.getObjectByName('cloth'),skeleton=body.skeleton;
-  const suit=suitMaterial(T,id,d,look),mesh=new T.SkinnedMesh(geo('hero-figure:'+id,()=>figure(T,d,id,keys)),suit);
+  const suit=suitMaterial(T,id,d,look),mesh=new T.SkinnedMesh(geo('hero-figure:'+id,()=>figure(T,d,id,keys,joints)),suit);
   mesh.name='Figura di '+id;mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);mesh.bind(skeleton,body.bindMatrix);
   mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.60);
   cloth.visible=false;
