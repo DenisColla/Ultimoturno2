@@ -1259,5 +1259,8 @@ UTLang.add('sq',{
 "Lanciafiamme":"Flakëhedhës",
 "Minigun":"Minigun",
 "Mini Uzi":"Mini Uzi",
-"Tocca per continuare":"Prek për të vazhduar"
+"Tocca per continuare":"Prek për të vazhduar",
+"Luogo nuovo: puoi cambiare personaggio dal menu Pausa.":"Vend i ri: mund ta ndryshosh personazhin nga menyja Pauzë.",
+"Prova un’altra arma: tocca ARMI in partita o comprane una nell’Armeria.":"Provo një armë tjetër: prek ARMË gjatë lojës ose bli një te Armët.",
+"Prova un’altra lama: la scegli nel Guardaroba, dal menu principale.":"Provo një teh tjetër: zgjidhe te Gardëroba, nga menyja kryesore."
 });

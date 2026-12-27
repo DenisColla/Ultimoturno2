@@ -41,3 +41,10 @@ I 13 livelli sono 13 luoghi diversi e consecutivi. Ogni livello comincia dove fi
 - Volanti e tastiere si azionano fermandosi entro 1,6 m. «Mani occupate» appartiene al mondo, non al giocatore: prima passava alla partita successiva e le bloccava.
 
 Prova: `node tests/mission_guide.cjs`.
+
+## Promemoria tra i livelli
+
+- Livelli 4, 7 e 10 (luogo nuovo): cambiare personaggio. Livelli 2, 5, 8, 11 e 13: cambiare arma, o lama per gli eroi con la spada. Negli altri nessun promemoria.
+- Una riga nel riepilogo del livello vinto e nella schermata di caricamento successiva, mai sopra la partita. Solo in Arcade da soli: in cooperativa il personaggio si sceglie prima di entrare.
+
+Prova: `node tests/interlude_settings.cjs`.

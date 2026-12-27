@@ -1259,5 +1259,8 @@ UTLang.add('en',{
 "Lanciafiamme":"Flamethrower",
 "Minigun":"Minigun",
 "Mini Uzi":"Mini Uzi",
-"Tocca per continuare":"Tap to continue"
+"Tocca per continuare":"Tap to continue",
+"Luogo nuovo: puoi cambiare personaggio dal menu Pausa.":"New place: you can change character from the Pause menu.",
+"Prova un’altra arma: tocca ARMI in partita o comprane una nell’Armeria.":"Try another weapon: tap WEAPONS in play or buy one in the Armory.",
+"Prova un’altra lama: la scegli nel Guardaroba, dal menu principale.":"Try another blade: pick it in the Wardrobe, from the main menu."
 });

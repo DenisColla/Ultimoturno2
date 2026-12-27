@@ -828,6 +828,15 @@
   });
   return interlude
  }
+ // Promemoria tra un livello e l'altro (docs/VIAGGIO.md): personaggio quando cambia il luogo,
+ // arma al secondo livello di ogni luogo e prima della battaglia finale. Mai durante la partita.
+ function reminder(number){
+  const world=worldIndex(number);
+  if(number>1&&world!==worldIndex(number-1))return 'Luogo nuovo: puoi cambiare personaggio dal menu Pausa.';
+  if(number!==totals.length&&(number<2||worldIndex(number-1)!==world||number>2&&worldIndex(number-2)===world))return '';
+  return swordSelected()?'Prova un’altra lama: la scegli nel Guardaroba, dal menu principale.':
+   'Prova un’altra arma: tocca ARMI in partita o comprane una nell’Armeria.'
+ }
  function showLoading(kind,number,duration){
   const coop=game.mode==='coop';
   $('levelLoading').classList.toggle('inTeam',coop);
@@ -836,6 +845,8 @@
   $('loadingLevel').textContent=kind==='openworld'?(coop?'Co-op  /  Mondo aperto':'Mondo aperto  /  '+OPEN_WAVES+' ondate'):
    (coop?'Co-op':'Arcade')+'  /  Livello '+String(number).padStart(2,'0');
   $('loadingWorld').textContent=(datasets[kind]||datasets.empty)[0];
+  const tip=coop||kind==='openworld'?'':reminder(number);
+  $('loadingTip').textContent=tip;$('loadingTip').hidden=!tip;
   $('loadBar').style.animationDuration=duration+'ms';
   setScreen('loading')
  }
@@ -1261,6 +1272,8 @@
   // The result says where the journey goes next, so it never reads as a replay.
   const nextStop=window.UTStages?.get(completed+1);
   if(won&&nextStop&&game.mode==='arcade')body().append(el('p','coopSignal','Prossima tappa · '+nextStop.title),el('p','sceneNote',nextStop.goal));
+  const tip=won&&completed<totals.length&&game.mode==='arcade'?reminder(completed+1):'';
+  if(tip){const line=el('p','sceneNote',tip);line.id='resultTip';body().append(line)}
   if(won&&completed>=totals.length)body().append(el('p','sceneNote','Hai sconfitto Idramo e Saliveriscia. Quattro mondi completati!'));
   if(won&&completed===9)body().append(el('p','sceneNote','Mondo 4 sbloccato · Parlamento'));
   if(won&&completed<totals.length&&game.mode==='arcade'){
