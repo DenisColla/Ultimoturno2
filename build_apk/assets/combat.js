@@ -2044,7 +2044,7 @@
     const BOOM_DAMAGE=40;
     function maybeBoom(e,source,at,guest,opts,killed){
       const gear=guest?mate:host;
-      if(!gear?.power||!PW.explosive(gear.power)||source==='launcher'||opts?.boom)return;
+      if(!gear?.power||!PW.explosive(gear.power)||source==='launcher'||source==='flamer'||opts?.boom)return;
       const sword=source==='sword';
       if(sword&&!killed||age<gear.boomAt)return;
       const v=PW.catalog[PW.BOOM].values;
@@ -3045,7 +3045,11 @@
         }else if(id==='shotgun')rays=shotgun(start,ray,factor,guest);
         else if(caught){end=shotEnd.copy(start).addScaledVector(ray,caught);if(!bulletCam.active)fx?.trace(start,end,id)}
         else if(weapon.pellets)rays=pellets(start,ray,id,weapon,factor,guest);
-        else if(weapon.flame)end=flame(start,ray,weapon,factor,guest);
+        else if(weapon.flame){
+          // Cloth and wood catch too, at the pace of a pistol and not at every puff.
+          if(!hit.npc&&hit.surface&&gear.burst%4===1)wreck(start,ray,wallClass,weapon.flame);
+          end=flame(start,ray,weapon,factor,guest);
+        }
         else if(((weapon.pen||1)>1||PW?.piercing(gear.power))&&hit.npc)end=pierce(start,ray,id,weapon,hit,factor,guest);
         else if(!hit.npc&&!hit.target&&(body=corpseOnRay(start,ray,hit.distance))){
           end=body.end;hitCorpse(body.e,weapon.power,id,surfaceContact(body.capsule,end,ray),start,guest);
@@ -3228,7 +3232,7 @@
       _corpseRay:(o,d,max=45)=>{const h=corpseOnRay(testOrigin.copy(o),testRay.copy(d).normalize(),max);return h?{distance:h.distance,zone:h.capsule.zone,id:h.e.id}:null},
       _gore:()=>({spurts:spurts.length,fx:fx?.stats||null,limping:npcs.filter(e=>e.limp&&e.hp>0).length}),update,fire,canFire,aimDistance,pickups:loot?.list||(()=>[]),equip,addEnemies,endTrainingEnemies,toggleTargets,state,
       buy,shopStatus,reload,useAdrenaline,bulletCam,advanceBulletCam,slow,stepSlow,refreshBodies,
-      get headshots(){return headshots},
+      get headshots(){return headshots},get armor(){return armor},
       get exitMarker(){return !!exitPoint&&marker.visible},
       get liveBoss(){const e=focusedBoss();return e?.model.root.visible?e:null},
       get liveRival(){const e=secondBoss();return e?.model.root.visible?e:null},

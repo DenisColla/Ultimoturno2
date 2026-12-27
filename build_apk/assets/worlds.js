@@ -3144,7 +3144,8 @@ material.roughness=mix(material.roughness,0.14,wetWallMask);`],
    for(const [at,width,length] of rays){const d=Math.atan2(Math.sin(a-at),Math.cos(a-at))/width;r+=length*Math.exp(-d*d)}
    reach[i]=Math.max(.35,r);
   }
-  const c=Q/2,base=Q*(drop?.26:.195),px=g.createImageData(Q,Q),data=px.data,f=9/Q*(drop?.6:1);
+  const px=g.createImageData?.(Q,Q),data=px?.data;if(!data)return;
+  const c=Q/2,base=Q*(drop?.26:.195),f=9/Q*(drop?.6:1);
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
   for(let y=0;y<Q;y++)for(let x=0;x<Q;x++){
    const dx=x-c+.5,dy=y-c+.5,r=Math.hypot(dx,dy);if(r>c-2)continue;

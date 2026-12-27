@@ -1990,6 +1990,8 @@
     const mask=down?0:combat?.powerMask|0;
     if(mask&&!heroAura&&session?.open)heroAura=window.UTCoopGame?.createAura?.(scene,'Potenziamenti del giocatore')||null;
     heroAura?.update(dt,pose.x,pose.y,pose.z,mask);
+    // The Kevlar vest bought in the armoury is worn until it is used up.
+    hero.setVest?.((combat?.armor||0)>0);
     hero.update(dt,{slash:combat?.slash??3,slashProgress,flaming:!down&&!!combat?.flaming,fury:!down&&!!combat?.fury,
       charge:down?-1:combat?.swordCharge??-1,power:down?0:combat?.swordAura||0,
       rollProgress:combat?.motion.rollProgress||0,rollYaw:combat?.motion.rollYaw,

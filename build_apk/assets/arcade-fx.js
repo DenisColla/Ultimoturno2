@@ -611,7 +611,7 @@
     const driedColors=brightColors.map(c=>c.clone().multiplyScalar(.58));
     const patterns={
       pistol:[27,2.38,1.43],ak:[21,2.55,1.26],shotgun:[34,2.90,1.64],
-      launcher:[36,3.10,1.72],touch:[12,1.20,.94]
+      launcher:[36,3.10,1.72],touch:[16,1.20,1.05]
     };
     const finite=v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
     function acquire(){

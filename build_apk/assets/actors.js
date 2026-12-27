@@ -1080,7 +1080,7 @@
   const female=!zombie&&!knight&&settings.sex!=='Uomo',look={sex:female?'Donna':'Uomo',build:pick('build',0,2,1),hair:knight?0:pick('hair',0,3,female?3:1),
    skin:pick('skin',0,3,0),shirt:pick('shirt',0,4,0),hairColor:pick('hairColor',0,3,female?1:0),face:pick('face',0,2,0),gait:settings.gait,
    shirtColor:settings.shirtColor||null,hairColorHex:settings.hairColorHex||null,whiteHair:!!settings.whiteHair,buzz:!!settings.buzz,
-   backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
+   shirtPick:hexColour(settings.shirtPick),pantsPick:hexColour(settings.pantsPick),backEagle:!!settings.backEagle,goldChain:!!settings.goldChain,
    pantsColor:hexColour(settings.pantsColor)||'#334554',hat:knight||zombie?0:pick('hat',0,5,0),accessory:knight||zombie?0:pick('accessory',0,4,0),
    armorFinish:knight?pick('armorFinish',0,3,0):0,cloakColor:knight?hexColour(settings.cloakColor):null,helm:knight?pick('helm',0,2,0):0,
    tunicColors:knight&&Array.isArray(settings.tunicColors)&&settings.tunicColors.length===4&&settings.tunicColors.every(hexColour)?settings.tunicColors.slice():null,
@@ -1171,10 +1171,22 @@
   let tailLift=0,tailSwing=0;
   const mouthWeights=!zombie&&!female?model.getObjectByName('body').morphTargetInfluences:null;
   const mouthRig=mouthWeights?speechMouth(bones.head,d,widthScale,scaleY,mouthWeights[0]):null;
-  const mouthDepth=mouthRig?.position.z;
   const shoeMat=knight?plain('#281f1b',.64):zombie?plain(boss?.footwear==='white_sneakers'?'#ffffff':'#211f21',.54):
    mat('sneakers',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}));
   for(const side of ['L','R']){const shoe=new T.Mesh(knight||zombie||female?shoeGeometry(variant,side,widthScale,scaleY):trainerGeometry(side,widthScale,scaleY),shoeMat);bones['foot'+side].add(shoe);shoe.castShadow=true}
+  // Photographic figure (hero-suit.js). Without its data the drawn body stays.
+  const heroId=zombie||samurai?null:knight?'skanderbeg':look.hero,photographed=!!heroId&&!!window.UTHeroSuit?.has(heroId)&&variant===(heroId==='aaron'?'male0':'male1');
+  const suit=photographed?window.UTHeroSuit.dress({T,id:heroId,model,bones,geo,mat,joints:d.joints,keys:data.keys,
+   look:{shirtPick:look.shirtPick,pantsPick:look.pantsPick,steel:knight?[null,[.42,.46,.60],[1.5,1.55,1.62],[1.9,1.42,.62]][look.armorFinish]:null,
+    crest:!knight&&look.backEagle?{y:d.joints.armL[1]-.12,size:.24}:null}}):null;
+  if(suit){
+   for(const m of model.children)if(m.isMesh&&(m.name==='eagle-decal'||m.name.startsWith('giacca-')))m.visible=false;
+   for(const b of [bones.spine,bones.hips,bones.foreL])for(const m of b.children)if(m.isMesh&&!['gold-chain','zaino','bandoliera'].includes(m.name))m.visible=false;
+   if(mouthRig){
+    const [mx,my,mz]=suit.mouth,h=d.joints.head,k=suit.mouthWidth*.5/(data.mouth.halfWidth*widthScale);
+    mouthRig.position.set(mx-h[0],my-h[1],mz-h[2]-.012);mouthRig.children[0].scale.multiplyScalar(k);
+   }
+  }
   const enemyRig=zombie?window.UTEnemyRigs.create({T,geo,mat,plain,bones,boss,kinds:boss?false:options.kinds||false,
    mouth:(boss||archetypeId<=5)?attachMouth(bones.head,d,1,1,0):null}):null;
   const identity=new T.Quaternion();
@@ -1285,7 +1297,7 @@
    contactsFresh=false;
   }
   const regalia=knight?window.UTSkanderbeg.create({T,model,bones,geo,mat,arms,solve,tier:look.tier,style:samurai?1:0,
-   look:{arm:look.arm,armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor}}):null;
+   look:{arm:look.arm,armorFinish:look.armorFinish,cloakColor:look.cloakColor,helm:look.helm,bladeColor:look.bladeColor,photographed}}):null;
   const feet={};
   for(const side of ['L','R'])feet[side]={position:v(),start:v(),goal:v(),pitch:0,wing:0,swinging:false,fromPitch:0,heading:0,fromHeading:0};
   const target=v(),where=v(),normalPole=v(),endQ=new T.Quaternion(),soleQ=new T.Quaternion();
@@ -1313,11 +1325,11 @@
   let tauntTimer=-1,tauntHold=0,tauntWeight=0,tauntSign=0,tauntYaw=-2.65,tauntPitch=0;
   const TAUNT_IN=.14,TAUNT_OUT=.18;
   let tauntClock=null,voiceStart=0,lipCues=LIP_CUES[0];
-  let articulation=null;
+  let articulation=null;const mouthDepth=mouthRig?.position.z;
   function setMouth(amount,round=0){
    if(!mouthRig)return;
    mouthRig.visible=amount>.028;mouthRig.scale.y=mouthWeights[1]=amount;
-   mouthWeights[2]=round;
+   mouthWeights[2]=round;suit?.setJaw(amount);
    mouthRig.scale.x=1-.23*round;
    mouthRig.position.z=mouthDepth+(.0027*round-.001*amount)*widthScale;
   }
@@ -2190,7 +2202,7 @@
    for(const name of ['spine','neck','head','handL','handR','footL','footR'])bones[name].quaternion.identity();
    lastX=NaN;
   }
-  const dispose=()=>{regalia?.dispose();reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
+  const dispose=()=>{regalia?.dispose();suit?.dispose();reloadRig?.dispose();root.removeFromParent();skeleton.dispose();shadow.dispose()};
   function voicePosition(out){
    bones.head.updateWorldMatrix(true,false);
    return out.setFromMatrixPosition(bones.head.matrixWorld)
@@ -2203,7 +2215,7 @@
   // Apply uniform scale after binding the shared skin in its rest pose.
   root.scale.setScalar(actorScale);
   update(0,{x:0,y:0,z:0,yaw:0,speed:0});
-  const actor={root,archetypeId,eyeHeight:d.eyes[0][1]*actorScale,eyePosition,voicePosition,equip,cycleShot,update,pointAt,getMuzzleWorld,contactBody,dispose,playTaunt,finishTaunt,stopTaunt,ragdollCapture,ragdollPose,ragdollRelease,
+  const actor={root,archetypeId,setVest:on=>suit?.setVest(on),eyeHeight:d.eyes[0][1]*actorScale,eyePosition,voicePosition,equip,cycleShot,update,pointAt,getMuzzleWorld,contactBody,dispose,playTaunt,finishTaunt,stopTaunt,ragdollCapture,ragdollPose,ragdollRelease,
    ragdollRest:actorScale===1?ragRest:ragRest.map(n=>n*actorScale),
    get ragdollActive(){return ragActive}};
   if(regalia){

@@ -32,6 +32,12 @@ ROLES = {
     "samurai.js": "Armatura, katana e fodero del Samurai",
     "samurai-moves.js": "Tracce, tempi e infilzate delle mosse del Samurai",
     "samurai-data.js": "Mesh, pesi e UV del Samurai",
+    "hero-suit.js": "Figure fotografiche di Edo, Salo, Aaron e Skanderbeg, pieghe, labiale e giubbotto",
+    "hero-edo-data.js": "Mesh, pesi e UV di Edo", "hero-salo-data.js": "Mesh, pesi e UV di Salo",
+    "hero-aaron-data.js": "Mesh, pesi e UV di Aaron", "hero-skan-data.js": "Mesh, pesi e UV di Skanderbeg",
+    "knife-moves.js": "Mosse con coltelli e sai", "knives.js": "Forme di coltello da caccia e sai",
+    "blackout.js": "Blackout improvviso nei livelli al chiuso",
+    "weapon-data.js": "Forme fotografiche delle armi, generate da tools/weapon_kit",
     "sword-wave.js": "Onda d’urto, scia e particelle",
     "sword-pose.js": "Traiettoria condivisa fra posa e simulazione",
     "sword-fx.js": "Taglio della mesh animata, caduta e fiamme",
@@ -70,7 +76,7 @@ ROLES = {
     "coop-relay.js": "Client WebSocket per le stanze Internet",
     "coop-replica.js": "Replica della scena sul secondo telefono",
 }
-SKIP = {"three.js", "samurai-data.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
+SKIP = {"three.js", "samurai-data.js", "weapon-data.js", "hero-edo-data.js", "hero-salo-data.js", "hero-aaron-data.js", "hero-skan-data.js", "peerjs.min.js", "gltf-loader.js", "meshopt-decoder.js"}
 FOCUS = {
     'skanderbeg.js': 'create helmet beard cuirass cloak blade fire step pose getBladeWorld',
     'sword-wave.js': 'profile strip create show hide dispose',

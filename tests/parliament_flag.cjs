@@ -125,7 +125,8 @@ for(const id of ranged)chamber(4,(world,flag,scene)=>{
     if(id==='launcher'){game._setPlayTime(60);tick()}
     else assert(game.equip(id),id);
     assert.equal(game.state().weapon,id);
-    Object.assign(player,{x:1.6,y:0,z:6.3});
+    // The flamethrower only reaches six metres: from just below the cloth.
+    Object.assign(player,{x:1.6,y:0,z:id==='flamer'?9.6:6.3});
     const from=v(player.x,player.y+1.35,player.z);
     assert.equal(flag.damage,0);
     assert(game.fire(from,aim(from)),id);

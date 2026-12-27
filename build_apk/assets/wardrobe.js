@@ -151,6 +151,8 @@
    const shirt=CATALOG.human[0].items[a[0]],pants=CATALOG.human[1].items[a[1]];
    out.shirtColor=a[0]?shirt.color:hero.shirtColor;
    out.pantsColor=pants.color||hero.pantsColor||'#334554';
+   // The photographed figure keeps its own cloth until a colour is chosen.
+   out.shirtPick=shirt.color||null;out.pantsPick=pants.color||null;
    // L'abito di base resta finché la maglia è quella originale.
    if(a[0])out.kit=null;
    out.hat=a[2];

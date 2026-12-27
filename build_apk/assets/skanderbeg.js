@@ -424,7 +424,12 @@
    m.name=key;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
   }
   if(sam)sam.dress({T,model,bones,geo,mat,look});
+  else if(look?.photographed)wearHelm();
   else wearPlate();
+  function wearHelm(){
+   if(helmStyle!==1)mount(bones.head,'Elmo di Skanderbeg',helmet);
+   if(helmStyle===2)mount(bones.head,'Pennacchio',plumage,hair);
+  }
   function wearPlate(){
   if(helmStyle!==1)mount(bones.head,'Elmo di Skanderbeg',helmet);
   if(helmStyle===2)mount(bones.head,'Pennacchio',plumage,hair);
