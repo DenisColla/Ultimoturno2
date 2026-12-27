@@ -2,11 +2,11 @@
 
 ## La bandiera
 
-Il menu riprende le prime 24 battute in 2/4 di **Arnaout, The Albanian Dance** in Edward Jones, *Lyric Airs*, Londra, 1804, p. 14. Lo spartito e il basso pubblicati da Jones sono di pubblico dominio. La [scansione storica](https://upload.wikimedia.org/wikipedia/commons/1/1b/Edward_Jones,_Lyric_Airs-_consisting_of_Specimens_of_Greek,_Albanian,_Walachian,_Turkish,_Arabian,_Persian,_Chinese,_and_Moorish_National_Songs_and_Melodies_%28IA_jones_lyric_airs_1805%29.pdf#page=46) riporta la data sul frontespizio. La pagina a stampa corrisponde alla pagina 46 del PDF.
+La musica del menu è una valle in 2/4 a 126 pulsazioni, scritta per il gioco nello stile popolare del Nord: melodia e arrangiamento originali, nessuna registrazione altrui. Modo frigio con la terza che sale, 64 battute, 60,95 secondi in ciclo.
 
-La traccia del gioco è un adattamento strumentale della melodia e del basso di questa edizione. Il generatore abbassa di un’ottava la voce superiore e riduce i raddoppi del basso. Simula due corde pizzicate, un registro grave e le risonanze della cassa. Non utilizza registrazioni o edizioni moderne. A 84 pulsazioni al minuto, la ripetizione dura circa 34,29 secondi. Le code di risonanza proseguono oltre il punto di giunzione.
+Çifteli accordata si-mi con la mano destra sempre in movimento e la corda bassa a vuoto, sharki, lodra a mazza e bacchetta, def, battimani, fyell che risponde e coro sull’iso. Le sezioni si riempiono poco alla volta e l’ultima torna alla sola çifteli.
 
-Per rigenerare la traccia usare `python tools/render_arnaout.py`. Il percorso è `build_apk/assets/audio-music/arnaout.ogg`. Lo script fa parte della procedura di generazione e verifica delle risorse. Se si cambia il rendering, aggiornare dimensioni, durata e impronta nel manifesto prima di eseguire `python tools/check_project.py`.
+Per rigenerarla: `python tools/render_valle.py`, poi `python tools/compress_audio.py` e l’impronta nel manifesto. Il file è `build_apk/assets/audio-music/valle.ogg`.
 
 Il video introduttivo resta muto. La musica entra nei 900 ms della transizione dal nero alla bandiera. Nella WebView del gioco le risorse sono locali e la riproduzione è abilitata all’avvio. Se il browser sospende l’audio, il primo gesto consente di riprenderlo. Il cambio di pannello non riavvia la traccia. Durante il caricamento la traccia resta in ascolto fino alla partenza effettiva, inclusa l’attesa del compagno. A quel punto si attenua in 760 ms mentre la musica del livello entra in 860 ms. La pausa sospende la musica del livello senza richiamare la bandiera.
 

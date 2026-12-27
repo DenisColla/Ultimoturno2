@@ -1321,7 +1321,7 @@
   // Le figure scolpite stanno ritte da sole: il bacino si raddrizza, la schiena lo compensa.
   // Con la spada in pugno resta la guardia: le due mani arrivano all'elsa solo da lì.
   const erect=natural&&!knight,TUCK=erect?-.13:0,SPINE=erect?.15:0;
-  let tall=erect?1:0;
+  let tall=erect?1:0,hipTurn=0;
   const variation=zombie?(archetypeId*2.39996323)%(2*Math.PI):look.face*2.0943951;
   const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const weaponRot=new T.Euler(),handRot=new T.Euler();
@@ -1384,23 +1384,40 @@
    bones.neck.quaternion.copy(qNeckAim).slerp(qNeckTaunt,tauntWeight);
    bones.head.quaternion.copy(qHeadAim).slerp(qHeadTaunt,tauntWeight);
   }
+  let shoulderIn=0,shoulderWas=0,hipTurnGoal=0;
+  const shoulderRest=erect?{L:bones.armL.position.clone(),R:bones.armR.position.clone()}:null;
+  // Le ossa della schiena corrono dietro: il busto gira sul proprio asse, non attorno alla spina.
+  const spineRest=bones.spine.position.clone(),CORE=.058;
+  function centreTrunk(){
+   const a=bones.spine.rotation.y;
+   bones.spine.position.set(spineRest.x-CORE*Math.sin(a),spineRest.y,spineRest.z+CORE*(1-Math.cos(a)));
+  }
+  function reachShoulders(){
+   if(shoulderIn===shoulderWas)return;shoulderWas=shoulderIn;
+   for(const side of SIDES){const q=shoulderRest[side];bones['arm'+side].position.set(q.x*(1-.13*shoulderIn),q.y-.012*shoulderIn,q.z+.034*shoulderIn)}
+  }
   function placeArms(goal,visualKick,exactAim=false){
    if(!device||!lastUpper)return false;
    const dx=goal.x-upper.x,dz=goal.z-upper.z;
    const pitch=clamp(Math.atan2(goal.y-upper.y-d.joints.armR[1],Math.max(.05,Math.hypot(dx,dz))),-1.22,1.22);
    const turn=clamp(shortest(Math.atan2(dx,dz)-upper.yaw),-1.25,1.25);
+   if(erect){
+    // Con le braccia tese le spalle scivolano in avanti sul torace e non sporgono di lato.
+    shoulderIn=1;reachShoulders();
+    hipTurnGoal=turn*.34;
+   }
    // Legs retain their own orientation. Split the sight turn across the spine, neck and head.
    const gaitTwist=upper.swing*effort;
    bones.spine.rotation.order='YXZ';
    bones.spine.rotation.set(SPINE+.022+upper.drive*.025-pitch*.40-.036*visualKick,
-    turn*.59-bones.hips.rotation.y*(natural?1.32:.76)-.023*gaitTwist*(natural?0:1),-.016*turn-.018*visualKick-(natural?bones.hips.rotation.z*1.22:0),'YXZ');
+    turn*.59-hipTurn-(bones.hips.rotation.y-hipTurn)*(natural?1.32:.76)-.023*gaitTwist*(natural?0:1),-.016*turn-.018*visualKick-(natural?bones.hips.rotation.z*1.22:0),'YXZ');
    bones.neck.rotation.set(-.018-pitch*.16,turn*.16,0,'YXZ');
    bones.head.rotation.set(-.016-pitch*.29+.006*upper.idle,turn*.20,.007*upper.swing,'YXZ');
    bones.spine.rotation.x+=upper.hurtFront*.17;
    bones.spine.rotation.z-=upper.hurtSide*.23;
    bones.neck.rotation.x-=upper.hurtFront*.045;
    bones.head.rotation.z+=upper.hurtSide*.065;
-   applyHeadTaunt();
+   applyHeadTaunt();if(erect)centreTrunk();
    const chest=bones.spine;
    chest.updateWorldMatrix(true,false);chest.getWorldQuaternion(jointWorld);inverseChest.copy(jointWorld).invert();
    const shoulderHeight=d.joints.armR[1]-d.joints.spine[1];
@@ -1867,10 +1884,12 @@
    strideLevel=mix(strideLevel,natural&&travelling?paceLevel:0,1-Math.exp(-dt*9));
    // Fermi si distendono le ginocchia, con calma: nelle ripartenze brevi la testa non sobbalza.
    if(erect)tall=mix(tall,travelling?0:1,1-Math.exp(-dt*(travelling?9:2.4)));
+   // Il bacino accompagna la mira per un quarto: la torsione non resta tutta in vita.
+   if(erect){hipTurn=mix(hipTurn,weapon?hipTurnGoal:0,1-Math.exp(-dt*8));if(!weapon){hipTurnGoal=0;shoulderIn=0;reachShoulders();bones.spine.position.copy(spineRest)}}
    if(natural){
     const g=strideLevel,back=ahead<-.2?-1:1;
     bones.hips.rotation.set(TUCK+.025+effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
-     -back*(.145-.035*run)*g*Math.cos(gaitTurn-.28),-(.074+.012*run)*g*Math.cos(gaitTurn-.18)+off);
+     hipTurn-back*(.145-.035*run)*g*Math.cos(gaitTurn-.28),-(.074+.012*run)*g*Math.cos(gaitTurn-.18)+off);
    }else bones.hips.rotation.set(.025+effort*(zombie?.05:.025)+(zombie?.12:0),swing*(zombie?.055:.031)*effort,-swing*(zombie?.032:.009)*effort+off);
    bones.hips.position.copy(hipRest);
    // Stand tallest over the supporting leg; during running, the pelvis rises through toe-off.
@@ -1879,7 +1898,7 @@
    if(natural){
     const g=strideLevel,bob=mix(-.0215*Math.cos(gaitTurn*2-.75),-.036*Math.cos(gaitTurn*2-2.55),run);
     bones.hips.position.y+=-.022+.016*tall+g*(bob-.018-.012*run)-.16*fall;
-    bones.hips.position.x+=(.026-.010*run)*g*Math.sin(gaitTurn+.15)+.004*idle*(1-g);
+    bones.hips.position.x+=(.026-.010*run)*g*Math.sin(gaitTurn+.15)+.004*idle*(1-g)-.085*Math.sin(hipTurn);
    }else{
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
    bones.hips.position.x+=swing*(zombie?.018:.007)*effort+(zombie?.005:.001)*idle;

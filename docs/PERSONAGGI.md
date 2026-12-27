@@ -29,6 +29,8 @@ Bacino che cede dal lato della gamba in volo e ruota con il passo, spalle in con
 
 ## Postura
 
+Le figure nate dalle fotografie avevano pancia avanti e bacino indietro: `straighten` in `hero-suit.js` riporta schiena e ventre in linea e stringe il bacino, altezza per altezza (`UPRIGHT`). Da fermi, con un muro vicino, si volta tutta la persona (`asideYaw` in `main.js`); il bacino segue un terzo della mira e il busto gira sul proprio asse. A braccia tese le spalle scivolano in avanti.
+
 Bacino raddrizzato (`TUCK`) e schiena che lo compensa (`SPINE`) in `actors.js`, ginocchia quasi distese da fermi. La pistola si impugna davanti allo sterno, gomiti in basso: le spalle restano pari. Di lato il busto gira al massimo di 0,42 rad sul bacino per chi spara. Il Samurai è escluso.
 
 ## Voci

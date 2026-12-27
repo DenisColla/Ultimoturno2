@@ -1,8 +1,8 @@
 # Ultimo Turno · Mappa dei moduli e degli asset
 
-Inventario di 575 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
+Inventario di 576 file. I percorsi partono da `build_apk/assets/`. La mappa iniziale è in [docs/ARCHITECTURE_MAP-V4-Fix.md](docs/ARCHITECTURE_MAP-V4-Fix.md).
 
-## JavaScript · 100 file
+## JavaScript · 101 file
 
 Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Librerie e mesh sono conteggiate solo tramite i metadati dei file.
 
@@ -10,7 +10,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 |---|---:|---|---|
 | `access.js` | 12.9 | Mixer, campioni, accessibilità visiva e sottotitoli | 23 · `save`, `gain`, `bus`, `refresh`, `samples` |
 | `actor-data.js` | 2786.6 | Dati degli attori | Dati incorporati, solo metadati |
-| `actors.js` | 130.8 | Modelli, abiti, capelli e labiale | 108 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
+| `actors.js` | 132.5 | Modelli, abiti, capelli e labiale | 110 · `zombieGeometry`, `zombieMaterial`, `heroHair`, `speechTrack`, `playTaunt`, `shoeGeometry`, `attachHead`, `eagleDecalGeometry`, `risePose` |
 | `arcade-fx.js` | 128.1 | Effetti arcade | 107 · `createPropFragmentPool`, `OrganicGibsPool`, `createWorldFX`, `bloodDroplets`, `createImpactMist`, `createAtmosphere`, `setLowQuality`, `setHorror`, `audioBank` |
 | `audio-decode.js` | 2.9 | Decodifica Opus alla frequenza originale e giunzione dei cicli | 6 · `wav`, `rate`, `decoder`, `decode`, `attempt` |
 | `blackout.js` | 1.7 | Blackout improvviso nei livelli al chiuso | 5 · `create`, `pick`, `reset`, `stutter`, `step` |
@@ -49,15 +49,16 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `hero-salo-data.js` | 471.7 | Mesh, pesi e UV di Salo | Solo metadati |
 | `hero-skan-data.js` | 595.4 | Mesh, pesi e UV di Skanderbeg | Solo metadati |
 | `hero-stories.js` | 6.2 | Indizi personali degli eroi nei livelli | 6 · `read`, `keep`, `place`, `create`, `update` |
-| `hero-suit.js` | 17.6 | Figure fotografiche di Edo, Salo, Aaron e Skanderbeg, pieghe, labiale e giubbotto | 18 · `data`, `has`, `bytes`, `figure`, `hands` |
+| `hero-suit.js` | 20.2 | Figure fotografiche di Edo, Salo, Aaron e Skanderbeg, pieghe, labiale e giubbotto | 20 · `data`, `has`, `bytes`, `straighten`, `at` |
 | `i18n.js` | 5.4 | Traduzione dell’interfaccia in albanese e inglese | 14 · `add`, `wordy`, `core`, `piece`, `t` |
 | `knife-moves.js` | 6.7 | Mosse con coltelli e sai | 1 · `dash` |
 | `knives.js` | 4.2 | Forme di coltello da caccia e sai | 6 · `knife`, `handle`, `knifeSheath`, `sai`, `saiHandle` |
 | `lang-en.js` | 73.4 | Testi in inglese, generati da tools/lingue.tsv | Dati o proprietà |
 | `lang-sq.js` | 75.8 | Testi in albanese, generati da tools/lingue.tsv | Dati o proprietà |
 | `loose-hand.js` | 19.1 | Mano separata | 17 · `topology`, `capGeometry`, `shellMaterial`, `shardMeshes`, `clearActor` |
-| `main.js` | 143.3 | Avvio, ciclo di gioco, audio | 164 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
+| `main.js` | 145.3 | Avvio, ciclo di gioco, audio | 168 · `buyHero`, `selectHero`, `makeWorld`, `applyQuality`, `calibrateGraphics`, `updateCamera`, `connectionLost`, `leaveSession`, `pauseLocal`, `releaseZombieVoice`, `placeBossTag`, `nextLevel`, `decodeTaunt`, `playTauntCue`, `warmAmbience`, `playDistantCry`, `scareBuffer`, `playScare` |
 | `menu-sound.js` | 4.7 | Musica di menu, pulsanti e feedback di gioco | 12 · `create`, `envelope`, `play`, `menu`, `motion`, `team`, `bind` |
+| `mission-guide.js` | 6.2 | Cerchi, frecce e ripresa degli obiettivi | 12 · `create`, `flat`, `paint`, `layer`, `open` |
 | `music-layers.js` | 5.3 | Colonna sonora adattiva dei livelli a tre strati sincronizzati | 11 · `danger`, `ramp`, `create`, `length`, `lay` |
 | `openworld.js` | 155.7 | Libreria | Solo metadati |
 | `ow-waves.js` | 6.8 | Libreria | Solo metadati |
@@ -81,14 +82,14 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `story-epilogue.js` | 8.2 | Regia e gesti dell’Epilogo | 9 · `smooth`, `floorAt`, `act`, `mat`, `part` |
 | `story-foley.js` | 8.2 | Rumori di scena sincronizzati | 10 · `coefficient`, `make`, `noise`, `clip`, `layer` |
 | `story-house.js` | 12.7 | Casa, televisione in diretta e regia | 19 · `sat`, `sm`, `create`, `texture`, `paint` |
-| `story.js` | 11.9 | Capitoli, tempi delle battute, parlato e transizioni | 20 · `eligible`, `epilogue`, `clip`, `envelope`, `timeline` |
+| `story.js` | 12.0 | Capitoli, tempi delle battute, parlato e transizioni | 20 · `eligible`, `epilogue`, `clip`, `envelope`, `timeline` |
 | `sword-fx.js` | 34.0 | Taglio della mesh animata, caduta e fiamme | 39 · `capture`, `freeze`, `polygon`, `seal`, `fireBatch`, `hit`, `landing`, `launch`, `tumble`, `plume`, `update`, `dispose` |
 | `sword-moves.js` | 34.0 | Libreria | Solo metadati |
 | `sword-pose.js` | 2.7 | Traiettoria condivisa fra posa e simulazione | 2 · `pose` |
 | `sword-wave.js` | 5.2 | Onda d’urto, scia e particelle | 6 · `profile`, `strip`, `create`, `show`, `hide`, `dispose` |
 | `three.js` | 654.2 | Libreria | Solo metadati |
 | `touch-layout.js` | 6.6 | Dimensioni e posizione dei comandi touch | 9 · `$`, `clamp`, `px`, `position`, `arrange` |
-| `ui.js` | 111.2 | Menu e HUD | 144 · `campaignLabel`, `continueCampaign`, `startSession`, `pauseFooter`, `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
+| `ui.js` | 111.6 | Menu e HUD | 145 · `campaignLabel`, `continueCampaign`, `startSession`, `pauseFooter`, `heroOffer`, `openCoop`, `coopSetup`, `setCoopProgress`, `coopStatus`, `coopHUD`, `confirmPause`, `showRevive`, `setAutoQuality`, `fadeBoot`, `revealMenu`, `settingsPanel`, `showInterlude`, `showLoading`, `renderHeroGrid`, `updateHUD` |
 | `upgrades.js` | 9.3 | Libreria | Solo metadati |
 | `voice-space.js` | 4.3 | Posizione delle voci e riverbero dei boss | 11 · `locate`, `distanceMix`, `impulse`, `openRoom`, `priority` |
 | `wardrobe.js` | 9.0 | Libreria | Solo metadati |
@@ -96,7 +97,7 @@ Indice dei simboli per ricerca testuale, con un campione di nomi per modulo. Lib
 | `weapon-data.js` | 693.7 | Forme fotografiche delle armi, generate da tools/weapon_kit | Solo metadati |
 | `world-media/gltf-loader.js` | 108.0 | Libreria | Solo metadati |
 | `world-media/meshopt-decoder.js` | 24.6 | Libreria | Solo metadati |
-| `worlds.js` | 213.1 | Ambienti e distruzione | 264 · `wavePath`, `sceneFrame`, `applyScene`, `villaGarden`, `cameraCast`, `updateLift`, `bloodProbe`, `bloodMark`, `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
+| `worlds.js` | 213.8 | Ambienti e distruzione | 265 · `wavePath`, `sceneFrame`, `applyScene`, `villaGarden`, `cameraCast`, `updateLift`, `bloodProbe`, `bloodMark`, `glassPane`, `destroyProp`, `breakProp`, `setLowQuality`, `loadPBRTex`, `applyWetFloorShader`, `applyWetWallShader`, `buildFloors`, `isHoleAt` |
 | `world-media/` · m000, m011–m012, m025–m027, m042, m065, m096, m098–m099 (`.js`) | 1850.3 | 11 mesh | Solo metadati |
 
 ## Texture PBR · 208 mappe in 73 gruppi
