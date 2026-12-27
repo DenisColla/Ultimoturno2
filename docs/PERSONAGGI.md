@@ -26,3 +26,11 @@ Le due braccia lavorano su piani diversi: una apre o para, l'altra taglia, e le 
 ## Camminata
 
 Bacino che cede dal lato della gamba in volo e ruota con il passo, spalle in controfase, tallone che tocca per primo, rullata e spinta dell'avampiede, ginocchio morbido al carico.
+
+## Postura
+
+Bacino raddrizzato (`TUCK`) e schiena che lo compensa (`SPINE`) in `actors.js`, ginocchia quasi distese da fermi. La pistola si impugna davanti allo sterno, gomiti in basso: le spalle restano pari. Di lato il busto gira al massimo di 0,42 rad sul bacino per chi spara. Il Samurai è escluso.
+
+## Voci
+
+Salo, Aaron, boss, racconto e zombi: `tools/strong_voice.py` (altezza, soffio, equilibrio, compressione) e `tools/build_strong_voices.py` (rigenera i file). Le voci sintetiche avevano quasi tutta l'energia sotto i 500 Hz, che l'altoparlante di un telefono non riproduce. Le registrazioni di Edo non cambiano.

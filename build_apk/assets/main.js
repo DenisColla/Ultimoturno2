@@ -1833,7 +1833,7 @@
     // Strafe with the feet while the eyes and hands track the lens. During a
     // sudden camera turn, let the hips catch up before the spine overtwists.
     const sideways=player.vx*Math.cos(yaw)-player.vz*Math.sin(yaw);
-    const bias=.60*clamp(sideways/Math.max(1.0,player.speed),-1,1);
+    const bias=(player.sword?.60:.42)*clamp(sideways/Math.max(1.0,player.speed),-1,1);
     const oldOffset=clamp(shortest(player.yaw-yaw),-1.08,1.08);
     const turn=(bias-oldOffset)*(1-Math.exp(-dt*12));
     player.yaw=rolling?rollYaw:shortest(yaw+oldOffset+clamp(turn,-dt*6.8,dt*6.8));

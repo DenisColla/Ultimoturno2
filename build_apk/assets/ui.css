@@ -125,7 +125,7 @@ h2{font-size:24px}
 #hud.tour::before,#hud.tour::after{transform:scaleY(1)}
 #hud.tour #hudTop{z-index:2}
 #hud.tour>:not(#hudTop,#tour),#hud.tour #objective,#hud.tour .hudStart>:not(#pauseBtn){visibility:hidden;pointer-events:none}
-#hud #tour{position:absolute;left:0;right:0;bottom:calc(clamp(16px,6vh,64px) + 8px);z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;text-align:center;text-shadow:0 2px 8px #000,0 0 2px #000;pointer-events:none}
+#hud #tour{position:absolute;left:0;right:0;bottom:calc(clamp(16px,6vh,64px) + 16px);z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;text-align:center;text-shadow:0 2px 8px #000,0 0 2px #000;pointer-events:none}
 #hud #tour[hidden]{display:none}
 #tourPlace{color:#f4c864;font:700 18px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.08em}
 #tourText{font:700 clamp(22px,7vh,38px)/1.1 'Barlow Condensed',Impact,sans-serif}

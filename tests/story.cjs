@@ -44,7 +44,7 @@ for(const [world,level,count] of [['house',1,3],['ship',5,2],['office',8,2],['pa
  console.log(world,level,lines.length,duration.toFixed(2)+'s');
 }
 assert.deepEqual(new Set(fs.readdirSync(base)),expected);
-assert.equal(seconds.toFixed(2),'77.09');
+assert.equal(seconds.toFixed(2),'76.29');
 for(let n=0;n<=13;n++)for(const mode of ['arcade','coop','training','open'])for(const won of [true,false])assert.equal(UTStory.epilogue(n,mode,won),won&&n===13&&/arcade|coop/.test(mode));
 assert.equal(eligible('empty',undefined,'arcade'),false);
 console.log('Story entry gates, thirteen recordings, captions, timing and lips OK');
