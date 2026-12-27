@@ -33,3 +33,11 @@ I 13 livelli sono 13 luoghi diversi e consecutivi. Ogni livello comincia dove fi
 ## Verifiche
 
 `node tests/stages.cjs` (percorsi, missioni, varchi, boss, uscite), `node tests/journey_play.cjs` (partite intere), `node tests/coop_levels.cjs --solo`. Le immagini del menu si rigenerano con `tools/render_campaign_stills.py`.
+
+## Trovare gli obiettivi (`mission-guide.js`)
+
+- Cerchio che pulsa a terra e freccia dorata su ogni obiettivo del settore aperto; la freccia si intravede oltre i muri. Azzurri mentre si lavora.
+- Ripresa di 1,7 secondi a obiettivo (al massimo tre) entrando in un settore, e di nuovo quando restano solo gli obiettivi. La partita è ferma, un tocco la salta. In cooperativa niente ripresa.
+- Volanti e tastiere si azionano fermandosi entro 1,6 m. «Mani occupate» appartiene al mondo, non al giocatore: prima passava alla partita successiva e le bloccava.
+
+Prova: `node tests/mission_guide.cjs`.

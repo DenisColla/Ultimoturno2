@@ -1258,5 +1258,6 @@ UTLang.add('en',{
 "Balestra tattica":"Tactical crossbow",
 "Lanciafiamme":"Flamethrower",
 "Minigun":"Minigun",
-"Mini Uzi":"Mini Uzi"
+"Mini Uzi":"Mini Uzi",
+"Tocca per continuare":"Tap to continue"
 });

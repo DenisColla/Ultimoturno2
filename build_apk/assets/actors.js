@@ -1318,6 +1318,10 @@
   // Heroes walk with the pelvis, heel strike and push-off measured on motion
   // capture (docs/PERSONAGGI.md). The Samurai keeps his own gliding step.
   const natural=!zombie&&!samurai;
+  // Le figure scolpite stanno ritte da sole: il bacino si raddrizza, la schiena lo compensa.
+  // Con la spada in pugno resta la guardia: le due mani arrivano all'elsa solo da lì.
+  const erect=natural&&!knight,TUCK=erect?-.13:0,SPINE=erect?.15:0;
+  let tall=erect?1:0;
   const variation=zombie?(archetypeId*2.39996323)%(2*Math.PI):look.face*2.0943951;
   const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const weaponRot=new T.Euler(),handRot=new T.Euler();
@@ -1388,7 +1392,7 @@
    // Legs retain their own orientation. Split the sight turn across the spine, neck and head.
    const gaitTwist=upper.swing*effort;
    bones.spine.rotation.order='YXZ';
-   bones.spine.rotation.set(.022+upper.drive*.025-pitch*.40-.036*visualKick,
+   bones.spine.rotation.set(SPINE+.022+upper.drive*.025-pitch*.40-.036*visualKick,
     turn*.59-bones.hips.rotation.y*(natural?1.32:.76)-.023*gaitTwist*(natural?0:1),-.016*turn-.018*visualKick-(natural?bones.hips.rotation.z*1.22:0),'YXZ');
    bones.neck.rotation.set(-.018-pitch*.16,turn*.16,0,'YXZ');
    bones.head.rotation.set(-.016-pitch*.29+.006*upper.idle,turn*.20,.007*upper.swing,'YXZ');
@@ -1400,7 +1404,7 @@
    const chest=bones.spine;
    chest.updateWorldMatrix(true,false);chest.getWorldQuaternion(jointWorld);inverseChest.copy(jointWorld).invert();
    const shoulderHeight=d.joints.armR[1]-d.joints.spine[1];
-   const carryX=weapon==='pistol'?arms.R.first.position.x*.94:-.085;
+   const carryX=weapon==='pistol'?arms.R.first.position.x*(natural?.34:.94):-.085;
    const carryHeight=weapon==='pistol'?(d.eyes[0][1]-d.joints.armR[1])*.38:.007-(device.userData.low||0);
    sightSource.set(carryX,shoulderHeight+carryHeight,.021).applyMatrix4(chest.matrixWorld);
    const distanceToSight=sightSource.distanceTo(goal);
@@ -1435,7 +1439,7 @@
    for(const side of ['R','L']){
     const sign=side==='L'?1:-1;
     target.copy(side==='L'?(gesture?reloadGrip:gripL):gripR).applyQuaternion(device.quaternion).add(device.position);
-    normalPole.set(sign*.59,-.84,-.23);
+    normalPole.set(sign*(natural?.34:.59),-.92,-.16);
     if(side==='R')handRot.set(-1.22,-.15,-.11,'YXZ');
     else if(weapon==='pistol')handRot.set(-.83,.24,-.98,'YXZ');
     else handRot.set(-.33,.18,-1.62,'YXZ');
@@ -1861,9 +1865,11 @@
    // is lowest just after contact and passes over the supporting leg.
    const gaitTurn=gaitPhase*Math.PI*2,paceLevel=natural?Math.min(1,gaitSpeed/1.45)*clamp(Math.abs(ahead)*1.35-.2,.25,1)*(travelling?1:effort):0;
    strideLevel=mix(strideLevel,natural&&travelling?paceLevel:0,1-Math.exp(-dt*9));
+   // Fermi si distendono le ginocchia, con calma: nelle ripartenze brevi la testa non sobbalza.
+   if(erect)tall=mix(tall,travelling?0:1,1-Math.exp(-dt*(travelling?9:2.4)));
    if(natural){
     const g=strideLevel,back=ahead<-.2?-1:1;
-    bones.hips.rotation.set(.025+effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
+    bones.hips.rotation.set(TUCK+.025+effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
      -back*(.145-.035*run)*g*Math.cos(gaitTurn-.28),-(.074+.012*run)*g*Math.cos(gaitTurn-.18)+off);
    }else bones.hips.rotation.set(.025+effort*(zombie?.05:.025)+(zombie?.12:0),swing*(zombie?.055:.031)*effort,-swing*(zombie?.032:.009)*effort+off);
    bones.hips.position.copy(hipRest);
@@ -1872,7 +1878,7 @@
    const lift=zombie?.021*walkBounce*(1-run)+.048*runBounce*run:.007*walkBounce*(1-run)+.011*runBounce*run;
    if(natural){
     const g=strideLevel,bob=mix(-.0215*Math.cos(gaitTurn*2-.75),-.036*Math.cos(gaitTurn*2-2.55),run);
-    bones.hips.position.y+=-.022+g*(bob-.018-.012*run)-.16*fall;
+    bones.hips.position.y+=-.022+.016*tall+g*(bob-.018-.012*run)-.16*fall;
     bones.hips.position.x+=(.026-.010*run)*g*Math.sin(gaitTurn+.15)+.004*idle*(1-g);
    }else{
    bones.hips.position.y+=(zombie?-.046:-.022)+effort*(-.014+lift)-.16*fall;
@@ -1997,7 +2003,7 @@
    }else{
     const high=clamp(Number.isFinite(state.impactHeight)?state.impactHeight:.62,0,1);
     const bend=flinch*(.13+.16*high);
-    bones.spine.rotation.set(.014+.028*drive+(zombie?.10:0)-.16*fall+fallZ*bend,
+    bones.spine.rotation.set(SPINE+.014+.028*drive+(zombie?.10:0)-.16*fall+fallZ*bend,
      (natural?-bones.hips.rotation.y*1.62:-swing*.101*effort)+fallX*flinch*.12,(zombie?.046*idle:natural?-bones.hips.rotation.z*1.18:0)-fallX*bend,'YXZ');
     bones.neck.rotation.set(-.018+(zombie?.045:0)+fallZ*flinch*.10,0,(zombie?off*1.2:0)-fallX*flinch*.09,'YXZ');
     bones.head.rotation.set(-.024+.018*idle+(zombie?.043*Math.sin(elapsed*factor+variation):0)+fallZ*bend*.43,

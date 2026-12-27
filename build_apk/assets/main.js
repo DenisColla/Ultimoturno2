@@ -340,7 +340,7 @@
     for(const line of lines){TAUNT_URLS.push(line.file);window.UTAccess.heroLine(TAUNT_URLS.length,line.text,line.caption)}
   }
   const tauntBank=mate=>TAUNT_BANKS[mate?mateHeroId:activeHero().id]||TAUNT_BANKS.edo;
-  let mateHeroId='edo',clue=null,dossier=null,coach=null;
+  let mateHeroId='edo',clue=null,dossier=null,coach=null,guide=null;
   // undefined while loading, null only after a failed fetch or both decoders failed.
   const tauntRaw=new Array(TAUNT_URLS.length), tauntBuffers=new Array(TAUNT_URLS.length);
   let tauntGeneration=0, activeTauntSource=null, activeTauntGain=null, activeTauntStart=0;
@@ -1308,7 +1308,7 @@
   }
   function cleanCombat(){
     voiceAttempt(stopZombieAudio);tagOwner=null;dockBossTag();
-    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;playRadio(0);
+    const previous=combat;combat=null;previous?.dispose();clue?.dispose();clue=null;dossier?.dispose();dossier=null;coach?.dispose();coach=null;guide?.dispose();guide=null;ui.setTour?.('');goalClock=-.5;if(tourLight){renderer.toneMappingExposure=tourLight;tourLight=0}playRadio(0);
   }
   function resetInput(){
     pendingYaw=pendingPitch=0;
@@ -1594,6 +1594,7 @@
     environmentAudio?.update(player,yaw,world.presidencyFlag);
     sendHUD();aimLayoutDirty=true;updateCamera(1,true);resolveAim();updateActor(0,player);cue('stage');
     if((session.mode==='training'||session.mode==='arcade'&&session.level===1))coach=window.UTCoach?.create({sense:coachSense,show:ui.coach})||null;
+    guide=world.tasks?window.UTGuide?.create({scene,world,quiet:session.mode==='coop'}):null;
     // Say where this place is and how it follows from the previous one.
     if(world.journey){
       ui.banner?.(world.journey.enter);
@@ -1832,7 +1833,7 @@
     // Strafe with the feet while the eyes and hands track the lens. During a
     // sudden camera turn, let the hips catch up before the spine overtwists.
     const sideways=player.vx*Math.cos(yaw)-player.vz*Math.sin(yaw);
-    const bias=.60*clamp(sideways/Math.max(1.0,player.speed),-1,1);
+    const bias=(player.sword?.60:.42)*clamp(sideways/Math.max(1.0,player.speed),-1,1);
     const oldOffset=clamp(shortest(player.yaw-yaw),-1.08,1.08);
     const turn=(bias-oldOffset)*(1-Math.exp(-dt*12));
     player.yaw=rolling?rollYaw:shortest(yaw+oldOffset+clamp(turn,-dt*6.8,dt*6.8));
@@ -2413,6 +2414,26 @@
     renderer.render(flagScene,flagCamera);
     if(showcase?.visible)showcase.draw(renderer,t);
   }
+  // Ripresa degli obiettivi: la partita aspetta, un tocco qualsiasi la salta.
+  let tourLight=0,goalClock=0;
+  function startGoals(){
+    if(!guide||section!=='playing'||defeat||session.mode==='coop'||player.hp<=0||combat.bulletCam.active||combat.motion.rolling||
+      (combat.slashProgress??-1)>=0||filmWeight||player.vy<0||!guide.due(combat.state())||!guide.begin(camera))return;
+    resetInput();acc=0;hero.root.visible=true;tourLight=renderer.toneMappingExposure;cue('mission',{phase:'start'});
+  }
+  function filmGoals(dt){
+    const on=guide.film(Math.min(dt,.05),camera);
+    if(!on){endGoals();return}
+    ui.setTour?.(guide.caption,guide.place);
+    if(tourLight)renderer.toneMappingExposure=tourLight*1.45;
+    guide.draw(dt,camera);drawScene();frames++;
+  }
+  function endGoals(){
+    guide?.skip(camera);if(tourLight){renderer.toneMappingExposure=tourLight;tourLight=0}
+    ui.setTour?.('');resetInput();clock=0;acc=0;if(world)world.showPlace?.(player);
+  }
+  function skipGoals(event){if(guide?.touring&&section==='playing'&&!event.target?.closest?.('#pauseBtn')){event.stopPropagation();endGoals()}}
+  document.addEventListener('pointerdown',skipGoals,true);
   function frame(t){
     requestAnimationFrame(frame);
     if(document.hidden||devicePaused||renderer.getContext().isContextLost()){clock=0;return;}
@@ -2439,6 +2460,7 @@
     const pace=cine.active?1:combat.stepSlow?.(realDelta)??1;
     let dt=Math.min(realDelta,.4),live=dt;
     if(filmWeight&&!cine.active)restoreShoulder();
+    if(guide?.touring){filmGoals(dt);if(guide?.touring)return}
     adaptive(dt);
     if(cine.active){
       dt=combat.advanceBulletCam(realDelta,tick);
@@ -2482,7 +2504,9 @@
         followFilm(filmHold>0,dt);
       }
     }else updateLaser();
+    guide?.draw(Math.min(flow,.1),camera);
     drawScene();frames++;
+    if(guide&&(goalClock+=realDelta)>.4){goalClock=0;startGoals()}
     if(probing&&measured)probe.frame(realDelta*1000,renderScale);
   }
   function getSnapshot(){
@@ -2504,7 +2528,7 @@
   }
   window.ArcGame={back,background,foreground,getSnapshot,
     // Diagnostics for automated checks; read-only access to the live scene.
-    debug:{scene,camera,renderer,atmosphere,blackout,finish,get world(){return world},get combat(){return combat},get hero(){return hero},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
+    debug:{scene,camera,renderer,atmosphere,blackout,finish,get world(){return world},get combat(){return combat},get hero(){return hero},get guide(){return guide},player,setView(y,p){yaw=y;pitch=p;pendingYaw=pendingPitch=0;}}};
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.UTDiag?.log('grafica','Contesto WebGL perso');background();});
   canvas.addEventListener('webglcontextrestored',()=>{devicePaused=false;clock=0;resize(true);});
   window.addEventListener('resize',()=>resize(true));
