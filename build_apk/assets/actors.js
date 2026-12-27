@@ -1320,7 +1320,7 @@
   const natural=!zombie&&!samurai;
   // Le figure scolpite stanno ritte da sole: il bacino si raddrizza, la schiena lo compensa.
   // Con la spada in pugno resta la guardia: le due mani arrivano all'elsa solo da lì.
-  const erect=natural&&!knight,TUCK=erect?-.13:0,SPINE=erect?.15:0;
+  const erect=natural&&!knight,TUCK=erect?-.13:0,SPINE=erect?.045:0,LEAN=erect?.55:1;
   let tall=erect?1:0,hipTurn=0;
   const variation=zombie?(archetypeId*2.39996323)%(2*Math.PI):look.face*2.0943951;
   const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -1394,7 +1394,7 @@
   }
   function reachShoulders(){
    if(shoulderIn===shoulderWas)return;shoulderWas=shoulderIn;
-   for(const side of SIDES){const q=shoulderRest[side];bones['arm'+side].position.set(q.x*(1-.13*shoulderIn),q.y-.012*shoulderIn,q.z+.034*shoulderIn)}
+   for(const side of SIDES){const q=shoulderRest[side];bones['arm'+side].position.set(q.x*(1-.18*shoulderIn),q.y-.012*shoulderIn,q.z+.034*shoulderIn)}
   }
   function placeArms(goal,visualKick,exactAim=false){
    if(!device||!lastUpper)return false;
@@ -1409,10 +1409,10 @@
    // Legs retain their own orientation. Split the sight turn across the spine, neck and head.
    const gaitTwist=upper.swing*effort;
    bones.spine.rotation.order='YXZ';
-   bones.spine.rotation.set(SPINE+.022+upper.drive*.025-pitch*.40-.036*visualKick,
+   bones.spine.rotation.set(SPINE+.022+upper.drive*.025-pitch*(erect?.27:.40)-.036*visualKick,
     turn*.59-hipTurn-(bones.hips.rotation.y-hipTurn)*(natural?1.32:.76)-.023*gaitTwist*(natural?0:1),-.016*turn-.018*visualKick-(natural?bones.hips.rotation.z*1.22:0),'YXZ');
-   bones.neck.rotation.set(-.018-pitch*.16,turn*.16,0,'YXZ');
-   bones.head.rotation.set(-.016-pitch*.29+.006*upper.idle,turn*.20,.007*upper.swing,'YXZ');
+   bones.neck.rotation.set(-.018-pitch*(erect?.22:.16),turn*.16,0,'YXZ');
+   bones.head.rotation.set(-.016-pitch*(erect?.36:.29)+.006*upper.idle,turn*.20,.007*upper.swing,'YXZ');
    bones.spine.rotation.x+=upper.hurtFront*.17;
    bones.spine.rotation.z-=upper.hurtSide*.23;
    bones.neck.rotation.x-=upper.hurtFront*.045;
@@ -1888,7 +1888,7 @@
    if(erect){hipTurn=mix(hipTurn,weapon?hipTurnGoal:0,1-Math.exp(-dt*8));if(!weapon){hipTurnGoal=0;shoulderIn=0;reachShoulders();bones.spine.position.copy(spineRest)}}
    if(natural){
     const g=strideLevel,back=ahead<-.2?-1:1;
-    bones.hips.rotation.set(TUCK+.025+effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
+    bones.hips.rotation.set(TUCK+.025+LEAN*effort*(.02+.075*run)+.022*g*Math.cos(gaitTurn*2-.5),
      hipTurn-back*(.145-.035*run)*g*Math.cos(gaitTurn-.28),-(.074+.012*run)*g*Math.cos(gaitTurn-.18)+off);
    }else bones.hips.rotation.set(.025+effort*(zombie?.05:.025)+(zombie?.12:0),swing*(zombie?.055:.031)*effort,-swing*(zombie?.032:.009)*effort+off);
    bones.hips.position.copy(hipRest);
